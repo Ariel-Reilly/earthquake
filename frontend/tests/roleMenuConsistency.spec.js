@@ -107,9 +107,15 @@ describe('角色菜单 × 路由权限码 一致性（防「菜单可点、进�
     expect(src).not.toContain("has('notice:view')")
   })
 
-  it('资源调度「分配」按钮的权限码不得严于后端 /resources/assign（后端为 resource:view）', () => {
+  it('资源调度「分配」按钮必须用 resource:assign（与后端 /resources/assign 一致）', () => {
     const src = readSource('src/views/warning/ResourceDispatchPage.vue')
-    expect(src).not.toContain("has('resource:assign')")
+    expect(src).toContain("has('resource:assign')")
+    expect(src).not.toContain("has('resource:view')\n              ")
+  })
+
+  it('maintenance 必须被授予 resource:assign（现场运维是资源派出的执行者）', async () => {
+    const { ROLE_PERMISSION_MAP } = await import('../src/stores/auth.js')
+    expect(ROLE_PERMISSION_MAP.maintenance).toContain('resource:assign')
   })
 
   it('账号安全页必须读取后端扁平响应（globalView/realName），不能再用不存在的 data.profile', () => {

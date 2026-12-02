@@ -327,7 +327,7 @@ onMounted(() => loadResources())
             </li>
           </ul>
           <div class="card-actions">
-            <button v-if="has('resource:view')" class="primary-btn small" :disabled="r.status === '已派出'" @click="openAssign(r)">
+            <button v-if="has('resource:assign')" class="primary-btn small" :disabled="r.status === '已派出'" @click="openAssign(r)">
               <Send :size="12" />{{ r.status === "已派出" ? "已派出" : "一键指派" }}
             </button>
             <button class="ghost-btn small" @click="emit('notify', `查看 ${r.name} 详情`)" title="查看详情"><ChevronRight :size="12" /></button>

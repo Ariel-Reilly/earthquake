@@ -87,6 +87,7 @@ public final class PermissionRegistry {
           "devices:export", "devices:control", "devices:ota", "datasource:view",
           "sync:view", "data:catalog:view", "weather:view", "weather:refresh",
           "analytics:view", "emergency:view", "emergency:dispatch", "resource:view",
+          "resource:assign",
           "route:view", "inspection:view", "inspection:submit", "personnel:view",
           "personnel:report", "monitor:view", "messages:view", "todo:view",
           "settings:view", "profile:view", "profile:edit", "tasks:view"

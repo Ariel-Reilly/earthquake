@@ -954,6 +954,28 @@ CREATE TABLE IF NOT EXISTS resource (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- 资源指派记录（v1.4.0）：此前 /api/resources/assign 只校验参数后拼 Map 返回
+-- "分配成功"，全程无 save，刷新即丢。这里落真表，一条 assign 对应一行，
+-- 释放/重新指派时把旧行置 RELEASED 而不是删除，保留调度审计链。
+CREATE TABLE IF NOT EXISTS resource_assignment (
+  id BIGSERIAL PRIMARY KEY,
+  resource_id BIGINT NOT NULL,
+  hazard_code VARCHAR(64),
+  priority VARCHAR(8),
+  note VARCHAR(255),
+  operator VARCHAR(64),
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  status VARCHAR(16) NOT NULL DEFAULT 'ASSIGNED',
+  -- ASSIGNED / RELEASED
+  released_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_resource_assignment_resource
+  ON resource_assignment(resource_id);
+CREATE INDEX IF NOT EXISTS idx_resource_assignment_status
+  ON resource_assignment(status);
+CREATE INDEX IF NOT EXISTS idx_resource_assignment_hazard
+  ON resource_assignment(hazard_code);
+
 CREATE INDEX IF NOT EXISTS idx_resource_type ON resource(res_type);
 CREATE INDEX IF NOT EXISTS idx_resource_status ON resource(status);
 CREATE INDEX IF NOT EXISTS idx_resource_geom ON resource USING GIST (geom);

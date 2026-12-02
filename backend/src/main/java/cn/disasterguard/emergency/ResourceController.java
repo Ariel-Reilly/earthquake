@@ -3,7 +3,10 @@ package cn.disasterguard.emergency;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.common.api.PageResponse;
 import cn.disasterguard.common.exception.AppException;
+import cn.disasterguard.auth.security.CurrentUser;
 import cn.disasterguard.emergency.entity.Resource;
+import cn.disasterguard.emergency.entity.ResourceAssignment;
+import cn.disasterguard.emergency.repository.ResourceAssignmentRepository;
 import cn.disasterguard.emergency.repository.ResourceRepository;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -12,8 +15,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,9 +31,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 public class ResourceController {
 
   private final ResourceRepository resourceRepository;
+  private final ResourceAssignmentRepository assignmentRepository;
+  private final CurrentUser currentUser;
 
-  public ResourceController(ResourceRepository resourceRepository) {
+  public ResourceController(ResourceRepository resourceRepository,
+                            ResourceAssignmentRepository assignmentRepository,
+                            CurrentUser currentUser) {
     this.resourceRepository = resourceRepository;
+    this.assignmentRepository = assignmentRepository;
+    this.currentUser = currentUser;
   }
 
   /**
@@ -156,32 +167,80 @@ public class ResourceController {
   private List<Map<String, Object>> loadFromDatabase(String type, String status, String keyword) {
     List<Resource> all = resourceRepository.findAll();
     String kw = keyword == null ? null : keyword.trim();
+    // 一次性取出全部生效指派，避免按资源逐个查库（N+1）
+    Map<Long, ResourceAssignment> activeAssignments =
+        assignmentRepository.findByStatus("ASSIGNED").stream()
+            .collect(Collectors.toMap(
+                ResourceAssignment::getResourceId, a -> a, (first, second) -> first));
     return all.stream()
         .filter(r -> type == null || type.isBlank() || type.equalsIgnoreCase(r.getResType()))
-        .filter(r -> status == null || status.isBlank() || status.equalsIgnoreCase(r.getStatus()))
+        .filter(r -> status == null || status.isBlank() || matchesStatus(r.getStatus(), status))
         .filter(r -> kw == null || kw.isEmpty()
             || (r.getResName() != null && r.getResName().contains(kw))
             || (r.getResCode() != null && r.getResCode().contains(kw))
             || (r.getRegionCode() != null && r.getRegionCode().contains(kw)))
-        .map(this::toDto)
+        .map(r -> toDto(r, activeAssignments.get(r.getId())))
         .toList();
   }
 
-  /** 实体 → 前端契约 Map。 */
+  /** 状态筛选同时接受枚举与中文（前端筛选下拉用的是中文）。 */
+  private static boolean matchesStatus(String statusCode, String query) {
+    return statusLabel(statusCode).equals(query) || statusCode.equalsIgnoreCase(query);
+  }
+
+  /** 资源状态枚举 → 中文文案（前端表格与筛选都用中文）。 */
+  private static String statusLabel(String statusCode) {
+    if (statusCode == null) {
+      return "未知";
+    }
+    return switch (statusCode.toUpperCase()) {
+      case "AVAILABLE" -> "可用";
+      case "DEPLOYED", "BUSY" -> "已派出";
+      case "UNAVAILABLE" -> "不可用";
+      case "MAINTENANCE" -> "维护中";
+      default -> statusCode;
+    };
+  }
+
+  /** 实体 → 前端契约 Map（无当前指派时使用）。 */
   private Map<String, Object> toDto(Resource r) {
+    return toDto(r, null);
+  }
+
+  /**
+   * 实体 → 前端契约 Map。
+   *
+   * <p>{@code status} 返回中文（前端表格与筛选下拉都用中文），
+   * 同时保留 {@code statusCode} 供需要精确判断的调用方使用；
+   * {@code currentTask} 为当前生效指派，前端据此展示「派往何处」。
+   */
+  private Map<String, Object> toDto(Resource r, ResourceAssignment current) {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("resourceId", r.getId());
     m.put("id", r.getId());
     m.put("resCode", r.getResCode());
     m.put("name", r.getResName());
     m.put("type", r.getResType());
-    m.put("status", r.getStatus());
+    m.put("status", statusLabel(r.getStatus()));
+    m.put("statusCode", r.getStatus());
     m.put("regionCode", r.getRegionCode());
     m.put("longitude", r.getLongitude());
     m.put("latitude", r.getLatitude());
     m.put("capacity", r.getCapacity());
     m.put("contact", joinContact(r.getContactPerson(), r.getContactPhone()));
     m.put("description", r.getDescription());
+    if (current == null) {
+      m.put("currentTask", null);
+    } else {
+      Map<String, Object> task = new LinkedHashMap<>();
+      task.put("assignmentId", current.getId());
+      task.put("hazardCode", current.getHazardCode());
+      task.put("priority", current.getPriority());
+      task.put("operator", current.getOperator());
+      task.put("assignedAt",
+          current.getAssignedAt() == null ? null : current.getAssignedAt().toString());
+      m.put("currentTask", task);
+    }
     return m;
   }
 
@@ -196,10 +255,18 @@ public class ResourceController {
   private List<Map<String, Object>> filterMock(String type, String status, String keyword) {
     return MOCK_RESOURCES.stream()
         .filter(r -> type == null || type.isBlank() || r.get("type").equals(type))
-        .filter(r -> status == null || status.isBlank() || r.get("status").equals(status))
+        .filter(r -> status == null || status.isBlank()
+            || matchesStatus(String.valueOf(r.get("status")), status))
         .filter(r -> keyword == null || keyword.isBlank() ||
             ((String) r.get("name")).contains(keyword) ||
             ((String) r.get("location")).contains(keyword))
+        // 回退数据同样输出中文 status，避免前端表格/筛选在空库时显示英文枚举
+        .map(r -> {
+          Map<String, Object> copy = new LinkedHashMap<>(r);
+          copy.put("status", statusLabel(String.valueOf(r.get("status"))));
+          copy.put("statusCode", r.get("status"));
+          return copy;
+        })
         .toList();
   }
 
@@ -211,7 +278,7 @@ public class ResourceController {
    * <p>说明：保持向后兼容，前端 {@code assignResource()} 调用此接口。
    */
   @PostMapping("/assign")
-  @PreAuthorize("hasAuthority('resource:view')")
+  @PreAuthorize("hasAuthority('resource:assign')")
   public ApiResponse<Map<String, Object>> assign(@RequestBody Map<String, Object> request) {
     if (request == null) {
       throw new AppException(400, "请求体不能为空");
@@ -220,12 +287,14 @@ public class ResourceController {
     if (!(rawId instanceof Number)) {
       throw new AppException(400, "缺少参数 resourceId");
     }
+    // taskCode 为历史入参名，保留读取以兼容旧调用；新契约用 hazardCode，二者取其一即可
     Object rawTask = request.get("taskCode");
-    if (!(rawTask instanceof String) || ((String) rawTask).isBlank()) {
-      throw new AppException(400, "缺少参数 taskCode");
-    }
     Long resourceId = ((Number) rawId).longValue();
-    String taskCode = (String) rawTask;
+    // 前端实际传 hazardCode，历史接口文档写的是 taskCode；两者都接受，避免再次 400
+    String hazardCode = firstNonBlank(request.get("hazardCode"), rawTask);
+    if (hazardCode == null) {
+      throw new AppException(400, "缺少参数 hazardCode（或 taskCode）");
+    }
 
     // 校验资源是否真实存在（优先查库；库空时接受 mock 兜底数据以保持演示可用）
     boolean exists = resourceRepository.existsById(resourceId)
@@ -235,11 +304,91 @@ public class ResourceController {
       throw new AppException(404, "资源不存在: " + resourceId);
     }
 
+    OffsetDateTime now = OffsetDateTime.now();
+    // 改派语义：同一资源上仍生效的旧指派置 RELEASED（保留调度审计链，不物理删除）
+    assignmentRepository
+        .findFirstByResourceIdAndStatusOrderByAssignedAtDesc(resourceId, "ASSIGNED")
+        .ifPresent(old -> {
+          old.setStatus("RELEASED");
+          old.setReleasedAt(now);
+          assignmentRepository.save(old);
+        });
+
+    ResourceAssignment assignment = new ResourceAssignment();
+    assignment.setResourceId(resourceId);
+    assignment.setHazardCode(hazardCode);
+    assignment.setPriority(firstNonBlank(request.get("priority"), "P1"));
+    assignment.setNote(firstNonBlank(request.get("note"), null));
+    // 操作人以服务端登录身份为准，不信任请求体里的 operator（可伪造）
+    String operator = currentUser.username();
+    assignment.setOperator(operator);
+    assignment.setAssignedAt(now);
+    assignment.setStatus("ASSIGNED");
+    assignmentRepository.save(assignment);
+
+    // 同步资源实体状态：派出后置 DEPLOYED，列表与地图据此展示
+    resourceRepository.findById(resourceId).ifPresent(resource -> {
+      resource.setStatus("DEPLOYED");
+      resource.setUpdatedAt(now);
+      resourceRepository.save(resource);
+    });
+
     Map<String, Object> result = new LinkedHashMap<>();
+    result.put("assignmentId", assignment.getId());
     result.put("resourceId", resourceId);
-    result.put("assignedTo", taskCode);
-    result.put("assignedAt", OffsetDateTime.now(ZoneOffset.UTC).toString());
+    result.put("hazardCode", hazardCode);
+    result.put("priority", assignment.getPriority());
+    result.put("note", assignment.getNote());
+    result.put("operator", operator);
+    result.put("status", "ASSIGNED");
+    result.put("assignedAt", now.toString());
     return ApiResponse.success("资源分配成功", result);
+  }
+
+  /**
+   * 释放指派：把记录置 RELEASED，若该资源已无其它生效指派则回到 AVAILABLE。
+   */
+  @PostMapping("/{id}/release")
+  @PreAuthorize("hasAuthority('resource:assign')")
+  public ApiResponse<Map<String, Object>> release(@PathVariable Long id) {
+    ResourceAssignment assignment =
+        assignmentRepository.findById(id).orElseThrow(() -> new AppException(404, "指派记录不存在: " + id));
+    OffsetDateTime now = OffsetDateTime.now();
+    if (!"ASSIGNED".equals(assignment.getStatus())) {
+      return ApiResponse.success("该指派已释放",
+          Map.of("assignmentId", id, "status", "RELEASED"));
+    }
+    assignment.setStatus("RELEASED");
+    assignment.setReleasedAt(now);
+    assignmentRepository.save(assignment);
+
+    boolean stillAssigned = assignmentRepository
+        .findFirstByResourceIdAndStatusOrderByAssignedAtDesc(assignment.getResourceId(), "ASSIGNED")
+        .isPresent();
+    if (!stillAssigned) {
+      resourceRepository.findById(assignment.getResourceId()).ifPresent(resource -> {
+        if ("DEPLOYED".equals(resource.getStatus())) {
+          resource.setStatus("AVAILABLE");
+          resource.setUpdatedAt(now);
+          resourceRepository.save(resource);
+        }
+      });
+    }
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("assignmentId", id);
+    result.put("resourceId", assignment.getResourceId());
+    result.put("status", "RELEASED");
+    result.put("releasedAt", now.toString());
+    return ApiResponse.success("资源已释放", result);
+  }
+
+  private static String firstNonBlank(Object first, Object fallback) {
+    String a = first == null ? null : String.valueOf(first).trim();
+    if (a != null && !a.isEmpty() && !"null".equals(a)) {
+      return a;
+    }
+    String b = fallback == null ? null : String.valueOf(fallback).trim();
+    return (b != null && !b.isEmpty() && !"null".equals(b)) ? b : null;
   }
 
   /**

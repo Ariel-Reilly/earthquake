@@ -509,6 +509,7 @@ INSERT INTO sys_role_permission (role_id, perm_code) VALUES
 ((SELECT id FROM sys_role WHERE role_code='maintenance'),'emergency:view'),
 ((SELECT id FROM sys_role WHERE role_code='maintenance'),'emergency:dispatch'),
 ((SELECT id FROM sys_role WHERE role_code='maintenance'),'resource:view'),
+((SELECT id FROM sys_role WHERE role_code='maintenance'),'resource:assign'),
 ((SELECT id FROM sys_role WHERE role_code='maintenance'),'route:view'),
 ((SELECT id FROM sys_role WHERE role_code='maintenance'),'devices:view'),
 ((SELECT id FROM sys_role WHERE role_code='maintenance'),'devices:create'),
