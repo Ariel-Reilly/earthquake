@@ -4,16 +4,24 @@ import cn.disasterguard.common.api.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -28,6 +36,10 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p><b>防滥用</b>：匿名可访问（崩溃可能发生在登录页），因此做两层保护 ——
  * 按 IP 的每分钟配额 + 字段长度截断（也顺带防日志注入）。
+ *
+ * <p><b>为什么要聚合</b>：只写日志时，"哪个错误最多"只能靠人工 grep。这里在内存里
+ * 按 {@code source|message} 归并计数，供 {@code GET /summary} 直接读 Top N。
+ * 聚合表有上限（{@value #MAX_TRACKED}），超出按最近出现时间淘汰，避免长期运行内存泄漏。
  */
 @RestController
 @RequestMapping("/api/client-errors")
@@ -45,8 +57,24 @@ public class ClientErrorController {
 
   private static final long WINDOW_MILLIS = 60_000L;
 
+  /** 聚合表最多跟踪多少个不同错误；超出后淘汰最久未出现的。 */
+  private static final int MAX_TRACKED = 200;
+
   /** IP → 最近一分钟内的上报时间戳。 */
   private final ConcurrentHashMap<String, Deque<Long>> buckets = new ConcurrentHashMap<>();
+
+  /** {@code source|message} → 聚合计数。 */
+  private final ConcurrentHashMap<String, ErrorStat> stats = new ConcurrentHashMap<>();
+
+  /** 单个错误的聚合状态。字段用 volatile，读侧不加锁。 */
+  private static final class ErrorStat {
+    private final AtomicLong count = new AtomicLong();
+    private volatile String source;
+    private volatile String message;
+    private volatile String lastRequestId;
+    private volatile long firstSeen;
+    private volatile long lastSeen;
+  }
 
   @PostMapping
   public ApiResponse<Void> report(@RequestBody(required = false) Map<String, Object> body,
@@ -71,7 +99,81 @@ public class ClientErrorController {
     log.warn("前端错误 source={} user={} ip={} url={} requestId={} message={} ua={} stack={}",
         oneLine(source), oneLine(username), oneLine(ip), oneLine(url),
         oneLine(requestId), oneLine(message), oneLine(userAgent), oneLine(stack));
+
+    record(source, message, requestId);
     return ApiResponse.success(null, null);
+  }
+
+  /**
+   * Top N 错误汇总（按出现次数降序）。
+   *
+   * <p>只给有监控权限的角色：错误文案与来源属于内部运行信息。
+   */
+  @GetMapping("/summary")
+  @PreAuthorize("hasAuthority('monitor:view')")
+  public ApiResponse<Map<String, Object>> summary(
+      @RequestParam(defaultValue = "20") int limit) {
+    int safeLimit = Math.max(1, Math.min(limit, MAX_TRACKED));
+    List<Map<String, Object>> items = new ArrayList<>();
+    long events = 0;
+    for (ErrorStat stat : stats.values()) {
+      events += stat.count.get();
+    }
+
+    stats.values().stream()
+        .sorted(Comparator.comparingLong((ErrorStat stat) -> stat.count.get()).reversed()
+            .thenComparing(Comparator.comparingLong((ErrorStat stat) -> stat.lastSeen).reversed()))
+        .limit(safeLimit)
+        .forEach(stat -> {
+          Map<String, Object> item = new LinkedHashMap<>();
+          item.put("source", stat.source);
+          item.put("message", stat.message);
+          item.put("count", stat.count.get());
+          item.put("firstSeen", Instant.ofEpochMilli(stat.firstSeen).toString());
+          item.put("lastSeen", Instant.ofEpochMilli(stat.lastSeen).toString());
+          item.put("requestId", stat.lastRequestId);
+          items.add(item);
+        });
+
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("items", items);
+    result.put("distinct", stats.size());
+    result.put("events", events);
+    return ApiResponse.success(result);
+  }
+
+  /** 累加聚合计数；超过上限时淘汰最久未出现的条目。 */
+  private void record(String source, String message, String requestId) {
+    long now = Instant.now().toEpochMilli();
+    String key = oneLine(source) + "|" + oneLine(message);
+    stats.compute(key, (k, existing) -> {
+      ErrorStat stat = existing == null ? new ErrorStat() : existing;
+      if (existing == null) {
+        stat.firstSeen = now;
+        stat.source = source;
+        stat.message = message;
+      }
+      stat.count.incrementAndGet();
+      stat.lastSeen = now;
+      // 保留最近一次的 requestId：它就是"去看哪次请求日志"的入口
+      if (requestId != null && !requestId.isBlank()) {
+        stat.lastRequestId = requestId;
+      }
+      return stat;
+    });
+    if (stats.size() > MAX_TRACKED) {
+      evictOldest();
+    }
+  }
+
+  /** 超限时删掉最久未出现的那批（保留最近活跃的 MAX_TRACKED 条）。 */
+  private void evictOldest() {
+    stats.entrySet().stream()
+        .sorted(Comparator.comparingLong(e -> e.getValue().lastSeen))
+        .limit(Math.max(1, stats.size() - MAX_TRACKED))
+        .map(Map.Entry::getKey)
+        .toList()
+        .forEach(stats::remove);
   }
 
   /** 滑动窗口限流：清理过期戳后判断配额。 */

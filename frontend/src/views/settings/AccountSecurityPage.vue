@@ -443,12 +443,7 @@ onMounted(() => {
     </header>
 
     <section v-if="!canView" class="panel-foot-tip">
-      当前角色 <strong>{{ accountRole }}</strong> 无权访问此页面（缺少 <code>profile:view</code>）。
-    </section>
-
-    <section v-if="isGlobalView" class="panel-foot-tip global-view-tip">
-      当前为<strong>系统管理员视角</strong>：以下登录历史、活跃会话与审计记录来自<strong>全部账号</strong>；
-      普通角色仅能看到自己的记录。
+      <strong>{{ accountRole }}</strong> 无权访问
     </section>
 
     <template v-else>
@@ -603,7 +598,7 @@ onMounted(() => {
               <button class="text-btn" @click="copyBackupCodes">
                 <Eye :size="12" />一键复制全部
               </button>
-              <em class="warn-text">提示：请将备用码保存在离线的密码管理器中，本页刷新后不再展示完整列表。</em>
+              <em class="warn-text">刷新后不再展示，请立即保存</em>
             </div>
           </article>
         </div>
@@ -653,7 +648,7 @@ onMounted(() => {
                 <td :colspan="isGlobalView ? 8 : 7" class="loading-state">加载登录历史…</td>
               </tr>
               <tr v-else-if="!loginHistory.items.length">
-                <td :colspan="isGlobalView ? 8 : 7" class="empty-state">暂无登录记录。系统升级前产生的历史记录已归档，不再在此展示。</td>
+                <td :colspan="isGlobalView ? 8 : 7" class="empty-state">暂无记录</td>
               </tr>
               <tr v-for="row in loginHistory.items" :key="row.id ?? `${row.loggedInAt}-${row.ip}`">
                 <td v-if="isGlobalView"><code>{{ row.username || '—' }}</code></td>
@@ -719,7 +714,7 @@ onMounted(() => {
                 <td :colspan="isGlobalView ? 7 : 6" class="loading-state">加载活跃会话…</td>
               </tr>
               <tr v-else-if="!filteredSessions.length">
-                <td :colspan="isGlobalView ? 7 : 6" class="empty-state">当前无活跃会话。系统升级前的会话记录已归档。</td>
+                <td :colspan="isGlobalView ? 7 : 6" class="empty-state">暂无会话</td>
               </tr>
               <tr
                 v-for="s in filteredSessions"
@@ -783,7 +778,7 @@ onMounted(() => {
                 <td :colspan="isGlobalView ? 6 : 5" class="loading-state">加载审计记录…</td>
               </tr>
               <tr v-else-if="!audit.items.length">
-                <td :colspan="isGlobalView ? 6 : 5" class="empty-state">暂无操作审计记录。系统升级前的审计记录已归档。</td>
+                <td :colspan="isGlobalView ? 6 : 5" class="empty-state">暂无记录</td>
               </tr>
               <tr v-for="row in audit.items" :key="row.id ?? `${row.timestamp}-${row.action}`">
                 <td v-if="isGlobalView"><code>{{ row.username || '—' }}</code></td>
@@ -1406,11 +1401,6 @@ onMounted(() => {
   font-size: 11px;
   color: var(--c-danger-strong);
   font-style: normal;
-}
-
-.global-view-tip {
-  border-left: 3px solid var(--c-brand);
-  background: color-mix(in srgb, var(--c-brand) 6%, transparent);
 }
 
 .empty-state.small {

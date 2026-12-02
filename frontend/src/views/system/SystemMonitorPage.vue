@@ -9,6 +9,7 @@ import {
   Radar,
   AlertTriangle,
   Bell,
+  Bug,
   CheckCircle2,
   Cpu,
   Database as DatabaseIcon,
@@ -34,10 +35,35 @@ const data = ref(null)
 const alertFilter = ref("all")
 let timer = null
 
+/** 只显示时分秒：错误列表的日期用今天默认更省视觉噪音。 */
+function shortTime(iso) {
+  if (!iso) return "—"
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? "—"
+    : d.toLocaleTimeString("zh-CN", { hour12: false })
+}
+/** 前端错误聚合：只在有数据时渲染，没有就不占位。 */
+const clientErrors = ref({ items: [], distinct: 0, events: 0 })
+
+async function loadClientErrors() {
+  try {
+    clientErrors.value = (await dashboardApi.getClientErrorSummary?.(8)) ?? {
+      items: [],
+      distinct: 0,
+      events: 0,
+    }
+  } catch {
+    // 权限不足或后端未升级时静默：这是辅助信息，不应打断监控页主流程
+    clientErrors.value = { items: [], distinct: 0, events: 0 }
+  }
+}
+
 async function load() {
   loading.value = true
   try {
     data.value = await dashboardApi.getSystemMonitor?.()
+    await loadClientErrors()
   } catch (e) {
     emit("notify", e.message ?? "加载监控数据失败")
   } finally {
@@ -219,7 +245,6 @@ const levelColor = {
           </svg>
           <div v-else class="trend-empty">
             <span class="trend-now">{{ data.memoryUsage != null ? data.memoryUsage.toFixed(1) + '%' : '—' }}</span>
-            <small>趋势需时间序列采样，后端暂未提供</small>
           </div>
         </article>
       </section>
@@ -242,6 +267,29 @@ const levelColor = {
               <small>{{ a.source }} · {{ a.time }}</small>
             </div>
             <span v-if="a.resolved" class="resolved-tag"><CheckCircle2 :size="12" />已解决</span>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="clientErrors.items.length" class="alerts-section">
+        <header>
+          <Bug :size="16" />
+          <h3>前端错误</h3>
+          <div class="alert-tabs">
+            <span class="count-chip">{{ clientErrors.distinct }} 类 / {{ clientErrors.events }} 次</span>
+          </div>
+        </header>
+        <ul class="alert-list">
+          <li v-for="e in clientErrors.items" :key="e.source + e.message" class="level-high">
+            <span class="err-count">{{ e.count }}</span>
+            <div class="alert-body">
+              <strong>{{ e.message }}</strong>
+              <small>
+                <code>{{ e.source }}</code>
+                · {{ shortTime(e.lastSeen) }}
+                <template v-if="e.requestId"> · <code>{{ e.requestId }}</code></template>
+              </small>
+            </div>
           </li>
         </ul>
       </section>
@@ -548,6 +596,28 @@ const levelColor = {
   background: var(--c-surface);
   color: var(--c-text);
   box-shadow: 0 1px 3px rgb(0 0 0 / 6%);
+}
+
+.count-chip {
+  font-size: 12px;
+  color: var(--c-text-3);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-surface-2);
+}
+
+.err-count {
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-danger, #c7553b);
+  background: color-mix(in srgb, var(--c-danger, #c7553b) 12%, transparent);
+  flex: none;
 }
 
 .alert-list {

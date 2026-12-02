@@ -1067,6 +1067,17 @@ export const dashboardApi = {
     return response(mock.system.getSystemMonitorMock())
   },
 
+  /**
+   * 前端错误聚合（按 source + message 归并，次数降序）。
+   * 数据来自内存聚合表，重启清零；需要 monitor:view 权限。
+   */
+  getClientErrorSummary: async (limit = 10) => {
+    if (!USE_BACKEND) {
+      return { items: [], distinct: 0, events: 0 }
+    }
+    return request(`/client-errors/summary${withQuery({ limit })}`)
+  },
+
   // 平台级系统设置：从 localStorage 迁到后端持久化（GET 需 settings:view，PUT 需 settings:edit）
   getSystemSettings: async () => {
     if (USE_BACKEND) {
