@@ -30,12 +30,15 @@ outcome 解释（机器学习混淆矩阵标准命名）：
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
 from collections import deque
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+logger = logging.getLogger(__name__)
 
 
 VALID_OUTCOMES = {"true_positive", "true_negative", "false_positive", "false_negative"}
@@ -86,8 +89,10 @@ class FeedbackStore:
             self._persist_path.parent.mkdir(parents=True, exist_ok=True)
             with self._persist_path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-        except OSError:
-            pass
+        except OSError as exc:
+            # R12 P2-7：此前静默吞掉，反馈丢失无任何信号。记为 ERROR 并带路径，
+            # 便于只读卷/磁盘满时排障（内存记录仍保留，请求不失败）。
+            logger.error("反馈落盘失败 path=%s: %s", self._persist_path, exc)
 
     def add(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         """

@@ -9,7 +9,9 @@ import path from 'node:path'
 import url from 'node:url'
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url))
-const srcDir = path.resolve(__dirname, '..', 'src')
+// R12 P2-6：原值 path.resolve(__dirname,'..','src') 指向不存在的 scripts/src，
+// 首次执行即 ENOENT。真实源码在 frontend/src。
+const srcDir = path.resolve(__dirname, '..', '..', 'frontend', 'src')
 
 function walk(dir) {
   const out = []

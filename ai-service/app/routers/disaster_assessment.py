@@ -26,6 +26,7 @@ v2.0 升级——七类数据源全量支持：
 """
 from __future__ import annotations
 
+import logging
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -39,6 +40,7 @@ from app.models.disaster_assessment_model import (
 )
 
 router = APIRouter(prefix="/api/ai", tags=["disaster-assessment"])
+logger = logging.getLogger(__name__)
 
 
 class HazardMeta(BaseModel):
@@ -166,6 +168,8 @@ class DetectBatchResponse(BaseModel):
     detected_count: int
     detections: List[DetectionDto]
     execution_ms: int
+    # R12 P2-8：单点推理失败数，供调用方区分「无风险」与「推理链路故障」
+    failed_count: int = 0
 
 
 def _factors_from_point(p: MonitoringPoint) -> Dict[str, float]:
@@ -255,6 +259,7 @@ async def detect_batch(req: DetectBatchRequest):
     t0 = time.perf_counter()
     model = get_disaster_assessment_model()
     detections: List[DetectionDto] = []
+    failed_count = 0
 
     for idx, point in enumerate(req.points):
         factors = _factors_from_point(point)
@@ -265,6 +270,8 @@ async def detect_batch(req: DetectBatchRequest):
         try:
             result = model.score(hazard_dict, factors)
         except Exception as exc:  # 单点失败不应阻断整批
+            failed_count += 1
+            logger.warning("[detect-batch] 点 %s 评分失败: %s", point.region_code, exc)
             continue
 
         overall = result["overall"]
@@ -301,6 +308,7 @@ async def detect_batch(req: DetectBatchRequest):
         total_points=len(req.points),
         detected_count=len(detections),
         detections=detections,
+        failed_count=failed_count,
         execution_ms=elapsed_ms,
     )
 
@@ -336,6 +344,7 @@ class DetectRegionsResponse(BaseModel):
     detections: List[DetectionDto]
     grid_step_deg: float
     execution_ms: int
+    failed_count: int = 0
 
 
 # 生产环境请通过 Java 调度器从 region 表加载 center_lon/center_lat 并通过 region_centers 传入
@@ -397,6 +406,7 @@ async def detect_regions(req: DetectRegionsRequest):
         total_points=len(points),
         detected_count=inner.detected_count,
         detections=inner.detections,
+        failed_count=inner.failed_count,
         grid_step_deg=step,
         execution_ms=elapsed_ms,
     )
@@ -545,6 +555,7 @@ class IndependentBatchResponse(BaseModel):
     detected_count: int
     results: List[IndependentResult]
     execution_ms: int
+    failed_count: int = 0
 
 
 def _independent_factors_from_point(p: IndependentPoint, use_mock_weather: bool) -> Tuple[Dict[str, float], bool]:
@@ -629,6 +640,7 @@ async def disaster_assessment_independent(req: IndependentBatchRequest):
     threshold = _RISK_ORDER_INDEP.get(req.min_risk_level.upper(), 2)
     model = get_disaster_assessment_model()
     results: List[IndependentResult] = []
+    failed_count = 0
 
     for idx, pt in enumerate(points):
         region_code = pt.region_code or f"_indep_{idx}"
@@ -640,7 +652,9 @@ async def disaster_assessment_independent(req: IndependentBatchRequest):
         }
         try:
             result = model.score(hazard_dict, factors)
-        except Exception:
+        except Exception as exc:
+            failed_count += 1
+            logger.warning("[independent-batch] 点 %s 评分失败: %s", region_code, exc)
             continue
 
         overall = result["overall"]
@@ -684,5 +698,6 @@ async def disaster_assessment_independent(req: IndependentBatchRequest):
         total_points=len(results),
         detected_count=detected_count,
         results=results,
+        failed_count=failed_count,
         execution_ms=elapsed_ms,
     )
