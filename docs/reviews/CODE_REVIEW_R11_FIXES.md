@@ -182,7 +182,7 @@ main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链�
 - `ci.yml` 去掉 `-Dtest='!...'` 排除，`mvn test` 全量 164 例 0 失败。
 - **CI 三连败排查**（#54/#55/#56/#57/#58）：拿日志需用 git credential 的 token 调 GitHub API（匿名 403 `Must have admin rights`）。根因是 Docker Engine 29+ 把 client API 下限提到 1.40，而 Testcontainers 1.x 内置 docker-java 默认协商 **1.32**，被 daemon 拒绝 → `PostgresTestBase` 静态初始化抛 `ExceptionInInitializerError`，12 例连锁 `NoClassDefFoundError`。
 - 试错路径（均无效）：`DOCKER_API_VERSION=1.44` 环境变量（1.x 不读）、升级 Testcontainers 1.20.4→1.21.3（1.x 全系默认 1.32）。权威解法是 pin `docker-java.properties` 或升 2.0.x。
-- **最终修复**：新增 `backend/src/test/resources/docker-java.properties` 写 `api.version=1.44`（docker-java 从 classpath 读此文件）。CI **#59 四个 job 全绿**。根治方向：升级 Testcontainers 2.0.x（ artifactId 加 `testcontainers-` 前缀、容器类换包、去泛型），届时可删该 pin 文件。
+- **临时修复**：新增 `backend/src/test/resources/docker-java.properties` 写 `api.version=1.44`（docker-java 从 classpath 读此文件）。CI **#59 四个 job 全绿**。该 pin 属治标方案，已于同日 12:18 由 Testcontainers 2.0.4 根治并删除（见第 8 节）。
 
 ### 6.2 npm audit 18 → 0 漏洞
 
@@ -205,7 +205,7 @@ main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链�
 
 `20f4fc6`（放开集成测试）→ `b973fa5`（依赖清零）→ `1e26f73`（死导出收敛）→ `d5f0ec9`/`4c42ae5`（Docker API 试错，已由后续修复覆盖）→ `a7ff09e`（pin 修复，CI #59 全绿）。全部已推送 `origin/main`，工作区干净。
 
-**阶段门禁**：CI #59 四 job 全绿（含 12 个此前被排除的集成测试）、前端 263 例、AI 语法检查、架构审计、npm audit 0 漏洞。
+**阶段门禁**：CI #59 / #65 四 job 全绿（含 12 个此前被排除的集成测试）、前端 263 例、AI 语法检查、架构审计、npm audit 0 漏洞。
 
 ## 7. DB 变更真实回归测试（2026-12-02 11:43-11:55）
 
@@ -239,3 +239,19 @@ main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链�
 ### 7.3 门禁
 
 DB 契约测试 + 外键去重修复后全量 **169 例 0 失败**；提交 `4bdc755` / `4a5da11` 已推送，CI **#61 / #63 四 job 全绿**（真实 PG 上验证通过）。main 与 origin/main 同步，工作区干净。
+
+## 8. Testcontainers 2.0.x 根治（2026-12-02 12:18-12:25）
+
+第 6.1 节的 `docker-java.properties` pin 是治标方案，提交 `fb85a49` 完成根治迁移：
+
+| 迁移项 | 1.x（旧） | 2.0.4（新） |
+|---|---|---|
+| Maven artifactId | `org.testcontainers:postgresql` | `org.testcontainers:testcontainers-postgresql` |
+| 容器类包路径 | `org.testcontainers.containers.PostgreSQLContainer` | `org.testcontainers.postgresql.PostgreSQLContainer` |
+| 泛型 | `PostgreSQLContainer<?>` | `PostgreSQLContainer`（2.0 去泛型） |
+| docker-java | 3.4.x（默认协商 API 1.32） | 3.7.1（默认协商新版 API） |
+| API 版本 pin | `docker-java.properties` 必需 | 不再需要，文件已删除 |
+
+- 版本通过 `pom.xml` 的 `<testcontainers.version>2.0.4</testcontainers.version>` 覆盖 Spring Boot 3.4.1 BOM 默认的 1.20.4；`DockerImageName` 与 `GenericContainer` 包路径不变。
+- 2.0 移除 JUnit 4 支持，项目使用 JUnit 5（Jupiter），无影响。
+- 验证：本地全量 **169 例 0 失败**；提交 `fb85a49` 推送后 CI **#65 四 job 全绿**（无 pin 的 Docker Engine 29+ 环境），`ci.yml` 注释同步更新。至此 Docker API 兼容问题根治，不再依赖 classpath pin。
