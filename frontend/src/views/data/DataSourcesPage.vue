@@ -198,7 +198,6 @@ onMounted(() => loadSources())
     <header v-if="!embedded" class="page-header">
       <div>
         <h2><Database :size="18" />数据源接入</h2>
-        <p>管理遥感、气象、水文、地震等外部数据源的接入、认证与启停。</p>
       </div>
       <div class="actions">
         <button class="op-btn" @click="loadSources">

@@ -708,7 +708,7 @@ onBeforeUnmount(() => {
           </div>
           <template v-else-if="fusionResult">
             <div v-if="fusionResult.explanation" class="fusion-explanation">
-              <h4>📖 分析说明</h4>
+              <h4>分析说明</h4>
               <p>{{ fusionResult.explanation }}</p>
             </div>
           </template>

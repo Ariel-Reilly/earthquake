@@ -29,7 +29,8 @@
     "repair:tokens": "node scripts/repair-token-cycles.mjs",
     "fix": "node scripts/oneclick-fix.mjs && eslint src/ --fix && npm run format && npm run lint:css:fix",
     "check:api-params": "node ../scripts/audit/check-api-body-params.mjs",
-    "check:dict": "node ../scripts/audit/check-dict-parity.mjs"
+    "check:dict": "node ../scripts/audit/check-dict-parity.mjs",
+    "audit:copy": "node ../scripts/audit/audit-ui-copy.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-vue": "^5.2.3",

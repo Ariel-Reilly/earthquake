@@ -1511,7 +1511,7 @@ onBeforeUnmount(() => {
                 </div>
               </label>
 
-              <p v-if="capsLockOn" class="login-caps">大写锁定已开启，注意密码大小写</p>
+              <p v-if="capsLockOn" class="login-caps">大写锁定已开启</p>
 
               <div class="login-options">
                 <label class="login-remember">

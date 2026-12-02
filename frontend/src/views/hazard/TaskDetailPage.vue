@@ -521,7 +521,7 @@ onMounted(async () => {
               <div class="control-card control-card-red">
                 <div class="control-info">
                   <strong><Square :size="14" />手动终止</strong>
-                  <span>仅在任务运行中可用，终止后需要重新触发</span>
+                  <span>终止后需重新触发</span>
                 </div>
                 <PermissionButton
                   permission="ai:task:terminate"

@@ -117,7 +117,7 @@ loadFromApi()
         <Upload :size="14" /> 上传新头像
         <input type="file" accept="image/*" @change="pickAvatar" hidden />
       </label>
-      <p class="hint">支持 JPG / PNG，200KB 以内，1:1 比例最佳。</p>
+      <p class="hint">JPG / PNG · ≤200KB · 1:1</p>
     </div>
 
     <div class="form-grid">

@@ -239,7 +239,7 @@ onMounted(loadData)
         <div class="ai-card-head">
           <div>
             <small><Bot :size="13" />AI 应急研判</small>
-            <strong>已对所有处置事件关联 AI 综合评分 · 5 分钟自动刷新</strong>
+            <strong>AI 评分 · 5 分钟刷新</strong>
           </div>
         </div>
         <ul class="ai-hazard-reasons" style="border-top: none; padding-top: var(--space-xs);">

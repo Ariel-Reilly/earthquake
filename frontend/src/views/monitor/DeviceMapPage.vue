@@ -738,7 +738,7 @@ onBeforeUnmount(() => {
             </div>
             <div v-else-if="!trajectoryPoints.length" class="dm-empty">
               <CircleHelp :size="20" />
-              <p>暂无轨迹数据，点击上方"回填轨迹"可生成演示轨迹。</p>
+              <p>暂无轨迹</p>
             </div>
             <div v-else>
               <div class="dm-progress-wrap">
@@ -806,7 +806,7 @@ onBeforeUnmount(() => {
           <ul class="dm-tips">
             <li><Plane :size="11" /> 紫色 = 无人机；橙色 = 车辆；绿色 = 手持终端。</li>
             <li><Compass :size="11" /> 点击移动设备后可在右侧进行轨迹回放，进度可拖拽。</li>
-            <li><RefreshCw :size="11" /> "回填轨迹"用于演示数据为空时自动生成 24h 轨迹。</li>
+            <li><RefreshCw :size="11" /> </li>
             <li><MapPin :size="11" /> 点击列表项自动定位到设备位置并展开回放。</li>
           </ul>
         </article>

@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
                 <strong v-if="aiHealth" :class="`ai-tag ai-tag-${(aiHealth.healthLevel || '').toLowerCase()}`">
                   {{ aiHealthLabel }} · {{ Number(aiHealth.healthScore || 0).toFixed(1) }} / 100
                 </strong>
-                <strong v-else style="color:#76847a">AI 暂未评分（5 分钟内自动更新）</strong>
+                <strong v-else style="color:#76847a">AI 待评分</strong>
               </div>
               <span v-if="aiHealth?.analyzedAt" class="ai-card-time">{{ new Date(aiHealth.analyzedAt).toLocaleString('zh-CN', { hour12: false }) }}</span>
             </div>

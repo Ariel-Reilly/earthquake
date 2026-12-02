@@ -326,10 +326,6 @@ onMounted(runServiceCheck)
             </div>
           </div>
 
-          <div class="service-foot-note">
-            <ShieldCheck :size="13" />
-            <span>服务状态数据来自 /api/system/monitor，如有异常请联系系统管理员</span>
-          </div>
         </div>
       </main>
     </div>
@@ -803,15 +799,6 @@ onMounted(runServiceCheck)
   color: var(--c-warning);
 }
 
-.service-foot-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-4));
-  padding-top: 12px;
-  border-top: 1px dashed var(--dashboard-border, var(--c-brand-mist));
-}
 
 /* 响应式 */
 @media (width <= 960px) {
