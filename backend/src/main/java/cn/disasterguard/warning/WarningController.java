@@ -4,6 +4,7 @@ import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.common.api.PageResponse;
 import cn.disasterguard.common.export.ExcelExportService;
 import cn.disasterguard.common.export.WarningExportRow;
+import cn.disasterguard.warning.WarningStatus;
 import cn.disasterguard.warning.dto.WarningCreateRequest;
 import cn.disasterguard.warning.dto.WarningDto;
 import cn.disasterguard.warning.dto.WarningUpdateRequest;
@@ -103,9 +104,11 @@ public class WarningController {
     Map<String, Object> result = new java.util.LinkedHashMap<>();
     result.put("pending", pending);           // 待我处理（活动态，去掉终态）
     result.put("dispatched", byStatus.getOrDefault("处理中", 0L));
-    result.put("closed", byStatus.getOrDefault("已关闭", 0L)
-        + byStatus.getOrDefault("已解除", 0L)
-        + byStatus.getOrDefault("已忽略", 0L));
+    // R12 P2-1：终态统一取 WarningStatus，避免裸字面量漂移导致统计静默归零。
+    long closed = WarningStatus.TERMINAL.stream()
+        .mapToLong(s -> byStatus.getOrDefault(s, 0L))
+        .sum();
+    result.put("closed", closed);
     result.put("total", warningRepository.count());
     result.put("byLevel", byLevel);
     result.put("byStatus", byStatus);

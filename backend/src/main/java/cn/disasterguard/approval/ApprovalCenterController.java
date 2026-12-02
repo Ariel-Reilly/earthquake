@@ -1,5 +1,6 @@
 package cn.disasterguard.approval;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.warning.repository.WarningEventRepository;
 import cn.disasterguard.warning.service.WarningService;
@@ -139,10 +140,10 @@ public class ApprovalCenterController {
           return tb.compareTo(ta);
         })
         .toList();
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
-    int fromIndex = Math.min((safePage - 1) * safeSize, filtered.size());
-    int toIndex = Math.min(fromIndex + safeSize, filtered.size());
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
+    int fromIndex = Pagination.fromIndex(page, size, filtered.size());
+    int toIndex = Pagination.toIndex(page, size, filtered.size());
     List<Map<String, Object>> items = new ArrayList<>();
     for (var w : filtered.subList(fromIndex, toIndex)) {
       Map<String, Object> row = new LinkedHashMap<>();

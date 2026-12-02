@@ -1,5 +1,6 @@
 package cn.disasterguard.event.controller;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.event.EventState;
 import cn.disasterguard.event.EventTrigger;
@@ -67,13 +68,13 @@ public class EventStateController {
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int size
   ) {
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
     java.util.List<UnifiedEventEntity> all = service.listByType(type, keyword, state);
     int total = all.size();
     int pages = (int) Math.max(1, Math.ceil(total / (double) safeSize));
-    int fromIndex = Math.min((safePage - 1) * safeSize, total);
-    int toIndex = Math.min(fromIndex + safeSize, total);
+    int fromIndex = Pagination.fromIndex(page, size, total);
+    int toIndex = Pagination.toIndex(page, size, total);
     java.util.LinkedHashMap<String, Object> result = new java.util.LinkedHashMap<>();
     result.put("items", all.subList(fromIndex, toIndex));
     result.put("total", total);

@@ -1,5 +1,6 @@
 package cn.disasterguard.ruleengine;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.common.api.PageResponse;
 import cn.disasterguard.notification.dto.NotificationRequestDto;
@@ -369,9 +370,9 @@ public class RuleEngineService {
   public PageResponse<RuleExecutionLogDto> logs(Long ruleId, int page, int size) {
     Page<RuleExecutionLog> logPage;
     if (ruleId != null) {
-      logPage = logRepository.findByRuleIdOrderByExecutedAtDesc(ruleId, PageRequest.of(page - 1, size));
+      logPage = logRepository.findByRuleIdOrderByExecutedAtDesc(ruleId, PageRequest.of(Pagination.safePage(page) - 1, Pagination.safeSize(size)));
     } else {
-      logPage = logRepository.findAllByOrderByExecutedAtDesc(PageRequest.of(page - 1, size));
+      logPage = logRepository.findAllByOrderByExecutedAtDesc(PageRequest.of(Pagination.safePage(page) - 1, Pagination.safeSize(size)));
     }
 
     Map<Long, String> ruleNames = ruleRepository.findAll().stream()

@@ -1,5 +1,6 @@
 package cn.disasterguard.emergency;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.emergency.entity.EmergencyPlan;
 import cn.disasterguard.emergency.repository.EmergencyPlanRepository;
@@ -130,12 +131,12 @@ public class PlanController {
         })
         .toList();
 
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
     int total = filtered.size();
     int pages = Math.max(1, (int) Math.ceil(total / (double) safeSize));
-    int fromIndex = Math.min((safePage - 1) * safeSize, total);
-    int toIndex = Math.min(fromIndex + safeSize, total);
+    int fromIndex = Pagination.fromIndex(page, size, total);
+    int toIndex = Pagination.toIndex(page, size, total);
     List<Map<String, Object>> pageItems = new ArrayList<>();
     for (var p : filtered.subList(fromIndex, toIndex)) {
       Map<String, Object> row = new LinkedHashMap<>();

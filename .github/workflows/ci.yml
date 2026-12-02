@@ -165,6 +165,18 @@ jobs:
             find app -name '*.py' -print0 | xargs -0 python -m py_compile
           fi
 
+      # R12 P1-7：R11 修好的模型契约 / 漂移语义 / adaptive norm 确定性 / 反馈落库
+      # 此前只有本地人工跑，CI 不回归。requirements-test.txt 是经隔离 venv 实测的
+      # 最小依赖集（36 例契约测试全绿），刻意避开 torch/ultralytics/xgboost 等 GB 级
+      # 依赖 — 相关模型在模块内均为函数级懒加载，轻量依赖即可完成契约验证。
+      - name: 契约测试（R11 回归门禁）
+        run: |
+          python -m pip install -q -r requirements-test.txt
+          python -m pytest tests/test_model_contract.py \
+            tests/test_drift_monitor.py \
+            tests/test_adaptive_norm_determinism.py \
+            tests/test_feedback_store.py -q
+
   # ───────────────────────────────────────────────────────────────────
   # 架构审计（不通过则阻塞 merge）
   # ───────────────────────────────────────────────────────────────────

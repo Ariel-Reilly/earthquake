@@ -1,5 +1,6 @@
 package cn.disasterguard.notification;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.common.api.PageResponse;
 import cn.disasterguard.notification.channel.NotificationSender;
@@ -78,7 +79,7 @@ public class NotificationService {
     Page<NotificationRecord> result = recordRepository.findByFilters(
         // 与 MessageController 保持一致：空关键词传空串，避免 JPQL CONCAT 绑定 null 为 bytea。
         bizType, disasterType, level, effectiveRead, "", statusFilter,
-        PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+        PageRequest.of(Pagination.safePage(page) - 1, Pagination.safeSize(size), Sort.by(Sort.Direction.DESC, "createdAt")));
 
     List<NotificationRecordDto> records = result.getContent().stream()
         .map(this::toDto)
