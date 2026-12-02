@@ -255,3 +255,11 @@ DB 契约测试 + 外键去重修复后全量 **169 例 0 失败**；提交 `4bd
 - 版本通过 `pom.xml` 的 `<testcontainers.version>2.0.4</testcontainers.version>` 覆盖 Spring Boot 3.4.1 BOM 默认的 1.20.4；`DockerImageName` 与 `GenericContainer` 包路径不变。
 - 2.0 移除 JUnit 4 支持，项目使用 JUnit 5（Jupiter），无影响。
 - 验证：本地全量 **169 例 0 失败**；提交 `fb85a49` 推送后 CI **#65 四 job 全绿**（无 pin 的 Docker Engine 29+ 环境），`ci.yml` 注释同步更新。至此 Docker API 兼容问题根治，不再依赖 classpath pin。
+
+## 9. 同步 release/delivery 交付分支（2026-12-02 12:25-12:32）
+
+- **背景**：`release/delivery` 与 main 从 `b81311f` 双向分叉——main 独有 16 个提交、delivery 独有 23 个。核查确认 delivery 上 23 个是 R11 修复的**同源版本**（灾种归一化、seed 幂等、权限收敛等，内容已在 main），最终内容差异仅 11 个文件，正好是 R11 之后的全部工作（DB 契约测试、外键去重、TC 2.0.4、npm audit 清零、CI 修复等）。
+- **合并**：切到 delivery 执行 `git merge --no-ff main`，唯一冲突是 `CODE_REVIEW_R11_FIXES.md` 的 add/add（两边各自创建）。比对后 main 版本 257 行是 delivery 113 行的完整超集，采用 main 版本，并修正其中「delivery 不含 R11 修复 / 停在 7868d6b」等过时表述。合并提交 `e819290`。
+- **推送发现**：GitHub 返回 `[new branch]`——远程 `release/delivery` 此前已被删除，本地 `[origin/release/delivery]` 是陈旧 tracking ref；本次推送重建了远程分支。
+- **验证**：合并后本地后端 **169 例 0 失败**、前端 **263 例**、build / format:check / eslint 全绿；推送后 CI **#67 四 job 全绿** + Frontend CI **#12 全绿**。
+- 至此 main 与 release/delivery 内容一致，交付分支包含 R11 全部成果与后续所有修复。
