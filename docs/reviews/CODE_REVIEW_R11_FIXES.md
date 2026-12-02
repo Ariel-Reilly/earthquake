@@ -87,7 +87,7 @@ AI 侧 `SUPPORTED_DISASTER_TYPES` 返回**中文**六类（含「塌陷」「其
 
 新增契约测试：`AiWarningSeedContractTest`、`SeedIdempotencyContractTest`、`HazardTypeCodesTest`(6)、`test_model_contract.py`(11)、`test_drift_monitor.py`(5)、`test_adaptive_norm_determinism.py`(8)、`runtimeLiveBinding.spec.js`、`driftLevelMapping.spec.js`、`warningLevel.spec.js`(9)、`hazardTypes.spec.js`(5)。
 
-需真实数据库的 4 类变更（schema 去重、seed 幂等、`notification_record.read_at` 新列、AI 伪规则）本机未验证，由 CI 的 12 个 `PostgresTestBase` 用例覆盖（ubuntu-latest 有 Docker）。
+需真实数据库的 4 类变更（schema 去重、seed 幂等、`notification_record.read_at` 新列、AI 伪规则）——**此段为修复当时的记录，结论已在 2026-12-02 收官时推翻并补齐**：CI 实际**没有**覆盖它们（`.github/workflows/ci.yml` 的 `mvn test` 显式排除 3 个 `PostgresTestBase` 集成类，且 workflow 未配置 Docker/Postgres service；`ubuntu-latest 有 Docker` 的说法不成立）。真正的覆盖来自本地真实 PG + 真实后端启动验证，见第 5 节。
 
 ## 2.1 复审修正（与审查意见不一致的三处，均已实测）
 
@@ -106,8 +106,69 @@ AI 侧 `SUPPORTED_DISASTER_TYPES` 返回**中文**六类（含「塌陷」「其
 | P1-D1 残余 | seed 幂等已修；`schema.sql:97 DROP VIEW` + `mode: always` **维持原样**（见 2.1 节第 3 条实测：是 v2.1.0 迁移闭环的必要步骤，不是启动窗口 bug） | 改成 `never` 会让 12 个集成测试与 prod 冷启动同时失效；唯一正解是引入 Flyway/Liquibase 版本化迁移替换 `schema.sql` 全量重放，属独立迭代，不在这批修复里 |
 | P2 批量 | `mock` 38 个 0 引用导出、后端 34 个死 Repository 派生方法、`styles.css` 130 个重复选择器 | 纯体积/整洁问题，改动面大且无行为收益，建议随对应模块重构一并处理 |
 
-## 4. 推送前检查
+## 4. 推送前检查（历史记录，均已执行）
 
-- 建议按 4 个 PR 拆分（A 权限/P0 → B 状态/通知 → C AI/前端 → D 种子/schema/死代码），
-  每个合并后把 `release/delivery` 重置到 main。
-- 真实数据库验证依赖 CI（`PostgresTestBase` 12 例需 Docker），本地无法覆盖。
+- ~~建议按 4 个 PR 拆分~~ → 实际合并为单个 PR #2 于 2026-12-02 合入 main（`dc934b2`），
+  `release/delivery` 保留为历史交付分支，未重置。
+- ~~真实数据库验证依赖 CI，本地无法覆盖~~ → 2026-12-02 已用本地真实 PG + 真实后端启动完成验证，见第 5 节。
+
+## 5. 收官确认（2026-12-02）
+
+### 5.1 合并与分支状态
+
+| 项 | 状态 |
+|---|---|
+| PR | #2 已合并，main `dc934b2`；随后 `93ad851` 补入 `sys_dict` 存量去重脚本 |
+| main | `93ad851`，与 `origin/main` 同步，工作区干净 |
+| release/delivery | 停在历史分支 `7868d6b`（含 E7/L-22 文档），**不含** R11 修复；R11 全部成果已在 main 上 |
+| 未推送提交 | 无 |
+
+### 5.2 CI 结果（GitHub API 实测）
+
+main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链接](https://github.com/Ariel-Reilly/earthquake/actions/runs/46798715612)，2026-12-02T02:55:32Z），4 个 job 全绿：
+
+- Architecture audits：Controller 注解扫描 / 前后端接口双向对账 / 相对路径断链 / setInterval 泄漏 / comment gate 全过
+- AI Service (Python syntax check)：全量 `.py` AST + py_compile 通过
+- Frontend (lint + build)：ESLint 0 error、prettier、Vite build、vitest、token 完整性、Vue SFC 编译全过
+- Backend (Maven clean compile)：clean compile、test-compile、`mvn test` 全过（排除 3 个需外部服务的集成类）
+
+> `Frontend CI` workflow 未在 `93ad851` 单独触发，原因是其 `on.push.paths` 仅匹配 `frontend/**` 与自身 workflow 文件，而该提交只改了 `backend/migrate_sys_dict_dedup.sql`；此前 `dc934b2` 的 Frontend CI #9 已 success，且 CI 主 workflow 的 Frontend job 同样覆盖 lint/format/build/vitest，无门禁缺口。
+
+### 5.3 真实数据库 DB 契约复核与迁移（本地真实 PG）
+
+环境：`127.0.0.1:15432/disasterguard`（9 行 HZ-SBOX/HZ-001~005 沙盘数据，`hazard_type` 已是英文码）。
+
+| 动作 | 结果 |
+|---|---|
+| 迁移前备份 | `/e/Projects/_db_backups/disasterguard_before_migration_20261202_104948.dump`（469K / 570 TOC，`pg_restore -l` 校验通过） |
+| `migrate_hazard_type_codes.sql` | 单事务 `psql -1 -v ON_ERROR_STOP=1` 成功，`UPDATE 0/0`（存量已合规），快照表建成 |
+| 发现存量脏数据 | `sys_dict` 8601 行 / 仅 61 唯一键，每键重复 141 份（旧版 `data.sql` 无幂等插入的累积；同键 label 一致，纯重复） |
+| 去重前备份 | `/e/Projects/_db_backups/disasterguard_before_dict_dedup_20261202_105519.dump`（470K） |
+| `migrate_sys_dict_dedup.sql` | 单事务：快照 8540 条待删行到 `migrate_backup_sys_dict_dup_20261202` → DELETE → `sys_dict` 8601→61 行、剩余重复 0、灾种字典恰好 11 类；提交 `93ad851` 已推送 |
+
+注：迁移脚本自带 `BEGIN`，与 `psql -1` 叠加会产生无害的 `already a transaction` 警告；本地库列名用 `rule_code`/`type`/`value`（非 `code`/`dict_code`）。
+
+### 5.4 真实后端启动端到端验证（R11 首次真机确认）
+
+启动：`cd backend && set -a && source ../.env && set +a && mvn -o spring-boot:run -DskipTests`，8.98s 启动、8080 监听；Redis/MinIO/EMQX 已在跑，AI 服务 8001 未启（`AiHazardMonitorScheduler` WARN 属预期）。验证后停止进程，8080 已释放。
+
+| 验证点 | 结果 |
+|---|---|
+| `notification_record.read_at` | ✅ `timestamptz`，旧库缺失，`schema.sql` 自动补齐 |
+| AI_COMPREHENSIVE 伪规则 | ✅ 1 行 `enabled=false` |
+| `sys_dict` 重启后 | ✅ 仍 61 行 / 61 唯一键（旧版会累积到 141 份/键 → D1 幂等修复生效） |
+| `warning_rule` | ✅ 7 行 / 7 唯一码（原 6 + 伪规则 1） |
+| `unified_event` / `hazard_point` | ✅ 各 9 行（视图完整） |
+
+后端日志 `未知灾种标签：塌陷` 是契约测试故意传未知值的预期 WARN，E4 映射（塌陷→subsidence）正确。
+
+### 5.5 残留风险（非 R11 阻塞，登记在案）
+
+| 项 | 处置 |
+|---|---|
+| 3 个 `PostgresTestBase` 集成类 | CI 仍显式排除且未配 Postgres service；DB 变更的持续回归只能靠本地真实库手动跑或后续引入 Flyway/Liquibase + CI service，属独立迭代 |
+| `dashboardApi` 54 个零引用方法 | 其中 9 个被 `apiPagedContract.spec.js` 锁定为「零消费但契约在」，不建议删；knip 报告已进 CI（非阻断） |
+| npm audit 18 个漏洞 | 存量依赖告警，`npm install` 零锁漂移，未在本轮处理 |
+| E7 前端直连 8001 | 已登记 `docs/delivery/KNOWN_LIMITATIONS.md` L-22 |
+
+**结论：R11 审查项 P0=1 / P1=23 / P2=49 的修复全部落地并验证，PR 已合并，DB 变更已真机确认，本轮正式收官。**
