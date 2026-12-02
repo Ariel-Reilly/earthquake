@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
           <!-- 搜索结果下拉 -->
           <Transition name="dropdown-fade">
             <div v-if="showDropdown" id="search-listbox" class="search-dropdown" role="listbox">
-              <div v-if="results.length === 0" class="search-empty">无匹配菜单</div>
+              <div v-if="results.length === 0" class="search-empty">暂无匹配菜单</div>
               <button
                 v-for="(item, i) in results"
                 :key="item.path"

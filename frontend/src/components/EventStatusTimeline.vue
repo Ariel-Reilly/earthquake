@@ -201,7 +201,7 @@ function formatTime(t) {
               <span class="rel-status">{{ w.status }}</span>
             </li>
           </ul>
-          <p v-else class="rel-empty">该灾害点暂未发布预警</p>
+          <p v-else class="rel-empty">未发布预警</p>
           <button v-if="related.warnings.length" class="link-btn" @click="goToWarnings">
             查看全部预警 →
           </button>
@@ -220,7 +220,7 @@ function formatTime(t) {
               <span class="rel-status">{{ e.level ?? e.status ?? '处置中' }}</span>
             </li>
           </ul>
-          <p v-else class="rel-empty">该灾害点未触发应急响应</p>
+          <p v-else class="rel-empty">未触发应急响应</p>
           <button v-if="related.emergencies.length" class="link-btn" @click="goToEmergency">
             查看应急详情 →
           </button>

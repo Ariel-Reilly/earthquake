@@ -191,7 +191,7 @@ onMounted(() => loadLogs())
             </tr>
           </template>
           <tr v-else-if="!filteredItems.length">
-            <td colspan="6" class="empty-state">该时间范围无操作日志</td>
+            <td colspan="6" class="empty-state">暂无操作日志</td>
           </tr>
           <tr v-for="log in filteredItems" :key="log.id">
             <td><code>{{ timeText(log.time) }}</code></td>

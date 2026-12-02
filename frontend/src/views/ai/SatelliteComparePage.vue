@@ -357,7 +357,7 @@ onBeforeUnmount(() => {
           <span>{{ h.pixel_count ?? "—" }} 像素</span>
         </li>
       </ul>
-      <p v-else class="empty-row">本期影像未提取到超过阈值的差异热点。</p>
+      <p v-else class="empty-row">暂无差异热点</p>
     </section>
 
     <section v-if="phase === 'idle' && !statusText" class="panel empty-panel">

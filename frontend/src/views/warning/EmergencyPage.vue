@@ -284,7 +284,7 @@ onMounted(loadData)
                 <small><Clock3 :size="12" />{{ incident.time }} · {{ incident.step }}</small>
               </div>
             </article>
-            <p v-if="!incidents.length" class="people-empty">当前无处置中的应急事件</p>
+            <p v-if="!incidents.length" class="people-empty">无处置中事件</p>
           </div>
         </section>
 

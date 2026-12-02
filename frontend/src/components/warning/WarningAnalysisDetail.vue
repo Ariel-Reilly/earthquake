@@ -306,14 +306,14 @@ watch(() => props.warningId, load)
             <ol v-if="reasoning.length" class="reason-list">
               <li v-for="(item, index) in reasoning" :key="'r-' + index">{{ item }}</li>
             </ol>
-            <p v-else class="empty-inline">暂无推理链明细。</p>
+            <p v-else class="empty-inline">暂无推理链明细</p>
           </div>
           <div class="analysis-block">
             <h4>建议处置动作</h4>
             <ol v-if="suggestedActions.length" class="reason-list">
               <li v-for="(item, index) in suggestedActions" :key="'a-' + index">{{ item }}</li>
             </ol>
-            <p v-else class="empty-inline">暂无建议动作。</p>
+            <p v-else class="empty-inline">暂无建议动作</p>
           </div>
         </div>
       </section>
