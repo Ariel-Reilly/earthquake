@@ -117,15 +117,10 @@ jobs:
       # 此前排除的 3 个 @SpringBootTest 集成类继承 PostgresTestBase，用 Testcontainers
       # 自举 postgis/postgis:15-3.4-alpine（ubuntu-latest 自带 Docker 即可，无需额外 service）；
       # Redis/MinIO/MQTT 均懒连接或失败容错，实测在无外部服务环境 12 例全过、约 18s。
-      #
-      # DOCKER_API_VERSION=1.44：CI runner 的 Docker daemon 要求 client API >= 1.40，
-      # 但 Spring Boot 3.4.1 BOM 管理的 Testcontainers 1.20.4 默认协商出 1.32，
-      # 被 daemon 拒绝（"client version 1.32 is too old"）→ PostgresTestBase 静态初始化
-      # 抛 ExceptionInInitializerError，12 个集成测试连锁 NoClassDefFound。显式指定即可。
+      # Testcontainers 版本在 pom.xml 固定为 1.21.3（1.20.4 与新版 Docker daemon 的
+      # API 版本协商失败，详见 pom.xml 注释），勿回退到 Spring Boot BOM 默认值。
       - name: Unit + integration tests (mvn)
         run: mvn -B -q test
-        env:
-          DOCKER_API_VERSION: "1.44"
 
   # ───────────────────────────────────────────────────────────────────
   # AI 服务：Python 语法健全性检查
