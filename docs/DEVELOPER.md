@@ -1544,10 +1544,49 @@ curl -s -X POST http://127.0.0.1:8080/api/auth/login \
 curl -s -H "Authorization: Bearer <token>" http://127.0.0.1:8080/actuator/prometheus | head
 ```
 
-> **抓取方式**：Prometheus 默认不带 JWT，直接抓 `/actuator/prometheus` 会得到 403。
-> 生产有两种做法：① 在 nginx/网关层对 `/actuator/*` 做内网白名单并单独放行；
-> ② 把 `management.server.port` 设为独立端口，仅绑定内网网卡（推荐）。
-> 不要把 `/actuator/**` 直接改成 `permitAll` 暴露在公网——指标里含内部 URI 与连接池细节。
+**端口分离（已落地）**：指标不再和业务端口混在一起，而是走独立的**管理端口**：
+
+| 端口 | 内容 | 鉴权 |
+|---|---|---|
+| `8080` | 业务 API；`/actuator/**` 已迁移（访问返回 404） | 按业务规则 |
+| `8080/api/system/health` | 存活探针（原有接口，保留） | 匿名 |
+| `9091` | `/actuator/health`、`/actuator/prometheus`、`/actuator/metrics` | 匿名，**靠网络层限制来源** |
+
+配置项：
+
+```yaml
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9091}      # 设为 0 可关闭独立端口
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}  # 默认只绑回环
+```
+
+> **为什么 9091 可以匿名**：该端口只承载 actuator，且默认只绑定 `127.0.0.1`；
+> 容器化时设 `MANAGEMENT_ADDRESS=0.0.0.0` 并依赖 compose 网络隔离，
+> **不要把 9091 映射到宿主机公网**。业务端口上的 `/actuator/**` 仍然要求 admin/system_admin
+> （`SecurityConfig` 按 `localPort == managementPort` 做了端口级放行，不是整站放行）。
+
+抓取配置见 `infra/prometheus/prometheus.yml`。
+
+**抓取链路已实测**（2026-12-02）：
+
+```
+docker run -d --name dg-prom -p 19090:9090 \
+  -v "E:/Projects/DisasterGuard/.tmp-prom:/etc/prometheus:ro" \
+  prom/prometheus:v2.53.0 --config.file=/etc/prometheus/prom.yml
+
+# 结果
+job=disasterguard | health=up | err=none
+up{job="disasterguard"} = 1
+count({job="disasterguard"}) = 326 个系列
+jvm_memory_used_bytes{area="heap",id="G1 Old Gen"} = 109341184
+hikaricp_connections_active{pool="HikariPool-1"} = 0
+http_server_requests_seconds_count{uri="/api/system/health",status="200"} = 1
+```
+
+> **Windows + Git Bash 的坑**：`docker run ... --config.file=/etc/prometheus/prom.yml`
+> 里的 `/etc/...` 会被 MSYS 转成 `D:/.../etc/prometheus/prom.yml`，容器启动即退出（exit 2）。
+> 启动容器时加 `MSYS_NO_PATHCONV=1` 前缀即可。
 
 **前端错误上报**：`src/utils/errorReporter.js` 捕获三类错误并上报 `POST /api/client-errors`：
 

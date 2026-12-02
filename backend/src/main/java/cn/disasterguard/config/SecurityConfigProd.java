@@ -42,6 +42,10 @@ public class SecurityConfigProd {
   @Value("${swagger.enabled:false}")
   private boolean swaggerEnabled;
 
+  /** 管理端口：独立端口上的 actuator 允许匿名（部署上仅绑回环/内网），设为 0 则不生效。 */
+  @Value("${management.server.port:0}")
+  private int managementPort;
+
   @Bean
   public SecurityFilterChain securityFilterChainProd(HttpSecurity http, JwtAuthenticationFilter jwtAuthenticationFilter,
       MonitoringDeviceRepository deviceRepository, RateLimitFilter rateLimitFilter) throws Exception {
@@ -51,6 +55,11 @@ public class SecurityConfigProd {
         .cors(Customizer.withDefaults())
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> {
+          // 管理端口（默认 9091）只承载 actuator 且仅绑回环/内网，整体匿名放行，
+          // 便于 Prometheus 无 JWT 抓取；业务端口上的 /actuator/** 仍需管理员。
+          if (managementPort > 0) {
+            auth.requestMatchers(request -> request.getLocalPort() == managementPort).permitAll();
+          }
           // Swagger：默认禁用（生产不应暴露接口文档）；设置 swagger.enabled=true 可临时开启
           if (swaggerEnabled) {
             auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll();

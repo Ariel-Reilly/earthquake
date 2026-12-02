@@ -1,0 +1,36 @@
+# 灾巡智御 — Prometheus 抓取配置（参考）
+#
+# 后端已把指标放到独立的**管理端口**（默认 9091），与业务端口 8080 分离：
+#   · 9091 只承载 /actuator/*，部署上应只绑回环或内网
+#   · 8080 上的 /actuator/** 会 404（已迁移），业务健康检查用 /api/system/health
+#
+# 因此本文件不需要任何认证信息 —— 来源限制靠网络层，而不是 token。
+#
+# 使用方式：
+#   1) 后端在宿主机、Prometheus 在容器：targets 用 host.docker.internal:9091
+#      （Linux 下启动容器时加 --add-host=host.docker.internal:host-gateway）
+#   2) 后端与 Prometheus 同在 compose 网络：targets 用 backend:9091，
+#      并给 backend 设置 MANAGEMENT_ADDRESS=0.0.0.0
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: disasterguard
+
+scrape_configs:
+  - job_name: disasterguard-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['backend:9091']
+        labels:
+          service: backend
+
+  # 若同一实例既跑业务又需要区分环境，用 relabel 补标签：
+  # - job_name: disasterguard-backend
+  #   static_configs:
+  #     - targets: ['backend:9091']
+  #   relabel_configs:
+  #     - source_labels: [__address__]
+  #       target_label: instance
+  #       replacement: backend-prod-1
