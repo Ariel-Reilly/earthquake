@@ -249,6 +249,11 @@ tdengine:
   enabled: ${TDENGINE_ENABLED:false}
 
 logging:
+  # 每行日志带上 traceId（由 RequestIdFilter 写入 MDC）。
+  # 前端报错会带上同一个 X-Request-Id，可据此直接 grep 出该次请求的全部后端日志。
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-no-trace}] %-40.40logger{39} : %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-no-trace}] %-40.40logger{39} : %msg%n"
   file:
     name: logs/backend.log
   level:

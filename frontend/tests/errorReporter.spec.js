@@ -83,4 +83,18 @@ describe('errorReporter', () => {
     })
     expect(() => reportError(new Error('origin'), 'vue:render')).not.toThrow()
   })
+
+  it('接口错误的 requestId 会随上报一起发出（用于对齐后端日志）', () => {
+    const err = new Error('接口 500')
+    err.requestId = 'web-abc123def456'
+    reportError(err, 'vue:api')
+
+    const payload = parse(0)
+    expect(payload.requestId).toBe('web-abc123def456')
+  })
+
+  it('没有 requestId 时上报空字符串，不写 undefined', () => {
+    reportError(new Error('纯前端错误'), 'vue:render')
+    expect(parse(0).requestId).toBe('')
+  })
 })

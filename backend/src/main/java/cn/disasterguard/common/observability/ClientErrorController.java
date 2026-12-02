@@ -63,11 +63,14 @@ public class ClientErrorController {
     String source = truncate(text(body, "source"), 40);
     String userAgent = truncate(request.getHeader("User-Agent"), 200);
     String username = currentUsername();
+    // 出错那次业务请求的 X-Request-Id（与本次上报请求的 traceId 不同）：
+    // 用 `grep \[<requestId>\]` 即可定位到那一次调用的全部后端日志。
+    String requestId = truncate(text(body, "requestId"), 64);
 
     // 单行化，防止日志注入（伪造换行制造假日志条目）
-    log.warn("前端错误 source={} user={} ip={} url={} message={} ua={} stack={}",
+    log.warn("前端错误 source={} user={} ip={} url={} requestId={} message={} ua={} stack={}",
         oneLine(source), oneLine(username), oneLine(ip), oneLine(url),
-        oneLine(message), oneLine(userAgent), oneLine(stack));
+        oneLine(requestId), oneLine(message), oneLine(userAgent), oneLine(stack));
     return ApiResponse.success(null, null);
   }
 

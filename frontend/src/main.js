@@ -65,6 +65,7 @@ async function bootstrap() {
     // 上报后端结构化日志（自带 5 分钟去重，不会刷屏）
     reportError(err, `vue:${info || 'unknown'}`, {
       component: instance?.$options?.name || instance?.$options?.__name,
+      requestId: err?.requestId,
     })
   }
 

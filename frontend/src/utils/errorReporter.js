@@ -49,6 +49,9 @@ function buildPayload(error, source, extra = {}) {
     stack: truncate(stack, MAX_STACK),
     url: truncate(typeof window === 'undefined' ? '' : window.location.href, 500),
     component: truncate(extra.component || '', 80),
+    // 接口类错误会带 requestId（httpClient 从响应头取回）：
+    // 后端据此能直接 grep 出那次请求的完整日志，不需要靠时间戳猜。
+    requestId: truncate(extra.requestId || error?.requestId || '', 64),
     // 时间戳给日志侧排序用；服务端也会补自己的接收时间
     clientTime: new Date().toISOString(),
   }
