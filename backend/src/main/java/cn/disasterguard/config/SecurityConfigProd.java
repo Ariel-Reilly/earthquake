@@ -58,6 +58,11 @@ public class SecurityConfigProd {
           // 与 SecurityConfig 保持一致：logout 被 JwtAuthenticationFilter 跳过，
           // 必须 permitAll 才能走到控制器里由 Authorization 头自行验签吊销。
           auth
+              .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+              // 前端崩溃上报：可能发生在登录页（未认证），故匿名放行；
+              // 服务端有按 IP 的每分钟配额与字段截断，不会被打满日志。
+              .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
+              .requestMatchers("/actuator/**").hasAnyRole("ADMIN", "SYSTEM_ADMIN")
               .requestMatchers("/api/system/health", "/api/auth/login",
                   "/api/auth/logout").permitAll()
               // 注册申请链路：与 SecurityConfig 保持一致（prod 也必须放行，
