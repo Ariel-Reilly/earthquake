@@ -459,7 +459,27 @@ public class WarningService {
     warning.setSource("MANUAL");
     warning.setTriggeredAt(OffsetDateTime.now());
     warning.setManualPayload(toManualPayload(request));
-    WarningDto dto = toDto(warningRepository.save(warning));
+    WarningEvent saved = warningRepository.save(warning);
+
+    // R13 P1-2：人工创建的预警同样要关联统一事件。
+    // 旧实现只有规则引擎路径（WarningCreateService）关联事件，人工发布的预警
+    // unifiedEventCode 为空 —— 派发时 transitionUnifiedEvent 直接 return，
+    // 事件永远停在 CONFIRMED，「确认 → 预警流程」对人工路径是断的。
+    // createFromAiDetectionIsolated 会复用同一隐患点的已有事件行（且不重置
+    // 已推进状态，见 EventStateService R13 P1-1），失败不牵连预警本身。
+    try {
+      String eventCode = eventStateService.createFromAiDetectionIsolated(
+          hazardCode, saved.getTitle());
+      saved.setUnifiedEventCode(eventCode);
+      saved = warningRepository.save(saved);
+      log.info("人工预警已关联统一事件 warningCode={}, eventCode={}",
+          saved.getWarningCode(), eventCode);
+    } catch (Exception e) {
+      log.warn("人工预警关联统一事件失败，预警仍已创建 warningCode={}: {}",
+          saved.getWarningCode(), e.getMessage());
+    }
+
+    WarningDto dto = toDto(saved);
     broadcastWarning(dto);
     return dto;
   }
