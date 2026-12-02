@@ -4,6 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import cn.disasterguard.PostgresTestBase;
 import cn.disasterguard.event.service.EventStateService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * 此前没有任何测试覆盖这两点，缺口只能靠人工撞上。
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 @DisplayName("统一事件 — 确认成果与预警链路")
 class EventStateFlowIntegrationTest extends PostgresTestBase {
 
@@ -37,6 +46,12 @@ class EventStateFlowIntegrationTest extends PostgresTestBase {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private MockMvc mockMvc;
+
+  @Autowired
+  private ObjectMapper objectMapper;
 
   @BeforeEach
   void resetState() {
@@ -94,5 +109,70 @@ class EventStateFlowIntegrationTest extends PostgresTestBase {
 
     assertThat(ok).as("WARNING_ISSUED 收到 CONFIRM 应被状态机拒绝").isFalse();
     assertThat(stateOf(CODE)).isEqualTo("WARNING_ISSUED");
+  }
+
+  private String login(String username) throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .post("/api/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"username\":\"" + username + "\",\"password\":\"admin123\"}"))
+            .andReturn();
+    return objectMapper
+        .readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+        .path("data")
+        .path("token")
+        .asText();
+  }
+
+  @Test
+  @DisplayName("端到端：值班员确认 → 管理员人工发布预警 → 派发 → 事件 WARNING_ISSUED")
+  void manualWarningFlowAdvancesConfirmedEvent() throws Exception {
+    confirmSeedEvent();
+    assertThat(stateOf(CODE)).isEqualTo("CONFIRMED");
+
+    String adminToken = login("admin");
+
+    // 人工发布预警（前端「预警发布向导」的同一路径）
+    MvcResult created =
+        mockMvc
+            .perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .post("/api/warnings")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of(
+                        "title", "牯牛塘滑坡临灾预警",
+                        "level", "red",
+                        "hazardCode", HAZARD,
+                        "hazardType", "滑坡",
+                        "content", "位移速率超阈值"))))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+            .andReturn();
+    JsonNode warning = objectMapper
+        .readTree(created.getResponse().getContentAsString(StandardCharsets.UTF_8))
+        .path("data");
+
+    String warningId = warning.path("id").asText();
+    assertThat(warningId).as("预警应创建成功").isNotBlank();
+    // WarningDto 未暴露 unifiedEventCode，关联落库直接查表验证（R13 P1-2）
+    String linked = jdbcTemplate.queryForObject(
+        "SELECT unified_event_code FROM warning_event WHERE id = ?",
+        String.class, Long.parseLong(warningId));
+    assertThat(linked).as("人工预警必须关联统一事件").isEqualTo(CODE);
+
+    // 派发预警 → 统一事件应推进到 WARNING_ISSUED
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/warnings/" + warningId + "/dispatch")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+
+    assertThat(stateOf(CODE))
+        .as("派发后事件必须进入预警已发布状态")
+        .isEqualTo("WARNING_ISSUED");
   }
 }

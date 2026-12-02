@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,13 +71,16 @@ class WarningManualCreateTest {
   /** 取出真正被 save 的实体——hazardType 不在 WarningDto 里，只能从实体断言。 */
   private WarningEvent captureSaved() {
     ArgumentCaptor<WarningEvent> captor = ArgumentCaptor.forClass(WarningEvent.class);
-    verify(warningRepository).save(captor.capture());
+    // 落库后关联统一事件会触发第二次 save（R13 P1-2），断言取最后一次
+    verify(warningRepository, atLeastOnce()).save(captor.capture());
     return captor.getValue();
   }
 
   private void stubPersist() {
     when(hazardRepository.existsByHazardCode("HZ-001")).thenReturn(true);
     when(warningRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    // R13 P1-2：人工预警落库后会关联统一事件（第二次 save）
+    when(eventStateService.createFromAiDetectionIsolated(any(), any())).thenReturn("UFE-TEST-001");
   }
 
   @Test
