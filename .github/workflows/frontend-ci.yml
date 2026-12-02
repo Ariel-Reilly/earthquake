@@ -117,6 +117,13 @@ jobs:
           name: stylelint-report
           path: frontend/stylelint-report.txt
 
+      # ── 2.6) 文案契约：阻断门禁（2026-12-02 新增）─────────────────────
+      # 背景：上一轮把「靠文字解释自己」的页面清理过一次，但删字后可能留下空 <li>、
+      # 后续改动又可能把页头副标题/英文 eyebrow 加回来——lint/build/test 都发现不了。
+      # 规则与豁免见 docs/DEVELOPER.md §5.0 与 scripts/audit/copy-allowlist.json。
+      - name: UI copy contract (blocking)
+        run: npm run check:copy
+
       # ── 3) 单元测试 ────────────────────────────────────────────────
       - name: Unit tests (vitest)
         run: npx vitest run

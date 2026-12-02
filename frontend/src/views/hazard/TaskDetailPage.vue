@@ -459,7 +459,7 @@ onMounted(async () => {
           <template v-else>
             <div ref="logScrollerRef" class="log-scroller">
               <div v-if="!visibleLogs.length" class="log-empty">
-                暂无日志记录，请稍候或点击「立即刷新」
+                暂无日志
               </div>
               <div
                 v-for="(line, idx) in visibleLogs"
@@ -537,7 +537,6 @@ onMounted(async () => {
               <div class="control-card control-card-blue">
                 <div class="control-info">
                   <strong><GitBranch :size="14" />查看关联</strong>
-                  <span>跳转至任务绑定的灾害点 / 预警 / 设备</span>
                 </div>
                 <button class="text-btn" @click="scrollToLinked">
                   <GitBranch :size="14" />查看关联
@@ -551,7 +550,7 @@ onMounted(async () => {
                   <AlertOctagon :size="18" />
                   <strong>确认手动终止任务</strong>
                 </div>
-                <p>终止后任务将立刻停止运行，已完成的部分会保留。是否继续？</p>
+                <p>已完成的部分会保留</p>
                 <div class="confirm-foot">
                   <button class="secondary-btn" @click="showTerminateConfirm = false">取消</button>
                   <button class="danger-btn" :disabled="terminating" @click="performTerminate">
@@ -595,7 +594,6 @@ onMounted(async () => {
           <div id="task-linked-anchor" v-if="task" class="chart-card">
             <div class="mini-chart-header">
               <strong><GitBranch :size="16" />关联联动</strong>
-              <span>点击跳转 · 灾害点 / 预警 / 设备</span>
             </div>
             <div v-if="task.linked?.length" class="pie-list">
               <RouterLink v-for="item in task.linked" :key="`${item.type}-${item.label}`" :to="item.path" class="pie-item link-item">

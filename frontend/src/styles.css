@@ -3556,12 +3556,6 @@ p {
   font-weight: bold;
 }
 
-.ai-health-hint {
-  font-size: 11px;
-  color: var(--c-text-3-ink);
-  padding: 4px 0;
-}
-
 .ai-health-actions {
   display: flex;
   flex-wrap: wrap;
@@ -4180,11 +4174,6 @@ textarea {
 .settings-subhead strong {
   color: #396065;
   font-size: 13px;
-}
-
-.settings-subhead small {
-  color: #9fb0ad;
-  font-size: 12px;
 }
 
 .settings-row {

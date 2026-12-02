@@ -75,6 +75,13 @@ jobs:
       - name: Vue SFC integrity (all .vue compile)
         run: npm run check:sfc
 
+      # ── 文案门禁（2026-12-02 第二轮裁剪后新增）──────────────────────────
+      # 挡三类回归：装饰性英文 eyebrow、<h2> 后紧跟的静态说明、删字后只剩图标的空提示行。
+      # 这些 lint/build/test 全都发现不了；豁免必须写 reason（scripts/audit/copy-allowlist.json），
+      # 文案改动后豁免会失效并同样阻断，防止豁免腐烂。
+      - name: UI copy contract (blocking)
+        run: npm run check:copy
+
       # ── 前后端契约防漂移（2026-12-02 新增）───────────────────────────────
       # 背景：/api/resources/assign 后端读 taskCode、前端传 hazardCode，
       # 页面点一次就 400。这类断裂 lint/build/test 都发现不了。

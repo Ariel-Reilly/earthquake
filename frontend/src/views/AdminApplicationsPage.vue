@@ -188,7 +188,6 @@ onMounted(loadApplications)
     <header class="page-header">
       <div>
         <h2><ShieldCheck :size="16" />注册申请审核</h2>
-        <p>通过即建号，拒绝原因回显给申请人</p>
       </div>
       <div class="actions">
         <button class="op-btn" :disabled="loading" @click="loadApplications">
@@ -306,7 +305,6 @@ onMounted(loadApplications)
     <!-- 拒绝原因 -->
     <FormModal
       :open="rejectDialog.open"
-      eyebrow="REJECT APPLICATION"
       title="填写拒绝原因"
       :subtitle="`该原因会回显给申请人 ${rejectDialog.username}`"
       confirm-text="确认拒绝"
@@ -352,15 +350,9 @@ onMounted(loadApplications)
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0 0 4px;
+  margin: 0;
   color: var(--c-scrim);
   font-size: 16px;
-}
-
-.page-header p {
-  margin: 0;
-  color: var(--c-text-3);
-  font-size: 12px;
 }
 
 .actions {

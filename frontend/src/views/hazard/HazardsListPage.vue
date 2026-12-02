@@ -8,8 +8,6 @@ import {
   Layers3,
   MapPin,
   MountainSnow,
-  Radio,
-  Search,
   Cpu,
   Trash2,
   X,
@@ -659,7 +657,7 @@ onBeforeUnmount(() => {
       <div v-if="drawerOpen && selected" class="modal-backdrop" @click.self="closeDrawer">
         <div class="modal">
           <div class="modal-head">
-            <div><span class="eyebrow">HAZARD POINT</span><h2>{{ selected.name }}</h2></div>
+            <div><h2>{{ selected.name }}</h2></div>
             <button @click="closeDrawer"><X :size="18" /></button>
           </div>
           <label>空间坐标<input :value="`${selected.lon}, ${selected.lat}`" readonly /></label>
@@ -695,7 +693,6 @@ onBeforeUnmount(() => {
           <header class="panel-head">
             <div>
               <h2><ClipboardCheck :size="18" />待确认队列</h2>
-              <p>AI 推断事件需人工复核后入档</p>
             </div>
             <button class="icon-btn" :title="'刷新'" @click="loadConfirmationQueue" :disabled="confirmationState.loading">
               <RefreshCw :size="16" :class="{ spin: confirmationState.loading }" />
@@ -937,7 +934,6 @@ onBeforeUnmount(() => {
         <div v-if="confirmationState.rejectDialog" class="mask" @click.self="confirmationState.rejectDialog = false">
           <div class="dialog">
             <h3>驳回 AI 推断</h3>
-            <p class="hint">驳回后该事件进入"已驳回"档案。</p>
             <label>驳回原因
               <textarea v-model="confirmationState.rejectAction.reason" placeholder="例如：与现场复核一致、无新增迹象" rows="3"></textarea>
             </label>
@@ -1497,15 +1493,6 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 16px;
   color: var(--c-scrim);
-}
-
-.eyebrow {
-  display: block;
-  font-size: 10px;
-  color: var(--c-text-3);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  margin-bottom: 4px;
 }
 
 .modal label {
@@ -2111,12 +2098,6 @@ onBeforeUnmount(() => {
 .dialog select:focus,
 .dialog textarea:focus {
   border-color: var(--c-brand);
-}
-
-.dialog .hint {
-  font-size: 12px;
-  color: var(--c-text-2);
-  margin: 0 0 12px;
 }
 
 .dialog-actions {

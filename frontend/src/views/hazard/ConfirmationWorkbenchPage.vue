@@ -389,7 +389,6 @@ onBeforeUnmount(() => {
       <header class="panel-head">
         <div>
           <h2><ClipboardCheck :size="18" />待确认队列</h2>
-          <p>AI 推断事件需人工复核后入档</p>
         </div>
         <button class="icon-btn" :title="'刷新'" @click="loadQueue" :disabled="loading">
           <RefreshCw :size="16" :class="{ spin: loading }" />
@@ -635,7 +634,6 @@ onBeforeUnmount(() => {
     <div v-if="rejectDialog" class="mask" @click.self="rejectDialog = false">
       <div class="dialog">
         <h3>驳回 AI 推断</h3>
-        <p class="hint">驳回后该事件进入"已驳回"档案。</p>
         <label>驳回原因
           <textarea v-model="rejectAction.reason" placeholder="例如：与现场复核一致、无新增迹象" rows="3"></textarea>
         </label>
@@ -684,12 +682,6 @@ onBeforeUnmount(() => {
   font-size: 16px;
   color: var(--c-scrim);
   font-weight: 700;
-}
-
-.panel-head p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--c-text-2);
 }
 
 .icon-btn {
@@ -1253,12 +1245,6 @@ onBeforeUnmount(() => {
   outline: none;
   margin-top: 4px;
   box-sizing: border-box;
-}
-
-.dialog .hint {
-  font-size: 12px;
-  color: var(--c-text-2);
-  margin: 0 0 12px;
 }
 
 .dialog-actions {

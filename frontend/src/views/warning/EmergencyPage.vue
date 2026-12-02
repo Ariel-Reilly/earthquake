@@ -428,7 +428,7 @@ onMounted(loadData)
                   </div>
                 </div>
               </template>
-              <div v-else class="id-empty">AI 暂未评分</div>
+              <div v-else class="id-empty" aria-label="AI 暂未评分" title="AI 暂未评分">—</div>
             </section>
           </div>
 

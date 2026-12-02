@@ -363,7 +363,6 @@ onMounted(async () => {
     <header v-if="!embedded" class="page-header">
       <div>
         <h2><Database :size="18" />数据资产目录</h2>
-        <p>查看数据资源、字段规模、来源与权限申请入口。</p>
       </div>
       <div class="actions">
         <button class="op-btn" :disabled="refreshing" @click="refreshAll">
@@ -791,12 +790,6 @@ onMounted(async () => {
   align-items: center;
   font-size: 18px;
   color: var(--c-text);
-}
-
-.page-header p {
-  margin: 4px 0 0;
-  color: var(--c-text-2);
-  font-size: 12px;
 }
 
 .actions {

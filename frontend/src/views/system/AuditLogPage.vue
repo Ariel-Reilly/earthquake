@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { Download, Filter, Loader2, ScrollText, Search, ShieldAlert } from 'lucide-vue-next'
+import { Download, Search } from 'lucide-vue-next'
 import { dashboardApi, USE_BACKEND } from '../../services/dashboardApi'
 import { hasPermission, getAuthUser } from '../../stores/auth'
 
@@ -139,8 +139,6 @@ onMounted(() => loadLogs())
 <template>
   <div class="audit-shell">
     <header class="page-header">
-      <div>
-      </div>
       <div class="actions">
         <select v-model="filter.dateRange">
           <option value="24h">最近 24 小时</option>
@@ -222,16 +220,6 @@ onMounted(() => loadLogs())
         </span>
       </footer>
     </section>
-
-    <section class="audit-rules">
-      <h4><ShieldAlert :size="14" />审计规则说明</h4>
-      <ul>
-        <li>所有 Controller 方法标注 <code>@OperationLog</code> 后，写操作会自动被 AOP 拦截并落库</li>
-        <li>登录 / 登出 / 权限相关变更会被记录至 <code>login_log</code> 子表</li>
-        <li>敏感操作（角色变更、设备删除、灾害点关闭）会触发实时通知至审计负责人</li>
-        <li>超过保留期的日志（默认 365 天）由 <code>OperationLogArchiver</code> 凌晨迁移至冷存储</li>
-      </ul>
-    </section>
   </div>
 </template>
 
@@ -267,32 +255,9 @@ onMounted(() => loadLogs())
   border-radius: var(--r-md);
   padding: 14px 18px;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: 12px;
-}
-
-.page-header h2 {
-  margin: 0 0 4px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--c-scrim);
-  font-size: 16px;
-}
-
-.page-header p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--c-text-2);
-  line-height: 1.55;
-}
-
-.page-header code {
-  background: var(--c-brand-mist);
-  padding: 1px 5px;
-  border-radius: var(--r-xs);
-  font-size: 11px;
 }
 
 .actions {
@@ -475,40 +440,6 @@ code.target {
 .pager-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.audit-rules {
-  background: var(--c-surface);
-  border: 1px dashed var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 14px 18px;
-}
-
-.audit-rules h4 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  color: var(--c-ink-1);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.audit-rules ul {
-  padding-left: 20px;
-  margin: 0;
-  font-size: 12px;
-  color: var(--c-ink-1);
-}
-
-.audit-rules li {
-  margin-bottom: 4px;
-}
-
-.audit-rules code {
-  background: var(--c-brand-mist);
-  padding: 1px 5px;
-  border-radius: var(--r-xs);
-  font-size: 11px;
 }
 
 .spin {

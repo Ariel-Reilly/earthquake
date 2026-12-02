@@ -8,7 +8,7 @@
  * - 异常兜底：无设备时显示友好空状态提示
  * - 允许用户手动切换设备
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { aiApi } from '../../services/aiApi'
 import { dashboardApi } from '../../services/dashboardApi'
 import { createDebouncedHazardSelector } from '../../utils/hazardEventBus'
@@ -24,7 +24,7 @@ const props = defineProps({
   selectedHazardCode: { type: String, required: true },
 })
 
-const emit = defineEmits(['notify'])
+const emit = defineEmits(['notify', 'navigate-to-devices'])
 
 // 设备列表
 const devices = ref([])
@@ -182,7 +182,7 @@ const maxValue = computed(() => {
     <!-- 无设备空状态 -->
     <div v-if="!hasDevices && !devicesLoading" class="empty-state">
       <AlertTriangle size="32" />
-      <h3>该灾害点暂未接入监测设备</h3>
+      <h3>未接入监测设备</h3>
       <button class="cta-btn" @click="$emit('navigate-to-devices')">
         <Plus size="16" /> 前往设备管理
       </button>
@@ -274,9 +274,6 @@ const maxValue = computed(() => {
               <span class="label">数据点数</span>
               <span class="value">{{ forecastPoints.length }}</span>
             </div>
-          </div>
-          <div class="chart-hint">
-            📊 实际项目中此处应显示ECharts交互式曲线图。当前示意预测数据已加载。
           </div>
         </div>
 
@@ -595,14 +592,6 @@ const maxValue = computed(() => {
   font-weight: 600;
   color: var(--c-text);
   font-family: "JetBrains Mono", monospace;
-}
-
-.chart-hint {
-  font-size: 11px;
-  color: var(--c-text-3);
-  padding: 10px;
-  background: var(--c-surface-2);
-  border-radius: var(--r-sm);
 }
 
 /* 预测数据表 */

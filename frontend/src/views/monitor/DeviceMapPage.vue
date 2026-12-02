@@ -14,7 +14,7 @@
  * 自动回放：选中移动设备后，"播放" 按时间正序逐点移动地图上的"当前位置"标记。
  */
 
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { wgs84ToGcj02 } from '../../utils/coordTransform.js'
 import {
   Radar,
@@ -24,14 +24,12 @@ import {
   Car,
   ChevronRight,
   CircleHelp,
-  Clock,
   Compass,
   Crosshair,
   Cpu,
   Eye,
   EyeOff,
   Filter,
-  Gauge,
   Hand,
   Loader2,
   MapPin,
@@ -43,11 +41,8 @@ import {
   Search,
   Signal,
   Wand2,
-  Target,
   Trash2,
-  Video,
   X,
-  Zap,
 } from 'lucide-vue-next'
 import {
   fetchDeviceMap,
@@ -509,6 +504,14 @@ function mobilityBadge(mobile, kind) {
   return { label: '移动', icon: Compass, color: '#6b7f7c' }
 }
 
+// 设备类型图例：色点 + 图标 + 类型名。颜色/图标与列表项同源（mobilityBadge），
+// 不再用「紫色 = 无人机…」这类句子解释颜色；颜色也不单独表意（WCAG 1.4.1）。
+// 含固定设备（Radio 图标）才能覆盖列表里出现的全部图标配色。
+const deviceTypeLegend = computed(() => [
+  mobilityBadge(false, null),
+  ...['drone', 'vehicle', 'handheld'].map((kind) => mobilityBadge(true, kind)),
+])
+
 function fmtTime(iso) {
   if (!iso) return '—'
   try {
@@ -553,8 +556,7 @@ onBeforeUnmount(() => {
     <header class="dm-header">
       <div class="dm-title">
         <MapPin :size="22" />
-        <div>
-        </div>
+        <h1>设备地图</h1>
       </div>
       <div class="dm-actions">
         <button class="dm-btn" :disabled="loading" @click="loadAll">
@@ -628,6 +630,14 @@ onBeforeUnmount(() => {
               <option>移动</option>
             </select>
           </div>
+          <!-- 设备类型图例：色点 + 图标 + 类型名，颜色不单独表意（WCAG 1.4.1） -->
+          <ul class="dm-type-legend" aria-label="设备类型图例">
+            <li v-for="legend in deviceTypeLegend" :key="legend.label">
+              <span class="dm-type-dot" :style="{ background: legend.color }"></span>
+              <component :is="legend.icon" :size="12" :color="legend.color" />
+              <span>{{ legend.label }}</span>
+            </li>
+          </ul>
         </header>
         <ul class="dm-devices" v-if="filteredDevices.length">
           <li
@@ -681,7 +691,11 @@ onBeforeUnmount(() => {
           <Compass :size="14" />
           <span>{{ trajectoryPoints.length }} 个采样点</span>
           <span v-if="trajectory?.mock" class="dm-mock-tag">MOCK</span>
-          <button class="dm-btn dm-btn-sm" @click="showTrajectory = !showTrajectory">
+          <button
+            class="dm-btn dm-btn-sm"
+            aria-label="隐藏轨迹信息"
+            @click="showTrajectory = !showTrajectory"
+          >
             <component :is="showTrajectory ? Eye : EyeOff" :size="12" />
           </button>
         </div>
@@ -794,21 +808,8 @@ onBeforeUnmount(() => {
         <article class="dm-card" v-if="!selectedDevice">
           <div class="dm-empty">
             <Crosshair :size="32" />
-            <p>请在左侧列表选择一台设备，查看详情与轨迹</p>
+            <p>未选择设备</p>
           </div>
-        </article>
-
-        <article class="dm-card dm-card-tip">
-          <header class="dm-card-header">
-            <Zap :size="14" />
-            <h3>操作提示</h3>
-          </header>
-          <ul class="dm-tips">
-            <li><Plane :size="11" /> 紫色 = 无人机；橙色 = 车辆；绿色 = 手持终端。</li>
-            <li><Compass :size="11" /> 点击移动设备后可在右侧进行轨迹回放，进度可拖拽。</li>
-            <li><RefreshCw :size="11" /> </li>
-            <li><MapPin :size="11" /> 点击列表项自动定位到设备位置并展开回放。</li>
-          </ul>
         </article>
       </aside>
     </div>
@@ -877,12 +878,6 @@ onBeforeUnmount(() => {
   font-size: 18px;
   font-weight: 600;
   margin: 0;
-}
-
-.dm-title p {
-  font-size: 12px;
-  color: var(--c-text-3);
-  margin: 2px 0 0;
 }
 
 .dm-actions {
@@ -1068,6 +1063,31 @@ onBeforeUnmount(() => {
 .dm-filter-row {
   display: flex;
   gap: 6px;
+}
+
+/* 设备类型图例：色点 + 图标 + 类型名（不单靠颜色区分类型） */
+.dm-type-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.dm-type-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--c-text-3);
+}
+
+.dm-type-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
 }
 
 .dm-select {
@@ -1285,10 +1305,6 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.dm-card-tip {
-  background: var(--c-warning-bg);
-}
-
 .dm-detail-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1442,23 +1458,5 @@ onBeforeUnmount(() => {
 
 .dm-dot--current {
   background: var(--c-warning);
-}
-
-.dm-tips {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.dm-tips li {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--c-warning-ink);
-  line-height: 1.4;
 }
 </style>

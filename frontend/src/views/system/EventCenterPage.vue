@@ -33,7 +33,6 @@ import { useRoute } from "vue-router";
 import {
   Radar,
   Archive,
-  AlertTriangle,
   Bell,
   CheckCircle2,
   ClipboardCheck,
@@ -44,7 +43,6 @@ import {
   MapPin,
   RefreshCw,
   Search,
-  ShieldAlert,
   Truck,
   XCircle,
   X,
@@ -227,9 +225,6 @@ async function onTransitioned(payload) {
 
 const filterActive = computed(() => !!(filter.state || filter.source || filter.keyword));
 
-const headerTitle = "统一事件中心";
-const headerDesc = "把 hazard / warning / emergency 三类事件汇聚到同一个状态机视角，7 状态 × 12 转移全链路可视化跟踪。";
-
 function formatTime(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -296,6 +291,8 @@ function stateMeta(id) {
         class="kpi-card"
         :class="[`tone-${stateMeta(stateId).tone}`, { active: filter.state === stateId }]"
         :style="{ '--tone-color': stateMeta(stateId).color }"
+        :title="`筛选${stateMeta(stateId).label}事件`"
+        :aria-pressed="filter.state === stateId"
         @click="onStateClick(stateId)"
       >
         <span class="kpi-icon">
@@ -341,17 +338,6 @@ function stateMeta(id) {
             <X :size="12" /> 清除
           </button>
         </div>
-
-        <!-- 图例 / 帮助 -->
-        <section class="help-card">
-          <h4><ShieldAlert :size="14" /> 使用说明</h4>
-          <ul>
-            <li>点击 <strong>状态卡片</strong> 或 <strong>状态机节点</strong> 即可筛选该状态事件</li>
-            <li>事件卡片显示完整 <strong>事件号 / 状态 / 关联实体</strong> 三件套</li>
-            <li>点击卡片打开 <strong>右侧抽屉</strong>，可执行状态流转、跳转关联模块</li>
-            <li>驳回 / 关闭等操作会进入 <strong>审计日志</strong>，不可篡改</li>
-          </ul>
-        </section>
       </aside>
 
       <!-- 右侧：过滤 + 列表 -->
@@ -608,38 +594,6 @@ function stateMeta(id) {
 
 .clear-filter:hover {
   color: var(--c-danger-strong);
-}
-
-.help-card {
-  background: var(--c-info-bg);
-  border: 1px solid var(--c-info-bg);
-  border-radius: var(--r-sm);
-  padding: 12px 14px;
-  font-size: 12px;
-  color: var(--c-ink-2);
-}
-
-.help-card h4 {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--c-brand);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-
-.help-card ul {
-  margin: 0;
-  padding-left: 18px;
-  line-height: 1.7;
-}
-
-.help-card strong {
-  color: var(--c-ink-1);
-  font-weight: 600;
 }
 
 /* 列表 */

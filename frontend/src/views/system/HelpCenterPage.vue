@@ -6,7 +6,7 @@
  *   - 常见问题 FAQ
  *   - API 文档（Swagger UI 嵌入 / 链接）
  *   - 联系管理员 / 提交反馈
- *   - 事件状态机图（Mermaid 可视化）
+ *   - 事件状态机图（状态与可执行操作表）
  *
  * @author Cursor
  */
@@ -15,10 +15,8 @@
 import { ref } from "vue";
 import {
   BookOpen,
-  ChevronDown,
   ChevronRight,
   ExternalLink,
-  FileText,
   HelpCircle,
   MessageSquare,
   Minus,
@@ -74,25 +72,6 @@ function toggleFaq(i) {
     expandedFaq.value.add(i);
   }
 }
-
-// ── 状态机图数据（Mermaid） ──
-const stateMachineDiagram = `stateDiagram-v2
-  [*] --> 疑似事件: AI发现/舆情上报
-  疑似事件 --> 人工确认: 认领
-  人工确认 --> 确认中: 开始确认
-  人工确认 --> 已驳回: 驳回
-  已驳回 --> [*]
-  确认中 --> 已确认: 确认
-  确认中 --> 已驳回: 驳回
-  已确认 --> 预警发布: 创建预警
-  预警发布 --> 预警发布: 发布
-  预警发布 --> 已解除: 解除
-  预警发布 --> 应急事件: 升级应急
-  应急事件 --> 处置中: 开始处置
-  处置中 --> 已闭环: 完成
-  处置中 --> 处置中: 持续处置
-  已闭环 --> [*]
-  已解除 --> [*]`;
 
 // ── 手册目录 ──
 const manuals = [
@@ -194,13 +173,6 @@ const currentManual = manuals.find((m) => m.role === operator.role) ?? manuals[0
 
 <template>
   <div class="help-page">
-    <!-- 顶部标题 -->
-    <div class="page-header">
-      <div class="header-icon">
-        <HelpCircle :size="28" />
-      </div>
-    </div>
-
     <!-- 快速入口 -->
     <div class="quick-links">
       <a href="#manuals" class="quick-link">
@@ -297,28 +269,17 @@ const currentManual = manuals.find((m) => m.role === operator.role) ?? manuals[0
             <ScrollText :size="18" />
             事件状态机图
           </h2>
-          <p class="section-desc">
-            统一事件从生成到归档的全链路状态流转说明。7 种状态 × 12 种转移，覆盖 AI 发现 → 人工确认 → 预警发布 → 应急处置 → 归档闭环。
-          </p>
-          <div class="mermaid-wrap">
-            <pre class="mermaid">{{ stateMachineDiagram }}</pre>
-            <p class="mermaid-note">
-              提示：如需交互式状态机图，请安装
-              <code>mermaid</code> 渲染插件（Vue Mermaid Chart / Mermaid.js）
-            </p>
-          </div>
-
           <!-- 状态说明表 -->
-          <div class="state-table">
-            <div class="state-row header">
-              <span>状态</span>
-              <span>说明</span>
-              <span>可执行操作</span>
+          <div class="state-table" role="table" aria-label="统一事件状态与可执行操作">
+            <div class="state-row header" role="row">
+              <span role="columnheader">状态</span>
+              <span role="columnheader">说明</span>
+              <span role="columnheader">可执行操作</span>
             </div>
-            <div v-for="s in stateRows" :key="s.state" class="state-row">
-              <span class="state-name" :style="{ color: s.color }">{{ s.state }}</span>
-              <span class="state-desc">{{ s.desc }}</span>
-              <span class="state-ops">{{ s.ops }}</span>
+            <div v-for="s in stateRows" :key="s.state" class="state-row" role="row">
+              <span class="state-name" role="cell" :style="{ color: s.color }">{{ s.state }}</span>
+              <span class="state-desc" role="cell">{{ s.desc }}</span>
+              <span class="state-ops" role="cell">{{ s.ops }}</span>
             </div>
           </div>
         </section>
@@ -329,9 +290,6 @@ const currentManual = manuals.find((m) => m.role === operator.role) ?? manuals[0
             <Terminal :size="18" />
             API 文档
           </h2>
-          <p class="section-desc">
-            Swagger UI 提供完整的 REST API 文档，支持在线调试。
-          </p>
           <div class="api-links">
             <div class="api-card">
               <div class="api-endpoint">
@@ -498,41 +456,6 @@ const stateRows = [
   background: var(--c-brand-mist);
 }
 
-/* ── 头部 ── */
-.page-header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 24px 16px;
-  background: var(--c-surface);
-  border-bottom: 1px solid var(--c-brand-soft);
-}
-
-.header-icon {
-  width: 52px;
-  height: 52px;
-  background: var(--sys-blue-soft);
-  color: var(--c-brand-hover);
-  border-radius: var(--r-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.page-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--c-scrim);
-  margin: 0 0 4px;
-}
-
-.page-desc {
-  font-size: 14px;
-  color: var(--c-text-3);
-  margin: 0;
-}
-
 /* ── 快速入口 ── */
 .quick-links {
   display: flex;
@@ -604,13 +527,6 @@ const stateRows = [
   font-weight: 600;
   padding: 2px 10px;
   border-radius: var(--r-md);
-}
-
-.section-desc {
-  font-size: 13px;
-  color: var(--c-text-3);
-  margin: 0 0 14px;
-  line-height: 1.6;
 }
 
 /* ── 手册 ── */
@@ -746,36 +662,7 @@ const stateRows = [
   background: var(--c-surface-2);
 }
 
-/* ── 状态机图 ── */
-.mermaid-wrap {
-  background: var(--c-scrim);
-  border-radius: var(--r-sm);
-  padding: 16px;
-  margin-bottom: 14px;
-  overflow-x: auto;
-}
-
-.mermaid {
-  color: var(--c-brand-soft);
-  font-family: "Courier New", monospace;
-  font-size: 12px;
-  line-height: 1.5;
-  margin: 0;
-}
-
-.mermaid-note {
-  font-size: 12px;
-  color: var(--c-text-3);
-  margin: 8px 0 0;
-}
-
-.mermaid-note code {
-  background: var(--c-ink-1);
-  color: var(--sys-cyan);
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-
+/* ── 状态说明表 ── */
 .state-table {
   border: 1px solid var(--c-brand-soft);
   border-radius: var(--r-sm);

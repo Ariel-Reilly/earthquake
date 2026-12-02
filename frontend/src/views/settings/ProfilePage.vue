@@ -14,7 +14,6 @@ import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import { useRouter } from 'vue-router'
 import {
   Bell,
-  Database,
   HelpCircle,
   KeyRound,
   LogOut,
@@ -46,12 +45,12 @@ const activeTab = ref('profile')
 
 // 左侧导航项配置
 const navItems = [
-  { key: 'profile',       label: '基本资料', icon: User,        desc: '个人信息与头像' },
-  { key: 'security',      label: '账号安全', icon: KeyRound,    desc: '密码与安全设置' },
-  { key: 'notifications', label: '通知偏好', icon: Bell,        desc: '预警通知渠道' },
-  { key: 'display',       label: '显示设置', icon: Monitor,     desc: '主题语言与密度' },
-  { key: 'help',          label: '帮助反馈', icon: HelpCircle,  desc: '版本与帮助中心' },
-  { key: 'service',       label: '服务状态', icon: Server,      desc: '系统服务运行情况' },
+  { key: 'profile',       label: '基本资料', icon: User },
+  { key: 'security',      label: '账号安全', icon: KeyRound },
+  { key: 'notifications', label: '通知偏好', icon: Bell },
+  { key: 'display',       label: '显示设置', icon: Monitor },
+  { key: 'help',          label: '帮助反馈', icon: HelpCircle },
+  { key: 'service',       label: '服务状态', icon: Server },
 ]
 
 function logout() {
@@ -148,7 +147,6 @@ onMounted(runServiceCheck)
     <header class="profile-header">
       <div class="header-left">
         <h2><UserCircle :size="22" /> 个人中心</h2>
-        <p>管理您的账号信息和偏好设置</p>
       </div>
       <button class="logout-btn" @click="logout">
         <LogOut :size="14" /> 退出登录
@@ -180,7 +178,6 @@ onMounted(runServiceCheck)
           >
             <component :is="item.icon" :size="16" />
             <span class="nav-label">{{ item.label }}</span>
-            <span class="nav-desc">{{ item.desc }}</span>
           </button>
         </nav>
 
@@ -363,12 +360,6 @@ onMounted(runServiceCheck)
   font-size: 20px;
 }
 
-.profile-header .header-left p {
-  margin: 6px 0 0;
-  font-size: 13px;
-  opacity: 0.85;
-}
-
 .logout-btn {
   background: rgb(255 255 255 / 18%);
   color: white;
@@ -512,10 +503,6 @@ onMounted(runServiceCheck)
 
 .nav-label {
   flex: 1;
-}
-
-.nav-desc {
-  display: none;
 }
 
 /* 底部提示 */

@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Check,
   ClipboardCheck,
-  FileText,
   Gauge,
   Layers3,
   MapPin,
@@ -28,7 +27,7 @@ import EventStatusTimeline from "../../components/EventStatusTimeline.vue";
 import HazardDetailSkeleton from "../../components/common/HazardDetailSkeleton.vue";
 import { dashboardApi } from "../../services/dashboardApi";
 import { aiApi } from "../../services/aiApi";
-import { hasPermission, getAuthUser } from "../../stores/auth";
+import { getAuthUser } from "../../stores/auth";
 import { safeMax } from "../../utils/safeMinMax";
 import { useAiContext } from "../../composables/useAiContext";
 
@@ -515,7 +514,6 @@ onBeforeUnmount(() => {
     <div v-if="confirmationState.rejectDialog" class="mask" @click.self="confirmationState.rejectDialog = false">
       <div class="modal">
         <h3>驳回 AI 推断</h3>
-        <p class="modal-hint">驳回后该事件进入"已驳回"档案。</p>
         <label>驳回原因
           <textarea v-model="confirmationState.rejectReason" placeholder="例如：与现场复核一致、无新增迹象" rows="3"></textarea>
         </label>
@@ -1066,12 +1064,6 @@ onBeforeUnmount(() => {
   margin: 0 0 8px;
   font-size: 16px;
   color: var(--c-ink-1);
-}
-
-.modal-hint {
-  font-size: 12.5px;
-  color: var(--c-text-2);
-  margin-bottom: 12px;
 }
 
 .modal label {

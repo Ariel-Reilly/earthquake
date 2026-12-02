@@ -251,8 +251,7 @@ onBeforeUnmount(() => {
         </label>
         <label class="field">
           <span>手动 AOI（可选）</span>
-          <input v-model="manualBbox" type="text" placeholder="minLon,minLat,maxLon,maxLat" :disabled="busy" />
-          <small>覆盖灾害点坐标，如 103.30,30.80,103.80,31.20</small>
+          <input v-model="manualBbox" type="text" placeholder="minLon,minLat,maxLon,maxLat，如 103.30,30.80,103.80,31.20" :disabled="busy" />
         </label>
         <div class="field">
           <span><CalendarRange :size="13" />灾前期</span>
@@ -296,7 +295,7 @@ onBeforeUnmount(() => {
           <button class="ghost-btn" v-if="busy" @click="cancel"><Square :size="13" />取消</button>
         </div>
       </div>
-      <p class="bbox-line">当前 AOI：<code>{{ activeBbox ? activeBbox.join(", ") : "未确定（请选择带坐标的灾害点或手填 bbox）" }}</code></p>
+      <p class="bbox-line">当前 AOI：<code>{{ activeBbox ? activeBbox.join(", ") : "未确定" }}</code></p>
     </section>
 
     <section v-if="busy || statusText" class="panel status-panel">

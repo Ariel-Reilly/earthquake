@@ -1,7 +1,7 @@
-﻿<script setup>
+<script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { AlertTriangle, Database, Gauge, Layers3, MapPin, MessageSquareText, Radio, Cpu, Stethoscope, Video, PencilLine, Trash2, Wrench } from 'lucide-vue-next'
+import { AlertTriangle, Gauge, Layers3, MapPin, MessageSquareText, Radio, Cpu, Stethoscope, PencilLine, Trash2, Wrench } from 'lucide-vue-next'
 import PermissionButton from '../../components/PermissionButton.vue'
 import SkeletonTable from '../../components/common/SkeletonTable.vue'
 import { dashboardApi } from '../../services/dashboardApi'
@@ -241,7 +241,7 @@ onMounted(loadData)
                 <strong v-if="selectedDevice.aiHealthScore != null" :class="`ai-tag ai-tag-${(selectedDevice.aiHealthLevel || '').toLowerCase()}`">
                   {{ aiHealthLabel(selectedDevice.aiHealthLevel) }} · {{ Number(selectedDevice.aiHealthScore).toFixed(1) }} / 100
                 </strong>
-                <strong v-else style="color:#76847a">AI 暂未评分</strong>
+                <strong v-else style="color:#76847a" aria-label="AI 暂未评分" title="AI 暂未评分">—</strong>
               </div>
               <span v-if="selectedDevice.aiAnalyzedAt" class="ai-card-time">{{ new Date(selectedDevice.aiAnalyzedAt).toLocaleString('zh-CN', { hour12: false }) }}</span>
             </div>
@@ -260,7 +260,6 @@ onMounted(loadData)
             <ul v-if="selectedDevice.aiReasoning?.length" class="ai-health-reasons">
               <li v-for="(r, i) in selectedDevice.aiReasoning.slice(0, 3)" :key="i">{{ r }}</li>
             </ul>
-            <p v-else-if="selectedDevice.aiHealthScore == null" class="ai-health-hint">暂无 AI 评分</p>
             <div v-if="selectedDevice.aiSuggestedActions?.length" class="ai-health-actions">
               <small>建议：</small>
               <span v-for="(a, i) in selectedDevice.aiSuggestedActions.slice(0, 2)" :key="i" class="ai-action-pill">{{ a }}</span>
@@ -273,7 +272,6 @@ onMounted(loadData)
               <strong>电量</strong>
               <span>信号：{{ selectedDevice.signal }}</span>
               <div class="task-bars"><i :style="{ width: `${selectedDevice.battery}%` }"></i></div>
-              <p>支持 EMQX 接入与 WebSocket 推送</p>
             </div>
           </div>
           <div class="heading-actions" style="padding: 0 20px 18px; justify-content: flex-end;">

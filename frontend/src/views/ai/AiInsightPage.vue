@@ -11,7 +11,8 @@
  * - Tab 切换管理
  * - 状态同步（防止死循环）
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import AiInsightSkeleton from '../../components/common/AiInsightSkeleton.vue'
 import AiComprehensiveTab from '../../components/ai/AiComprehensiveTab.vue'
@@ -36,6 +37,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['notify'])
+const router = useRouter()
 const confirmDialogRef = ref(null)
 
 // 灾害点列表
@@ -271,6 +273,7 @@ function fmtTime(iso) {
             v-show="activeTab === 'forecast'"
             :selected-hazard-code="selectedCode"
             @notify="handleNotify"
+            @navigate-to-devices="router.push('/dashboard/devices')"
           />
         </div>
       </section>

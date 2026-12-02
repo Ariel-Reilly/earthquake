@@ -425,26 +425,26 @@ onMounted(() => {
 
       <div class="settings-body">
         <label class="settings-row">
-          <span class="settings-label"><strong>平台名称</strong><small>显示在侧边栏与登录页的品牌名称</small></span>
+          <span class="settings-label"><strong>平台名称</strong></span>
           <input v-model="settings.platformName" class="settings-input" maxlength="20" />
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>系统时区</strong><small>预警时间与巡检记录统一使用该时区</small></span>
-          <select v-model="settings.timezone" class="settings-input">
+          <span class="settings-label"><strong>系统时区</strong></span>
+          <select v-model="settings.timezone" class="settings-input" title="预警时间与巡检记录统一使用该时区">
             <option v-for="item in timezoneOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>数据刷新间隔</strong><small>态势总览与设备状态自动刷新的频率</small></span>
-          <select v-model="settings.refreshInterval" class="settings-input">
+          <span class="settings-label"><strong>数据刷新间隔</strong></span>
+          <select v-model="settings.refreshInterval" class="settings-input" title="态势总览与设备状态自动刷新的频率">
             <option v-for="item in intervalOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>地图底图</strong><small>选择地图展示风格，自动模式根据区域切换</small></span>
+          <span class="settings-label"><strong>地图底图</strong></span>
           <select v-model="settings.mapProvider" class="settings-input">
             <option value="auto">自动（推荐）</option>
             <option value="dark">深色地形</option>
@@ -467,7 +467,7 @@ onMounted(() => {
       </div>
 
       <div class="settings-body">
-        <div class="settings-subhead"><strong>外观</strong><small>主题与界面密度</small></div>
+        <div class="settings-subhead"><strong>外观</strong></div>
 
         <div class="theme-grid">
           <button
@@ -488,30 +488,30 @@ onMounted(() => {
         </div>
 
         <label class="settings-row switch-row">
-          <span class="settings-label"><strong>紧凑模式</strong><small>字号与间距缩小 10%，适合小屏与多窗口场景</small></span>
+          <span class="settings-label"><strong>紧凑模式</strong></span>
           <span class="settings-toggle" :class="{ on: settings.compactMode }">
             <input v-model="settings.compactMode" type="checkbox" @change="applyPreferences()" />
             <i></i>
           </span>
         </label>
 
-        <div class="settings-subhead"><strong>语言与首页</strong><small>登录后默认进入的页面</small></div>
+        <div class="settings-subhead"><strong>语言与首页</strong></div>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>界面语言</strong><small>切换后立即生效</small></span>
+          <span class="settings-label"><strong>界面语言</strong></span>
           <select v-model="settings.language" class="settings-input" @change="applyPreferences()">
             <option v-for="item in languageOptions" :key="item.value" :value="item.value">{{ item.label }} · {{ item.desc }}</option>
           </select>
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>默认登录首页</strong><small>登录后跳转的第一个页面</small></span>
+          <span class="settings-label"><strong>默认登录首页</strong></span>
           <select v-model="settings.landingPage" class="settings-input" @change="applyPreferences()">
             <option v-for="item in landingOptions" :key="item.value" :value="item.value">{{ item.label }} · {{ item.desc }}</option>
           </select>
         </label>
 
-        <div class="settings-subhead"><strong>免打扰</strong><small>在指定时段内不推送非紧急预警</small></div>
+        <div class="settings-subhead"><strong>免打扰</strong></div>
 
         <label class="settings-row switch-row">
           <span class="settings-label"><strong>开启免打扰</strong><small>{{ quietHint }}</small></span>
@@ -521,19 +521,19 @@ onMounted(() => {
           </span>
         </label>
 
-        <div class="quiet-range">
+        <div class="quiet-range" role="group" aria-label="免打扰时段（可跨夜，如 22:00 → 08:00）">
           <label class="settings-row">
-            <span class="settings-label"><strong>起始时间</strong><small>免打扰开始</small></span>
+            <span class="settings-label"><strong>起始时间</strong></span>
             <input v-model="settings.quietStart" type="time" class="settings-input narrow" :disabled="!settings.quietHoursEnabled" @change="applyPreferences()" />
           </label>
           <span class="quiet-arrow">→</span>
           <label class="settings-row">
-            <span class="settings-label"><strong>结束时间</strong><small>免打扰结束（可跨夜）</small></span>
+            <span class="settings-label"><strong>结束时间</strong></span>
             <input v-model="settings.quietEnd" type="time" class="settings-input narrow" :disabled="!settings.quietHoursEnabled" @change="applyPreferences()" />
           </label>
         </div>
 
-        <div class="settings-subhead"><strong>分级通知</strong><small>不同预警等级走不同渠道组合</small></div>
+        <div class="settings-subhead"><strong>分级通知</strong></div>
 
         <div v-for="(channels, level) in settings.notificationLevels" :key="level" class="level-row" :class="`level-${level}`">
           <div class="level-meta">
@@ -562,19 +562,19 @@ onMounted(() => {
       </div>
 
       <div class="settings-body">
-        <div class="settings-subhead"><strong>预警阈值</strong><small>达到阈值自动生成对应级别预警</small></div>
+        <div class="settings-subhead"><strong>预警阈值</strong></div>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>位移速率阈值</strong><small>单点位移速率超过该值触发黄色预警（mm/日）</small></span>
-          <input v-model.number="settings.displacementThreshold" type="number" min="1" max="100" class="settings-input narrow" />
+          <span class="settings-label"><strong>位移速率阈值（mm/日）</strong></span>
+          <input v-model.number="settings.displacementThreshold" type="number" min="1" max="100" class="settings-input narrow" title="单点位移速率超过该值触发黄色预警" />
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>小时雨量阈值</strong><small>1 小时降雨量超过该值触发蓝色提醒（mm）</small></span>
-          <input v-model.number="settings.rainfallThreshold" type="number" min="5" max="200" class="settings-input narrow" />
+          <span class="settings-label"><strong>小时雨量阈值（mm）</strong></span>
+          <input v-model.number="settings.rainfallThreshold" type="number" min="5" max="200" class="settings-input narrow" title="1 小时降雨量超过该值触发蓝色提醒" />
         </label>
 
-        <div class="settings-subhead"><strong>通知渠道</strong><small>开启后将通过所选渠道推送预警信息</small></div>
+        <div class="settings-subhead"><strong>通知渠道</strong></div>
 
         <label v-for="item in channelOptions" :key="item.id" class="settings-row switch-row">
           <span class="settings-label"><strong>{{ item.label }}</strong><small>{{ item.desc }}</small></span>
@@ -598,23 +598,23 @@ onMounted(() => {
       </div>
 
       <div class="settings-body">
-        <div class="settings-subhead"><strong>修改密码</strong><small>由后端校验当前密码与密码强度</small></div>
+        <div class="settings-subhead"><strong>修改密码</strong></div>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>当前密码</strong><small>用于验证身份</small></span>
+          <span class="settings-label"><strong>当前密码</strong></span>
           <input v-model="passwordForm.current" type="password" autocomplete="current-password" class="settings-input" placeholder="输入当前密码" />
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>新密码</strong><small>至少 6 位，建议包含字母与数字</small></span>
+          <span class="settings-label"><strong>新密码（至少 6 位）</strong></span>
           <span class="settings-password-wrap">
-            <input v-model="passwordForm.next" type="password" autocomplete="new-password" class="settings-input" placeholder="输入新密码" />
+            <input v-model="passwordForm.next" type="password" autocomplete="new-password" class="settings-input" placeholder="输入新密码" title="至少 6 位，建议包含字母与数字" />
             <em v-if="passwordStrength.level" class="strength" :class="`s${passwordStrength.level}`">{{ passwordStrength.label }}</em>
           </span>
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>确认新密码</strong><small>再次输入以确认无误</small></span>
+          <span class="settings-label"><strong>确认新密码</strong></span>
           <input v-model="passwordForm.confirm" type="password" autocomplete="new-password" class="settings-input" placeholder="再次输入新密码" />
         </label>
 
@@ -625,7 +625,7 @@ onMounted(() => {
           <button class="primary-btn" @click="changePassword"><KeyRound :size="14" />更新密码</button>
         </div>
 
-        <div class="settings-subhead"><strong>登录设备</strong><small>管理已登录本账号的设备会话</small></div>
+        <div class="settings-subhead"><strong>登录设备</strong></div>
 
         <div v-if="sessionsError" class="settings-error">{{ sessionsError }}</div>
         <div v-else-if="!sessions.length" style="padding:8px 0;font-size:12px;color:var(--c-text-3);">暂无活跃会话</div>
@@ -651,7 +651,7 @@ onMounted(() => {
       </div>
 
       <div class="settings-body">
-        <div class="settings-subhead"><strong>服务状态</strong><small>数据来自 /api/system/monitor</small></div>
+        <div class="settings-subhead"><strong>服务状态</strong></div>
 
         <div v-if="serviceError" class="settings-error">服务状态暂不可用：{{ serviceError }}</div>
         <div v-else-if="!serviceStatus.length" style="padding:8px 0;font-size:12px;color:var(--c-text-3);">暂无服务状态数据</div>
@@ -663,19 +663,19 @@ onMounted(() => {
           <em class="service-state" :class="item.color === 'teal' ? 'ok' : 'checking'">{{ item.state }}</em>
         </div>
 
-        <div class="settings-subhead"><strong>数据保留策略</strong><small>历史监测与巡检数据在平台中的保留周期</small></div>
+        <div class="settings-subhead"><strong>数据保留策略</strong></div>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>数据保留周期</strong><small>到期数据将自动归档到冷存储</small></span>
-          <select v-model="settings.dataRetention" class="settings-input">
+          <span class="settings-label"><strong>数据保留周期</strong></span>
+          <select v-model="settings.dataRetention" class="settings-input" title="到期数据将自动归档到冷存储">
             <option v-for="item in retentionOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
 
         <label class="settings-row switch-row">
-          <span class="settings-label"><strong>自动备份</strong><small>每日凌晨自动备份核心数据库</small></span>
+          <span class="settings-label"><strong>自动备份</strong></span>
           <span class="settings-toggle" :class="{ on: settings.backupEnabled }">
-            <input v-model="settings.backupEnabled" type="checkbox" />
+            <input v-model="settings.backupEnabled" type="checkbox" title="每日凌晨自动备份核心数据库" />
             <i></i>
           </span>
         </label>

@@ -433,8 +433,6 @@ onMounted(() => {
 <template>
   <div class="account-security-shell">
     <header class="page-header">
-      <div>
-      </div>
       <div class="actions">
         <button class="op-btn" :disabled="refreshingAll" @click="refreshAll">
           <RefreshCw :size="14" :class="refreshingAll ? 'spin' : ''" />刷新
@@ -513,10 +511,6 @@ onMounted(() => {
                 <span class="slider"></span>
               </label>
             </header>
-            <p class="muted">
-              启用后，登录除密码外还需要第二因素验证。建议同时启用 TOTP 与至少一种备用方式，
-              并将备用恢复码保存在安全位置。
-            </p>
             <div class="method-list">
               <label
                 v-for="(meta, key) in METHOD_META"
@@ -592,7 +586,7 @@ onMounted(() => {
               </li>
             </ul>
             <div v-else class="empty-state small">
-              尚未生成备用码。点击右上角"重新生成"以创建一组一次性备用码。
+              暂无备用码
             </div>
             <div v-if="twofa.backupCodes.length" class="backup-foot">
               <button class="text-btn" @click="copyBackupCodes">
@@ -801,15 +795,6 @@ onMounted(() => {
             </tbody>
           </table>
         </div>
-
-        <aside class="security-hint">
-          <strong><ShieldCheck :size="13" />审计来源</strong>
-          <ul>
-            <li>密码与 2FA 相关变更由 <code>AccountSecurityController</code> 写入</li>
-            <li>登录 / 登出由 <code>JwtAuthenticationFilter</code> 写入 <code>login_log</code></li>
-            <li>资料修改由 <code>UserController</code> 拦截 <code>@OperationLog</code></li>
-          </ul>
-        </aside>
       </section>
     </template>
   </div>
@@ -830,32 +815,9 @@ onMounted(() => {
   border-radius: var(--r-md);
   padding: 14px 18px;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: 12px;
-}
-
-.page-header h2 {
-  margin: 0 0 4px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--c-scrim);
-  font-size: 16px;
-}
-
-.page-header p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--c-text-2);
-  line-height: 1.55;
-}
-
-.page-header code {
-  background: var(--c-brand-mist);
-  padding: 1px 5px;
-  border-radius: var(--r-xs);
-  font-size: 11px;
 }
 
 .actions {
@@ -1439,13 +1401,6 @@ onMounted(() => {
 
 .security-hint li {
   margin-bottom: 3px;
-}
-
-.security-hint code {
-  background: var(--c-surface);
-  padding: 1px 5px;
-  border-radius: var(--r-xs);
-  font-size: 11px;
 }
 
 /* Filter bar / status tabs */

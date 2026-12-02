@@ -6,7 +6,7 @@
  * - 计算：提交后端路径规划接口
  */
 import { computed, reactive, ref } from 'vue'
-import { Loader2, MapPin, ShieldAlert, Search, Send } from 'lucide-vue-next'
+import { Loader2, MapPin, ShieldAlert, Send } from 'lucide-vue-next'
 import { warningLevelTone } from '../../utils/warningLevel'
 
 const props = defineProps({
@@ -147,14 +147,13 @@ function levelColor(level) {
           <button type="button" class="del" @click="removeCustom(o.id)">×</button>
         </li>
       </ul>
-      <button type="button" class="ghost" @click="addCustomObstacle">
-        + 新增临时避障（中心点为起终点中点）
+      <button type="button" class="ghost" title="中心点为起终点中点" @click="addCustomObstacle">
+        + 新增临时避障
       </button>
     </section>
 
     <section class="row">
-      <label>需要计算的方案</label>
-      <div class="modes">
+      <div class="modes" role="group" aria-label="路线方案">
         <label :class="{ active: modes.fastest }">
           <input type="checkbox" v-model="modes.fastest" />
           <strong>最快</strong>

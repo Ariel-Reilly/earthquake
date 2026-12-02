@@ -1,3 +1,4 @@
+<script setup>
 /**
  * 通知渠道配置 — /dashboard/notification-channels
  *
@@ -12,30 +13,20 @@
  *
  * @author Cursor
  */
-
-<script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import {
   Radar,
-  AlertCircle,
   Bell,
   BellRing,
   CheckCircle2,
-  ChevronDown,
   Edit,
-  ExternalLink,
-  Globe,
   Loader2,
   Mail,
   MessageSquare,
   Monitor,
-  Pause,
-  Play,
   Plus,
-  RefreshCw,
   Search,
   Send,
-  ShieldCheck,
   Smartphone,
   Trash2,
   Volume2,
@@ -607,7 +598,7 @@ const channelColor = (type) => {
             <button class="btn-edit" @click="openEdit(ch)" v-if="has('notice:edit')">
               <Edit :size="13" /> 配置
             </button>
-            <button class="btn-delete" @click="deleteChannel(ch)" v-if="has('notice:edit')">
+            <button class="btn-delete" @click="deleteChannel(ch)" v-if="has('notice:edit')" title="删除渠道" aria-label="删除渠道">
               <Trash2 :size="13" />
             </button>
           </div>
@@ -617,7 +608,7 @@ const channelColor = (type) => {
           <Loader2 v-if="loading" :size="40" class="spinning" />
           <Bell v-else :size="40" />
           <p v-if="loading">正在加载渠道配置…</p>
-          <p v-else-if="!backendMode">未连接后端，无法读取渠道配置</p>
+          <p v-else-if="!backendMode">未连接后端</p>
           <p v-else>该类型暂无渠道配置</p>
           <button v-if="!loading && backendMode" class="btn-primary" @click="openCreate">
             <Plus :size="15" /> 添加第一个渠道
@@ -669,7 +660,7 @@ const channelColor = (type) => {
       <div class="drawer">
         <div class="drawer-header">
           <h3>{{ editingChannel.id ? "编辑渠道" : "新增渠道" }}</h3>
-          <button class="btn-close" @click="editDrawer = false">
+          <button class="btn-close" @click="editDrawer = false" title="关闭" aria-label="关闭">
             <XCircle :size="18" />
           </button>
         </div>
@@ -761,24 +752,11 @@ const channelColor = (type) => {
 .page-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 20px 24px 14px;
   background: var(--c-surface);
   border-bottom: 1px solid var(--c-brand-soft);
   gap: 16px;
-}
-
-.page-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--c-scrim);
-  margin: 0 0 4px;
-}
-
-.page-desc {
-  font-size: 13px;
-  color: var(--c-text-3);
-  margin: 0;
 }
 
 .header-actions {

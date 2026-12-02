@@ -36,7 +36,7 @@ import {
 import BrandMascot from "../components/BrandMascot.vue";
 import AnimatedLoginBackground from "../components/AnimatedLoginBackground.vue";
 import { loginRequest } from "../services/dashboardApi";
-import { ROLE_OPTIONS, getHomePathByRole, setAuthSession } from "../stores/auth";
+import { getHomePathByRole, setAuthSession } from "../stores/auth";
 
 const router = useRouter();
 const route = useRoute();
@@ -296,22 +296,13 @@ const submitLogin = async () => {
   }
 };
 
-/* ====== 统计数字 ====== */
-const stats = [
-  { value: 128, suffix: "+", label: "灾害监测点", icon: MapPin },
-  { value: 350, suffix: "+", label: "IoT 传感器", icon: Radio },
-  { value: 24, suffix: "h", label: "全天候监控", icon: Radar },
-  { value: 99.9, suffix: "%", label: "系统可用性", icon: ShieldCheck },
-];
-const animatedStats = reactive(stats.map((s) => ({ ...s, current: 0 })));
-
 /* ====== 工作流行 ====== */
 const workflows = [
   {
     num: "01",
     icon: MapPin,
     title: "灾害点管理",
-    desc: "滑坡、崩塌、泥石流隐患点全生命周期追踪与空间可视化，多源图层叠加，风险一目了然。",
+    desc: "隐患点建档、风险分级与空间分布追踪。",
     link: "探索灾害点管理",
     type: "map",
   },
@@ -319,7 +310,7 @@ const workflows = [
     num: "02",
     icon: Radio,
     title: "设备监测",
-    desc: "IoT 设备在线管理，位移、雨量、倾斜等多源传感数据经 MQTT 实时接入，秒级入库 TDengine。",
+    desc: "位移、雨量、倾斜等传感设备的在线状态与实时数据。",
     link: "探索设备监测",
     type: "chart",
   },
@@ -335,7 +326,7 @@ const workflows = [
     num: "04",
     icon: BarChart3,
     title: "数据统计",
-    desc: "多维统计图表与 Excel 导出，为应急决策提供可靠数据支撑，让每一次研判都有据可依。",
+    desc: "多维统计图表与 Excel 导出。",
     link: "探索数据统计",
     type: "stats",
   },
@@ -346,17 +337,17 @@ const tailored = [
   {
     icon: Layers,
     title: "全流程闭环",
-    desc: "从灾害点管理、巡检任务、GPS 打卡到预警研判与处置闭环，建立统一业务模型，团队步调一致。",
+    desc: "灾害点管理、巡检任务、GPS 打卡到预警处置共用一套流程。",
   },
   {
     icon: Lock,
     title: "权限治理",
-    desc: "多角色权限矩阵，管理员可精细控制各角色可访问的模块与操作，所有操作均有日志记录与审计追溯。",
+    desc: "按角色控制可访问的模块与操作，所有操作记录可审计。",
   },
   {
     icon: ShieldCheck,
     title: "安全可靠",
-    desc: "JWT 鉴权、设备级鉴权与 MQTT 安全预检，PostgreSQL 与 TDengine 双存储保障业务数据与传感数据可靠。",
+    desc: "多角色登录鉴权与设备接入校验，业务数据与传感数据分开存储。",
   },
 ];
 
@@ -364,24 +355,21 @@ const tailored = [
 const roles = [
   {
     name: "系统管理员",
-    en: "ADMIN",
-    desc: "全面掌控平台配置与数据治理，适合平台运营与决策层。",
+    desc: "平台配置、用户与角色管理、数据治理。",
     featured: false,
     features: ["全部模块访问", "用户与角色管理", "系统参数配置", "数据导出与审计", "预警处置管理"],
     cta: "登录管理后台",
   },
   {
     name: "值班员",
-    en: "ATTENDANT",
-    desc: "专注实时预警处置、态势跟踪与任务协调，适合应急值守场景。",
+    desc: "实时预警处置、态势跟踪与任务协调。",
     featured: true,
     features: ["实时预警处置", "巡检任务管理", "应急事件处理", "GPS 轨迹核查", "风险统计查看"],
     cta: "登录值班工作台",
   },
   {
     name: "运维员",
-    en: "MAINTENANCE",
-    desc: "负责设备运维与现场作业，适合一线巡检与设备管理。",
+    desc: "设备运维与现场巡检作业。",
     featured: false,
     features: ["巡检任务打卡", "设备状态查看", "灾害点现场登记", "GPS 定位签到", "设备异常上报"],
     cta: "登录运维终端",
@@ -396,7 +384,7 @@ const faqs = [
   },
   {
     q: "预警是如何产生的？",
-    a: "系统内置多级规则引擎，并叠加孤立森林、XGBoost 等 AI 模型对多源传感数据进行异常研判，两者融合后按风险等级分级生成预警事件。",
+    a: "系统内置多级规则引擎，并叠加 AI 模型对多源传感数据进行异常研判，两者融合后按风险等级分级生成预警事件。",
   },
   {
     q: "支持哪些终端访问？",
@@ -404,7 +392,7 @@ const faqs = [
   },
   {
     q: "监测数据如何存储？",
-    a: "业务数据存储于 PostgreSQL（含 PostGIS 空间扩展），高频时序传感数据写入 TDengine，支持秒级写入与高效聚合查询。",
+    a: "业务数据与高频传感数据分库存储，兼顾长期留存与聚合查询性能。",
   },
   {
     q: "如何导出统计报表？",
@@ -429,22 +417,6 @@ function onScroll() {
   scrollY.value = window.scrollY;
 }
 
-function animateStats() {
-  animatedStats.forEach((stat) => {
-    const duration = 1600;
-    const start = performance.now();
-    const target = stat.value;
-    function step(now) {
-      const elapsed = now - start;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      stat.current = +(target * eased).toFixed(target % 1 !== 0 ? 1 : 0);
-      if (progress < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  });
-}
-
 /* ====== 顶部导航 Mega Menu ====== */
 /** 悬停延迟（毫秒）：过滤鼠标快速划过导航时的误触发，避免面板反复闪烁 */
 const MEGA_HOVER_DELAY = 150;
@@ -465,7 +437,7 @@ const megaMenus = [
       {
         heading: "AI 智能研判",
         items: [
-          { icon: Bot, title: "多算法融合", desc: "孤立森林、XGBoost 与多级规则引擎组合，按数据特征选择最优模型", target: "#features" },
+          { icon: Bot, title: "多算法融合", desc: "多种模型按数据特征自动选择融合研判", target: "#features" },
           { icon: Bell, title: "分级预警", desc: "按风险等级分级推送，从预警生成到处置关闭全程留痕", target: "#workflow" },
         ],
       },
@@ -473,22 +445,20 @@ const megaMenus = [
         heading: "全流程防治",
         items: [
           { icon: Radar, title: "全流程闭环", desc: "灾害点管理、巡检任务、GPS 打卡到预警研判与处置", target: "#features" },
-          { icon: Globe, title: "多端协同", desc: "Web 大屏、移动端 H5 与 WebSocket 实时推送", target: "#features" },
+          { icon: Globe, title: "多端协同", desc: "Web 大屏、移动端 H5 与实时推送", target: "#features" },
         ],
       },
     ],
     story: {
       heading: "平台亮点",
       icon: Bot,
-      title: "不止一种算法",
-      desc: "孤立森林、XGBoost 与多级规则引擎组合，更快、更准地识别异常。",
-      points: ["物联网 + AI 融合", "多级规则引擎", "企业级安全防护"],
+      title: "多算法融合研判",
+      points: ["多算法融合研判", "分级预警推送", "处置全程留痕"],
     },
     promo: {
-      badge: "推荐",
       icon: ShieldAlert,
       title: "体验实时监测总览",
-      desc: "登录演示账号，查看灾害点、设备与预警的实时态势。",
+      desc: "登录后查看灾害点、设备与预警的实时态势。",
       cta: "进入系统",
       action: "login",
     },
@@ -502,26 +472,24 @@ const megaMenus = [
         heading: "监测与感知",
         items: [
           { icon: MapPin, title: "灾害点管理", desc: "滑坡、崩塌、泥石流隐患点全生命周期追踪与空间可视化", target: "#workflow" },
-          { icon: Radio, title: "设备监测", desc: "位移、雨量、倾斜等传感数据经 MQTT 实时接入", target: "#workflow" },
+          { icon: Radio, title: "设备监测", desc: "位移、雨量、倾斜等传感数据实时接入", target: "#workflow" },
         ],
       },
       {
         heading: "研判与决策",
         items: [
           { icon: Bell, title: "智能预警", desc: "规则引擎 + AI 辅助研判，按风险等级分级推送", target: "#workflow" },
-          { icon: BarChart3, title: "数据统计", desc: "多维统计图表与 Excel 导出，为应急决策提供数据支撑", target: "#workflow" },
+          { icon: BarChart3, title: "数据统计", desc: "多维统计图表与 Excel 导出", target: "#workflow" },
         ],
       },
     ],
     story: {
       heading: "从感知到处置",
       icon: Layers,
-      title: "全链路智能化工作流",
-      desc: "覆盖灾害点管理、巡检任务、GPS 打卡到预警研判、派发处置的完整防治链条。",
-      points: ["秒级入库 TDengine", "分级预警推送", "处置全程留痕"],
+      title: "全链路工作流",
+      points: ["传感数据实时接入", "分级预警推送", "处置全程留痕"],
     },
     promo: {
-      badge: "演示",
       icon: Bell,
       title: "查看实时预警",
       desc: "了解预警如何从生成流转到处置关闭。",
@@ -537,15 +505,9 @@ const megaMenus = [
       {
         heading: "三层架构",
         items: [
-          { icon: Satellite, title: "感知层", desc: "IoT 传感器 · MQTT 接入", target: "#architecture" },
-          { icon: Server, title: "平台层", desc: "规则引擎 · AI 模型 · 时序库", target: "#architecture" },
+          { icon: Satellite, title: "感知层", desc: "雨量 · 位移 · 倾斜传感", target: "#architecture" },
+          { icon: Server, title: "平台层", desc: "规则引擎 · AI 研判", target: "#architecture" },
           { icon: Globe, title: "应用层", desc: "预警 · 巡检 · 应急 · 大屏", target: "#architecture" },
-        ],
-      },
-      {
-        heading: "数据存储",
-        items: [
-          { icon: Database, title: "双存储保障", desc: "PostgreSQL（含 PostGIS）存业务数据，TDengine 存时序数据", target: "#architecture" },
         ],
       },
     ],
@@ -553,11 +515,9 @@ const megaMenus = [
       heading: "数据贯通",
       icon: Server,
       title: "端到端监测架构",
-      desc: "感知层 → 平台层 → 应用层，全链路数据贯通。",
-      points: ["MQTT 实时接入", "PostgreSQL + TDengine 双存储", "JWT 与设备级鉴权"],
+      points: ["三层架构数据贯通", "业务与传感数据分存", "多角色权限隔离"],
     },
     promo: {
-      badge: "FAQ",
       icon: Database,
       title: "数据如何存储？",
       desc: "查看常见问题中关于存储与导出的解答。",
@@ -589,14 +549,12 @@ const megaMenus = [
       heading: "协同工作",
       icon: Users,
       title: "多角色协同工作",
-      desc: "管理员、值班员、运维员各司其职，支撑地质灾害防治全团队协作。",
       points: ["管理员统一配置权限", "值班员实时处置预警", "运维员现场巡检打卡"],
     },
     promo: {
-      badge: "推荐",
       icon: Zap,
       title: "进入值班工作台",
-      desc: "使用演示账号体验值班员视角。",
+      desc: "登录后体验值班员视角。",
       cta: "登录系统",
       action: "login",
     },
@@ -760,13 +718,6 @@ onMounted(() => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           entry.target.classList.add("is-visible");
-          // 统计条数字动画（仅触发一次）
-          if (
-            entry.target.dataset.statSection === "true" &&
-            !animatedStats[0].current
-          ) {
-            animateStats();
-          }
           // KPI 数字动画（进入视口时启动）
           if (entry.target.dataset.kpiSection === "true") {
             startKpiAnimation();
@@ -928,7 +879,6 @@ onBeforeUnmount(() => {
                   <component :is="m.story.icon" :size="34" />
                 </div>
                 <h5 class="mega-story-title">{{ m.story.title }}</h5>
-                <p class="mega-story-desc">{{ m.story.desc }}</p>
                 <ul class="mega-story-points">
                   <li v-for="p in m.story.points" :key="p"><Zap :size="12" />{{ p }}</li>
                 </ul>
@@ -942,7 +892,6 @@ onBeforeUnmount(() => {
                   :tabindex="activeMega === m.key ? 0 : -1"
                   @click="onMegaItem(m.promo)"
                 >
-                  <span class="mega-promo-badge">{{ m.promo.badge }}</span>
                   <span class="mega-promo-icon"><component :is="m.promo.icon" :size="22" /></span>
                   <strong>{{ m.promo.title }}</strong>
                   <small>{{ m.promo.desc }}</small>
@@ -973,22 +922,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="hero-inner">
-        <span class="hero-badge reveal">
-          <ShieldAlert :size="12" />
-          地质灾害全流程智能监测预警平台
-        </span>
-
         <h1 class="hero-title reveal" style="
 
 --delay: 0.1s">
           智能感知 · <span class="gradient-text shine-text">精准预警</span> · 高效应急
         </h1>
-
-        <p class="hero-desc reveal" style="
-
---delay: 0.2s">
-          从物理世界的每一次微震，到云端算力的毫秒级研判。一站式地质灾害防治平台，为生命安全争取黄金时间。
-        </p>
 
         <div class="hero-cta reveal" style="
 
@@ -1000,14 +938,6 @@ onBeforeUnmount(() => {
           <button class="btn-ghost" @click="scrollToContent">
             了解平台功能 <ChevronDown :size="15" />
           </button>
-        </div>
-
-        <div class="hero-trust reveal" style="
-
---delay: 0.4s">
-          <span class="hero-trust-item">物联网 + AI 融合</span>
-          <span class="hero-trust-item">多级规则引擎</span>
-          <span class="hero-trust-item">企业级安全防护</span>
         </div>
       </div>
 
@@ -1088,40 +1018,16 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section class="stats-strip reveal" data-stat-section="true">
-      <div class="stats-strip-inner">
-        <div
-          v-for="(s, i) in stats"
-          :key="i"
-          class="strip-item"
-          :style="{ '--delay': i * 0.08 + 's' }"
-        >
-          <span class="strip-icon"><component :is="s.icon" :size="18" /></span>
-          <div class="strip-num">
-            <strong>{{ animatedStats[i].current }}<small>{{ s.suffix }}</small></strong>
-            <span>{{ s.label }}</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- 核心能力（左右交替图文） -->
     <section id="features" class="section features-alt-section">
       <div class="section-head reveal">
-        <span class="eyebrow">CAPABILITIES</span>
-        <h2>超越一揽子方案</h2>
-        <p>融合 AI、物联网与工程防治实践,为地质风险场景量身打造</p>
+        <h2>核心能力</h2>
       </div>
 
       <!-- 模块一：左文右图 —— AI 融合 -->
       <div class="feature-alt-row reveal">
         <div class="feature-alt-copy">
-          <span class="eyebrow">AI FUSION</span>
-          <h3>多源数据融合，不止是算法组合</h3>
-          <p>
-            孤立森林、XGBoost 与多级规则引擎组合，按数据特征动态选择最优模型。
-            不只是把模型堆在一起，而是让每一个模型都在最擅长的场景发挥作用。
-          </p>
+          <h3>多源数据融合研判</h3>
         </div>
         <div class="feature-alt-visual">
           <div class="aurora-chart" role="img" aria-label="多模型融合研判示意图：孤立森林、XGBoost、规则引擎三条曲线汇聚为一条融合研判曲线">
@@ -1149,12 +1055,7 @@ onBeforeUnmount(() => {
       <!-- DOM 里文字在前、图在后（移动端堆叠顺序一致，读屏顺序也自然），桌面端用 row-reverse 把图换到左侧 -->
       <div class="feature-alt-row reversed reveal" data-flow-section="true">
         <div class="feature-alt-copy">
-          <span class="eyebrow">CLOSED LOOP</span>
-          <h3>从隐患发现，到解除警报，一切尽在掌控</h3>
-          <p>
-            覆盖灾害点管理、巡检任务、GPS 打卡到预警研判、派发处置的完整防治链条。
-            每一个状态流转都有据可查，让应急决策有据可依。
-          </p>
+          <h3>从隐患发现到解除警报</h3>
         </div>
         <div class="feature-alt-visual">
           <div
@@ -1191,14 +1092,9 @@ onBeforeUnmount(() => {
     <section class="section dark-command-section reveal" data-dark-section="true">
       <div class="dark-inner">
         <div class="dark-copy">
-          <span class="eyebrow eyebrow-light">COMMAND CENTER</span>
           <h2 class="dark-h2">指挥中枢 · 实时接收 · 全程追踪</h2>
-          <p class="dark-desc">
-            从隐患发现到预警研判、从任务派发到解除警报，每一步都在掌控之中。
-            深度集成 AI 模型与多级规则引擎，让研判更智能、决策更及时。
-          </p>
           <ul class="dark-list">
-            <li><span class="glow-dot" />秒级入库 TDengine</li>
+            <li><span class="glow-dot" />传感数据秒级接入</li>
             <li><span class="glow-dot" />分级预警推送</li>
             <li><span class="glow-dot" />处置全程留痕</li>
           </ul>
@@ -1234,9 +1130,7 @@ onBeforeUnmount(() => {
     <!-- 工作流程 -->
     <section id="workflow" class="section workflow-section">
       <div class="section-head reveal">
-        <span class="eyebrow">WORKFLOW</span>
-        <h2>编码 · 指挥 · 协同</h2>
-        <p>从感知到处置，全链路智能化工作流</p>
+        <h2>工作流程</h2>
       </div>
 
       <div class="workflow-list">
@@ -1337,22 +1231,20 @@ onBeforeUnmount(() => {
     <!-- 系统架构 -->
     <section id="architecture" class="section architecture-section">
       <div class="section-head reveal">
-        <span class="eyebrow">ARCHITECTURE</span>
         <h2>端到端监测架构</h2>
-        <p>感知层 → 平台层 → 应用层，全链路数据贯通</p>
       </div>
 
       <div class="arch-diagram reveal">
         <div class="arch-node">
           <span class="arch-icon"><Satellite :size="22" /></span>
           <strong>感知层</strong>
-          <small>IoT 传感器 · MQTT 接入</small>
+          <small>雨量 · 位移 · 倾斜传感</small>
         </div>
         <span class="arch-link"><ChevronRight :size="16" /></span>
         <div class="arch-node">
           <span class="arch-icon"><Server :size="22" /></span>
           <strong>平台层</strong>
-          <small>规则引擎 · AI 模型 · 时序库</small>
+          <small>规则引擎 · AI 研判</small>
         </div>
         <span class="arch-link"><ChevronRight :size="16" /></span>
         <div class="arch-node">
@@ -1365,9 +1257,7 @@ onBeforeUnmount(() => {
 
     <section class="section tailored-section">
       <div class="section-head reveal">
-        <span class="eyebrow">KEY FEATURES</span>
-        <h2>为什么选择御灾智巡</h2>
-        <p>覆盖地质灾害防治全链路，让感知、研判、决策、处置高效协同</p>
+        <h2>平台特点</h2>
       </div>
 
       <div class="cards-grid">
@@ -1388,9 +1278,7 @@ onBeforeUnmount(() => {
     <!-- 角色方案 -->
     <section id="roles" class="section roles-section">
       <div class="section-head reveal">
-        <span class="eyebrow">PLATFORM ROLES</span>
         <h2>多角色协同工作</h2>
-        <p>管理员、值班员、运维员各司其职，平台支撑地质灾害防治全团队协作</p>
       </div>
 
       <div class="roles-grid">
@@ -1403,7 +1291,6 @@ onBeforeUnmount(() => {
         >
           <span v-if="r.featured" class="role-badge">推荐</span>
           <span class="role-name">{{ r.name }}</span>
-          <span class="role-en">{{ r.en }}</span>
           <p class="role-desc">{{ r.desc }}</p>
           <ul class="role-features">
             <li v-for="(f, fi) in r.features" :key="fi"><Zap :size="12" />{{ f }}</li>
@@ -1418,9 +1305,7 @@ onBeforeUnmount(() => {
     <!-- FAQ -->
     <section id="faq" class="section faq-section">
       <div class="section-head reveal">
-        <span class="eyebrow">FAQ</span>
         <h2>常见问题</h2>
-        <p>快速了解平台能力与使用方式</p>
       </div>
 
       <div class="faq-list reveal">
@@ -1443,11 +1328,9 @@ onBeforeUnmount(() => {
         <div class="cta-content">
           <div class="cta-mascot"><BrandMascot :size="88" /></div>
           <h2>即刻开启 <span>智能巡查</span></h2>
-          <p>登录平台，体验一体化的地质灾害巡检与预警管理</p>
           <button class="btn-primary btn-light" @click="goLogin()">
             登录系统 <ArrowRight :size="16" />
           </button>
-          <small class="cta-hint">默认账号由部署人员提供</small>
         </div>
       </div>
     </section>
@@ -1481,7 +1364,6 @@ onBeforeUnmount(() => {
             </button>
             <div class="login-modal-head">
               <h2>登录系统</h2>
-              <p class="login-subtitle">御灾智巡 · 地质灾害智能监测预警平台</p>
             </div>
 
             <form novalidate @submit.prevent="submitLogin">
@@ -1489,7 +1371,12 @@ onBeforeUnmount(() => {
                 账号
                 <div class="login-input">
                   <User :size="16" />
-                  <input v-model="loginForm.username" autocomplete="username" placeholder="请输入账号" />
+                  <input
+                    v-model="loginForm.username"
+                    autocomplete="username"
+                    placeholder="请输入账号（由部署人员提供）"
+                    title="默认账号由部署人员提供"
+                  />
                 </div>
               </label>
 
@@ -1995,13 +1882,6 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-.mega-story-desc {
-  margin: 8px 0 0;
-  color: var(--mega-text-muted);
-  font-size: 13px;
-  line-height: 1.65;
-}
-
 .mega-story-points {
   margin-top: 14px;
 }
@@ -2062,17 +1942,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--c-brand-deep) 55%, transparent);
 }
 
-.mega-promo-badge {
-  padding: 2px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  border-radius: var(--r-pill);
-  background: rgb(255 255 255 / 18%);
-}
-
 .mega-promo-icon {
-  margin-top: 6px;
   width: 40px;
   height: 40px;
   display: grid;
@@ -2093,7 +1963,6 @@ onBeforeUnmount(() => {
   line-height: 1.6;
 }
 
-.mega-promo-badge,
 .mega-promo-icon {
   color: #fff;
 }
@@ -2148,24 +2017,8 @@ onBeforeUnmount(() => {
   margin: 0 auto;
 }
 
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 16px;
-  color: var(--c-on-brand);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: linear-gradient(135deg, var(--c-brand), var(--c-brand)); /* = 原 rgba 111,158,127,1) ×2 */
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--c-brand) 35%, transparent) /* = rgba 111,158,127/.35 */;
-}
-
 .hero-title {
-  margin: 22px 0 0;
+  margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
   font-size: clamp(40px, 5.8vw, 68px);
   line-height: 1.05;
@@ -2202,26 +2055,12 @@ onBeforeUnmount(() => {
   filter: blur(2px);
 }
 
-.hero-desc {
-  margin: 28px auto 0;
-  max-width: 660px;
-  color: var(--c-ink-1);
-  font-size: 18px;
-  line-height: 1.6;
-  letter-spacing: -0.005em;
-}
-
-.hero-desc strong {
-  color: var(--c-text);
-  font-weight: 600;
-}
-
 .hero-cta {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  margin-top: 36px;
+  margin-top: 40px;
   flex-wrap: wrap;
 }
 
@@ -2311,31 +2150,6 @@ onBeforeUnmount(() => {
 
 .btn-ghost:active {
   transform: scale(0.97);
-}
-
-.hero-trust {
-  margin-top: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 32px;
-  flex-wrap: wrap;
-  color: var(--c-text-3);
-  font-size: 13px;
-}
-
-.hero-trust-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.hero-trust-item::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--c-brand), var(--c-brand));
 }
 
 /* ====== 产品预览 ====== */
@@ -2761,97 +2575,6 @@ onBeforeUnmount(() => {
   font-style: normal;
 }
 
-/* ====== 数据条 ====== */
-.stats-strip {
-  position: relative;
-  z-index: 1;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 64px 28px;
-}
-
-.stats-strip-inner {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  padding: 32px;
-  border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-2xl);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--c-surface) 90%, transparent),
-    color-mix(in srgb, var(--c-surface-2) 70%, transparent)
-  ); /* = 原 rgba 255,255,255,.9) + rgba 248,250,252,.7) */
-
-  box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(20px);
-}
-
-.strip-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px;
-  border-radius: var(--r-lg);
-  transition:
-    background 0.2s,
-    transform 0.2s;
-}
-
-.strip-item:hover {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--c-brand) 4%, transparent),
-    color-mix(in srgb, var(--c-brand) 4%, transparent)
-  ); /* = 原 rgba 111,158,127,.04) ×2 */
-
-  transform: translateY(-2px);
-}
-
-.strip-icon {
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  color: var(--c-on-brand);
-  border-radius: var(--r-lg);
-  background: linear-gradient(135deg, var(--c-brand-deep), var(--c-brand));
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--c-brand) 30%, transparent) /* = rgba 111,158,127/.3 */;
-  position: relative;
-  overflow: hidden;
-}
-
-.strip-icon::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgb(255 255 255 / 20%) 0%, transparent 60%);
-}
-
-.strip-num strong {
-  display: block;
-  color: var(--c-text);
-  font-size: 28px;
-  letter-spacing: -0.03em;
-  font-weight: 800;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
-}
-
-.strip-num strong small {
-  font-size: 16px;
-  color: var(--c-brand-deep);
-  font-weight: 700;
-}
-
-.strip-num span {
-  display: block;
-  margin-top: 4px;
-  color: var(--c-text-3);
-  font-size: 12px;
-  font-weight: 500;
-}
-
 /* ====== 通用 Section ====== */
 .section {
   position: relative;
@@ -2867,35 +2590,6 @@ onBeforeUnmount(() => {
   margin: 0 auto 60px;
 }
 
-.section-head .eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  color: var(--c-brand-deep);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--c-brand) 10%, transparent),
-    color-mix(in srgb, var(--c-brand) 8%, transparent)
-  ); /* = 原 rgba 111,158,127,.10) + rgba 111,158,127,.08) */
-
-  border: 1px solid color-mix(in srgb, var(--c-brand) 15%, transparent) /* = rgba 111,158,127/.15 */;
-  border-radius: var(--r-pill);
-  margin-bottom: 18px;
-}
-
-.section-head .eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--c-brand-deep), var(--c-brand));
-}
-
 .section-head h2 {
   margin: 0;
   color: var(--c-text);
@@ -2904,14 +2598,6 @@ onBeforeUnmount(() => {
   letter-spacing: -0.03em;
   line-height: 1.1;
   font-weight: 800;
-}
-
-.section-head p {
-  margin: 18px 0 0;
-  color: var(--c-ink-1);
-  font-size: 17px;
-  line-height: 1.6;
-  letter-spacing: -0.005em;
 }
 
 /* ====== 卡片网格 ====== */
@@ -3864,21 +3550,8 @@ onBeforeUnmount(() => {
   color: var(--c-on-brand);
 }
 
-.role-en {
-  display: block;
-  margin-top: 6px;
-  color: var(--c-text-3);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.26em;
-}
-
-.role-card.featured .role-en {
-  color: rgb(255 255 255 / 55%);
-}
-
 .role-desc {
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   color: var(--c-ink-1);
   font-size: 14px;
   line-height: 1.7;
@@ -4169,7 +3842,7 @@ onBeforeUnmount(() => {
 }
 
 .cta-card h2 {
-  margin: 0;
+  margin: 0 0 32px;
   color: var(--c-on-brand);
   font-size: clamp(32px, 4.5vw, 48px);
   letter-spacing: -0.035em;
@@ -4181,14 +3854,6 @@ onBeforeUnmount(() => {
   background: linear-gradient(135deg, var(--c-brand-tint), var(--c-brand-hover));
   background-clip: text;
   -webkit-text-fill-color: transparent;
-}
-
-.cta-card p {
-  margin: 18px auto 36px;
-  max-width: 480px;
-  color: rgb(255 255 255 / 80%);
-  font-size: 16px;
-  line-height: 1.7;
 }
 
 .btn-light {
@@ -4214,15 +3879,6 @@ onBeforeUnmount(() => {
   box-shadow:
     0 20px 48px color-mix(in srgb, var(--c-success) 55%, transparent),
     inset 0 1px 0 rgb(255 255 255 / 40%); /* = 原 rgba 76,189,106/.55 */
-}
-
-.cta-hint {
-  display: block;
-  margin-top: 22px;
-  color: rgb(255 255 255 / 55%);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
 }
 
 /* ====== 页脚 ====== */
@@ -4790,20 +4446,8 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 
-.feature-alt-copy .eyebrow {
-  display: inline-block;
-  padding: 5px 12px;
-  color: var(--c-brand-deep);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  border: 1px solid color-mix(in srgb, var(--c-brand) 20%, transparent);
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--c-brand) 8%, transparent);
-}
-
 .feature-alt-copy h3 {
-  margin: 20px 0 0;
+  margin: 0;
   color: var(--c-text);
   font-size: clamp(28px, 3.6vw, 42px);
   line-height: 1.18;
@@ -4811,11 +4455,15 @@ onBeforeUnmount(() => {
   font-weight: 800;
 }
 
-.feature-alt-copy p {
-  margin: 20px 0 0;
-  color: var(--c-ink-1);
-  font-size: 17px;
-  line-height: 1.75;
+/* 文案列只剩标题：用品牌色下划线段撑住视觉重量，代替原来的说明段 */
+.feature-alt-copy h3::after {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 4px;
+  margin-top: 28px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--c-brand-deep), var(--c-brand));
 }
 
 /* 极光 / 全息图表：深色玻璃面板 + 漂移的模糊光斑 + 多模型曲线汇聚 */
@@ -5177,32 +4825,13 @@ onBeforeUnmount(() => {
   align-items: center;
 }
 
-.eyebrow-light {
-  display: inline-block;
-  padding: 5px 12px;
-  color: #8eb1a0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  border: 1px solid rgb(142 177 160 / 40%);
-  border-radius: var(--r-pill);
-  text-shadow: 0 0 12px rgb(142 177 160 / 60%);
-}
-
 .dark-h2 {
-  margin: 20px 0 0;
+  margin: 0;
   color: #fff;
   font-size: clamp(30px, 4vw, 46px);
   line-height: 1.15;
   letter-spacing: -0.03em;
   font-weight: 800;
-}
-
-.dark-desc {
-  margin: 20px 0 0;
-  color: rgb(255 255 255 / 82%);
-  font-size: 17px;
-  line-height: 1.75;
 }
 
 .dark-list {
@@ -5555,10 +5184,6 @@ onBeforeUnmount(() => {
     direction: ltr;
   }
 
-  .stats-strip-inner {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .frame-body {
     grid-template-columns: 1fr;
   }
@@ -5604,20 +5229,12 @@ onBeforeUnmount(() => {
     justify-content: center;
   }
 
-  .hero-trust {
-    gap: 18px;
-  }
-
   .preview-top {
     grid-template-columns: repeat(2, 1fr);
   }
 
   .preview-map {
     height: 200px;
-  }
-
-  .stats-strip-inner {
-    grid-template-columns: 1fr;
   }
 
   .section {
@@ -5731,13 +5348,6 @@ onBeforeUnmount(() => {
   font-size: 28px;
   letter-spacing: -0.03em;
   font-weight: 800;
-}
-
-.login-subtitle {
-  margin: 10px 0 0;
-  color: var(--c-ink-1);
-  font-size: 14px;
-  line-height: 1.6;
 }
 
 .login-modal form {

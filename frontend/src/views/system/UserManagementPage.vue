@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
-  Check, Edit, Grid2x2, Key, Loader2, Mail, Pencil, Plus, Search, Trash2, UserPlus, Users, X,
+  Check, Grid2x2, Key, Pencil, Search, Trash2, UserPlus, Users, X,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import { ROLE_OPTIONS, hasPermission, getAuthUser } from '../../stores/auth'
@@ -298,8 +298,6 @@ onMounted(async () => {
 <template>
   <div class="users-shell">
     <header class="page-header">
-      <div>
-      </div>
       <button v-if="hasPermission(operator.role, 'users:create')" class="primary-btn" @click="openCreate">
         <UserPlus :size="14" />新建用户
       </button>
@@ -324,19 +322,6 @@ onMounted(async () => {
             </tr>
           </tbody>
         </table>
-      </article>
-
-      <article class="info-card">
-        <h4>权限粒度说明</h4>
-        <ul class="explain-list">
-          <li><strong>菜单权限</strong>：是否能在侧边栏看到某个模块</li>
-          <li><strong>操作权限</strong>：能否在该模块执行新增/编辑/删除</li>
-          <li><strong>数据权限</strong>：仅查看本部门数据 / 全局数据</li>
-        </ul>
-        <p class="hint">
-          <Mail :size="12" /> 权限策略基于后端 <code>ROLE_PERMISSION_MAP</code> 矩阵，
-          任何修改都需要以源代码方式提交（v1.7.0 暂不支持 UI 拖拽配置）
-        </p>
       </article>
     </section>
 
@@ -439,10 +424,6 @@ onMounted(async () => {
             <span class="legend-dot no" />○ 无权限
           </span>
         </div>
-        <p class="matrix-desc">
-          矩阵由后端权限注册表实时生成（<code>GET /api/roles/permission-matrix</code>，权威源 <code>PermissionRegistry</code>）。
-          权限码的增删改请通过 <code>scripts/fix/sync-permission-registry.mjs</code> 同步前后端。
-        </p>
       </div>
 
       <div v-if="matrixLoading" class="matrix-state">正在加载权限矩阵…</div>
@@ -592,23 +573,8 @@ onMounted(async () => {
   border-radius: var(--r-md);
   padding: 14px 18px;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: flex-start;
-}
-
-.page-header h2 {
-  margin: 0 0 4px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--c-scrim);
-  font-size: 16px;
-}
-
-.page-header p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--c-text-2);
 }
 
 .primary-btn {
@@ -630,7 +596,7 @@ onMounted(async () => {
 
 .info-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: 1fr;
   gap: 16px;
 }
 
@@ -692,31 +658,6 @@ onMounted(async () => {
 .state-chip.off {
   background: var(--c-brand-mist);
   color: var(--c-text-2);
-}
-
-.explain-list {
-  padding-left: 18px;
-  margin: 4px 0 8px;
-  color: var(--c-ink-1);
-  font-size: 12px;
-}
-
-.explain-list li {
-  margin-bottom: 3px;
-}
-
-.hint {
-  font-size: 11px;
-  color: var(--c-text-4);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.hint code {
-  background: var(--c-brand-mist);
-  padding: 1px 5px;
-  border-radius: var(--r-xs);
 }
 
 .users-panel {
@@ -1019,19 +960,6 @@ onMounted(async () => {
   font-size: 10px;
 }
 
-.matrix-desc {
-  font-size: 12px;
-  color: var(--c-text-4);
-  margin: 0;
-}
-
-.matrix-desc code {
-  background: var(--c-brand-mist);
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-family: monospace;
-}
-
 .matrix-state {
   padding: 28px 16px;
   text-align: center;
@@ -1128,10 +1056,6 @@ onMounted(async () => {
 }
 
 @media (width <= 980px) {
-  .info-grid {
-    grid-template-columns: 1fr;
-  }
-
   .form-grid {
     grid-template-columns: 1fr;
   }

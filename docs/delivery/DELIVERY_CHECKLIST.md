@@ -315,4 +315,40 @@
 - 验证：eslint 0 / stylelint 0 / vitest 244 / build ✓ / 骨架门禁 41/41 PASS。
 - 未动：`WelcomePage`（公开营销落地页，口号是其职责，如需一并裁剪另行确认）。
 
+### 第二轮（2026-12-02，UX/DX/AX 同向，落地页解禁）
+
+- **范围**：29 个文件（含公开落地页 `WelcomePage`）。审计口径升级为「分类 + 门禁」：
+  `npm run audit:copy`（报告，`--json` 机读）/ `npm run check:copy`（阻断），
+  已接入 `check:all` 与 `ci.yml`、`frontend-ci.yml` 两条 CI。
+- **命中变化**：升级版审计首扫 69 处（高危 33：section-desc 22 / eyebrow 10 / empty-hint-row 1）
+  → 最终**高危 0**、建议 5 处（版权行、产品定位句、TOTP 步骤、安全警告、操作后果），失效豁免 0。
+- **布局承载示范（删文字 → 改结构）**：
+  - DeviceMap 设备类型「紫色 = 无人机；橙色 = 车辆；绿色 = 手持终端」句子
+    → 设备列表筛选区图例（色点 + 图标 + 类型名，满足 WCAG 1.4.1，色值/图标与列表同源 `mobilityBadge()`）；
+    删「操作提示」卡（含上一轮删文案留下的空 `<li>` 空壳）；空态 →「未选择设备」；
+    恢复被删空的 `<h1>设备地图</h1>`（页面身份，非同义说明）。
+  - Settings 阈值单位并入 label（`位移速率阈值（mm/日）`、`小时雨量阈值（mm）`、`新密码（至少 6 位）`），
+    解释转 `title`/`aria-label`；删 10 个分组小字与全部自明 `<small>`。
+  - WelcomePage 删 9 个英文 eyebrow、硬编码统计条（128+/350+/99.9%）、hero 口号三件套、
+    feature 营销段、4 个 promo badge / role-en / login-subtitle / 页脚重复小字；
+    h2 改成与导航锚点一致的标签；只剩 h3 的图文列用「h3 + 渐变短横线」撑视觉；
+    登录前置信息迁移到账号框 placeholder + title；技术词（JWT/PostgreSQL/TDengine/MQTT/WebSocket）
+    改写为「用户能得到什么」。
+  - HelpCenter 删 `stateDiagram-v2` 源码直出与 52px 空标题壳，状态机由 9 行结构化状态表
+    （`role="table"`）承载；EventCenter 删「使用说明」卡与死变量，KPI 筛选卡补 `aria-pressed`/`title`。
+  - 三处驳回确认统一「只写后果」（无证据不编造「不可撤销」）；TaskDetail 终止弹窗只留
+    「已完成的部分会保留」；空态统一为短词（未选择设备 / 暂无日志 / 未接入监测设备 / 未连接后端）。
+- **AX/DX 落地**：
+  - 新增 `frontend/tests/uiCopyLayoutContract.spec.js`：锁 4 个「布局替代物」不被改回文字墙
+    （设备图例、阈值单位、落地页无 eyebrow/假统计、帮助中心结构化状态表）。
+  - 建立 `scripts/audit/copy-allowlist.json` 豁免机制（`file` + `match` + `reason`，失效自动阻断）。
+  - 顺带修复：AiInsightPage 空态「前往设备管理」死链（emit 未声明 + 父级未监听 → 现在真实跳转）；
+    清理 39 个未使用 import；清掉删除文案后遗留的空 `<div>` 占位、空壳页头与死 CSS。
+- **验证**：check:sfc 115/115 · stylelint / prettier / eslint 全绿 · `check:all`（含 `check:copy`）通过 ·
+  `vite build` ✓ · vitest **30 文件 290 用例全过**（基线 29/286 + 新增 4 条布局契约）。
+- **未动（供后续裁决）**：DeviceMap 轨迹显隐按钮点后无恢复入口的既有交互缺陷；
+  HazardsList 转派空下拉括号原因；TaskDetail 失败态「请检查输入或重试」；
+  HelpCenter「7 状态 × 12 转移」与页面实际 10 状态 / 16 转移的口径漂移；
+  其余 icon-only 按钮缺少可访问名的既有情况。
+
 - 甲方签字：____________________　日期：____________________
