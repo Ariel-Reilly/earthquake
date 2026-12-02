@@ -38,11 +38,15 @@ const emit = defineEmits(['notify'])
 const confirmDialogRef = ref(null)
 
 const operator = computed(() => getAuthUser() ?? { name: '李晨曦', role: 'admin', username: 'lichenxi' })
-const canView = computed(() => hasPermission(props.userRole || operator.value.role, 'settings:view'))
+// 账号安全属「个人中心」语义：能进本页（路由要求 profile:edit）即说明有 profile 族权限。
+// 旧值 settings:view 与路由/后端漂移，导致 emergency_commander、ai_engineer 进页即整页「无权访问」。
+const canView = computed(() => hasPermission(props.userRole || operator.value.role, 'profile:view'))
 
 // 顶部基本信息
 const profile = ref(null)
 const profileLoading = ref(false)
+/** 管理员（admin / system_admin）拥有全局视角：可看所有人的登录历史/会话/审计。 */
+const isGlobalView = ref(false)
 const lastLoginText = computed(() => profile.value?.lastLoginAt || '—')
 const lastIp = computed(() => profile.value?.lastIp || '—')
 const lastDevice = computed(() => profile.value?.lastDevice || '—')
@@ -74,15 +78,23 @@ async function loadAccountSecurity() {
   try {
     const data = await dashboardApi.getAccountSecurity()
     if (data) {
-      profile.value = data.profile ?? null
-      twofa.enabled = Boolean(data.twofa?.enabled)
-      twofa.methods = Array.isArray(data.twofa?.methods) && data.twofa.methods.length
-        ? [...data.twofa.methods]
-        : ['totp']
-      twofa.qrPayload = data.twofa?.qrPayload ?? ''
-      twofa.qrUri = data.twofa?.otpauthUri ?? ''
-      twofa.backupCodes = Array.isArray(data.twofa?.backupCodes) ? [...data.twofa.backupCodes] : []
-      twofa.generatedAt = data.twofa?.backupCodesGeneratedAt ?? ''
+      // 后端 /api/account/security 返回扁平结构（username/realName/roleCode/email/phone/globalView），
+      // 旧代码按 data.profile / data.twofa 读取，导致姓名、邮箱、手机号永远显示 '—'。
+      profile.value = {
+        username: data.username,
+        name: data.realName,
+        role: data.roleCode,
+        email: data.email,
+        phone: data.phone,
+        securityLevel: data.securityLevel,
+      }
+      isGlobalView.value = data.globalView === true
+      twofa.enabled = Boolean(data.twoFactorEnabled)
+      twofa.methods = ['totp']
+      twofa.qrPayload = ''
+      twofa.qrUri = ''
+      twofa.backupCodes = []
+      twofa.generatedAt = ''
     }
   } catch (e) {
     // 离线 / 后端不可达时统一落空态，避免阻塞其它 Tab
@@ -199,7 +211,8 @@ async function kickSessionFromHistory(id) {
 }
 
 // Tab 3: 活跃会话
-// listActiveSessions 已按 CONTRACT §1 统一返回 PageResponse，此处读 .records
+// 后端 /api/account/sessions 返回 List<Map>（不是 PageResponse）。旧代码读 .records，
+// 导致「活跃会话」页签永远空。这里统一包成 {records,total} 供模板使用。
 const sessions = ref({ records: [], total: 0 })
 const sessionsLoading = ref(false)
 
@@ -207,7 +220,8 @@ async function loadActiveSessions() {
   sessionsLoading.value = true
   try {
     const data = await dashboardApi.listActiveSessions()
-    sessions.value = data ?? { records: [], total: 0 }
+    const records = Array.isArray(data) ? data : (data?.records ?? [])
+    sessions.value = { records, total: records.length }
   } catch (e) {
     sessions.value = { records: [], total: 0 }
     emit('notify', e?.message ?? '活跃会话加载失败')
@@ -259,16 +273,26 @@ const auditLoading = ref(false)
 
 const AUDIT_TYPE_OPTIONS = [
   { value: '', label: '全部' },
-  { value: 'PASSWORD_CHANGE', label: '修改密码' },
-  { value: 'TWOFA_ENABLE', label: '启用 2FA' },
-  { value: 'TWOFA_DISABLE', label: '关闭 2FA' },
-  { value: 'LOGIN', label: '登录' },
-  { value: 'LOGOUT', label: '登出' },
-  { value: 'PROFILE_UPDATE', label: '修改资料' },
-  { value: 'BACKUP_CODES_REGENERATE', label: '重备码' },
+  // 值必须与后端 payload.action 的中文一致：后端按 action 精确匹配过滤，
+  // 旧值用 PASSWORD_CHANGE 这类枚举，筛选永远返回空。
+  { value: '修改密码', label: '修改密码' },
+  { value: '启用两步验证', label: '启用两步验证' },
+  { value: '关闭两步验证', label: '关闭两步验证' },
+  { value: '登录', label: '登录' },
+  { value: '退出登录', label: '退出登录' },
+  { value: '修改手机号', label: '修改手机号' },
+  { value: '撤销会话', label: '撤销会话' },
 ]
 
 const auditTypeColor = {
+  // 中文键：后端 payload.action 即中文，枚举键已不再使用（保留仅为兼容旧缓存数据）
+  修改密码: '#9b761e',
+  启用两步验证: '#4a7a5e',
+  关闭两步验证: '#c7553b',
+  登录: '#6f9e7f',
+  退出登录: '#76847a',
+  修改手机号: '#5d95c1',
+  撤销会话: '#a07ec1',
   PASSWORD_CHANGE: '#9b761e',
   TWOFA_ENABLE: '#4a7a5e',
   TWOFA_DISABLE: '#c7553b',
@@ -419,7 +443,12 @@ onMounted(() => {
     </header>
 
     <section v-if="!canView" class="panel-foot-tip">
-      当前角色 <strong>{{ accountRole }}</strong> 无权访问此页面（缺少 <code>settings:view</code>）。
+      当前角色 <strong>{{ accountRole }}</strong> 无权访问此页面（缺少 <code>profile:view</code>）。
+    </section>
+
+    <section v-if="isGlobalView" class="panel-foot-tip global-view-tip">
+      当前为<strong>系统管理员视角</strong>：以下登录历史、活跃会话与审计记录来自<strong>全部账号</strong>；
+      普通角色仅能看到自己的记录。
     </section>
 
     <template v-else>
@@ -609,6 +638,7 @@ onMounted(() => {
           <table class="data-table">
             <thead>
               <tr>
+                <th v-if="isGlobalView" style="width: 110px">账号</th>
                 <th style="width: 170px">登录时间</th>
                 <th style="width: 130px">IP</th>
                 <th style="width: 180px">设备</th>
@@ -620,17 +650,18 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr v-if="loginHistoryLoading">
-                <td colspan="7" class="loading-state">加载登录历史…</td>
+                <td :colspan="isGlobalView ? 8 : 7" class="loading-state">加载登录历史…</td>
               </tr>
               <tr v-else-if="!loginHistory.items.length">
-                <td colspan="7" class="empty-state">暂无登录历史记录</td>
+                <td :colspan="isGlobalView ? 8 : 7" class="empty-state">暂无登录记录。系统升级前产生的历史记录已归档，不再在此展示。</td>
               </tr>
-              <tr v-for="row in loginHistory.items" :key="row.id ?? `${row.time}-${row.ip}`">
-                <td><code>{{ timeText(row.time) }}</code></td>
+              <tr v-for="row in loginHistory.items" :key="row.id ?? `${row.loggedInAt}-${row.ip}`">
+                <td v-if="isGlobalView"><code>{{ row.username || '—' }}</code></td>
+                <td><code>{{ timeText(row.loggedInAt ?? row.time) }}</code></td>
                 <td><code>{{ row.ip }}</code></td>
                 <td>{{ row.device }}</td>
                 <td>{{ row.location || '—' }}</td>
-                <td>{{ row.browser }}</td>
+                <td>{{ row.browser || String(row.device || '').split('/')[0] || '—' }}</td>
                 <td>
                   <em class="status-chip" :style="{ background: statusColor(row.status) + '22', color: statusColor(row.status) }">
                     {{ statusLabel(row.status) }}
@@ -674,6 +705,7 @@ onMounted(() => {
           <table class="data-table">
             <thead>
               <tr>
+                <th v-if="isGlobalView" style="width: 110px">账号</th>
                 <th style="width: 220px">设备</th>
                 <th style="width: 130px">IP</th>
                 <th style="width: 170px">登录时间</th>
@@ -684,30 +716,31 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr v-if="sessionsLoading">
-                <td colspan="6" class="loading-state">加载活跃会话…</td>
+                <td :colspan="isGlobalView ? 7 : 6" class="loading-state">加载活跃会话…</td>
               </tr>
               <tr v-else-if="!filteredSessions.length">
-                <td colspan="6" class="empty-state">当前无活跃会话</td>
+                <td :colspan="isGlobalView ? 7 : 6" class="empty-state">当前无活跃会话。系统升级前的会话记录已归档。</td>
               </tr>
               <tr
                 v-for="s in filteredSessions"
-                :key="s.id"
+                :key="s.sessionId ?? s.id"
                 :class="{ 'is-current': s.current }"
               >
+                <td v-if="isGlobalView"><code>{{ s.username || '—' }}</code></td>
                 <td>
                   <strong>{{ s.device }}</strong>
                   <em v-if="s.current" class="current-tag">当前</em>
                   <small v-if="s.os">{{ s.os }} · {{ s.browser }}</small>
                 </td>
                 <td><code>{{ s.ip }}</code></td>
-                <td><code>{{ timeText(s.loginAt) }}</code></td>
-                <td><code>{{ timeText(s.lastActiveAt) }}</code><small>{{ relativeText(s.lastActiveAt) }}</small></td>
+                <td><code>{{ timeText(s.loggedInAt ?? s.loginAt) }}</code></td>
+                <td><code>{{ timeText(s.lastActive ?? s.lastActiveAt) }}</code><small>{{ relativeText(s.lastActive ?? s.lastActiveAt) }}</small></td>
                 <td>{{ s.location || '—' }}</td>
                 <td>
                   <button
                     v-if="!s.current"
                     class="op-btn danger"
-                    @click="revokeOne(s.id)"
+                    @click="revokeOne(s.sessionId ?? s.id)"
                   >
                     <LogOut :size="12" />登出
                   </button>
@@ -737,6 +770,7 @@ onMounted(() => {
           <table class="data-table">
             <thead>
               <tr>
+                <th v-if="isGlobalView" style="width: 110px">账号</th>
                 <th style="width: 170px">时间</th>
                 <th style="width: 140px">操作类型</th>
                 <th style="width: 130px">IP</th>
@@ -746,18 +780,19 @@ onMounted(() => {
             </thead>
             <tbody>
               <tr v-if="auditLoading">
-                <td colspan="5" class="loading-state">加载审计记录…</td>
+                <td :colspan="isGlobalView ? 6 : 5" class="loading-state">加载审计记录…</td>
               </tr>
               <tr v-else-if="!audit.items.length">
-                <td colspan="5" class="empty-state">暂无操作审计记录</td>
+                <td :colspan="isGlobalView ? 6 : 5" class="empty-state">暂无操作审计记录。系统升级前的审计记录已归档。</td>
               </tr>
-              <tr v-for="row in audit.items" :key="row.id ?? `${row.time}-${row.type}`">
-                <td><code>{{ timeText(row.time) }}</code></td>
+              <tr v-for="row in audit.items" :key="row.id ?? `${row.timestamp}-${row.action}`">
+                <td v-if="isGlobalView"><code>{{ row.username || '—' }}</code></td>
+                <td><code>{{ timeText(row.timestamp ?? row.time) }}</code></td>
                 <td>
                   <em
                     class="type-chip"
-                    :style="{ background: (auditTypeColor[row.type] || 'var(--c-text-2)') + '22', color: auditTypeColor[row.type] || 'var(--c-text-2)' }"
-                  >{{ auditTypeLabel(row.type) }}</em>
+                    :style="{ background: (auditTypeColor[row.action ?? row.type] || 'var(--c-text-2)') + '22', color: auditTypeColor[row.action ?? row.type] || 'var(--c-text-2)' }"
+                  >{{ auditTypeLabel(row.action ?? row.type) }}</em>
                 </td>
                 <td><code>{{ row.ip }}</code></td>
                 <td>{{ row.detail || row.message || '—' }}</td>
@@ -1371,6 +1406,11 @@ onMounted(() => {
   font-size: 11px;
   color: var(--c-danger-strong);
   font-style: normal;
+}
+
+.global-view-tip {
+  border-left: 3px solid var(--c-brand);
+  background: color-mix(in srgb, var(--c-brand) 6%, transparent);
 }
 
 .empty-state.small {

@@ -954,6 +954,28 @@ CREATE TABLE IF NOT EXISTS resource (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- 资源指派记录（v1.4.0）：此前 /api/resources/assign 只校验参数后拼 Map 返回
+-- "分配成功"，全程无 save，刷新即丢。这里落真表，一条 assign 对应一行，
+-- 释放/重新指派时把旧行置 RELEASED 而不是删除，保留调度审计链。
+CREATE TABLE IF NOT EXISTS resource_assignment (
+  id BIGSERIAL PRIMARY KEY,
+  resource_id BIGINT NOT NULL,
+  hazard_code VARCHAR(64),
+  priority VARCHAR(8),
+  note VARCHAR(255),
+  operator VARCHAR(64),
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  status VARCHAR(16) NOT NULL DEFAULT 'ASSIGNED',
+  -- ASSIGNED / RELEASED
+  released_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_resource_assignment_resource
+  ON resource_assignment(resource_id);
+CREATE INDEX IF NOT EXISTS idx_resource_assignment_status
+  ON resource_assignment(status);
+CREATE INDEX IF NOT EXISTS idx_resource_assignment_hazard
+  ON resource_assignment(hazard_code);
+
 CREATE INDEX IF NOT EXISTS idx_resource_type ON resource(res_type);
 CREATE INDEX IF NOT EXISTS idx_resource_status ON resource(status);
 CREATE INDEX IF NOT EXISTS idx_resource_geom ON resource USING GIST (geom);
@@ -1555,6 +1577,7 @@ CREATE TABLE IF NOT EXISTS report_subscription (
 -- 会话（原 sessions: Map<token字符串, Map>），主键为会话 token 字符串
 CREATE TABLE IF NOT EXISTS login_session (
   id VARCHAR(128) PRIMARY KEY,
+  user_id BIGINT,
   payload JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -1562,6 +1585,7 @@ CREATE TABLE IF NOT EXISTS login_session (
 -- 登录历史（原 loginHistory: Map<自增id, Map>）
 CREATE TABLE IF NOT EXISTS login_history_entry (
   id BIGINT PRIMARY KEY,
+  user_id BIGINT,
   payload JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -1569,9 +1593,20 @@ CREATE TABLE IF NOT EXISTS login_history_entry (
 -- 账户审计日志（原 auditLog: Map<自增id, Map>）
 CREATE TABLE IF NOT EXISTS account_audit_entry (
   id BIGINT PRIMARY KEY,
+  user_id BIGINT,
   payload JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- v1.4.0 账号安全数据按人隔离：原三表只有 id + payload(jsonb)，无用户维度，
+-- 任何有读取权限的角色都能看到全部人的登录历史 / 会话 / 审计。
+-- user_id 允许 NULL —— 存量演示数据无真实归属，查询时一律排除（不删除，保留审计追溯）。
+ALTER TABLE login_session ADD COLUMN IF NOT EXISTS user_id BIGINT;
+ALTER TABLE login_history_entry ADD COLUMN IF NOT EXISTS user_id BIGINT;
+ALTER TABLE account_audit_entry ADD COLUMN IF NOT EXISTS user_id BIGINT;
+CREATE INDEX IF NOT EXISTS idx_login_session_user_id ON login_session(user_id);
+CREATE INDEX IF NOT EXISTS idx_login_history_user_id ON login_history_entry(user_id);
+CREATE INDEX IF NOT EXISTS idx_account_audit_user_id ON account_audit_entry(user_id);
 
 -- 预警送达记录（原 deliveryRecords: Map<预警id, List<Map>> 拆为行表，
 -- record_id 即预警 id，另有自增记录 id 主键）

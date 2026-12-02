@@ -162,9 +162,9 @@
 
 **本轮共修 16 项（9 P1 + 7 P2），CI #71→#74 及后续 E 批全绿。**
 
-### 6.1 未在本次修复、登记独立迭代（2 项）
+### 6.1 未在本次修复、登记独立迭代（0 项）
 
-- **P2-3 资源指派假成功 / P2-4 账户安全全量返回**：前者需新建「资源↔任务」关联表 + 实体 + 迁移才能真正落库（现仅拼 Map 返回"成功"）；后者 payload 无 username 字段且 `profile:edit` 覆盖全角色，需给 LoginSession/LoginHistory/AuditEntry 加用户维度并写入才能真正按人过滤。两项均需数据模型改造，非纯代码修复。
+R12 全部 17 项已闭环：P2-2 见 6.3，P2-4 见 6.5，P2-3 见 6.6。
 
 ### 6.3 P2-2 已修复（E 批 `c18f34b`）
 
@@ -192,3 +192,104 @@
 - AI 契约测试在隔离 venv（Python 3.13）实测过：顶层只依赖 pytest/numpy/pydantic/fastapi/httpx/aiohttp/python-multipart/Pillow，torch/sklearn/xgboost 均为函数内懒加载 → CI（Python 3.11）不需装 GB 级依赖即可跑 36 例契约测试。
 - `numpy` 用范围版本 `>=1.26,<3` 而非硬 pin 1.26.4：后者在 Python 3.13 无 wheel 会编译失败，CI 3.11 与本地 3.13 需兼容。
 - `Pagination.fromIndex` 用 long 计算再 `Math.min`，从根上消除 `(safePage-1)*safeSize` 的 int 溢出（R12 P1-6 涉及 14 处内存分页 + 4 处 PageRequest）。
+
+### 6.4 角色界面一致性修复（`7673a3a`，用户反馈「不要出现当前角色无权限」）
+
+**问题**：账号安全页存在三层权限码漂移 —— 路由要 `profile:edit`、前端整页门控要 `settings:view`、后端 4 个读接口也要 `settings:view`。`emergency_commander` 与 `ai_engineer` 的权限表里没有 `settings:view`，因此**能进菜单、进去即整页「当前角色无权访问此页面」，且四个数据接口全 403**。
+
+这是 R11 P1-A5「路由从 settings:view 改为 profile:*」时的漏网：路由改了，页面门控与后端接口没跟着改。
+
+| 位置 | 旧值 | 新值 | 原因 |
+|---|---|---|---|
+| `AccountSecurityController` 4 个读接口 | `settings:view` | `profile:view` | 该页语义是「当前账户」，不是系统设置 |
+| `AccountSecurityController` 4 个写接口 | `settings:edit` | `profile:edit` | 同上 |
+| `AccountSecurityPage.vue` canView + 提示文案 | `settings:view` | `profile:view` | 与路由/后端对齐 |
+| `NotificationChannelsPage.vue` 新增/配置/删除 | `notice:view` | `notice:edit` | 写操作用只读码，commander 可见按钮但点击 403 |
+| `ResourceDispatchPage.vue` 分配按钮 | `resource:assign` | `resource:view` | 后端 `/resources/assign` 实际只要 `resource:view`，旧值过严使 maintenance 看不到按钮 |
+
+**诊断方法**（可复用）：用 vitest 在真实模块环境 `import router` + `auth.js`，遍历「7 角色 × 菜单路径」，交叉校验 `canAccessPath` → 路由 name → `routePermissionMap` → `ROLE_PERMISSION_MAP`。结果：路由级 0 处权限码缺失，23 项"无对应 name"均为 redirect 或参数化路径（非 403）。据此把排查下推到**页面级门控**与**后端接口级**，才定位到账号安全这条三层漂移。
+
+**验证**：
+- 新增 `tests/roleMenuConsistency.spec.js` 6 例，锁定菜单×路由×页面门控三方一致；已实证注入旧码会立即转红。
+- 真机：7 角色登录后调用 `/api/account/{security,login-history,sessions,audit}` **全部 200**；核心模块接口无 403。
+- 门禁：后端 177 例、前端 269 例、build/eslint/format 全绿，CI 见后续 run。
+
+### 6.5 P2-4 已修复：账号安全数据按人隔离（`07273e5` 后端 + `b38ee9d` 前端）
+
+原判断「需数据模型改造」成立，但改造量比预估小：三张表结构是 `id + payload(jsonb)`，
+只需加一个真列 `user_id`，不需要拆表或重构 DTO。
+
+**可见范围裁决**
+
+| 身份 | 范围 |
+|---|---|
+| `admin` / `system_admin` | 全局；可传 `userId` 只看某人 |
+| 其余角色（含 commander / expert） | 强制只看自己 |
+| DEV 内存 fallback 账号（库中无记录） | 返回空，**绝不退化成「不过滤」** |
+| `user_id IS NULL` 的存量演示数据 | 一律不返回（保留在库可审计） |
+
+**DB**
+- 三表新增 `user_id BIGINT` + 三个索引；`schema.sql` 用 `ADD COLUMN IF NOT EXISTS` 兼容老库
+- 独立脚本 `backend/migrate_account_security_user_id.sql`：只做结构变更，不动数据
+
+**后端**
+- 新增 `CurrentUser`：`username()` / `userId()` / `roleCode()` / `isGlobalSecurityViewer()`，
+  并提供 `sessionIdOf(token)`（SHA-256 前 24 位）供登录、当前会话标记、登出三处共用
+- 4 个读接口按身份过滤；撤销会话校验归属，越权按 404 处理（不泄露存在性）
+- `/security` 改为返回当前登录者真实姓名/邮箱/手机号（脱敏），不再硬编码 admin
+- 登录成功/失败写入登录历史、成功登记会话、登出删除会话 → 页面不再只有种子数据
+
+**种子策略调整（对原方案的改进）**
+原方案建议「彻底废弃演示数据」，但那样演示交付时该页会全空。改为：
+为 7 个真实用户**各生成** 2 条历史 / 1 个会话 / 2 条审计，归属各自 `user_id`。
+隔离依旧真实（每人只看到自己的），同时保住演示可用性；存量无主数据保持 NULL 不展示。
+
+**前端（顺带修掉 4 处既有契约错配）**
+真实数据接入后，这些错配会全部暴露成空页/错值：
+1. `/account/security` 返回扁平结构，页面读 `data.profile` → 姓名邮箱永远 `—`
+2. 登录历史读 `row.time`，后端是 `loggedInAt` → 时间列永远 `—`
+3. 会话读 `sessions.value.records`，后端返回 `List` → 页签永远空
+4. 审计读 `row.type`/`row.time`，后端是 `action`/`timestamp`；筛选项传枚举而后端按中文 `action` 匹配 → 筛选永远空
+
+另加：全局视角提示条、三张表在管理员视角下显示「账号」列、空状态说明「升级前记录已归档」。
+
+**验证**
+- `AccountSecurityIsolationTest` 8 例（真实 PG + 真实登录 + 安全过滤链）：普通角色只见自己、
+  管理员见全部、NULL 归属不返回、越权撤销 404、`current` 标记、安全设置返回本人
+- 测试有效性已实证：临时让普通角色读全表，`attendantSeesOnlyOwnLoginHistory` 立即转红
+- 真机迁移：7 用户各得 2/1/2 条归属数据；旧数据 2/5/5 条保留为 legacy（迁移前已备份）
+- 7 角色实测：普通角色各 3 条历史均属自己、2 会话、2 审计；admin / sysadmin 看到全部 7 个账号
+- 后端 185 例、前端 270 例全绿
+
+**遗留**：会话记录随登录累积（每次登录一条，登出删除）。多设备场景合理，但若长期运行
+可加「保留最近 N 条」的清理策略。
+
+### 6.6 P2-3 已修复：资源指派真实落库（`4e71335`）
+
+现场比报告描述的更严重——不只是「不落库」：
+
+- 后端读 `taskCode`，前端传 `hazardCode` → **点一次「一键指派」直接 400「缺少参数 taskCode」**
+- 即使参数对上，也只拼 Map 返回「资源分配成功」，全程无 `save`
+- `/resources` 返回英文枚举 `AVAILABLE/DEPLOYED`，前端表格与筛选都用中文（可用/已派出）
+  → 状态列显示英文、筛选永远空、「已派出」按钮禁用判断失效
+- `resource:assign` 权限码从未被后端使用，`maintenance`（派出执行者）也没有该码
+
+**改造**
+
+| 层 | 内容 |
+|---|---|
+| DB | 新增 `resource_assignment`（resource_id / hazard_code / priority / note / operator / assigned_at / status / released_at）+ 3 索引；迁移脚本 `migrate_resource_assignment.sql` |
+| 后端 | `/assign` 真正落库并同步 `resource.status=DEPLOYED`；改派把旧记录置 `RELEASED`（保留调度审计链）；操作人取服务端身份，不采信请求体；新增 `POST /resources/{id}/release`，无其它生效指派时资源回到 `AVAILABLE` |
+| 接口契约 | `/resources` 返回中文 `status` + `statusCode` + `currentTask`；状态筛选同时接受中文与枚举 |
+| 权限 | `/assign`、`/release` 改用 `resource:assign`；`PermissionRegistry`、`data.sql`、前端 `ROLE_PERMISSION_MAP` 三处同步给 `maintenance` 授权 |
+| 前端 | 「一键指派」按钮权限码改为 `resource:assign` |
+
+**验证**
+- `ResourceAssignmentIntegrationTest` 5 例（真实 PG + 真实登录）：落库、列表中文状态与 `currentTask`、
+  改派只留一条生效、释放回可用、无权限角色 403
+- 测试有效性已实证：注释掉 `save` 后 4 例立即转红
+- 真机：fieldops 指派 → 列表「已派出」+ `currentTask`；改派 GS-001→GS-002；释放 → 「可用」；expert 指派 403
+- 后端 190 例、前端 271 例全绿
+
+**副产品**：`resource:assign` 从「定义了但从未使用」变成真正生效的权限码，
+`maintenance` 也因此恢复「一键指派」按钮（此前被更严的前端判断挡住）。

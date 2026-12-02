@@ -29,6 +29,10 @@ public class AccountAuditEntry {
   @Column(name = "created_at", nullable = false)
   private OffsetDateTime createdAt = OffsetDateTime.now();
 
+  /** 数据归属用户（sys_user.id）。NULL 表示存量演示数据，无真实归属，查询时一律排除。 */
+  @Column(name = "user_id")
+  private Long userId;
+
   public AccountAuditEntry() {
   }
 
@@ -38,4 +42,6 @@ public class AccountAuditEntry {
   public void setPayload(Map<String, Object> payload) { this.payload = payload; }
   public OffsetDateTime getCreatedAt() { return createdAt; }
   public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
+  public Long getUserId() { return userId; }
+  public void setUserId(Long userId) { this.userId = userId; }
 }

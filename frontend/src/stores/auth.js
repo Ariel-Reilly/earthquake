@@ -549,6 +549,7 @@ export const ROLE_PERMISSION_MAP = {
     'emergency:view',
     'emergency:dispatch',
     'resource:view',
+    'resource:assign',
     'route:view',
     'inspection:view',
     'inspection:submit',
