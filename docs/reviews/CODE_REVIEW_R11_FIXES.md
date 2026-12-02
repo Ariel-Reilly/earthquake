@@ -87,7 +87,7 @@ AI 侧 `SUPPORTED_DISASTER_TYPES` 返回**中文**六类（含「塌陷」「其
 
 新增契约测试：`AiWarningSeedContractTest`、`SeedIdempotencyContractTest`、`HazardTypeCodesTest`(6)、`test_model_contract.py`(11)、`test_drift_monitor.py`(5)、`test_adaptive_norm_determinism.py`(8)、`runtimeLiveBinding.spec.js`、`driftLevelMapping.spec.js`、`warningLevel.spec.js`(9)、`hazardTypes.spec.js`(5)。
 
-需真实数据库的 4 类变更（schema 去重、seed 幂等、`notification_record.read_at` 新列、AI 伪规则）本机未验证，由 CI 的 12 个 `PostgresTestBase` 用例覆盖（ubuntu-latest 有 Docker）。
+需真实数据库的 4 类变更（schema 去重、seed 幂等、`notification_record.read_at` 新列、AI 伪规则）——**此段为修复当时的记录，结论已在 2026-12-02 收官时推翻并补齐**：CI 实际**没有**覆盖它们（`.github/workflows/ci.yml` 的 `mvn test` 显式排除 3 个 `PostgresTestBase` 集成类，且 workflow 未配置 Docker/Postgres service；`ubuntu-latest 有 Docker` 的说法不成立）。真正的覆盖来自本地真实 PG + 真实后端启动验证，见第 5 节。
 
 ## 2.1 复审修正（与审查意见不一致的三处，均已实测）
 
@@ -106,8 +106,152 @@ AI 侧 `SUPPORTED_DISASTER_TYPES` 返回**中文**六类（含「塌陷」「其
 | P1-D1 残余 | seed 幂等已修；`schema.sql:97 DROP VIEW` + `mode: always` **维持原样**（见 2.1 节第 3 条实测：是 v2.1.0 迁移闭环的必要步骤，不是启动窗口 bug） | 改成 `never` 会让 12 个集成测试与 prod 冷启动同时失效；唯一正解是引入 Flyway/Liquibase 版本化迁移替换 `schema.sql` 全量重放，属独立迭代，不在这批修复里 |
 | P2 批量 | `mock` 38 个 0 引用导出、后端 34 个死 Repository 派生方法、`styles.css` 130 个重复选择器 | 纯体积/整洁问题，改动面大且无行为收益，建议随对应模块重构一并处理 |
 
-## 4. 推送前检查
+## 4. 推送前检查（历史记录，均已执行）
 
-- 建议按 4 个 PR 拆分（A 权限/P0 → B 状态/通知 → C AI/前端 → D 种子/schema/死代码），
-  每个合并后把 `release/delivery` 重置到 main。
-- 真实数据库验证依赖 CI（`PostgresTestBase` 12 例需 Docker），本地无法覆盖。
+- ~~建议按 4 个 PR 拆分~~ → 实际合并为单个 PR #2 于 2026-12-02 合入 main（`dc934b2`），
+  `release/delivery` 原保留为历史交付分支，已于同日 12:25 合并 main 全部成果（见第 9 节）。
+- ~~真实数据库验证依赖 CI，本地无法覆盖~~ → 2026-12-02 已用本地真实 PG + 真实后端启动完成验证，见第 5 节。
+
+## 5. 收官确认（2026-12-02）
+
+### 5.1 合并与分支状态
+
+| 项 | 状态 |
+|---|---|
+| PR | #2 已合并，main `dc934b2`；随后 `93ad851` 补入 `sys_dict` 存量去重脚本 |
+| main | `93ad851`，与 `origin/main` 同步，工作区干净 |
+| release/delivery | 原停在历史分支 `7868d6b`（含 E7/L-22 文档）；已于同日 12:25 合并 main 全部 R11 成果，见第 9 节 |
+| 未推送提交 | 无 |
+
+### 5.2 CI 结果（GitHub API 实测）
+
+main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链接](https://github.com/Ariel-Reilly/earthquake/actions/runs/46798715612)，2026-12-02T02:55:32Z），4 个 job 全绿：
+
+- Architecture audits：Controller 注解扫描 / 前后端接口双向对账 / 相对路径断链 / setInterval 泄漏 / comment gate 全过
+- AI Service (Python syntax check)：全量 `.py` AST + py_compile 通过
+- Frontend (lint + build)：ESLint 0 error、prettier、Vite build、vitest、token 完整性、Vue SFC 编译全过
+- Backend (Maven clean compile)：clean compile、test-compile、`mvn test` 全过（排除 3 个需外部服务的集成类）
+
+> `Frontend CI` workflow 未在 `93ad851` 单独触发，原因是其 `on.push.paths` 仅匹配 `frontend/**` 与自身 workflow 文件，而该提交只改了 `backend/migrate_sys_dict_dedup.sql`；此前 `dc934b2` 的 Frontend CI #9 已 success，且 CI 主 workflow 的 Frontend job 同样覆盖 lint/format/build/vitest，无门禁缺口。
+
+### 5.3 真实数据库 DB 契约复核与迁移（本地真实 PG）
+
+环境：`127.0.0.1:15432/disasterguard`（9 行 HZ-SBOX/HZ-001~005 沙盘数据，`hazard_type` 已是英文码）。
+
+| 动作 | 结果 |
+|---|---|
+| 迁移前备份 | `/e/Projects/_db_backups/disasterguard_before_migration_20261202_104948.dump`（469K / 570 TOC，`pg_restore -l` 校验通过） |
+| `migrate_hazard_type_codes.sql` | 单事务 `psql -1 -v ON_ERROR_STOP=1` 成功，`UPDATE 0/0`（存量已合规），快照表建成 |
+| 发现存量脏数据 | `sys_dict` 8601 行 / 仅 61 唯一键，每键重复 141 份（旧版 `data.sql` 无幂等插入的累积；同键 label 一致，纯重复） |
+| 去重前备份 | `/e/Projects/_db_backups/disasterguard_before_dict_dedup_20261202_105519.dump`（470K） |
+| `migrate_sys_dict_dedup.sql` | 单事务：快照 8540 条待删行到 `migrate_backup_sys_dict_dup_20261202` → DELETE → `sys_dict` 8601→61 行、剩余重复 0、灾种字典恰好 11 类；提交 `93ad851` 已推送 |
+
+注：迁移脚本自带 `BEGIN`，与 `psql -1` 叠加会产生无害的 `already a transaction` 警告；本地库列名用 `rule_code`/`type`/`value`（非 `code`/`dict_code`）。
+
+### 5.4 真实后端启动端到端验证（R11 首次真机确认）
+
+启动：`cd backend && set -a && source ../.env && set +a && mvn -o spring-boot:run -DskipTests`，8.98s 启动、8080 监听；Redis/MinIO/EMQX 已在跑，AI 服务 8001 未启（`AiHazardMonitorScheduler` WARN 属预期）。验证后停止进程，8080 已释放。
+
+| 验证点 | 结果 |
+|---|---|
+| `notification_record.read_at` | ✅ `timestamptz`，旧库缺失，`schema.sql` 自动补齐 |
+| AI_COMPREHENSIVE 伪规则 | ✅ 1 行 `enabled=false` |
+| `sys_dict` 重启后 | ✅ 仍 61 行 / 61 唯一键（旧版会累积到 141 份/键 → D1 幂等修复生效） |
+| `warning_rule` | ✅ 7 行 / 7 唯一码（原 6 + 伪规则 1） |
+| `unified_event` / `hazard_point` | ✅ 各 9 行（视图完整） |
+
+后端日志 `未知灾种标签：塌陷` 是契约测试故意传未知值的预期 WARN，E4 映射（塌陷→subsidence）正确。
+
+### 5.5 残留风险（R11 收官时的登记，已于同日全部处理，见第 6 节）
+
+| 项 | 收官时状态 | 后续 |
+|---|---|---|
+| 3 个 `PostgresTestBase` 集成类 | CI 显式排除 | 已放开并修复 Docker API 兼容，CI #59 全绿（见 6.1） |
+| `dashboardApi` 零引用导出 | knip 报告非阻断 | 已收敛 4 个死 re-export（见 6.3） |
+| npm audit 18 个漏洞 | 未处理 | 已全部清零（见 6.2） |
+| E7 前端直连 8001 | 已登记 L-22 | 保持（有意设计，非技术债） |
+
+**结论：R11 审查项 P0=1 / P1=23 / P2=49 的修复全部落地并验证，PR 已合并，DB 变更已真机确认，本轮正式收官。**
+
+## 6. 残留项清理（2026-12-02 11:06-11:42）
+
+### 6.1 放开 3 个集成测试的 CI 覆盖
+
+- `DisasterguardApplicationTests` / `RuleEngineIntegrationTest` / `RuleMatchingVerificationTest` 继承 `PostgresTestBase`，用 **Testcontainers** 自举 `postgis/postgis:15-3.4-alpine`（ubuntu-latest 自带 Docker 即可，**无需额外 Postgres service**——收官时"未配 service 所以覆盖不了"的判断不成立）。
+- 本地实测：无 Redis/MinIO/MQTT 环境（指向不可达端口）12 例全过、约 18s，容器自动回收；Redis/MinIO 懒连接、MQTT 失败 WARN 退避，均不阻塞 context 启动。
+- `ci.yml` 去掉 `-Dtest='!...'` 排除，`mvn test` 全量 164 例 0 失败。
+- **CI 三连败排查**（#54/#55/#56/#57/#58）：拿日志需用 git credential 的 token 调 GitHub API（匿名 403 `Must have admin rights`）。根因是 Docker Engine 29+ 把 client API 下限提到 1.40，而 Testcontainers 1.x 内置 docker-java 默认协商 **1.32**，被 daemon 拒绝 → `PostgresTestBase` 静态初始化抛 `ExceptionInInitializerError`，12 例连锁 `NoClassDefFoundError`。
+- 试错路径（均无效）：`DOCKER_API_VERSION=1.44` 环境变量（1.x 不读）、升级 Testcontainers 1.20.4→1.21.3（1.x 全系默认 1.32）。权威解法是 pin `docker-java.properties` 或升 2.0.x。
+- **临时修复**：新增 `backend/src/test/resources/docker-java.properties` 写 `api.version=1.44`（docker-java 从 classpath 读此文件）。CI **#59 四个 job 全绿**。该 pin 属治标方案，已于同日 12:18 由 Testcontainers 2.0.4 根治并删除（见第 8 节）。
+
+### 6.2 npm audit 18 → 0 漏洞
+
+| 动作 | 结果 |
+|---|---|
+| `npm audit fix`（非破坏性） | 18→8，清掉 5 high + cross-spawn critical |
+| `vitest ^3.2.4 → ^5.1.2`、`@vue/test-utils ^2.5.1 → ^2.4.11` | 8→4，critical/high 清零；263 例仍全绿 |
+| `overrides` 强推 `js-beautify ^2.0.3` / `editorconfig ^4.0.2` / `glob ^15.0.0` / `minimatch ^11.0.10` | **4→0**（这 4 个是 `@vue/test-utils→js-beautify` dev-only 链，`npm audit fix` 单独修不动） |
+
+验证：audit 0 漏洞；263 测试、build、eslint、prettier（`format:check`）、stylelint 全绿。注意 CI 的 format glob 是 `src/**/*.{js,css,scss,html,md,json}`，**不含 .vue**——手改成含 .vue 会误报 107 文件。
+
+### 6.3 dashboardApi 死导出收敛
+
+- 旧记录称"54 个零引用方法"已过时：当前 `dashboardApi.js` 仅 6 个顶层 export，`apiPagedContract.spec.js` 在仓库中已不存在。
+- knip 报的 4 个（`downloadFile` / `requireBackend` / `withQuery` / `response`）经确认**零外部 import**：前 3 个是内部大量使用的 re-export，`response` 是 mock 延迟包装（文件内 40+ 处调用）。
+- 处理：3 个从 re-export 列表移除、`response` 去掉 `export`；内部 import 保留。knip 未使用导出 16→15，263 测试/build/eslint 全绿。
+- 剩余 15 组零引用导出分布在 drift/multimodal/notification/ruleEngine/weather 等领域服务层，属刻意保留的接口面，维持非阻断报告。
+
+### 6.4 本轮提交与门禁
+
+`20f4fc6`（放开集成测试）→ `b973fa5`（依赖清零）→ `1e26f73`（死导出收敛）→ `d5f0ec9`/`4c42ae5`（Docker API 试错，已由后续修复覆盖）→ `a7ff09e`（pin 修复，CI #59 全绿）。全部已推送 `origin/main`，工作区干净。
+
+**阶段门禁**：CI #59 / #65 四 job 全绿（含 12 个此前被排除的集成测试）、前端 263 例、AI 语法检查、架构审计、npm audit 0 漏洞。
+
+## 7. DB 变更真实回归测试（2026-12-02 11:43-11:55）
+
+### 7.1 补齐静态扫描无法覆盖的 4 类契约
+
+此前 R11 的 4 类 DB 变更只有 `SeedIdempotencyContractTest` / `AiWarningSeedContractTest` 的 **data.sql 静态文本扫描**，以及一次性真机验证，没有可持续回归。新增 `DbContractIntegrationTest`（继承 `PostgresTestBase`，`@SpringBootTest` 启动完整 context，schema.sql/data.sql 在 Testcontainers 空库真实执行），5 个用例通过 JdbcTemplate 断言：
+
+| 用例 | 覆盖的 R11 变更 |
+|---|---|
+| `notificationRecordHasReadAtColumn` | P1-C1 已读与投递状态分列（`read_at` 列真实存在） |
+| `aiComprehensiveRuleSeededAndDisabled` | P0-1 FK 目标行存在且 `enabled=false` |
+| `warningEventRuleCodeHasForeignKey` | P0-1 `warning_event.rule_code → warning_rule` 外键存在 |
+| `sysDictDisasterTypesAreClean` | E4 灾种码值域（英文码、无重复键）+ D1 字典去重 |
+| `rerunningDataSeedDoesNotAccumulateRows` | D1 **真正的幂等验证**：重跑 data.sql 后 4 张表行数不变（静态扫描做不到） |
+
+### 7.2 新发现并已修复：3 处等价外键重复
+
+写外键断言时 `expected 1 but was 2`，下钻发现是真问题而非测试 bug：`DatabaseForeignKeyInitializer` 按「约束名」判重，但用的名字与 schema.sql 建表内联 FK 自动生成的名字**不一致**，导致 initializer 每次启动都新建一条等价外键。真机库确认 3 处各 2 条：
+
+| 列 | 修复前两条等价约束 | 修复后 |
+|---|---|---|
+| `warning_event.rule_code → warning_rule` | `warning_event_rule_code_fkey`(schema 内联) + `fk_warning_rule`(initializer) | 仅保留内联 |
+| `emergency_event.warning_code → warning_event` | `emergency_event_warning_code_fkey` + `fk_emergency_warning` | 仅保留内联 |
+| `inspection_record.task_code → inspection_task` | `inspection_record_task_code_fkey` + `fk_inspection_record_task` | 仅保留内联 |
+
+- **成因**：这 3 张被引用表（warning_rule / warning_event / inspection_task）未在 v2.1.0 的 `hazard_point` DROP CASCADE 中卸下内联 FK；其余 5 个 hazard 外键的内联版本已卸下、由 schema.sql 用同名 ALTER 挂回，故不重复。两条约束 ON DELETE 行为完全一致（SET NULL / CASCADE），属纯冗余。
+- **不能简单改 initializer 名字**：老库已有旧名约束，改完因新名字不存在又会建一条，更糟。
+- **正解（已实施，提交 `4a5da11`）**：这 3 处改为按「源表+源列+目标表+目标列」判重；当语义等价约束 >1 且自定义名存在时，启动时 DROP 自定义名冗余、保留 schema.sql 内联约束；约束为 0 时才新建。其余 5 个 hazard FK 沿用按名判重。
+- **验证**：空库断言 3 处各恰好 1 条（`>=1` 已收紧为 `==1`）；真机库启动后端前各 2 条，启动后重复外键 0 条、3 处各保留 1 条内联名且 `convalidated=true`；seed 行数不变（sys_dict 61 / warning_rule 7）、read_at 列存在、AI_COMPREHENSIVE enabled=false。备份 `backups/pre_fk_dedup_20261202_121253.sql`（已加入 .gitignore，不入库）。
+
+### 7.3 门禁
+
+DB 契约测试 + 外键去重修复后全量 **169 例 0 失败**；提交 `4bdc755` / `4a5da11` 已推送，CI **#61 / #63 四 job 全绿**（真实 PG 上验证通过）。main 与 origin/main 同步，工作区干净。
+
+## 8. Testcontainers 2.0.x 根治（2026-12-02 12:18-12:25）
+
+第 6.1 节的 `docker-java.properties` pin 是治标方案，提交 `fb85a49` 完成根治迁移：
+
+| 迁移项 | 1.x（旧） | 2.0.4（新） |
+|---|---|---|
+| Maven artifactId | `org.testcontainers:postgresql` | `org.testcontainers:testcontainers-postgresql` |
+| 容器类包路径 | `org.testcontainers.containers.PostgreSQLContainer` | `org.testcontainers.postgresql.PostgreSQLContainer` |
+| 泛型 | `PostgreSQLContainer<?>` | `PostgreSQLContainer`（2.0 去泛型） |
+| docker-java | 3.4.x（默认协商 API 1.32） | 3.7.1（默认协商新版 API） |
+| API 版本 pin | `docker-java.properties` 必需 | 不再需要，文件已删除 |
+
+- 版本通过 `pom.xml` 的 `<testcontainers.version>2.0.4</testcontainers.version>` 覆盖 Spring Boot 3.4.1 BOM 默认的 1.20.4；`DockerImageName` 与 `GenericContainer` 包路径不变。
+- 2.0 移除 JUnit 4 支持，项目使用 JUnit 5（Jupiter），无影响。
+- 验证：本地全量 **169 例 0 失败**；提交 `fb85a49` 推送后 CI **#65 四 job 全绿**（无 pin 的 Docker Engine 29+ 环境），`ci.yml` 注释同步更新。至此 Docker API 兼容问题根治，不再依赖 classpath pin。

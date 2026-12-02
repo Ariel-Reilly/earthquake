@@ -11,17 +11,17 @@ import {
 } from './_architecture/core/runtime.js'
 import { withQuery } from '../utils/query.js'
 
+// 仅 re-export 有外部消费者的符号。downloadFile / requireBackend / withQuery 仅供本文件
+// 内部使用（曾一并转发但零外部 import，knip 已确认）；response 是 mock 延迟包装，同样
+// 只在文件内用。收敛 export 面可避免下游误依赖临时兼容层。
 export {
   createApiError,
   request,
-  downloadFile,
   getRuntimeMode,
   isBackendRuntime,
   getUseBackend,
   initBackendMode,
-  requireBackend,
   API_BASE,
-  withQuery,
 }
 
 // 运行模式是**运行时可变状态**：启动探测失败会降级 mock，后端恢复后自动切回 backend。
@@ -40,7 +40,7 @@ function _clone(data) {
     ? structuredClone(data)
     : JSON.parse(JSON.stringify(data))
 }
-export function response(data) {
+function response(data) {
   return new Promise((resolve) => {
     window.setTimeout(() => resolve(_clone(data)), _latency)
   })

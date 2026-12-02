@@ -113,11 +113,14 @@ jobs:
       - name: mvn test-compile (含 test 源码)
         run: mvn -B -q -DskipTests test-compile
 
-      # 此前 CI 从不执行任何 Java 测试。三个 @SpringBootTest 集成用例需要
-      # Postgres/Redis/MinIO 等外部服务，纯 CI runner 上必然失败，故显式排除；
-      # 其余纯单元测试（约 100 个）全部纳入阻断门禁。
-      - name: Unit tests (mvn)
-        run: mvn -B -q test -Dtest='!DisasterguardApplicationTests,!RuleEngineIntegrationTest,!RuleMatchingVerificationTest' -DfailIfNoSpecifiedTests=false
+      # R11 收官后放开全部 Java 测试（2026-12-02）。
+      # 此前排除的 3 个 @SpringBootTest 集成类继承 PostgresTestBase，用 Testcontainers
+      # 自举 postgis/postgis:15-3.4-alpine（ubuntu-latest 自带 Docker 即可，无需额外 service）；
+      # Redis/MinIO/MQTT 均懒连接或失败容错，实测在无外部服务环境 12 例全过、约 18s。
+      # Docker Engine 29+ 的 API 兼容由 Testcontainers 2.0.4 根治：docker-java 3.7.x
+      # 默认协商新版 API，无需 docker-java.properties 的 api.version pin。
+      - name: Unit + integration tests (mvn)
+        run: mvn -B -q test
 
   # ───────────────────────────────────────────────────────────────────
   # AI 服务：Python 语法健全性检查
