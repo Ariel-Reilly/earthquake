@@ -1,7 +1,12 @@
 package cn.disasterguard.auth;
 
+import cn.disasterguard.auth.entity.LoginHistoryEntry;
+import cn.disasterguard.auth.entity.LoginSession;
 import cn.disasterguard.auth.entity.SysUser;
 import cn.disasterguard.auth.jwt.JwtService;
+import cn.disasterguard.auth.repository.LoginHistoryEntryRepository;
+import cn.disasterguard.auth.repository.LoginSessionRepository;
+import cn.disasterguard.auth.security.CurrentUser;
 import cn.disasterguard.auth.security.DbUserDetailsService;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.common.security.JwtAuthenticationFilter;
@@ -9,7 +14,10 @@ import cn.disasterguard.realtime.WsTicketStore;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,40 +46,51 @@ public class AuthController {
   private final PasswordEncoder passwordEncoder;
   private final cn.disasterguard.auth.repository.SysUserRepository userRepository;
   private final WsTicketStore ticketRepository;
+  /** 登录历史/会话落库：让「账号安全」页展示真实数据，而不是只有种子。 */
+  private final LoginHistoryEntryRepository loginHistoryRepository;
+  private final LoginSessionRepository sessionRepository;
 
   public AuthController(JwtService jwtService,
                         DbUserDetailsService userDetailsService,
                         PasswordEncoder passwordEncoder,
                         cn.disasterguard.auth.repository.SysUserRepository userRepository,
-                        WsTicketStore ticketRepository) {
+                        WsTicketStore ticketRepository,
+                        LoginHistoryEntryRepository loginHistoryRepository,
+                        LoginSessionRepository sessionRepository) {
     this.jwtService = jwtService;
     this.userDetailsService = userDetailsService;
     this.passwordEncoder = passwordEncoder;
     this.userRepository = userRepository;
     this.ticketRepository = ticketRepository;
+    this.loginHistoryRepository = loginHistoryRepository;
+    this.sessionRepository = sessionRepository;
   }
 
   @PostMapping("/login")
-  public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-    var userDetails = userDetailsService.loadUserByUsername(request.username());
+  public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest,
+                                          HttpServletRequest httpRequest) {
+    var userDetails = userDetailsService.loadUserByUsername(loginRequest.username());
 
     // 无论 DB 用户还是内存 fallback，都必须校验 BCrypt 密码。
     // 旧逻辑对 fallback 用户接受任意非空密码，构成"任意账号任意密码可登录"的后门；
     // 这里统一用 PasswordEncoder 校验 DbUserDetailsService 返回的 hash。
-    if (!passwordEncoder.matches(request.password(), userDetails.getPassword())) {
-      log.warn("登录失败：密码错误 user={}", request.username());
+    if (!passwordEncoder.matches(loginRequest.password(), userDetails.getPassword())) {
+      log.warn("登录失败：密码错误 user={}", loginRequest.username());
+      // 失败也留痕（无 user_id 归属时不写，避免污染别人的记录表）
+      recordLoginHistory(loginRequest.username(), null, "FAILED", httpRequest, null);
       return ApiResponse.fail(401, "用户名或密码错误");
     }
     boolean dbUser = userDetails.getPassword().startsWith("$2b$") || userDetails.getPassword().startsWith("$2a$");
+    SysUser sysUser = null;
     if (dbUser) {
-      var sysUser = userRepository.findByUsername(request.username());
-      if (sysUser.isPresent()) {
-        SysUser u = sysUser.get();
-        u.setLastLoginAt(OffsetDateTime.now());
-        userRepository.save(u);
+      var found = userRepository.findByUsername(loginRequest.username());
+      if (found.isPresent()) {
+        sysUser = found.get();
+        sysUser.setLastLoginAt(OffsetDateTime.now());
+        userRepository.save(sysUser);
       }
     } else {
-      log.info("登录成功（dev fallback 用户）user={}", request.username());
+      log.info("登录成功（dev fallback 用户）user={}", loginRequest.username());
     }
 
     // 从 authorities 提取角色
@@ -84,11 +103,16 @@ public class AuthController {
     }
 
     String token = jwtService.generateToken(userDetails.getUsername(), role);
+    // 真实登录留痕：历史 + 会话（失败不影响登录本身）
+    String sessionId = CurrentUser.sessionIdOf(token);
+    recordLoginHistory(loginRequest.username(), sysUser, "SUCCESS", httpRequest, sessionId);
+    recordSession(loginRequest.username(), sysUser, sessionId, httpRequest);
+
     LoginResponse response = new LoginResponse(
         token,
-        new LoginResponse.UserProfile(request.username(), role, userDetails.getUsername())
+        new LoginResponse.UserProfile(loginRequest.username(), role, userDetails.getUsername())
     );
-    log.info("登录成功 user={}, role={}, dbUser={}", request.username(), role, dbUser);
+    log.info("登录成功 user={}, role={}, dbUser={}", loginRequest.username(), role, dbUser);
     return ApiResponse.success("登录成功", response);
   }
 
@@ -104,8 +128,10 @@ public class AuthController {
     String header = request.getHeader(HttpHeaders.AUTHORIZATION);
     if (header != null && header.startsWith("Bearer ")) {
       try {
-        Claims claims = jwtService.parseToken(header.substring(7).trim());
+        String token = header.substring(7).trim();
+        Claims claims = jwtService.parseToken(token);
         jwtService.revoke(claims);
+        removeSessionOfToken(token);
         log.info("登出已吊销 JWT user={}", claims.getSubject());
       } catch (Exception e) {
         log.debug("登出时 JWT 无法吊销（可能已过期或已失效）: {}", e.getMessage());
@@ -213,5 +239,99 @@ public class AuthController {
         "role", role,
         "expires_in", 60
     ));
+  }
+
+  // ===== 登录留痕（账号安全数据来源） =====
+
+  /**
+   * 写一条登录历史。失败只记 warn，绝不让审计写库问题阻断登录。
+   *
+   * @param user 数据库用户；DEV fallback 或用户不存在时为 null（记录无归属，前台不展示）
+   */
+  private void recordLoginHistory(String username, SysUser user, String status,
+                                  HttpServletRequest request, String sessionId) {
+    try {
+      long id = loginHistoryRepository.findMaxId() + 1;
+      Map<String, Object> payload = new LinkedHashMap<>();
+      payload.put("id", id);
+      payload.put("username", username);
+      payload.put("ip", clientIp(request));
+      payload.put("device", deviceOf(request));
+      payload.put("location", "本地登录");
+      payload.put("loggedInAt", OffsetDateTime.now().toString());
+      payload.put("loggedOutAt", null);
+      payload.put("status", status);
+      // 让前端「踢出」按钮能定位到会话（仅成功登录有）
+      payload.put("sessionId", sessionId);
+      LoginHistoryEntry entry = new LoginHistoryEntry();
+      entry.setId(id);
+      entry.setUserId(user == null ? null : user.getId());
+      entry.setPayload(payload);
+      loginHistoryRepository.save(entry);
+    } catch (Exception ex) {
+      log.warn("写登录历史失败（不影响登录）user={}: {}", username, ex.getMessage());
+    }
+  }
+
+  /** 登录成功后登记会话；id 由 token 哈希派生，登出时可用同一 token 定位并删除。 */
+  private void recordSession(String username, SysUser user, String sessionId,
+                             HttpServletRequest request) {
+    try {
+      if (sessionId == null || sessionRepository.existsById(sessionId)) {
+        return;
+      }
+      Map<String, Object> payload = new LinkedHashMap<>();
+      payload.put("sessionId", sessionId);
+      payload.put("username", username);
+      payload.put("device", deviceOf(request));
+      payload.put("ip", clientIp(request));
+      payload.put("location", "本地登录");
+      payload.put("loggedInAt", OffsetDateTime.now().toString());
+      payload.put("lastActive", OffsetDateTime.now().toString());
+      LoginSession entity = new LoginSession();
+      entity.setId(sessionId);
+      entity.setUserId(user == null ? null : user.getId());
+      entity.setPayload(payload);
+      sessionRepository.save(entity);
+    } catch (Exception ex) {
+      log.warn("写登录会话失败（不影响登录）user={}: {}", username, ex.getMessage());
+    }
+  }
+
+  private void removeSessionOfToken(String token) {
+    try {
+      sessionRepository.findById(CurrentUser.sessionIdOf(token)).ifPresent(sessionRepository::delete);
+    } catch (Exception ex) {
+      log.debug("登出删除会话记录失败: {}", ex.getMessage());
+    }
+  }
+
+  private static String clientIp(HttpServletRequest request) {
+    if (request == null) {
+      return "unknown";
+    }
+    String forwarded = request.getHeader("X-Forwarded-For");
+    if (forwarded != null && !forwarded.isBlank()) {
+      return forwarded.split(",")[0].trim();
+    }
+    return request.getRemoteAddr();
+  }
+
+  /** 把 User-Agent 归一成「浏览器/系统」，与种子数据的展示格式一致。 */
+  private static String deviceOf(HttpServletRequest request) {
+    String ua = request == null ? null : request.getHeader("User-Agent");
+    if (ua == null || ua.isBlank()) {
+      return "未知设备";
+    }
+    String browser = ua.contains("Edg") ? "Edge"
+        : ua.contains("Chrome") ? "Chrome"
+        : ua.contains("Safari") ? "Safari"
+        : ua.contains("Firefox") ? "Firefox" : "浏览器";
+    String os = ua.contains("Windows") ? "Windows"
+        : ua.contains("Android") ? "Android"
+        : (ua.contains("iPhone") || ua.contains("iPad")) ? "iOS"
+        : ua.contains("Mac") ? "macOS"
+        : ua.contains("Linux") ? "Linux" : "未知系统";
+    return browser + "/" + os;
   }
 }

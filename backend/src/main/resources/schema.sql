@@ -1555,6 +1555,7 @@ CREATE TABLE IF NOT EXISTS report_subscription (
 -- 会话（原 sessions: Map<token字符串, Map>），主键为会话 token 字符串
 CREATE TABLE IF NOT EXISTS login_session (
   id VARCHAR(128) PRIMARY KEY,
+  user_id BIGINT,
   payload JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -1562,6 +1563,7 @@ CREATE TABLE IF NOT EXISTS login_session (
 -- 登录历史（原 loginHistory: Map<自增id, Map>）
 CREATE TABLE IF NOT EXISTS login_history_entry (
   id BIGINT PRIMARY KEY,
+  user_id BIGINT,
   payload JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -1569,9 +1571,20 @@ CREATE TABLE IF NOT EXISTS login_history_entry (
 -- 账户审计日志（原 auditLog: Map<自增id, Map>）
 CREATE TABLE IF NOT EXISTS account_audit_entry (
   id BIGINT PRIMARY KEY,
+  user_id BIGINT,
   payload JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- v1.4.0 账号安全数据按人隔离：原三表只有 id + payload(jsonb)，无用户维度，
+-- 任何有读取权限的角色都能看到全部人的登录历史 / 会话 / 审计。
+-- user_id 允许 NULL —— 存量演示数据无真实归属，查询时一律排除（不删除，保留审计追溯）。
+ALTER TABLE login_session ADD COLUMN IF NOT EXISTS user_id BIGINT;
+ALTER TABLE login_history_entry ADD COLUMN IF NOT EXISTS user_id BIGINT;
+ALTER TABLE account_audit_entry ADD COLUMN IF NOT EXISTS user_id BIGINT;
+CREATE INDEX IF NOT EXISTS idx_login_session_user_id ON login_session(user_id);
+CREATE INDEX IF NOT EXISTS idx_login_history_user_id ON login_history_entry(user_id);
+CREATE INDEX IF NOT EXISTS idx_account_audit_user_id ON account_audit_entry(user_id);
 
 -- 预警送达记录（原 deliveryRecords: Map<预警id, List<Map>> 拆为行表，
 -- record_id 即预警 id，另有自增记录 id 主键）
