@@ -38,7 +38,9 @@ const emit = defineEmits(['notify'])
 const confirmDialogRef = ref(null)
 
 const operator = computed(() => getAuthUser() ?? { name: '李晨曦', role: 'admin', username: 'lichenxi' })
-const canView = computed(() => hasPermission(props.userRole || operator.value.role, 'settings:view'))
+// 账号安全属「个人中心」语义：能进本页（路由要求 profile:edit）即说明有 profile 族权限。
+// 旧值 settings:view 与路由/后端漂移，导致 emergency_commander、ai_engineer 进页即整页「无权访问」。
+const canView = computed(() => hasPermission(props.userRole || operator.value.role, 'profile:view'))
 
 // 顶部基本信息
 const profile = ref(null)
@@ -419,7 +421,7 @@ onMounted(() => {
     </header>
 
     <section v-if="!canView" class="panel-foot-tip">
-      当前角色 <strong>{{ accountRole }}</strong> 无权访问此页面（缺少 <code>settings:view</code>）。
+      当前角色 <strong>{{ accountRole }}</strong> 无权访问此页面（缺少 <code>profile:view</code>）。
     </section>
 
     <template v-else>

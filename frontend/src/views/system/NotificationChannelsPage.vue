@@ -8,7 +8,7 @@
  *   - 渠道优先级 + 失败降级策略
  *   - 发送日志查询
  *
- * 权限: notice:view
+ * 权限: notice:view（只读）/ notice:edit（新增、配置、删除）
  *
  * @author Cursor
  */
@@ -497,7 +497,7 @@ const channelColor = (type) => {
           <BellRing :size="15" />
           通知模板
         </button>
-        <button class="btn-primary" @click="openCreate" v-if="has('notice:view')">
+        <button class="btn-primary" @click="openCreate" v-if="has('notice:edit')">
           <Plus :size="15" />
           新增渠道
         </button>
@@ -604,10 +604,10 @@ const channelColor = (type) => {
               <Send v-else :size="13" />
               {{ testing[ch.id] ? "测试中…" : "测试" }}
             </button>
-            <button class="btn-edit" @click="openEdit(ch)" v-if="has('notice:view')">
+            <button class="btn-edit" @click="openEdit(ch)" v-if="has('notice:edit')">
               <Edit :size="13" /> 配置
             </button>
-            <button class="btn-delete" @click="deleteChannel(ch)" v-if="has('notice:view')">
+            <button class="btn-delete" @click="deleteChannel(ch)" v-if="has('notice:edit')">
               <Trash2 :size="13" />
             </button>
           </div>

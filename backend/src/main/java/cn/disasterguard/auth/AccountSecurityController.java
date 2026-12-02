@@ -132,7 +132,7 @@ public class AccountSecurityController {
   }
 
   @GetMapping("/security")
-  @PreAuthorize("hasAuthority('settings:view')")
+  @PreAuthorize("hasAuthority('profile:view')")
   public ApiResponse<Map<String, Object>> getSecuritySettings() {
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("username", "admin");
@@ -145,7 +145,7 @@ public class AccountSecurityController {
   }
 
   @PostMapping("/2fa")
-  @PreAuthorize("hasAuthority('settings:edit')")
+  @PreAuthorize("hasAuthority('profile:edit')")
   public ApiResponse<Map<String, Object>> toggle2fa(@RequestBody Map<String, Object> body) {
     boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
     String method = String.valueOf(body.getOrDefault("method", "APP"));
@@ -158,14 +158,14 @@ public class AccountSecurityController {
 
   /** 别名：/security/2fa（前端 doc 路径兼容）。 */
   @PostMapping("/security/2fa")
-  @PreAuthorize("hasAuthority('settings:edit')")
+  @PreAuthorize("hasAuthority('profile:edit')")
   public ApiResponse<Map<String, Object>> toggle2faAlias(@RequestBody Map<String, Object> body) {
     return toggle2fa(body);
   }
 
   /** 重新生成 2FA 备用恢复码。 */
   @PostMapping("/security/backup-codes/regenerate")
-  @PreAuthorize("hasAuthority('settings:edit')")
+  @PreAuthorize("hasAuthority('profile:edit')")
   public ApiResponse<Map<String, Object>> regenerateBackupCodes() {
     java.util.List<String> codes = new java.util.ArrayList<>();
     for (int i = 0; i < 10; i++) {
@@ -179,7 +179,7 @@ public class AccountSecurityController {
   }
 
   @GetMapping("/login-history")
-  @PreAuthorize("hasAuthority('settings:view')")
+  @PreAuthorize("hasAuthority('profile:view')")
   public ApiResponse<Map<String, Object>> getLoginHistory(
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int size) {
@@ -207,7 +207,7 @@ public class AccountSecurityController {
   }
 
   @GetMapping("/sessions")
-  @PreAuthorize("hasAuthority('settings:view')")
+  @PreAuthorize("hasAuthority('profile:view')")
   public ApiResponse<List<Map<String, Object>>> getSessions() {
     List<Map<String, Object>> items = new ArrayList<>();
     for (LoginSession session : sessionRepository.findAll()) {
@@ -217,7 +217,7 @@ public class AccountSecurityController {
   }
 
   @DeleteMapping("/sessions/{sessionId}")
-  @PreAuthorize("hasAuthority('settings:edit')")
+  @PreAuthorize("hasAuthority('profile:edit')")
   public ApiResponse<Map<String, Object>> revokeSession(@PathVariable String sessionId) {
     var existing = sessionRepository.findById(sessionId);
     if (existing.isEmpty()) {
@@ -228,7 +228,7 @@ public class AccountSecurityController {
   }
 
   @GetMapping("/audit")
-  @PreAuthorize("hasAuthority('settings:view')")
+  @PreAuthorize("hasAuthority('profile:view')")
   public ApiResponse<Map<String, Object>> getAuditLog(
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int size,

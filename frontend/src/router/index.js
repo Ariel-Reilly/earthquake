@@ -119,7 +119,9 @@ const NotFoundPage = {
 }
 
 // 路由名 → 权限编码映射（目标架构 20 个仪表盘内路由）
-const routePermissionMap = {
+// 导出以便 tests/roleMenuConsistency.spec.js 做「菜单可见性 × 权限码」一致性校验，
+// 防止再次出现「菜单能点、进去 403 无权限」的漂移。
+export const routePermissionMap = {
   overview: 'overview:view',
   'hazards-list': 'hazards:view',
   'hazard-detail': 'hazards:view',
