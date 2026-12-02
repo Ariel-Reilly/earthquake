@@ -186,9 +186,9 @@ public class WarningController {
     String reason = payload == null ? null : asString(payload.get("reason"));
     String scope = payload == null ? null : asString(payload.get("scope"));
     String scopeArea = payload == null ? null : asString(payload.get("scopeArea"));
-    String resolvedBy = payload == null ? null : asString(payload.get("resolvedBy"));
-    if (resolvedBy == null) resolvedBy = currentOperator();
-    return ApiResponse.success(warningService.resolve(id, reason, scope, scopeArea, resolvedBy));
+    // R12 P1-5：操作人一律取当前登录用户，绝不信任请求体 resolvedBy（防审计伪造）。
+    // 旧请求体若仍传 resolvedBy，直接忽略；全仓前端已无引用，无需兼容分支。
+    return ApiResponse.success(warningService.resolve(id, reason, scope, scopeArea, currentOperator()));
   }
 
   /** P0-2：预览解除通知。 */

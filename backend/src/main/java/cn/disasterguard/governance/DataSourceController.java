@@ -148,7 +148,7 @@ public class DataSourceController {
   }
 
   @PostMapping("/{code}/toggle")
-  @PreAuthorize("hasAuthority('datasource:view')")
+  @PreAuthorize("hasAuthority('datasource:edit')")
   @Transactional
   public ApiResponse<Map<String, Object>> toggle(
       @PathVariable String code, @RequestBody Map<String, Object> body) {
