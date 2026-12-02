@@ -1588,6 +1588,47 @@ http_server_requests_seconds_count{uri="/api/system/health",status="200"} = 1
 > 里的 `/etc/...` 会被 MSYS 转成 `D:/.../etc/prometheus/prom.yml`，容器启动即退出（exit 2）。
 > 启动容器时加 `MSYS_NO_PATHCONV=1` 前缀即可。
 
+#### 告警规则（`infra/prometheus/alerts.yml`）
+
+9 条规则，分四组。**每条都对着实测存在的指标写**，阈值基线也标在注释里。
+
+| 组 | 规则 | 触发条件 | 级别 |
+|---|---|---|---|
+| availability | `BackendDown` | `up == 0` 持续 2m | critical |
+| jvm | `JvmOldGenHigh` | 老年代使用率 > 85% 持续 10m | warning |
+| jvm | `GcOverheadHigh` | GC 占 CPU > 20% 持续 10m | warning |
+| jvm | `ThreadCountAbnormal` | 活跃线程 > 300 持续 10m（基线 61） | warning |
+| datasource | `HikariPoolNearExhaustion` | 活跃连接 / 上限 > 90% 持续 5m | warning |
+| datasource | `HikariPendingConnections` | 有请求排队等连接 持续 2m | warning |
+| http | `Http5xxRatioHigh` | 5xx 占比 > 5% 持续 5m | critical |
+| http | `HttpLatencyP99High` | P99 > 2s 持续 5m | warning |
+| http | `HttpLatencyP99VeryHigh` | P99 > 5s 持续 3m | critical |
+
+**写规则时踩到的三个真实坑**（都已避开，写在这里避免下次重犯）：
+
+1. **`jvm_memory_max_bytes` 在 Eden/Survivor 上是 `-1`**（未定义）。
+   `sum(used)/sum(max)` 会把 -1 加进分母，结果完全错误。
+   正确做法：只对 `id=~".*(Old Gen|Tenured Gen)"` 求比例。
+2. **默认不导出 histogram bucket**。`http.server.requests` 只产出 `_count/_sum/_max`，
+   `histogram_quantile` 恒返回 `NaN`。已在 `application.yml` 配 `slo` 开启。
+   > 注意不要同时配 `percentiles-histogram` + `minimum/maximum-expected-value`，
+   > 那会让 Micrometer 生成约 70 个自动桶；只配 `slo` 时精确产出 6 个边界 + `+Inf`。
+3. **项目里没有 `jvm_gc_pause_seconds`**，GC 告警改用 `jvm_gc_overhead`（GC 时间占比）。
+
+**实测验证**（2026-12-02，真实 Prometheus 容器）：
+
+```
+/api/v1/rules  → 9 条全部 health=ok、state=inactive（无误报噪音）
+表达式取值     → Old Gen 使用率 0.011、Hikari 0、GC overhead 0.0004、线程 65
+              → P99 = 0.0497s（QPS 0.23 时）
+触发验证       → 停掉后端：
+                 T+100s  BackendDown state=pending
+                 T+160s  BackendDown state=firing severity=critical
+```
+
+**接入通知**：需要 Alertmanager，在 `prometheus.yml` 里取消 `alerting.alertmanagers` 注释即可。
+未接入时告警仍可在 Prometheus UI 的 `/alerts` 页面看到 `pending` / `firing` 状态。
+
 **前端错误上报**：`src/utils/errorReporter.js` 捕获三类错误并上报 `POST /api/client-errors`：
 
 - Vue `app.config.errorHandler`（渲染 / 生命周期 / 事件）
