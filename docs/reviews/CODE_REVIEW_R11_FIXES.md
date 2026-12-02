@@ -221,21 +221,21 @@ main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链�
 | `sysDictDisasterTypesAreClean` | E4 灾种码值域（英文码、无重复键）+ D1 字典去重 |
 | `rerunningDataSeedDoesNotAccumulateRows` | D1 **真正的幂等验证**：重跑 data.sql 后 4 张表行数不变（静态扫描做不到） |
 
-### 7.2 新发现：3 处等价外键重复（未在本轮修）
+### 7.2 新发现并已修复：3 处等价外键重复
 
-写外键断言时 `expected 1 but was 2`，下钻发现是真问题而非测试 bug：`DatabaseForeignKeyInitializer` 按「约束名」判重，但用的名字与 schema.sql 内联 FK 自动生成的名字**不一致**，导致 initializer 每次都新建一条等价外键。本地真实库确认 3 处重复：
+写外键断言时 `expected 1 but was 2`，下钻发现是真问题而非测试 bug：`DatabaseForeignKeyInitializer` 按「约束名」判重，但用的名字与 schema.sql 建表内联 FK 自动生成的名字**不一致**，导致 initializer 每次启动都新建一条等价外键。真机库确认 3 处各 2 条：
 
-| 列 | 两条等价约束 |
-|---|---|
-| `warning_event.rule_code → warning_rule` | `warning_event_rule_code_fkey`(schema 内联) + `fk_warning_rule`(initializer) |
-| `emergency_event.warning_code → warning_event` | `emergency_event_warning_code_fkey` + `fk_emergency_warning` |
-| `inspection_record.task_code → inspection_task` | `inspection_record_task_code_fkey` + `fk_inspection_record_task` |
+| 列 | 修复前两条等价约束 | 修复后 |
+|---|---|---|
+| `warning_event.rule_code → warning_rule` | `warning_event_rule_code_fkey`(schema 内联) + `fk_warning_rule`(initializer) | 仅保留内联 |
+| `emergency_event.warning_code → warning_event` | `emergency_event_warning_code_fkey` + `fk_emergency_warning` | 仅保留内联 |
+| `inspection_record.task_code → inspection_task` | `inspection_record_task_code_fkey` + `fk_inspection_record_task` | 仅保留内联 |
 
-- 注释声称「约束名与 schema.sql 一致」，实际不一致。
-- 不能简单把 initializer 名字改成内联名——老库已有旧名约束，改完会因新名字不存在又建一条，更糟。
-- 正解：initializer 改为按「源表+列+目标表」查重（不论约束名），或统一由 schema.sql 用显式 `CONSTRAINT <name>` 命名后 initializer 沿用同名。
-- 影响：双份写入校验开销，无功能错误。本轮只把契约断言放宽为 `>=1` 并在测试注释登记，列为独立迭代项。
+- **成因**：这 3 张被引用表（warning_rule / warning_event / inspection_task）未在 v2.1.0 的 `hazard_point` DROP CASCADE 中卸下内联 FK；其余 5 个 hazard 外键的内联版本已卸下、由 schema.sql 用同名 ALTER 挂回，故不重复。两条约束 ON DELETE 行为完全一致（SET NULL / CASCADE），属纯冗余。
+- **不能简单改 initializer 名字**：老库已有旧名约束，改完因新名字不存在又会建一条，更糟。
+- **正解（已实施，提交 `4a5da11`）**：这 3 处改为按「源表+源列+目标表+目标列」判重；当语义等价约束 >1 且自定义名存在时，启动时 DROP 自定义名冗余、保留 schema.sql 内联约束；约束为 0 时才新建。其余 5 个 hazard FK 沿用按名判重。
+- **验证**：空库断言 3 处各恰好 1 条（`>=1` 已收紧为 `==1`）；真机库启动后端前各 2 条，启动后重复外键 0 条、3 处各保留 1 条内联名且 `convalidated=true`；seed 行数不变（sys_dict 61 / warning_rule 7）、read_at 列存在、AI_COMPREHENSIVE enabled=false。备份 `backups/pre_fk_dedup_20261202_121253.sql`（已加入 .gitignore，不入库）。
 
 ### 7.3 门禁
 
-新增 5 例后全量 **169 例 0 失败**；提交 `4bdc755` 已推送，CI **#61 四 job 全绿**（真实 PG 上验证通过）。main 与 origin/main 同步，工作区干净。
+DB 契约测试 + 外键去重修复后全量 **169 例 0 失败**；提交 `4bdc755` / `4a5da11` 已推送，CI **#61 / #63 四 job 全绿**（真实 PG 上验证通过）。main 与 origin/main 同步，工作区干净。
