@@ -1629,6 +1629,59 @@ http_server_requests_seconds_count{uri="/api/system/health",status="200"} = 1
 **接入通知**：需要 Alertmanager，在 `prometheus.yml` 里取消 `alerting.alertmanagers` 注释即可。
 未接入时告警仍可在 Prometheus UI 的 `/alerts` 页面看到 `pending` / `firing` 状态。
 
+#### 请求链路追踪（traceId）
+
+每个请求都有唯一 `X-Request-Id`，贯穿「前端 → 后端日志 → 错误上报」：
+
+```
+浏览器请求  ──X-Request-Id: web-abc123──▶  RequestIdFilter
+                                              │ 写入 MDC("traceId")
+                                              ▼
+日志   2026-12-02 15:41:38.987 INFO [web-abc123] ...AuthController : 登录成功 user=duty
+响应   ◀── X-Request-Id: web-abc123 ──
+```
+
+**后端**（`common/observability/RequestIdFilter`，最高优先级，早于 Spring Security）：
+
+- 沿用请求头里的 id；缺失或格式非法时生成 16 位十六进制
+- **校验格式**：[A-Za-z0-9._-] 且 ≤64 字符。原样接受换行符会构成日志注入
+- 写入 MDC 并在响应头回传，`finally` 中清理（Tomcat 复用线程，不清会串号）
+- `shouldNotFilterAsyncDispatch()=false`，异步派发的后续日志也带 traceId
+- 日志格式：`logging.pattern.console/file` 里的 `[%X{traceId:-no-trace}]`
+
+**前端**（`httpClient.js`）：
+
+- 每次请求生成 `X-Request-Id` 一并发出
+- 失败时把响应头里的 id 挂到 Error 上（`error.requestId`）
+- `errorReporter` 上报时带上该字段
+
+**前后端对账**：用户报错后，`/api/client-errors` 的日志行同时含两个 id ——
+
+```
+WARN [fd8e74d0160c4d5b] ClientErrorController : 前端错误 source=vue:api ... requestId=web-biz-req-7788 ...
+```
+
+- 方括号里是**上报请求自身**的 traceId
+- `requestId=` 是**出错那次业务请求**的 id
+
+```bash
+grep web-biz-req-7788 logs/backend.log   # 出错那次请求的全部日志
+```
+
+**实测**（2026-12-02）：
+
+```
+传入 web-test-abc123        → 响应头原样回传
+未传                        → 生成 e44605357a3a4e33
+含非法字符 abc@def          → 被替换为 6815f3f09fec403b
+超长 100 字符               → 被替换为 8757592c75594f5f
+带 id 登录                  → 日志 [web-login-check] 登录成功 user=duty
+上报带 requestId            → 日志 requestId=web-biz-req-7788 可 grep
+```
+
+单测 `RequestIdFilterTest` 6 例（透传 / 生成 / 非法字符 / 超长 / 正常清理 / 异常清理），
+已实证：注释掉 `MDC.remove` 后两个清理用例立即转红。
+
 **前端错误上报**：`src/utils/errorReporter.js` 捕获三类错误并上报 `POST /api/client-errors`：
 
 - Vue `app.config.errorHandler`（渲染 / 生命周期 / 事件）

@@ -21,6 +21,32 @@ function isBackendCompatibleToken(token) {
   return typeof token === 'string' && token.split('.').length === 3
 }
 
+/**
+ * 生成请求关联 id。
+ *
+ * 不用 Math.random：项目有 check:random 门禁（禁止业务代码里的随机兜底），
+ * 且 crypto.randomUUID 在浏览器与 jsdom 下都可用。
+ */
+function newRequestId() {
+  const uuid = globalThis.crypto?.randomUUID?.()
+  if (uuid) {
+    return `web-${uuid.replace(/-/g, '').slice(0, 16)}`
+  }
+  return `web-${Date.now().toString(36)}`
+}
+
+/**
+ * 构造带 requestId 的 API 错误。
+ *
+ * requestId 有两个来源：优先用后端回传的响应头（说明后端日志里就是这个值），
+ * 没有则用前端自己生成并随请求发出的那个 —— 两者正常情况下相同。
+ */
+function failWith(message, code, requestId) {
+  const error = createApiError(message, code)
+  error.requestId = requestId
+  return error
+}
+
 function authHeader() {
   const token = getAuthToken()
   return isBackendCompatibleToken(token) ? { Authorization: `Bearer ${token}` } : {}
@@ -44,8 +70,12 @@ function hasBackendCompatibleToken() {
  */
 export async function request(path, options = {}) {
   const { body, headers: extraHeaders, auth = true, ...rest } = options
+  // 每次请求一个关联 id：后端 RequestIdFilter 会沿用它写入日志与响应头，
+  // 失败时前端把同一个值报给 /api/client-errors，形成"用户报错 ↔ 后端日志"的对账。
+  const requestId = newRequestId()
   const headers = {
     'Content-Type': 'application/json',
+    'X-Request-Id': requestId,
     // 匿名接口（注册申请 / 图形验证码）显式传 auth:false，避免把一个可能已过期
     // 或无效的 token 送到后端。后端对这些端点是 permitAll，带不带头都能过，
     // 但不带更干净，也不会因为坏 token 触发一次无意义的鉴权失败。
@@ -65,10 +95,11 @@ export async function request(path, options = {}) {
   }
   const response = await fetch(`${API_BASE}${path}`, init)
   const payload = await response.json().catch(() => null)
+  const traceId = response.headers.get('X-Request-Id') || requestId
 
   if (response.status === 401 && !path.startsWith('/auth/')) {
     redirectToLogin()
-    throw createApiError(payload?.message || '登录已过期,请重新登录', '401')
+    throw failWith(payload?.message || '登录已过期,请重新登录', '401', traceId)
   }
 
   // 403 的两种成因必须区分，否则用户会卡在「请求失败:403」上无法自救：
@@ -78,13 +109,17 @@ export async function request(path, options = {}) {
   if (response.status === 403 && !path.startsWith('/auth/')) {
     if (!hasBackendCompatibleToken()) {
       redirectToLogin()
-      throw createApiError('登录凭据已失效,请重新登录', '403')
+      throw failWith('登录凭据已失效,请重新登录', '403', traceId)
     }
-    throw createApiError(payload?.message || '当前账号无权访问该资源', '403')
+    throw failWith(payload?.message || '当前账号无权访问该资源', '403', traceId)
   }
 
   if (!response.ok || payload?.code !== 0) {
-    throw createApiError(payload?.message || `请求失败:${response.status}`, String(response.status))
+    throw failWith(
+      payload?.message || `请求失败:${response.status}`,
+      String(response.status),
+      traceId
+    )
   }
   return payload?.data
 }
