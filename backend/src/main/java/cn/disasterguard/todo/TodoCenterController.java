@@ -2,10 +2,12 @@ package cn.disasterguard.todo;
 
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.emergency.repository.EmergencyEventRepository;
+import cn.disasterguard.emergency.service.EmergencyService;
 import cn.disasterguard.event.EventState;
 import cn.disasterguard.event.repository.UnifiedEventRepository;
 import cn.disasterguard.task.repository.InspectionTaskRepository;
 import cn.disasterguard.warning.repository.WarningEventRepository;
+import cn.disasterguard.warning.WarningStatus;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,18 +54,16 @@ public class TodoCenterController {
     long confirmation = unifiedEventRepository.findByState(EventState.DETECTED).size()
         + unifiedEventRepository.findByState(EventState.CONFIRMING).size();
     long pendingWarnings = warningRepository.findAll().stream()
-        .filter(w -> "待确认".equals(w.getStatus()))
+        .filter(w -> WarningStatus.PENDING.equals(w.getStatus()))
         .count();
     long approval = warningRepository.findAll().stream()
-        .filter(w -> "处理中".equals(w.getStatus()))
+        .filter(w -> WarningStatus.PROCESSING.equals(w.getStatus()))
         .count();
-    // emergency_event 没有专用状态列，借用 count + 在终态列表外的简化估算；
-    // 终态参考 EmergencyService：已关闭 / 已归档。
+    // R11 P1-B4：终态唯一口径是 EmergencyService.STATUS_RESOLVED（"已闭环"）。
+    // 旧实现按 contains("关闭")/contains("归档") 判定，真实终态一个都不匹配，
+    // 导致所有已闭环应急事件被永久计为"进行中"。
     long openEmergency = emergencyRepository.findAll().stream()
-        .filter(e -> {
-          String s = e.getStatus();
-          return s == null || !(s.contains("关闭") || s.contains("归档"));
-        })
+        .filter(e -> !EmergencyService.STATUS_RESOLVED.equals(e.getStatus()))
         .count();
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("confirmation", confirmation);
@@ -96,7 +96,7 @@ public class TodoCenterController {
   public ApiResponse<List<Map<String, Object>>> listApprovals() {
     List<Map<String, Object>> items = new java.util.ArrayList<>();
     warningRepository.findAll().stream()
-        .filter(w -> "待确认".equals(w.getStatus()) || "处理中".equals(w.getStatus()))
+        .filter(w -> WarningStatus.PENDING.equals(w.getStatus()) || WarningStatus.PROCESSING.equals(w.getStatus()))
         .forEach(w -> {
           Map<String, Object> row = new LinkedHashMap<>();
           row.put("id", w.getId());
@@ -119,7 +119,7 @@ public class TodoCenterController {
   public ApiResponse<List<Map<String, Object>>> listPendingWarnings() {
     List<Map<String, Object>> items = new java.util.ArrayList<>();
     warningRepository.findAll().stream()
-        .filter(w -> "待确认".equals(w.getStatus()))
+        .filter(w -> WarningStatus.PENDING.equals(w.getStatus()))
         .sorted((a, b) -> {
           var ta = a.getTriggeredAt() == null ? java.time.OffsetDateTime.MIN : a.getTriggeredAt();
           var tb = b.getTriggeredAt() == null ? java.time.OffsetDateTime.MIN : b.getTriggeredAt();

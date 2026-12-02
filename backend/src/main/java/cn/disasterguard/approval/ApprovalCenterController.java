@@ -2,6 +2,7 @@ package cn.disasterguard.approval;
 
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.warning.repository.WarningEventRepository;
+import cn.disasterguard.warning.WarningStatus;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,14 +52,15 @@ public class ApprovalCenterController {
     var all = warningRepository.findAll();
     long pending = all.stream().filter(w -> {
       String s = w.getStatus();
-      return "待确认".equals(s) || "处理中".equals(s);
+      return WarningStatus.PENDING.equals(s) || WarningStatus.PROCESSING.equals(s);
     }).count();
     long approved = all.stream().filter(w -> {
       String s = w.getStatus();
-      return "已确认".equals(s) || "已发布".equals(s);
+      // 「已发布」是历史遗留口径（系统内无写入路径），保留兼容判断但不并入 WarningStatus
+      return WarningStatus.CONFIRMED.equals(s) || "已发布".equals(s);
     }).count();
-    long rejected = all.stream().filter(w -> "已忽略".equals(w.getStatus())).count();
-    long closed = all.stream().filter(w -> "已关闭".equals(w.getStatus()) || "已解除".equals(w.getStatus())).count();
+    long rejected = all.stream().filter(w -> WarningStatus.IGNORED.equals(w.getStatus())).count();
+    long closed = all.stream().filter(w -> WarningStatus.TERMINAL.contains(w.getStatus())).count();
     long decided = approved + rejected + closed;
     double approvalRate = decided == 0 ? 0.0 : Math.round((approved * 10000.0) / decided) / 100.0;
     double avgDurationMin = all.stream()
@@ -114,8 +116,11 @@ public class ApprovalCenterController {
       @RequestParam(defaultValue = "1") int page,
       @RequestParam(defaultValue = "20") int size) {
     var all = warningRepository.findAll();
+    // R11 P1-F1：前端的筛选值是 pending/approved/rejected，库里存的是中文状态。
+    // 旧实现直接 status.equals(w.getStatus())，任何英文筛选都恒为空。
+    String dbStatus = toDbStatus(status);
     var filtered = all.stream()
-        .filter(w -> status == null || status.isBlank() || status.equals(w.getStatus()))
+        .filter(w -> dbStatus == null || dbStatus.equals(w.getStatus()))
         .filter(w -> level == null || level.isBlank()
             || (w.getWarningLevel() != null && w.getWarningLevel().contains(level)))
         .filter(w -> {
@@ -145,7 +150,8 @@ public class ApprovalCenterController {
       row.put("applicant", w.getClosedBy() == null ? "—" : w.getClosedBy());
       row.put("level", w.getWarningLevel());
       row.put("submittedAt", w.getTriggeredAt());
-      row.put("status", w.getStatus());
+      row.put("status", toUiStatus(w.getStatus()));
+      row.put("rawStatus", w.getStatus());
       items.add(row);
     }
     Map<String, Object> pageResult = new LinkedHashMap<>();
@@ -176,7 +182,7 @@ public class ApprovalCenterController {
     if (warning == null) {
       return ApiResponse.fail(404, "未找到预警 id=" + id);
     }
-    warning.setStatus("approve".equals(decision) ? "已确认" : "已忽略");
+    warning.setStatus("approve".equals(decision) ? WarningStatus.CONFIRMED : WarningStatus.IGNORED);
     warning.setClosedAt(java.time.OffsetDateTime.now());
     warning.setClosedBy(currentUsername());
     warning.setCloseReason(String.valueOf(body.getOrDefault("comment", "")));
@@ -184,8 +190,31 @@ public class ApprovalCenterController {
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("id", id);
     result.put("decision", decision);
-    result.put("status", warning.getStatus());
+    result.put("status", toUiStatus(warning.getStatus()));
+    result.put("rawStatus", warning.getStatus());
     return ApiResponse.success(result);
+  }
+
+  /** 库内中文状态 → 前端契约状态（pending / approved / rejected）。 */
+  private static String toUiStatus(String dbStatus) {
+    if (dbStatus == null) return "pending";
+    return switch (dbStatus) {
+      case WarningStatus.PENDING -> "pending";
+      case WarningStatus.CONFIRMED -> "approved";
+      case WarningStatus.IGNORED -> "rejected";
+      default -> dbStatus;
+    };
+  }
+
+  /** 前端契约状态 → 库内中文状态；直接传中文时原样返回。 */
+  private static String toDbStatus(String uiStatus) {
+    if (uiStatus == null || uiStatus.isBlank()) return null;
+    return switch (uiStatus) {
+      case "pending" -> WarningStatus.PENDING;
+      case "approved" -> WarningStatus.CONFIRMED;
+      case "rejected" -> WarningStatus.IGNORED;
+      default -> uiStatus;
+    };
   }
 
   /**

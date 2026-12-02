@@ -24,6 +24,8 @@ import { hasPermission, getAuthUser } from '../../stores/auth'
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import SkeletonBar from '../../components/common/SkeletonBar.vue'
 import { waitForSkeleton } from '../../utils/uiTiming'
+import { normalizeHazardType } from '../../utils/hazardTypes'
+import { warningLevelTone } from '../../utils/warningLevel'
 
 const emit = defineEmits(['notify', 'open-task-modal', 'create-task'])
 defineProps({ searchTerm: { type: String, default: '' }, userRole: { type: String, default: 'admin' } })
@@ -82,12 +84,25 @@ const filteredItems = computed(() => {
   } else if (tab) {
     items = items.filter((i) => i.status === tab)
   }
-  // 类型与等级后端不参与过滤，在前端按归一化后的字段筛选
+  // 类型与等级后端不参与过滤，在前端按归一化后的字段筛选。
+  // R11 P1-F2：下拉是中文（滑坡/崩塌…），而队列项的 type 是英文码（landslide…），
+  // 直接 === 比较永远不命中。这里统一归一到英文码再比。
   if (filterType.value) {
-    items = items.filter((i) => i.type === filterType.value)
+    const wanted = normalizeHazardType(filterType.value)
+    items = items.filter((i) => normalizeHazardType(i.type) === wanted)
   }
   if (filterLevel.value) {
-    items = items.filter((i) => i.level === filterLevel.value)
+    const wanted = filterLevel.value
+    // 等级存在两套中文词表（高风险/中风险 vs 高风险/关注/正常），做等价映射。
+    const same = (lv) => {
+      if (!lv) return false
+      if (lv === wanted) return true
+      if (wanted === '关注') return lv === '中风险'
+      if (wanted === '正常') return lv === '低风险'
+      if (wanted === '中风险') return lv === '关注'
+      return false
+    }
+    items = items.filter((i) => same(i.level))
   }
   return items
 })
@@ -334,9 +349,13 @@ function relativeTime(iso) {
 
 function severityColor(level) {
   if (!level) return 'gray'
-  if (level.includes('高') || level.includes('红色') || level.includes('橙')) return 'red'
-  if (level.includes('中') || level.includes('黄')) return 'yellow'
-  if (level.includes('蓝') || level.includes('关注')) return 'blue'
+  const text = String(level)
+  // 预警等级（红/橙/黄/蓝预警）与风险/健康等级（极高/高/中/低）是两套词表，
+  // 先按预警等级精确判定，避免「橙色预警」被 '高' 分支误判成 red。
+  if (/[红橙黄蓝]/.test(text)) return warningLevelTone(text)
+  if (text.includes('高')) return 'red'
+  if (text.includes('中')) return 'yellow'
+  if (text.includes('低') || text.includes('关注')) return 'blue'
   return 'gray'
 }
 
@@ -824,6 +843,12 @@ onBeforeUnmount(() => {
 .level-tag.red {
   background: rgb(232 125 91 / 15%);
   color: var(--c-danger-strong);
+}
+
+/* 橙色预警：此前被并进 .red，红橙同色不可辨 */
+.level-tag.orange {
+  background: rgb(212 155 100 / 16%);
+  color: var(--c-warning-ink-deep);
 }
 
 .level-tag.yellow {

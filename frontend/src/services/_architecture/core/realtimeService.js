@@ -1,7 +1,8 @@
-import { dashboardApi, isBackendRuntime, API_BASE } from '../../dashboardApi.js'
+import { dashboardApi, isBackendRuntime, getUseBackend, API_BASE } from '../../dashboardApi.js'
 import { getAuthToken } from '../../../stores/auth.js'
 import { useRealtimeStore } from '../../../stores/realtime.js'
 import { appendWsQuery, resolveWebSocketUrl } from '../../../utils/wsUrl.js'
+import { normalizeWarningLevel } from '../../../utils/warningLevel.js'
 
 const listeners = new Set()
 let socket = null
@@ -111,9 +112,18 @@ const PERSONNEL_ROSTER = [
  *   从后端 /api/personnel/positions 拉取真实位置；
  * - 否则使用本地 mock 数据（演示模式）。
  */
-const _useBackend = String(import.meta.env.VITE_USE_BACKEND ?? 'false').toLowerCase() === 'true'
-const USE_LIVE_PERSONNEL =
-  String(import.meta.env.VITE_USE_PERSONNEL_LIVE ?? 'false').toLowerCase() === 'true' || _useBackend
+const _forceLivePersonnel =
+  String(import.meta.env.VITE_USE_PERSONNEL_LIVE ?? '').toLowerCase() === 'true'
+
+/**
+ * 是否使用真实人员位置。
+ *
+ * 不能压成模块常量：auto 模式下运行时探测结果在启动后才确定，
+ * 且可能在 mock → backend 之间切换（R11 F4）。每次调用时求值。
+ */
+function useLivePersonnel() {
+  return _forceLivePersonnel || getUseBackend()
+}
 
 const state = {
   warnings: [],
@@ -156,9 +166,9 @@ function normalizeWarning(item) {
     desc: item.desc ?? item.message ?? '',
     level: item.level ?? item.riskLevel ?? '预警',
     // R3 P1-12：后端 WarningDto 的字段名是 cssClass，不是 class。
-    // 保留 ?? item.class 以兼容旧 mock 数据，并在两者都缺失时按等级兜底。
-    cssClass:
-      item.cssClass ?? item.class ?? (String(item.level).includes('橙') ? 'orange' : 'blue'),
+    // 保留 ?? item.class 以兼容旧 mock 数据；两者都缺失时按等级文案归一，
+    // 此前只判「橙」，红色预警被兜底成 blue（与后端 WarningService#cssClass 不一致）。
+    cssClass: item.cssClass ?? item.class ?? normalizeWarningLevel(item.level),
     point: item.point ?? item.owner ?? '',
     time: item.time ?? item.updatedAt ?? new Date().toISOString(),
     // A6-5：保留 ISO 绝对时刻，供展示层按浏览器本地时区格式化。
@@ -519,8 +529,11 @@ function tryOpen(fullUrl) {
  */
 async function pollSnapshot() {
   const [warnings, devices, hazards] = await Promise.all([
-    // 显式 size：后端默认 size=10，不传会让实时图层只剩前 10 个点
-    dashboardApi.getWarnings({ page: 1, size: 200 }),
+    // R11 P1-B3：与 pollWarningsPreview 使用同一数据源（仅活动预警）。
+    // 旧实现这里取 /warnings 全量（含已关闭），而高频轮询取 /warnings/preview
+    // （仅活动），两者都以"后端即权威"整表替换 state.warnings；
+    // 15s 与 10s 两个周期交替执行，大屏点位就在含关闭/不含关闭之间反复抖动。
+    dashboardApi.getWarningsPreview(),
     dashboardApi.getDevices({ page: 1, size: 200 }),
     dashboardApi.getHazards({ page: 1, size: 200 }),
   ])
@@ -567,7 +580,7 @@ async function pollWarningsPreview() {
  * 演示模式从独立档案生成（点 1、2）。
  */
 async function pollPersonnel() {
-  if (USE_LIVE_PERSONNEL) {
+  if (useLivePersonnel()) {
     const result = await dashboardApi.getPersonnel()
     // 全量快照：后端返回的人员列表即权威。已离队 / 临时下线的值守人员
     // 会从前端消失；保留 state 中 version>0 的 WS 较新项避免回退。
@@ -584,7 +597,7 @@ async function pollPersonnel() {
 
 /** 本地轨迹动画：演示专用。真实系统以移动端上报频率驱动，无需定时推演（点 2、8）。 */
 function animatePersonnel() {
-  if (USE_LIVE_PERSONNEL) {
+  if (useLivePersonnel()) {
     return
   }
   state.personnel = state.personnel.map((person, index) => {
@@ -712,8 +725,8 @@ export function startRealtimeSync(options = {}) {
     },
     Math.max(10000, personnelInterval)
   )
-  // 仅在演示模式（!USE_LIVE_PERSONNEL）下启用本地轨迹动画定时器
-  if (!USE_LIVE_PERSONNEL) {
+  // 仅在演示模式（非真实人员位置）下启用本地轨迹动画定时器
+  if (!useLivePersonnel()) {
     personnelRouteTimer = window.setInterval(() => {
       animatePersonnel()
     }, 10000)

@@ -38,6 +38,8 @@ import { getRealtimeState, onRealtimeUpdate } from '../../services/realtimeServi
 import { useEscapeClose } from '../../composables/useEscapeClose'
 import { dashboardApi } from '../../services/dashboardApi'
 import { hasPermission, getAuthUser } from '../../stores/auth'
+import { normalizeHazardType } from '../../utils/hazardTypes'
+import { warningLevelTone } from '../../utils/warningLevel'
 
 const props = defineProps({
   searchTerm: { type: String, default: '' },
@@ -122,11 +124,24 @@ const filteredConfirmationItems = computed(() => {
   } else if (tab) {
     items = items.filter((i) => i.status === tab)
   }
-  if (confirmationState.filterType.value) {
-    items = items.filter((i) => i.type === confirmationState.filterType)
+  // R11 P1-F2：filterType 是 reactive 上的字符串字段，旧写法 .value 恒为 undefined，
+  // 导致"按类型筛选"整组失效（任何选择都返回全量）。
+  // 下拉值为中文标签，队列项的 type 是英文码，需归一再比较。
+  if (confirmationState.filterType) {
+    const wanted = normalizeHazardType(confirmationState.filterType)
+    items = items.filter((i) => normalizeHazardType(i.type) === wanted)
   }
   if (confirmationState.filterLevel) {
-    items = items.filter((i) => i.level === confirmationState.filterLevel)
+    const wanted = confirmationState.filterLevel
+    const same = (lv) => {
+      if (!lv) return false
+      if (lv === wanted) return true
+      if (wanted === '关注') return lv === '中风险'
+      if (wanted === '正常') return lv === '低风险'
+      if (wanted === '中风险') return lv === '关注'
+      return false
+    }
+    items = items.filter((i) => same(i.level))
   }
   return items
 })
@@ -418,9 +433,13 @@ function relativeTime(iso) {
 
 function severityColor(level) {
   if (!level) return 'gray'
-  if (level.includes('高') || level.includes('红色') || level.includes('橙')) return 'red'
-  if (level.includes('中') || level.includes('黄')) return 'yellow'
-  if (level.includes('蓝') || level.includes('关注')) return 'blue'
+  const text = String(level)
+  // 预警等级（红/橙/黄/蓝预警）与风险/健康等级（极高/高/中/低）是两套词表，
+  // 先按预警等级精确判定，避免「橙色预警」被 '高' 分支误判成 red。
+  if (/[红橙黄蓝]/.test(text)) return warningLevelTone(text)
+  if (text.includes('高')) return 'red'
+  if (text.includes('中')) return 'yellow'
+  if (text.includes('低') || text.includes('关注')) return 'blue'
   return 'gray'
 }
 
@@ -1697,6 +1716,12 @@ onBeforeUnmount(() => {
 .level-tag.red {
   background: rgb(232 125 91 / 15%);
   color: var(--c-danger-strong);
+}
+
+/* 橙色预警：此前被并进 .red，红橙同色不可辨 */
+.level-tag.orange {
+  background: rgb(212 155 100 / 16%);
+  color: var(--c-warning-ink-deep);
 }
 
 .level-tag.yellow {

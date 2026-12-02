@@ -18,6 +18,7 @@ import Feature from 'ol/Feature'
 import Point from 'ol/geom/Point'
 import LineString from 'ol/geom/LineString'
 import { wgs84ToGcj02, gcj02ToWgs84 } from '../../../utils/coordTransform.js'
+import { normalizeWarningLevel, warningLevelColor } from '../../../utils/warningLevel.js'
 
 /**
  * 卫星影像底图 v2.0（2026-11-05 重构）
@@ -529,7 +530,8 @@ export function createOpenLayersController(
    *   - bbox   ：[minLon, minLat, maxLon, maxLat] AOI 范围，与图像对齐
    *   - meta   ：可选元数据，写到 layer.properties 供 UI 展示（合成时间、来源 provider）
    *
-   * 调用方应当先调 sentinelService.composeSentinelScene / pollSentinelJob，
+   * 调用方应当先拿到合成结果（POST /api/ai/sentinel/compose → GET .../jobs/{id}，
+   * 走 satelliteCompareApi 的 Java 网关代理，不要直连 AI Service 8001），
    * 等 status=succeeded 后拿到 result.s2Url / result.sarUrl，再走这里挂图。
    */
   function setSentinelOverlay({ s2Url, sarUrl, bbox, meta } = {}) {
@@ -1396,12 +1398,10 @@ export function buildClusterStyle(feature, type, selectedId) {
 export function buildWarningStyle(featureOrLevel = '预警') {
   const level =
     typeof featureOrLevel === 'string' ? featureOrLevel : featureOrLevel.get?.('level') || '预警'
-  const color =
-    level.includes('橙') || level.includes('红')
-      ? '#cd927e'
-      : level.includes('黄')
-        ? '#c4a86e'
-        : '#4f8f99'
+  // 等级口径统一走 utils/warningLevel：此前红/橙合并成同一色、蓝色与未知等级同色，
+  // 图上无法区分「红色预警」与「橙色预警」。
+  const tone = normalizeWarningLevel(level)
+  const color = warningLevelColor(tone, 'map')
   return new Style({
     image: new CircleStyle({
       radius: 8,
@@ -1409,7 +1409,7 @@ export function buildWarningStyle(featureOrLevel = '预警') {
       stroke: new Stroke({ color: '#ffffff', width: 2 }),
     }),
     text: new Text({
-      text: level.includes('橙') || level.includes('红') ? '‼' : '!',
+      text: tone === 'red' || tone === 'orange' ? '‼' : '!',
       fill: new Fill({ color: '#ffffff' }),
       stroke: new Stroke({ color, width: 2 }),
       offsetY: -15,
