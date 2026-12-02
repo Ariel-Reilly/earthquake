@@ -75,6 +75,16 @@ jobs:
       - name: Vue SFC integrity (all .vue compile)
         run: npm run check:sfc
 
+      # ── 前后端契约防漂移（2026-12-02 新增）───────────────────────────────
+      # 背景：/api/resources/assign 后端读 taskCode、前端传 hazardCode，
+      # 页面点一次就 400。这类断裂 lint/build/test 都发现不了。
+      - name: API body params (backend reads vs frontend sends)
+        run: npm run check:api-params
+
+      # 后端状态值前端必须能识别（曾出现后端返回 AVAILABLE、前端只认「可用」）
+      - name: Dictionary parity (warning status / event state / risk level)
+        run: npm run check:dict
+
       # 主题可读性审计：浅色/深色下的文字对比度，报告不阻断
       - name: Theme contrast report (informational)
         run: npm run check:a11y

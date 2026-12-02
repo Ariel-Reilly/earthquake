@@ -42,6 +42,14 @@ public class SecurityConfig {
             // 登出永远无法把 JWT 写入黑名单。控制器对无头/无效 token 是安全的空操作。
             .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html",
                 "/api/system/health", "/api/auth/login", "/api/auth/logout").permitAll()
+            // 可观测性：探针端点匿名可读（K8s/k8s probe 不带 token）；
+            // 指标（prometheus/metrics）含内部拓扑，只给 admin / system_admin。
+            // Prometheus 直接抓取时不带 JWT，需在网关层做内网白名单后单独放行。
+            .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+            // 前端崩溃上报：可能发生在登录页（未认证），故匿名放行；
+            // 服务端有按 IP 的每分钟配额与字段截断，不会被打满日志。
+            .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
+            .requestMatchers("/actuator/**").hasAnyRole("ADMIN", "SYSTEM_ADMIN")
             // 注册申请链路：只开放「提交申请 + 自查进度」，不开放自助注册。
             // 账号真正创建发生在管理员审核通过后（RegisterService.approve），
             // 因此这里放行不会产生未授权建号。

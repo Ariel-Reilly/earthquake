@@ -1523,6 +1523,45 @@ services:
 >
 > **healthcheck 与 restart 关系**：`healthcheck` 不健康**不会**触发 `restart: unless-stopped`（这是 Docker 设计）。健康检查持续失败时容器保持运行但标记为 `unhealthy`，需要通过外部监控告警。如果希望 unhealthy 自动重启，改用 `restart: on-failure` 或外部编排（如 k8s liveness probe + restartPolicy）。
 
+### 12.x 可观测性（Actuator / Prometheus / 前端错误上报）
+
+**后端指标**：已接入 `spring-boot-starter-actuator` + `micrometer-registry-prometheus`。
+
+| 端点 | 权限 | 用途 |
+|---|---|---|
+| `GET /actuator/health` | 匿名 | 存活/就绪探针（含 `liveness` / `readiness` 分组） |
+| `GET /actuator/prometheus` | admin / system_admin | Prometheus 抓取（JVM 内存、GC、线程、HikariCP、HTTP 耗时） |
+| `GET /actuator/metrics` | admin / system_admin | 单指标查询，排障用 |
+| `GET /actuator/info` | admin / system_admin | 版本与构建信息 |
+
+指标自带 `application="disasterguard-backend"` 标签，便于多服务聚合。
+
+```bash
+# 验证（需先取管理员 token）
+curl -s -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"<密码>"}' | jq -r .data.token
+curl -s -H "Authorization: Bearer <token>" http://127.0.0.1:8080/actuator/prometheus | head
+```
+
+> **抓取方式**：Prometheus 默认不带 JWT，直接抓 `/actuator/prometheus` 会得到 403。
+> 生产有两种做法：① 在 nginx/网关层对 `/actuator/*` 做内网白名单并单独放行；
+> ② 把 `management.server.port` 设为独立端口，仅绑定内网网卡（推荐）。
+> 不要把 `/actuator/**` 直接改成 `permitAll` 暴露在公网——指标里含内部 URI 与连接池细节。
+
+**前端错误上报**：`src/utils/errorReporter.js` 捕获三类错误并上报 `POST /api/client-errors`：
+
+- Vue `app.config.errorHandler`（渲染 / 生命周期 / 事件）
+- `window.onerror`（入口脚本、动态 import 失败）
+- `unhandledrejection`（未 catch 的 Promise）
+
+上报器自身特性：5 分钟内同一错误（source + message + stack 前 200 字符）只发一次；
+stack 截断 4000 字符；发送失败静默；`VITE_ERROR_REPORT=off` 可关闭。
+
+服务端 `ClientErrorController` 只写 WARN 日志、**不落库**（避免循环报错打满磁盘），
+按 IP 每分钟 20 条限流，并对所有字段做单行化 + 截断（防日志注入）。
+接入 Sentry 时只需替换 `errorReporter.send()`，调用点不变。
+
 ---
 
 ## 13. 二次开发指南

@@ -6,6 +6,7 @@ import { initBackendMode } from './services/dashboardApi'
 import './styles.css'
 import '../design-system/disasterguard/tokens.css'
 import './styles/visual-refresh.css'
+import { reportError } from './utils/errorReporter.js'
 
 /**
  * 抑制浏览器控制台告警：
@@ -61,6 +62,10 @@ async function bootstrap() {
 
     // ErrorBoundary 组件会通过 onErrorCaptured 拦截并展示 UI
     // 这里只记录日志，不额外弹窗，避免重复提示
+    // 上报后端结构化日志（自带 5 分钟去重，不会刷屏）
+    reportError(err, `vue:${info || 'unknown'}`, {
+      component: instance?.$options?.name || instance?.$options?.__name,
+    })
   }
 
   /**
@@ -74,8 +79,26 @@ async function bootstrap() {
       promise: event.promise,
     })
 
+    reportError(event.reason, 'unhandledrejection')
+
     // 阻止浏览器默认行为（控制台红色报错）
     event.preventDefault()
+  })
+
+  // 脚本本身加载/执行失败（window.onerror 覆盖不到 Vue 组件内部错误，
+  // 但能兜住入口脚本、动态 import 失败这类"整页不可用"的问题）
+  window.addEventListener('error', (event) => {
+    // 资源加载失败（img/script src）也会触发 error，但 message 为空且 target 不是 window，
+    // 这类错误已由各自组件处理，这里只关心真正的脚本异常
+    if (event.target && event.target !== window) {
+      return
+    }
+    if (!event.message) {
+      return
+    }
+    reportError(event.error ?? event.message, 'window:error', {
+      component: event.filename ? `${event.filename}:${event.lineno}` : '',
+    })
   })
 
   app.use(pinia).use(router).mount('#app')
