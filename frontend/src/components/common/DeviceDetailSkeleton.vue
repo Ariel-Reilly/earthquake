@@ -83,7 +83,7 @@ import SkeletonSlowHint from './SkeletonSlowHint.vue'
       </section>
     </div>
 
-    <SkeletonSlowHint message="设备详情加载较慢，加载完成后会自动填充；可先查看其它设备。" />
+    <SkeletonSlowHint />
   </div>
 </template>
 

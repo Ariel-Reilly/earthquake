@@ -103,7 +103,7 @@ defineProps({
       </section>
     </template>
 
-    <SkeletonSlowHint :message="mode === 'inspection' ? '巡检报告加载较慢，请稍候；数据到位后会自动填充。' : '统计数据加载较慢，请稍候；数据到位后会自动填充。'" />
+    <SkeletonSlowHint />
   </div>
 </template>
 

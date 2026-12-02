@@ -77,7 +77,7 @@ import SkeletonSlowHint from './SkeletonSlowHint.vue'
         </div>
       </div>
 
-      <SkeletonSlowHint message="研判清单加载较慢，可从其它模块先行查看风险；结果返回后会自动填充。" />
+      <SkeletonSlowHint />
     </section>
   </div>
 </template>

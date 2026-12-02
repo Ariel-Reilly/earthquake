@@ -108,7 +108,7 @@ import SkeletonSlowHint from './SkeletonSlowHint.vue'
       </div>
     </div>
 
-    <SkeletonSlowHint message="任务详情加载较慢，加载完成后会自动填充；可先查看其它任务。" />
+    <SkeletonSlowHint />
   </div>
 </template>
 

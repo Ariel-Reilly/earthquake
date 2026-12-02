@@ -2,7 +2,7 @@
 import SegmentControl from "../components/ui/SegmentControl.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { ArrowDownRight, ArrowUpRight, BarChart3, Calendar, ChevronDown, ChevronRight, CloudRain, Cpu, Crosshair, Database, Download, Gauge, GitCompareArrows, Landmark, Layers, LineChart, ListChecks, Loader2, MapPin, Printer, Radar, Radio, RefreshCw, Route, Search, ShieldAlert, SlidersHorizontal, UsersRound, Waves, X } from "lucide-vue-next";
+import { ArrowDownRight, ArrowUpRight, BarChart3, ChevronDown, ChevronRight, CloudRain, Crosshair, Database, Download, Gauge, GitCompareArrows, Landmark, Layers, ListChecks, Loader2, MapPin, Printer, Radar, Radio, RefreshCw, Route, Search, ShieldAlert, SlidersHorizontal, UsersRound, Waves, X } from "lucide-vue-next";
 import { dashboardApi } from "../services/dashboardApi";
 import {
   getRealtimeWeather,
@@ -15,11 +15,9 @@ import {
   getPrecipitation24hLatest,
   getSnow24hLatest,
   getDroughtLatest,
-  WEATHER_LEGENDS,
 } from "../services/_architecture/domain/weatherService";
 import { createOpenLayersController, gradeAccuracy } from "../services/mapService";
 import {
-  getRealtimeState,
   onRealtimeUpdate,
   startRealtimeSync,
   stopRealtimeSync,
@@ -1847,9 +1845,6 @@ function toggleCompareLegend(which) {
                           @change="toggleBusinessLayer(kind)"
                         />
                         <span>{{ label }}</span>
-                        <small v-if="kind === 'trail'">展示人员活动轨迹</small>
-                        <small v-else-if="kind === 'personnel'">实时点位 + 轨迹</small>
-                        <small v-else>显示在地图上的{{ label }}点位</small>
                       </label>
                     </li>
                   </ul>

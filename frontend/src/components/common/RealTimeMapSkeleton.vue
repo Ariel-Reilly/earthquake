@@ -36,7 +36,7 @@ import SkeletonSlowHint from './SkeletonSlowHint.vue'
         <SkeletonBar width="32px" height="32px" radius="var(--r-sm)" />
       </div>
     </div>
-    <SkeletonSlowHint message="地图要素加载较慢，可先查看图层列表；地图就绪后会自动显示。" />
+    <SkeletonSlowHint />
   </div>
 </template>
 

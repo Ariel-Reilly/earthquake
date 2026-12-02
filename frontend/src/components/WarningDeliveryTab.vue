@@ -71,7 +71,7 @@ const channelMeta = [
  */
 const channelViews = {
   sms: {
-    empty: { title: "暂无短信发送记录", desc: "本次预警尚未产生短信渠道的发送回执" },
+    empty: { title: "暂无短信发送记录" },
     columns: [
       { label: "手机号",   get: (r) => r.phone ?? r.target ?? "—", strong: true },
       { label: "发送时间", get: (r) => r.sentAt ?? r.time ?? "—" },
@@ -80,7 +80,7 @@ const channelViews = {
     ],
   },
   app: {
-    empty: { title: "暂无 APP 推送记录", desc: "本次预警尚未产生 APP 推送回执" },
+    empty: { title: "暂无 APP 推送记录" },
     columns: [
       { label: "用户",     get: (r) => r.user ?? r.target ?? "—", strong: true },
       { label: "推送状态", get: (r) => r.status ?? "—", kind: "badge" },
@@ -89,7 +89,7 @@ const channelViews = {
     ],
   },
   email: {
-    empty: { title: "暂无邮件发送记录", desc: "本次预警尚未产生邮件渠道的发送回执" },
+    empty: { title: "暂无邮件发送记录" },
     columns: [
       { label: "邮箱",     get: (r) => r.email ?? r.target ?? "—", strong: true },
       { label: "发送状态", get: (r) => r.status ?? "—", kind: "badge" },
@@ -97,7 +97,7 @@ const channelViews = {
     ],
   },
   led: {
-    empty: { title: "暂无 LED 大屏播放记录", desc: "本次预警未联动声光 / LED 大屏，或后端尚未记录" },
+    empty: { title: "暂无 LED 大屏播放记录" },
     columns: [
       { label: "点位",       get: (r) => r.endpoint ?? r.point ?? r.target ?? "—", strong: true },
       { label: "状态",       get: (r) => r.status ?? "—", kind: "badge" },
@@ -105,7 +105,7 @@ const channelViews = {
     ],
   },
   webhook: {
-    empty: { title: "暂无 Webhook 回调记录", desc: "外部系统尚未回传该预警的处理结果" },
+    empty: { title: "暂无 Webhook 回调记录" },
     columns: [
       { label: "回调地址",  get: (r) => r.url ?? r.endpoint ?? r.target ?? "—", strong: true },
       { label: "HTTP Code", get: (r) => r.httpCode ?? r.code ?? r.status ?? "—", kind: "badge" },
@@ -474,7 +474,6 @@ watch(() => props.warningId, () => loadData());
               <Inbox :size="22" />
             </span>
             <p class="delivery-empty-title">{{ activeEmpty.title }}</p>
-            <small class="delivery-empty-desc">{{ activeEmpty.desc }}</small>
             <RouterLink class="delivery-empty-link" to="/dashboard/notification-channels">
               去配置通知渠道
             </RouterLink>
@@ -1048,12 +1047,6 @@ watch(() => props.warningId, () => loadData());
   font-size: var(--text-base);
   font-weight: var(--font-semibold);
   color: var(--color-muted-foreground);
-}
-
-.delivery-empty-desc {
-  font-size: var(--text-sm);
-  color: var(--color-muted-foreground);
-  max-width: 42ch;
 }
 
 .delivery-empty-link {

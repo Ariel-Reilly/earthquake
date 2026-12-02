@@ -13,7 +13,7 @@
  * 说明：这里的断言是「模板结构契约」，不是业务行为断言；行为回归由各页面既有用例覆盖。
  */
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -60,5 +60,30 @@ describe('文案裁剪布局契约（第二轮）', () => {
     expect(src).not.toMatch(/stateDiagram-v2/)
     const rows = src.match(/const stateRows = \[([\s\S]*?)\];/)?.[1] ?? ''
     expect(rows.match(/state:/g) ?? []).toHaveLength(7)
+  })
+
+  it('慢加载提示统一走组件默认文案，不在各页复制操作引导', () => {
+    const hint = read('src/components/common/SkeletonSlowHint.vue')
+    expect(hint).toContain('加载时间较长，请稍候')
+    for (const f of readdirSync(path.join(ROOT, 'src/components/common'))) {
+      if (!f.endsWith('.vue')) continue
+      expect(read(`src/components/common/${f}`)).not.toMatch(/<SkeletonSlowHint[^>]*\bmessage=/s)
+    }
+    expect(read('src/views/hazard/ConfirmationSignPage.vue')).not.toMatch(
+      /<SkeletonSlowHint[^>]*\bmessage=/s
+    )
+  })
+
+  it('AI 综合研判错误态必须保留原位恢复入口', () => {
+    const src = read('src/components/ai/AiComprehensiveTab.vue')
+    expect(src).toMatch(/class="retry-btn"/)
+    expect(src).toMatch(/@click="loadReport"/)
+  })
+
+  it('灾害预测页标题是静态 h1，不再挂可展开副标题', () => {
+    const src = read('src/views/ai/DisasterForecastPage.vue')
+    expect(src).toContain('<h1 class="dfp-title">')
+    expect(src).not.toContain('dfp-subtitle')
+    expect(src).not.toContain('dfp-title-expand')
   })
 })

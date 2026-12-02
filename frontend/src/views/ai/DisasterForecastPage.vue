@@ -10,17 +10,13 @@
  *
  * 也支持多设备对比（展示最近 N 个设备的预测曲线）。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   AlertTriangle,
   BarChart3,
   Bot,
   ChevronDown,
-  Download,
-  Info,
   Loader2,
-  RefreshCw,
-  TrendingDown,
   TrendingUp,
   Wifi,
   WifiOff,
@@ -55,14 +51,6 @@ const selectedMetric = ref('displacement_rate')
 const selectedHorizon = ref(24)
 const forecastResult = ref(null)
 const deviceDropdownOpen = ref(false)
-// 标题副标题展开态拆成两个独立信号：
-//   titleHovered —— 鼠标悬停 / 键盘聚焦带来的"预览"，mouseleave 时清掉
-//   titlePinned —— 点击（含 Enter / Space）触发的"固定"，多次点击翻转
-// 综合是否展开由 computed titleExpanded 决定，避免 hover 已为 true 时再点
-// 一下反而把状态翻成 false、看起来像"点击没展开"。
-const titleHovered = ref(false)
-const titlePinned = ref(false)
-const titleExpanded = computed(() => titleHovered.value || titlePinned.value)
 
 async function loadDevices() {
   try {
@@ -209,14 +197,6 @@ function selectDevice(code) {
   runForecast()
 }
 
-// 标题副标题"固定"态切换：用于点击 / Enter / Space 触发。
-// 仅翻转 titlePinned，titleHovered 由 header 上的 mouseenter/leave、focusin/out 维护。
-// 鼠标离开时如果用户没有点过（即没有固定），副标题会自动收起；
-// 如果点过固定了，则离开后仍保持展开，再点一次才会收起。
-function toggleTitle() {
-  titlePinned.value = !titlePinned.value
-}
-
 onMounted(async () => {
   await loadDevices()
   if (selectedDeviceCode.value) await runForecast()
@@ -225,43 +205,12 @@ onMounted(async () => {
 
 <template>
   <div class="dfp-root">
-    <!-- 标题区：主标题悬停/聚焦时展开副标题与说明。
-         容器 header 接管 mouseenter/mouseleave + focusin/focusout，
-         主标题按钮自身处理点击 / Enter / Space 切换并维护 aria-expanded。 -->
-    <header
-      class="dfp-header"
-      @mouseenter="titleHovered = true"
-      @mouseleave="titleHovered = false"
-      @focusin="titleHovered = true"
-      @focusout="titleHovered = false"
-    >
-      <button
-        type="button"
-        class="dfp-title-btn"
-        :aria-expanded="titleExpanded ? 'true' : 'false'"
-        aria-controls="dfp-title-panel"
-        @click.stop="toggleTitle"
-        @keydown.enter.prevent="toggleTitle"
-        @keydown.space.prevent="toggleTitle"
-      >
-        <TrendingUp :size="18" class="dfp-title-icon" />
-        <h1 class="dfp-title">灾害预测</h1>
-        <ChevronDown :size="14" class="dfp-title-chevron" />
-      </button>
-      <div
-        id="dfp-title-panel"
-        class="dfp-title-expand"
-        :class="{ open: titleExpanded }"
-        role="region"
-        :aria-hidden="titleExpanded ? 'false' : 'true'"
-      >
-        <div class="dfp-title-expand-inner">
-          <p class="dfp-subtitle">
-            基于 LSTM 时序模型对未来 {{ selectedHorizon }} 小时进行风险预测，
-            支持位移、降雨、裂缝等多指标维度。
-          </p>
-        </div>
-      </div>
+    <!-- 标题区 -->
+    <header class="dfp-header">
+      <h1 class="dfp-title">
+        <TrendingUp :size="18" class="dfp-title-icon" aria-hidden="true" />
+        灾害预测
+      </h1>
     </header>
 
     <!-- Control Bar -->
@@ -519,49 +468,9 @@ onMounted(async () => {
   min-height: 100%;
 }
 
-/* Header: 主标题 + 悬停/聚焦展开的副标题。
-   - 节奏：200ms ease-in-out（克制、不戏剧化）
-   - 悬停反馈：按钮 translateX + 图标 rotate + 箭头 chevron 翻转
-   - 展开区域用 CSS grid 0fr ↔ 1fr 做高度过渡，避免 max-height 限制
-   - @media (prefers-reduced-motion: reduce) 关闭所有过渡与变换 */
+/* Header: 主标题 */
 .dfp-header {
-  display: flex;
-  flex-direction: column;
   margin-bottom: 20px;
-}
-
-.dfp-title-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: transparent;
-  border: none;
-  padding: 6px 10px;
-  margin: 0 0 0 -10px; /* 让 hover 高亮背景从文字左侧自然起手 */
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  color: var(--c-text);
-  font: inherit;
-  align-self: flex-start;
-  text-decoration: none;
-  transition:
-    transform 200ms ease-in-out,
-    color 200ms ease-in-out,
-    background-color 200ms ease-in-out;
-}
-
-.dfp-title-btn:hover {
-  background: var(--c-separator);
-  color: var(--c-brand);
-  transform: translateX(4px);
-}
-
-.dfp-title-btn:focus-visible {
-  outline: 2px solid var(--c-brand);
-  outline-offset: 2px;
-  background: var(--c-separator);
-  color: var(--c-brand);
-  transform: translateX(4px);
 }
 
 .dfp-title {
@@ -570,82 +479,8 @@ onMounted(async () => {
   gap: 8px;
   font-size: 18px;
   font-weight: 700;
-  color: inherit;
+  color: var(--c-text);
   margin: 0;
-}
-
-.dfp-title-icon,
-.dfp-title-chevron {
-  transition:
-    transform 200ms ease-in-out,
-    color 200ms ease-in-out,
-    opacity 200ms ease-in-out;
-}
-
-.dfp-title-btn:hover .dfp-title-icon,
-.dfp-title-btn:focus-visible .dfp-title-icon {
-  transform: rotate(-12deg);
-  color: var(--c-brand);
-}
-
-.dfp-title-chevron {
-  margin-left: 2px;
-  opacity: 0.55;
-}
-
-.dfp-title-btn:hover .dfp-title-chevron,
-.dfp-title-btn:focus-visible .dfp-title-chevron {
-  transform: rotate(180deg);
-  opacity: 0.9;
-}
-
-/* 可展开区域：用 grid-template-rows 0fr ↔ 1fr 做高度过渡，避开 max-height 估算 */
-.dfp-title-expand {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  margin-top: 0;
-  transition:
-    grid-template-rows 200ms ease-in-out,
-    opacity 200ms ease-in-out,
-    margin-top 200ms ease-in-out;
-}
-
-.dfp-title-expand-inner {
-  overflow: hidden;
-  min-height: 0;
-}
-
-.dfp-title-expand.open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  margin-top: 4px;
-}
-
-.dfp-subtitle {
-  font-size: 13px;
-  color: var(--c-text-2);
-  margin: 0;
-  padding: 2px 0 0;
-  line-height: 1.55;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dfp-title-btn,
-  .dfp-title-icon,
-  .dfp-title-chevron,
-  .dfp-title-expand {
-    transition: none;
-  }
-
-  .dfp-title-btn:hover,
-  .dfp-title-btn:focus-visible,
-  .dfp-title-btn:hover .dfp-title-icon,
-  .dfp-title-btn:focus-visible .dfp-title-icon,
-  .dfp-title-btn:hover .dfp-title-chevron,
-  .dfp-title-btn:focus-visible .dfp-title-chevron {
-    transform: none;
-  }
 }
 
 /* Controls */

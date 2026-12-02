@@ -381,6 +381,29 @@
   `vite build` ✓ · vitest **30 文件 290 用例全过**。
 - **仍未动（记录在案）**：AiComprehensiveTab 慢响应状态引用的「重新分析」按钮全仓不存在
   （原文案指向失效入口，本轮只收敛为状态词、未新增按钮）；DeviceMap 轨迹显隐只控制信息条、
-  不控制地图轨迹线（语义可再收敛）；Overview 业务图层动态小字等未逐条处理。
+  不控制地图轨迹线（语义可再收敛）；Overview 业务图层动态小字等未逐条处理。→ **以上三项已并入第四轮处理。**
+
+### 第四轮（2026-12-02 续 2，收尾上一轮「仍未动」）
+
+- **审计再补两类漏网**：① 含 `{{ }}` 的混合文本节点（先剥插值、再看剩余静态字）；
+  ② 组件 `message` / `hint` / `desc` / `description` / `subtitle` prop（含 `:message` 绑定）。
+  新增建议项后逐条裁决，全库收敛到 **25 条建议、0 高危**（剩余均为数据诚实性 / 安全警告 /
+  操作后果 / 动态状态词）。
+- **恢复入口（真实 UX 修复）**：AiComprehensiveTab 错误态此前是死胡同（旧文案还指向不存在的
+  「重新分析」按钮），现在错误发生处就有「重试」按钮（复用 `loadReport`，不新增请求逻辑），
+  慢提示收敛为「研判较慢，结果返回后自动替换」。
+- **慢加载文案单一真源**：17 个骨架屏使用方删除页面专属 `message`，统一用 `SkeletonSlowHint`
+  默认「加载时间较长，请稍候…」；组件注释写明 `message` 只用于确需页面专属状态词的场景。
+- **灾害预测页**：删除「基于 LSTM…多指标维度」副标题与整套悬停/聚焦展开交互
+  （`dfp-title-btn` / `dfp-title-expand` / 死 state / 43 行死 CSS 一并清，共 −168 行），标题改为真正的 `<h1>`。
+- **其它收敛**：WarningDelivery 空态删 5 个渠道的原因 `desc` 与死 CSS；Overview 删
+  OpenLayers/3D、瓦片金字塔、备用子域说明与业务图层同质小字；Weather 删失败卡片处置说明；
+  AiResults 误报弹窗改用户语言；HazardDetail `javascript:void(0)` 改为 `<button>`
+  （并补 button reset 样式）；DeviceMap 轨迹按钮改「收起/展开轨迹信息」；ConfirmationSign
+  空态改「未选择会签事件」；清 12 个未使用 import（Overview / DisasterForecast / ConfirmationSign）。
+- **契约测试扩展**：慢提示统一默认文案（common/*Skeleton + ConfirmationSign 均无 `message=`）、
+  AI 错误态必须有重试入口、灾害预测页标题必须是静态 `h1`。
+- **验证**：check:sfc 115/115 · `check:all`（含 `check:copy`）通过 · stylelint / prettier / eslint 全绿 ·
+  `vite build` ✓ · vitest **30 文件 293 用例全过**。
 
 - 甲方签字：____________________　日期：____________________

@@ -44,7 +44,7 @@ import SkeletonSlowHint from './SkeletonSlowHint.vue'
       </div>
     </div>
 
-    <SkeletonSlowHint message="巡检任务加载较慢，请稍候；加载完成后会自动显示任务列表。" />
+    <SkeletonSlowHint />
   </div>
 </template>
 

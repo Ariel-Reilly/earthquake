@@ -4,7 +4,7 @@
  * 支持 3 个 Tab：待我确认 / 我发起的会签 / 抄送我的
  * 单事件详情侧栏：发起会签 / 转派
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   AlertTriangle,
@@ -15,7 +15,6 @@ import {
   Inbox,
   Plus,
   Send,
-  ShieldCheck,
   UserPlus,
   Users,
   X,
@@ -403,10 +402,10 @@ onBeforeUnmount(() => { if (tabTimer.value) window.clearInterval(tabTimer.value)
               <SkeletonBar width="88px" height="30px" radius="var(--r-sm)" />
             </div>
           </div>
-          <SkeletonSlowHint message="会签记录加载较慢，可先查看左侧队列；结果返回后会自动填充。" />
+          <SkeletonSlowHint />
         </div>
         <div v-else-if="!selectedRecord" class="placeholder">
-          选择左侧事件发起会签，或点击已有会签查看时间线。
+          未选择会签事件
         </div>
         <div v-else class="detail-body">
           <header class="d-head">

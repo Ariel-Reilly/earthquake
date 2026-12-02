@@ -695,8 +695,8 @@ onBeforeUnmount(() => {
           </template>
           <button
             class="dm-btn dm-btn-sm"
-            :title="showTrajectory ? '隐藏轨迹信息' : '显示轨迹信息'"
-            :aria-label="showTrajectory ? '隐藏轨迹信息' : '显示轨迹信息'"
+            :title="showTrajectory ? '收起轨迹信息' : '展开轨迹信息'"
+            :aria-label="showTrajectory ? '收起轨迹信息' : '展开轨迹信息'"
             :aria-expanded="showTrajectory"
             @click="showTrajectory = !showTrajectory"
           >

@@ -47,7 +47,7 @@ defineProps({
           <SkeletonBar width="64%" height="10px" />
         </div>
       </div>
-      <SkeletonSlowHint message="灾害点信息加载较慢，加载完成后会自动填充。" />
+      <SkeletonSlowHint />
     </template>
 
     <template v-else>

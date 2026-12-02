@@ -6758,11 +6758,6 @@ textarea {
   color: var(--c-brand-deeper);
 }
 
-.layer-toggle-row small {
-  color: var(--c-text-3-ink);
-  font-size: 12px;
-}
-
 .weather-section .wx-overlay-panel {
   position: relative;
   top: auto;

@@ -72,7 +72,7 @@ import SkeletonSlowHint from './SkeletonSlowHint.vue'
       </div>
     </section>
 
-    <SkeletonSlowHint message="应急数据加载较慢，请稍候；数据到位后会自动填充。" />
+    <SkeletonSlowHint />
   </div>
 </template>
 

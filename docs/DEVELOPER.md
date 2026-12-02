@@ -602,7 +602,9 @@ docker compose up -d postgres redis minio emqx tdengine   # 重新初始化
 - `npm run check:copy`：门禁模式（已接入 `check:all` 与两条 CI），阻断三类回归：
   装饰性英文 eyebrow、`<h2>` 后紧跟的静态说明、删字后只剩图标的空提示行。
 - 扫描覆盖：模板内**跨行文本节点**也会被扫到（2026-12-02 续：修掉单行正则漏掉的
-  `chart-hint` 类多行说明）；含 `{{ }}` 的动态文本不参与评分。
+  `chart-hint` 类多行说明）；含 `{{ }}` 的节点会先剥掉插值再评估剩余静态字；
+  组件 `message` / `hint` / `desc` / `description` / `subtitle` prop 里的静态说明也计入
+  （`placeholder` / `title` / `aria-label` 属功能性文案，不计）。
 - 确需保留的写进 `scripts/audit/copy-allowlist.json`（`file` + `match` + `reason` 必填）。
   文案改了而豁免没删 → 判定为失效并同样阻断，防止豁免腐烂。
 - 注意：`npm run lint`（eslint.config.js 只声明 JS 的 files 段）**不会检查 `.vue`**；
@@ -611,6 +613,9 @@ docker compose up -d postgres redis minio emqx tdengine   # 重新初始化
   「删字后换来的布局替代物」由 `frontend/tests/uiCopyLayoutContract.spec.js` 锁定（设备图例、阈值单位、落地页无 eyebrow/假统计、帮助中心结构化状态表）。
 - 2026-12-02 续（第三批）：补多行文本扫描后新增建议项 29 处，逐条裁决（删非功能性说明 / 保留数据诚实性与安全警告）；
   全站 icon-only 按钮补 `title` + `aria-label`；状态机口径统一为「7 状态 · 10 触发 · 16 流转」，真源 `EventStateMachineConfig.java`。
+- 2026-12-02 续 2（第四批）：审计再补「含 `{{ }}` 的混合文本」与「组件说明性 prop（含 `:message` 绑定）」两类扫描；
+  AiComprehensive 错误态补原位「重试」、17 处慢加载提示统一走 `SkeletonSlowHint` 默认文案；
+  灾害预测页删除可展开副标题（标题改静态 `h1`）；收尾 12 处未使用 import 与若干空态/状态词。
 
 > **陷阱：不要在 `v-if` 与 `v-else` 之间插入元素。**
 > Vue 不报错、lint/build/单测全绿，但 `v-else` 会静默改配**最近的** `v-if`。

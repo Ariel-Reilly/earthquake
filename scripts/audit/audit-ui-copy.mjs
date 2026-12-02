@@ -247,7 +247,8 @@ for (const file of walk(SRC)) {
     }
   });
 
-  // 6) 跨行文本节点（单行启发式会漏：chart-hint 那类多行静态说明）
+  // 6) 跨行 / 混合文本节点（单行启发式会漏：chart-hint 那类多行说明；
+  //    含 {{ }} 但仍有大段静态解释的节点也计入 —— 只拿掉插值看剩下的静态字）
   let lastTag = '';
   for (const token of tokenizeTemplate(clean)) {
     if (token.type === 'tag') {
@@ -255,22 +256,36 @@ for (const file of walk(SRC)) {
       continue;
     }
     const content = token.content;
-    if (!content.trim() || content.includes('{{')) continue;
-    const text = content.replace(/\s+/g, ' ').trim();
-    if (!/[\u4e00-\u9fa5]/.test(text)) continue;
-    if (text.length < 12) continue;
-    const s = score(text, lastTag);
+    if (!content.trim()) continue;
+    const dynamic = content.includes('{{');
+    const staticText = content.replace(/\{\{[\s\S]*?\}\}/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/[\u4e00-\u9fa5]/.test(staticText)) continue;
+    if (!dynamic && staticText.length < 12) continue;
+    if (dynamic && staticText.length < 8) continue;
+    const s = score(staticText, lastTag);
     if (s < 2) continue;
     const leading = content.match(/^\s*/)[0];
     const lineOffset = (leading.match(/\n/g) ?? []).length;
     findings.push({
       file: rel,
       line: tpl.startLine + lineOf(clean, token.index) + lineOffset - 1,
-      text,
-      category: categorize(text, lastTag),
+      text: content.replace(/\s+/g, ' ').trim(),
+      category: categorize(staticText, lastTag),
       score: s,
       multiline: true,
+      mixed: dynamic,
     });
+  }
+
+  // 7) 组件 prop 里的说明文字（如 <SkeletonSlowHint message="研判较慢，可先查看…">）。
+  //    只扫 message/hint/desc/description/subtitle 这类「说明性 prop」（含 :message 绑定里的中文串）；
+  //    placeholder / title / aria-label 属功能性可访问文案，不计。
+  for (const m of clean.matchAll(/(?:^|\s)(:?)(message|hint|desc|description|subtitle)\s*=\s*"([^"]*)"/g)) {
+    const text = m[3].trim();
+    if (!text || !/[\u4e00-\u9fa5]/.test(text)) continue;
+    const s = score(text, '');
+    if (s < 2) continue;
+    add(m.index + 1, text, categorize(text, ''), { attr: true, score: s });
   }
 }
 

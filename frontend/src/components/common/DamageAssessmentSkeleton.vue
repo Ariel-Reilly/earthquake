@@ -113,7 +113,7 @@ defineProps({
       </section>
     </template>
 
-    <SkeletonSlowHint message="AI 评估较慢，结果返回后会自动填充；可先查看其它信息。" />
+    <SkeletonSlowHint />
   </div>
 </template>
 

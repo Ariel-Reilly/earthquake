@@ -314,7 +314,6 @@ onBeforeUnmount(() => {
           <AlertTriangle :size="14" />
           <span>
             外部数据源暂不可用：{{ unavailableCards.map((c) => c.label).join('、') }}。
-            已隐藏失败卡片，不影响已加载的卫星云图。
           </span>
           <button class="wp-mini" :disabled="refreshingAll" @click="refreshAll">
             {{ refreshingAll ? '重试中…' : '重试全部' }}

@@ -502,7 +502,7 @@ onBeforeUnmount(() => {
       </p>
       <SkeletonSlowHint
         v-if="loadingSeconds < 8"
-        message="研判较慢，可先查看左侧清单与其它模块；结果返回后会自动替换。"
+        message="研判较慢，结果返回后自动替换。"
       />
       <p v-if="loadingSeconds >= 8" class="loading-hint" title="超过 30 秒仍无结果请检查 ai-service">
         AI 服务响应较慢
@@ -513,6 +513,7 @@ onBeforeUnmount(() => {
     <div v-else-if="errorMsg" class="error-state">
       <AlertTriangle />
       <p>{{ errorMsg }}</p>
+      <button type="button" class="retry-btn" @click="loadReport">重试</button>
     </div>
 
     <!-- 主体内容 -->
@@ -766,6 +767,27 @@ onBeforeUnmount(() => {
   padding: 60px 20px;
   color: var(--c-text-2);
   text-align: center;
+}
+
+/* 错误态恢复入口：失败后不要求用户刷新整页 */
+.error-state .retry-btn {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--c-brand);
+  color: var(--c-on-brand);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.error-state .retry-btn:hover {
+  background: var(--c-brand-hover);
+}
+
+.error-state .retry-btn:focus-visible {
+  outline: 2px solid var(--c-brand-tint);
+  outline-offset: 2px;
 }
 
 /* ── 报告区骨架：对齐 source-banner → 综合风险卡 → 三维度卡 ── */

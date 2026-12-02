@@ -349,8 +349,7 @@ onMounted(() => loadResults())
           <button class="icon-btn" title="关闭误报归档弹窗" aria-label="关闭误报归档弹窗" @click="dismissDialog = false"><X :size="14" /></button>
         </header>
         <p class="dismiss-tip">
-          将「{{ dismissTarget.name }}」归档为误报后，对应统一事件会流转到 CLOSED 并记录原因。
-          已发布预警或已启动应急的事件不允许按误报关闭。
+          归档后事件状态变为「已关闭」并记录原因；已发布预警或已启动应急的事件不能按误报关闭。
         </p>
         <label class="dismiss-field">
           <span>误报原因（必填）</span>

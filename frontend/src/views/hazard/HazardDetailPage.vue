@@ -720,7 +720,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else-if="aiComprehensiveLoading" class="ai-hazard-card ai-hazard-card--hint">AI 综合研判加载中...</div>
           <div v-else class="ai-hazard-card ai-hazard-card--hint-3">
-            等待 AI 研判，<a href="javascript:void(0)" @click="refreshAiComprehensive" class="u-link-inline">立即重算</a>
+            等待 AI 研判，<button type="button" class="u-link-inline" @click="refreshAiComprehensive">立即重算</button>
           </div>
 
           <!-- AI 预测趋势 -->
@@ -1251,6 +1251,11 @@ onBeforeUnmount(() => {
 }
 
 .u-link-inline {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
   color: var(--c-brand-deep);
   text-decoration: underline;
 }

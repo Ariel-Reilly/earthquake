@@ -49,7 +49,7 @@ import SkeletonSlowHint from './SkeletonSlowHint.vue'
       </div>
     </div>
 
-    <SkeletonSlowHint message="推理结果返回较慢，可先查看其它模块；结果就绪后会自动填充。" />
+    <SkeletonSlowHint />
   </div>
 </template>
 
