@@ -77,23 +77,29 @@ class DbContractIntegrationTest extends PostgresTestBase {
 
   @Test
   @Order(3)
-  @DisplayName("warning_event.rule_code 外键指向 warning_rule（P0-1）")
-  void warningEventRuleCodeHasForeignKey() {
-    Integer count = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM pg_constraint c "
-            + "JOIN pg_class src ON src.oid = c.conrelid "
-            + "JOIN pg_class dst ON dst.oid = c.confrelid "
-            + "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) "
-            + "WHERE c.contype = 'f' "
-            + "  AND src.relname = 'warning_event' "
-            + "  AND a.attname = 'rule_code' "
-            + "  AND dst.relname = 'warning_rule'",
-        Integer.class);
-    // 注意：历史库上可能同时存在 schema.sql 内联的 warning_event_rule_code_fkey
-    // 与 DatabaseForeignKeyInitializer 补的 fk_warning_rule 两条等价约束（已知冗余，
-    // 另案处理）。本契约只要求「至少有一条」，不锁定具体名字或数量。
-    assertTrue(count >= 1,
-        "warning_event.rule_code 缺少指向 warning_rule 的外键，P0-1 修复回退");
+  @DisplayName("3 处内联 FK 未被 initializer 重复创建（P0-1 + 冗余去重）")
+  void noDuplicateForeignKeys() {
+    // 这 3 处被引用表未在 v2.1.0 的 hazard_point DROP CASCADE 中卸下内联 FK，
+    // DatabaseForeignKeyInitializer 曾按不同名字重复创建等价约束。修复后应各恰好 1 条。
+    List<String[]> pairs = List.of(
+        new String[] {"warning_event", "rule_code", "warning_rule", "rule_code"},
+        new String[] {"emergency_event", "warning_code", "warning_event", "warning_code"},
+        new String[] {"inspection_record", "task_code", "inspection_task", "task_code"});
+    for (String[] pair : pairs) {
+      Integer count = jdbcTemplate.queryForObject(
+          "SELECT COUNT(*) FROM pg_constraint c "
+              + "JOIN pg_class src ON src.oid = c.conrelid "
+              + "JOIN pg_class dst ON dst.oid = c.confrelid "
+              + "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) "
+              + "JOIN pg_attribute b ON b.attrelid = c.confrelid AND b.attnum = ANY(c.confkey) "
+              + "WHERE c.contype = 'f' AND array_length(c.conkey, 1) = 1 "
+              + "  AND src.relname = ? AND a.attname = ? "
+              + "  AND dst.relname = ? AND b.attname = ?",
+          Integer.class, pair[0], pair[1], pair[2], pair[3]);
+      assertEquals(1, count,
+          pair[0] + "." + pair[1] + " -> " + pair[2] + " 等价外键 " + count
+              + " 条（应为 1），DatabaseForeignKeyInitializer 语义去重失效或 P0-1 外键缺失");
+    }
   }
 
   @Test
