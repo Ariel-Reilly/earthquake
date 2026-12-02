@@ -125,9 +125,17 @@ public class EventStateService {
       // 事件重新变成待复核，待办中心与事件中心出现"复活"的幽灵事件。
       // 终态保护后，状态只能通过显式 REOPEN 触发器回到处置流程。
       boolean terminal = existing.getState() != null && existing.getState().isTerminal();
-      if (terminal) {
-        log.info("统一事件已处于终态 {}，本次预警仅复用关联、不重置状态 eventCode={}, hazard={}",
-            existing.getState(), existing.getEventCode(), hazardCode);
+      // R13 P1-1：只有仍处于初态（DETECTED）才允许重置。
+      // 旧实现只要非终态就 setState(initialState)，后果是值班员在确认工作台
+      // claim → confirm 推进到 CONFIRMING/CONFIRMED 之后，只要同一隐患点再来
+      // 一次规则预警（WarningCreateService 会复用本行），确认成果就被打回
+      // DETECTED —— 待办中心重新出现已确认的事件，人工处置被静默作废。
+      // 已推进状态（CONFIRMING/CONFIRMED/WARNING_ISSUED/EMERGENCY_ACTIVE）
+      // 的新预警一律只复用关联、不碰状态；终态保护见 R11 P1-B1。
+      boolean alreadyProgressed = existing.getState() != null && existing.getState() != EventState.DETECTED;
+      if (terminal || alreadyProgressed) {
+        log.info("统一事件状态 {}（{}），本次预警仅复用关联、不重置状态 eventCode={}, hazard={}",
+            existing.getState(), terminal ? "终态" : "已推进", existing.getEventCode(), hazardCode);
       } else {
         existing.setState(initialState);
         existing.setSource(source);
