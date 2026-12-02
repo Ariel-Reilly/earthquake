@@ -41,6 +41,9 @@ public class AuthController {
 
   private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
+  /** 每个账号保留的活跃会话上限（滑动窗口），超出即删除最旧的。 */
+  private static final int MAX_SESSIONS_PER_USER = 5;
+
   private final JwtService jwtService;
   private final DbUserDetailsService userDetailsService;
   private final PasswordEncoder passwordEncoder;
@@ -293,6 +296,14 @@ public class AuthController {
       entity.setUserId(user == null ? null : user.getId());
       entity.setPayload(payload);
       sessionRepository.save(entity);
+
+      // 滑动窗口：只保留最近 N 条会话，避免同账号长期登录后无限膨胀
+      if (user != null && user.getId() != null) {
+        int removed = sessionRepository.deleteAllButLatest(user.getId(), MAX_SESSIONS_PER_USER);
+        if (removed > 0) {
+          log.debug("会话窗口清理 user={} 移除 {} 条旧会话", username, removed);
+        }
+      }
     } catch (Exception ex) {
       log.warn("写登录会话失败（不影响登录）user={}: {}", username, ex.getMessage());
     }

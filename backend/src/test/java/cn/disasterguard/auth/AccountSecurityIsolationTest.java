@@ -234,4 +234,32 @@ class AccountSecurityIsolationTest extends PostgresTestBase {
     assertThat(admin.path("username").asText()).isEqualTo("admin");
     assertThat(admin.path("globalView").asBoolean()).isTrue();
   }
+
+  @Test
+  @DisplayName("会话滑动窗口：同账号反复登录只保留最近 5 条，当前会话不被误删")
+  void sessionWindowKeepsLatestFive() throws Exception {
+    String lastToken = null;
+    for (int i = 0; i < 8; i++) {
+      lastToken = loginAndGetToken("aiengineer");
+    }
+
+    Long userId =
+        jdbcTemplate.queryForObject(
+            "SELECT id FROM sys_user WHERE username = 'aiengineer'", Long.class);
+    Integer stored =
+        jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM login_session WHERE user_id = ?", Integer.class, userId);
+    assertThat(stored).as("超过上限的旧会话应被物理删除").isEqualTo(5);
+
+    JsonNode sessions = getData("/api/account/sessions", lastToken);
+    assertThat(sessions.size()).isEqualTo(5);
+
+    boolean hasCurrent = false;
+    for (JsonNode session : sessions) {
+      if (session.path("current").asBoolean()) {
+        hasCurrent = true;
+      }
+    }
+    assertThat(hasCurrent).as("最后一次登录的会话必须保留并标记为当前").isTrue();
+  }
 }
