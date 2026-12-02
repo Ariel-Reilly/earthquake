@@ -27,6 +27,14 @@ public class SecurityConfig {
   @Value("${disasterguard.device.auth-strict-mode:false}")
   private boolean deviceAuthStrictMode;
 
+  /**
+   * 管理端口（{@code management.server.port}）。与业务端口分离后，该端口上的请求允许匿名 ——
+   * 部署约束是「只绑定回环/内网」，来源限制由网络层负责。业务端口上的 /actuator/** 仍需管理员。
+   * 设为 0 表示未启用独立端口，此时该规则不生效。
+   */
+  @Value("${management.server.port:0}")
+  private int managementPort;
+
   @Bean
   public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtAuthenticationFilter,
       MonitoringDeviceRepository deviceRepository, RateLimitFilter rateLimitFilter) throws Exception {
@@ -36,6 +44,11 @@ public class SecurityConfig {
         .cors(Customizer.withDefaults())
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
+            // 管理端口（默认 9091）只承载 actuator，且部署上只绑回环/内网，
+            // 因此该端口整体匿名放行；Prometheus 抓取不需要 JWT。
+            // 业务端口（8080）上的 /actuator/** 仍走下面的管理员规则。
+            .requestMatchers(request ->
+                managementPort > 0 && request.getLocalPort() == managementPort).permitAll()
             // logout 由 JwtAuthenticationFilter 的 shouldNotFilter 显式跳过（控制器自行从
             // Authorization 头取 token 验签并吊销），因此这里必须同步 permitAll，
             // 否则 anyRequest().authenticated() 会在进入控制器前直接返回 403，
