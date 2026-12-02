@@ -228,7 +228,6 @@ onBeforeUnmount(() => {
     <header class="page-header">
       <div>
         <h2><Satellite :size="18" />时相对比（灾前 / 灾后）</h2>
-        <p>基于 Sentinel-2 L2A 真彩影像，对同一 AOI 的两期影像做像素级差异计算与变化热点提取。</p>
       </div>
       <div class="actions">
         <button class="ghost-btn" :disabled="hazardsLoading || busy" @click="loadHazards">
@@ -237,10 +236,6 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="notice">
-      <TriangleAlert :size="14" />
-      <span>真实影像需要 CDSE / GEE 凭证或可访问的公开 STAC 源；无真实影像时本页只提示降级原因，不生成或展示演示差异图。日期与任务时间按浏览器本地时区显示。</span>
-    </div>
 
     <section class="panel form-panel">
       <div class="form-grid">
@@ -257,7 +252,7 @@ onBeforeUnmount(() => {
         <label class="field">
           <span>手动 AOI（可选）</span>
           <input v-model="manualBbox" type="text" placeholder="minLon,minLat,maxLon,maxLat" :disabled="busy" />
-          <small>填写后覆盖灾害点坐标，例如 103.30,30.80,103.80,31.20</small>
+          <small>覆盖灾害点坐标，如 103.30,30.80,103.80,31.20</small>
         </label>
         <div class="field">
           <span><CalendarRange :size="13" />灾前期</span>
@@ -406,25 +401,7 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-.notice {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 10px 14px;
-  margin-bottom: 14px;
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  color: var(--c-text-2);
-  font-size: 12px;
-  line-height: 1.6;
-}
 
-.notice svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--c-warning-ink);
-}
 
 .panel {
   background: var(--c-surface);

@@ -140,7 +140,6 @@ function formatTime(t) {
       <h3>
         <GitBranch :size="15" />
         统一事件时间线
-        <small>事件中枢 · 一页看完检测 → 预警 → 处置 → 闭环</small>
       </h3>
       <button class="refresh-btn" :disabled="loading" @click="load">
         <Loader2 :size="13" :class="{ spinning: loading }" />

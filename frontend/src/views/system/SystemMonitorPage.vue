@@ -171,7 +171,6 @@ const levelColor = {
           <strong v-else>—</strong>
           <span>API 调用 (24h)</span>
           <small v-if="apiCallsAvailable">成功 {{ apiSuccessRate }} · 失败 {{ data.apiCalls24h.failed }}</small>
-          <small v-else>后端暂未提供接口调用统计</small>
         </div>
         <div class="kpi-card">
           <HardDrive :size="18" color="#9b761e" />
@@ -181,7 +180,6 @@ const levelColor = {
           <div v-if="storageAvailable" class="progress">
             <div class="fill" :style="{ width: (data.storage.pg.used / data.storage.pg.total) * 100 + '%' }"></div>
           </div>
-          <small v-else>后端暂未提供存储统计</small>
         </div>
         <div class="kpi-card">
           <DatabaseIcon :size="18" color="#4a7a5e" />
@@ -191,7 +189,6 @@ const levelColor = {
           <div v-if="storageAvailable && data.storage.td" class="progress">
             <div class="fill" :style="{ width: (data.storage.td.used / data.storage.td.total) * 100 + '%', background: '#4a7a5e' }"></div>
           </div>
-          <small v-else>后端暂未提供存储统计</small>
         </div>
         <div class="kpi-card">
           <DatabaseIcon :size="18" color="#6f9e7f" />
@@ -201,7 +198,6 @@ const levelColor = {
           <div v-if="storageAvailable && data.storage.minio" class="progress">
             <div class="fill" :style="{ width: (data.storage.minio.used / data.storage.minio.total) * 100 + '%', background: '#6f9e7f' }"></div>
           </div>
-          <small v-else>后端暂未提供存储统计</small>
         </div>
       </section>
 
@@ -217,7 +213,6 @@ const levelColor = {
           </svg>
           <div v-else class="trend-empty">
             <span class="trend-now">{{ data.cpuUsage >= 0 ? data.cpuUsage.toFixed(1) + '%' : '—' }}</span>
-            <small>趋势需时间序列采样，后端暂未提供</small>
           </div>
         </article>
         <article class="trend-card">
@@ -231,7 +226,6 @@ const levelColor = {
           </svg>
           <div v-else class="trend-empty">
             <span class="trend-now">—</span>
-            <small>GPU 指标需硬件采集，当前环境未提供</small>
           </div>
         </article>
         <article class="trend-card">

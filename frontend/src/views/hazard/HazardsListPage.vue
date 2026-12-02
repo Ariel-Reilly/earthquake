@@ -695,7 +695,7 @@ onBeforeUnmount(() => {
           <header class="panel-head">
             <div>
               <h2><ClipboardCheck :size="18" />待确认队列</h2>
-              <p>AI 自动推断的事件，需值班员或专家二次复核后纳入正式灾害档案。</p>
+              <p>AI 推断事件需人工复核后入档</p>
             </div>
             <button class="icon-btn" :title="'刷新'" @click="loadConfirmationQueue" :disabled="confirmationState.loading">
               <RefreshCw :size="16" :class="{ spin: confirmationState.loading }" />
@@ -730,7 +730,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else-if="!filteredConfirmationItems.length" class="empty-state">
             <ShieldCheck :size="22" />
-            <p>队列已清空，无需要人工处理的事件。</p>
+            <p>队列已清空</p>
           </div>
           <ul v-else class="queue-list">
             <li
@@ -768,7 +768,6 @@ onBeforeUnmount(() => {
           <header class="panel-head">
             <div>
               <h2><AlertTriangle :size="18" :class="severityColor(confirmationState.selected.level)" />AI 初筛证据链</h2>
-              <p>左：基本信息 ｜ 中：证据链可视化 ｜ 右：操作栏</p>
             </div>
             <button class="text-btn" @click="viewFullDetail(confirmationState.selected)">查看完整灾害页<ChevronRight :size="13" /></button>
           </header>
@@ -897,14 +896,6 @@ onBeforeUnmount(() => {
                 <p><Send :size="13" />已转派给 {{ confirmationState.selected.assignee }}。</p>
               </div>
 
-              <h4 class="mt">相似案例</h4>
-              <ul class="similar-list">
-                <li>2025-04 清河镇滑坡 · 同位置 92% 相似</li>
-                <li>2024-11 龙安镇崩塌 · 同类型 87% 相似</li>
-              </ul>
-
-              <h4 class="mt">历史相似决策</h4>
-              <p class="muted">最近 5 次同区域决策平均处理时长 47 分钟，3 次"确认为正式灾害"、2 次"驳回归档"。</p>
             </div>
           </div>
         </section>
@@ -2053,20 +2044,7 @@ onBeforeUnmount(() => {
   color: var(--sys-blue-deep);
 }
 
-.similar-list {
-  list-style: none;
-  padding: 0;
-  margin: 4px 0 0;
-}
 
-.similar-list li {
-  font-size: 12px;
-  padding: 6px 9px;
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  margin-bottom: 5px;
-}
 
 .muted {
   color: var(--c-text-4);

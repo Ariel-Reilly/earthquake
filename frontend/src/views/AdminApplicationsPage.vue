@@ -188,7 +188,7 @@ onMounted(loadApplications)
     <header class="page-header">
       <div>
         <h2><ShieldCheck :size="16" />注册申请审核</h2>
-        <p>审核通过后由系统创建账号；拒绝原因会回显给申请人。</p>
+        <p>通过即建号，拒绝原因回显给申请人</p>
       </div>
       <div class="actions">
         <button class="op-btn" :disabled="loading" @click="loadApplications">

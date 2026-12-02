@@ -472,13 +472,11 @@ watch([trackFrom, trackTo], () => {
         <div class="ai-banner" v-if="aiMonitorCount > 0">
           <Cpu :size="14" />
           AI 实时监测：<strong>{{ aiMonitorCount }}</strong> 个疑似灾害
-          <small>· 由 AiHazardMonitorScheduler 每 90s 巡查</small>
         </div>
         <!-- AI 监测数据为空时的提示 -->
         <div v-else class="ai-banner ai-banner-empty">
           <Cpu :size="14" />
           <span>AI 实时监测：暂无疑似灾害</span>
-          <small>· 由 AiHazardMonitorScheduler 每 90s 巡查</small>
         </div>
       </div>
 
@@ -559,7 +557,7 @@ watch([trackFrom, trackTo], () => {
     <footer class="timeline-bar" v-if="!trackTabActive">
       <div class="timeline-head">
         <Clock :size="14" />
-        <span class="timeline-title">时间轴：最近 24h（演示刻度，历史回放待后端接口）</span>
+        <span class="timeline-title">最近 24h</span>
         <button
           class="ghost-btn"
           :disabled="!timelineAvailable"

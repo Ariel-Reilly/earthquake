@@ -498,7 +498,7 @@ onMounted(async () => {
 
           <label class="dap-checkbox-row">
             <input v-model="nationwideForm.mockWeather" type="checkbox" />
-            <span>缺失因子使用模拟值填充（推荐开启，保证 AI 总能输出结论）</span>
+            <span>缺失因子用模拟值填充</span>
           </label>
 
           <button class="dap-add-point-btn" @click="addPoint">

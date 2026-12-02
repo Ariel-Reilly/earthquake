@@ -230,7 +230,7 @@ async function loadChannels() {
       "notify",
       backendMode.value
         ? `渠道配置加载失败：${e.message ?? e}`
-        : "未连接后端，无法读取渠道配置"
+        : "未连接后端"
     );
   } finally {
     loading.value = false;
