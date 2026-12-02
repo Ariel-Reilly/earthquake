@@ -8,7 +8,7 @@
 | 文档 | 内容 |
 |---|---|
 | `docs/ARCHITECTURE.md` | 系统分层、模块依赖、关键时序（**当前权威**） |
-| `docs/UNIFIED_EVENT_STATEMACHINE.md` | 统一事件状态机（7 状态 × 12 转移） |
+| `docs/UNIFIED_EVENT_STATEMACHINE.md` | 统一事件状态机（7 状态 · 10 触发 · 16 流转） |
 | `docs/FRONTEND_API.md` | 前端功能 ↔ 后端接口映射 |
 
 ## 2. ADR 索引（Architecture Decision Records）

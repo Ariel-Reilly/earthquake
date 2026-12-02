@@ -447,7 +447,7 @@ watch([trackFrom, trackTo], () => {
           </ul>
         </div>
       </aside>
-      <button v-else class="layer-toggle" @click="showLayers = true"><Layers :size="14" /></button>
+      <button v-else class="layer-toggle" title="展开图层管理面板" aria-label="展开图层管理面板" @click="showLayers = true"><Layers :size="14" /></button>
 
       <div class="map-stage" v-if="!trackTabActive">
         <!-- 加载中状态 -->

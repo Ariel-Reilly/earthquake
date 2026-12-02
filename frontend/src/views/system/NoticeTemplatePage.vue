@@ -356,16 +356,16 @@ onMounted(load)
             <small>修改 {{ tpl.updatedAt }}</small>
           </div>
           <div class="ops">
-            <button v-if="has('notice:edit')" class="ghost-btn" @click="testTemplate(tpl)" title="测试发送">
+            <button v-if="has('notice:edit')" class="ghost-btn" @click="testTemplate(tpl)" title="测试发送" aria-label="测试发送">
               <Send :size="13" />
             </button>
-            <button v-if="has('notice:edit')" class="ghost-btn" @click="openEdit(tpl)" title="编辑">
+            <button v-if="has('notice:edit')" class="ghost-btn" @click="openEdit(tpl)" title="编辑" aria-label="编辑">
               <Edit :size="13" />
             </button>
-            <button v-if="has('notice:edit')" class="ghost-btn" @click="duplicate(tpl)" title="复制">
+            <button v-if="has('notice:edit')" class="ghost-btn" @click="duplicate(tpl)" title="复制" aria-label="复制">
               <Copy :size="13" />
             </button>
-            <button v-if="has('notice:edit')" class="ghost-btn danger" @click="remove(tpl)" title="删除">
+            <button v-if="has('notice:edit')" class="ghost-btn danger" @click="remove(tpl)" title="删除" aria-label="删除">
               <Trash2 :size="13" />
             </button>
           </div>
@@ -378,7 +378,7 @@ onMounted(load)
       <aside class="drawer wide">
         <header>
           <h3>{{ editing?.id ? "编辑通知模板" : "新建通知模板" }}</h3>
-          <button class="ghost-btn icon" @click="editDrawer = false"><X :size="14" /></button>
+          <button class="ghost-btn icon" title="关闭通知模板编辑抽屉" aria-label="关闭通知模板编辑抽屉" @click="editDrawer = false"><X :size="14" /></button>
         </header>
         <div v-if="editing" class="drawer-body">
           <div class="form-grid">

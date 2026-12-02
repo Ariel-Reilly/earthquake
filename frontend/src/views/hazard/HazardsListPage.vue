@@ -658,7 +658,7 @@ onBeforeUnmount(() => {
         <div class="modal">
           <div class="modal-head">
             <div><h2>{{ selected.name }}</h2></div>
-            <button @click="closeDrawer"><X :size="18" /></button>
+            <button aria-label="关闭抽屉" title="关闭抽屉" @click="closeDrawer"><X :size="18" /></button>
           </div>
           <label>空间坐标<input :value="`${selected.lon}, ${selected.lat}`" readonly /></label>
           <label>当前状态<input :value="selected.status" readonly /></label>
@@ -916,14 +916,18 @@ onBeforeUnmount(() => {
                   {{ op.name }}（{{ op.role }}{{ op.expertise ? ' / ' + op.expertise : '' }}）
                 </option>
               </select>
-              <small v-if="!confirmationState.availableOperators.length" style="color: var(--c-text-4);">暂无可选值守人员（请确认用户数据是否加载成功）</small>
+              <small v-if="!confirmationState.availableOperators.length" style="color: var(--c-text-4);">暂无可选值守人员</small>
             </label>
             <label>转派说明
               <textarea v-model="confirmationState.transferAction.reason" placeholder="例如：需要地质专家判读岩层结构" rows="3"></textarea>
             </label>
             <div class="dialog-actions">
               <button class="dialog-btn" @click="confirmationState.transferDialog = false">取消</button>
-              <button class="dialog-btn primary" :disabled="confirmationState.transferAction.loading" @click="submitTransfer">
+              <button
+                class="dialog-btn primary"
+                :disabled="confirmationState.transferAction.loading || !confirmationState.transferAction.toUser || !confirmationState.availableOperators.length"
+                @click="submitTransfer"
+              >
                 {{ confirmationState.transferAction.loading ? '转派中…' : '确认转派' }}
               </button>
             </div>

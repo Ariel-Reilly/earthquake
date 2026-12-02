@@ -866,12 +866,6 @@ onMounted(() => {
   font-size: 13px;
 }
 
-.panel-foot-tip code {
-  background: var(--c-surface);
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-}
-
 /* Profile big card */
 .profile-card {
   background: var(--c-surface);

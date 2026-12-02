@@ -447,7 +447,7 @@ onBeforeUnmount(() => {
               <span><span class="status-dot" /> AI 综合分析 · 在线</span>
             </div>
           </div>
-          <button class="panel-close" type="button" aria-label="关闭 AI 助手" @click="isOpen = false"><X :size="18" /></button>
+          <button class="panel-close" type="button" title="关闭 AI 助手" aria-label="关闭 AI 助手" @click="isOpen = false"><X :size="18" /></button>
         </div>
 
         <!-- 消息区域 -->
@@ -575,7 +575,7 @@ onBeforeUnmount(() => {
             placeholder="试试：分析 GS-001 / 哪些灾害点最危险"
             @keydown="handleKeydown"
           />
-          <button class="send-btn" :disabled="!inputText.trim() || isTyping" @click="sendMessage()">
+          <button class="send-btn" title="发送消息" aria-label="发送消息" :disabled="!inputText.trim() || isTyping" @click="sendMessage()">
             <Send :size="16" />
           </button>
         </div>
@@ -587,6 +587,8 @@ onBeforeUnmount(() => {
       ref="triggerRef"
       class="assistant-trigger"
       :class="{ dragging: isDragging }"
+      :title="isOpen ? '关闭智能助手' : '打开智能助手'"
+      :aria-label="isOpen ? '关闭智能助手' : '打开智能助手'"
       @pointerdown.prevent="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"

@@ -269,7 +269,7 @@ onMounted(async () => {
           <Bot v-else :size="15" />
           {{ loading ? '评估中…' : '开始评估' }}
         </button>
-        <button class="dap-refresh-btn" :disabled="loading" @click="runSingleAssessment">
+        <button class="dap-refresh-btn" title="重新评估当前灾害点" aria-label="重新评估当前灾害点" :disabled="loading" @click="runSingleAssessment">
           <RefreshCw :size="14" :class="{ spin: loading }" />
         </button>
       </div>
@@ -511,7 +511,7 @@ onMounted(async () => {
             <div v-for="(pt, i) in assessmentPoints" :key="i" class="dap-point-item">
               <span class="dap-point-coord">{{ pt.lon.toFixed(3) }}, {{ pt.lat.toFixed(3) }}</span>
               <span v-if="pt.regionName" class="dap-point-name">{{ pt.regionName }}</span>
-              <button class="dap-point-remove" @click="removePoint(i)"><XCircle :size="14" /></button>
+              <button class="dap-point-remove" title="移除此待评估点" aria-label="移除此待评估点" @click="removePoint(i)"><XCircle :size="14" /></button>
             </div>
           </div>
 

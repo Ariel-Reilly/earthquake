@@ -439,7 +439,7 @@ onBeforeUnmount(() => { if (tabTimer.value) window.clearInterval(tabTimer.value)
     <!-- 发起会签弹窗 -->
     <div v-if="dialog" class="modal-mask" @click.self="dialog = false">
       <div class="modal">
-        <header><h3><Users :size="16" /> 发起会签</h3><button class="close" @click="dialog = false"><X :size="16" /></button></header>
+        <header><h3><Users :size="16" /> 发起会签</h3><button class="close" title="关闭发起会签弹窗" aria-label="关闭发起会签弹窗" @click="dialog = false"><X :size="16" /></button></header>
         <SignForm
           :experts="expertPool"
           :mode-options="SIGN_MODE_OPTIONS"
@@ -453,7 +453,7 @@ onBeforeUnmount(() => { if (tabTimer.value) window.clearInterval(tabTimer.value)
     <!-- 转派弹窗 -->
     <div v-if="transferDialog" class="modal-mask" @click.self="transferDialog = false">
       <div class="modal">
-        <header><h3><ArrowLeftRight :size="16" /> 转派事件</h3><button class="close" @click="transferDialog = false"><X :size="16" /></button></header>
+        <header><h3><ArrowLeftRight :size="16" /> 转派事件</h3><button class="close" title="关闭转派事件弹窗" aria-label="关闭转派事件弹窗" @click="transferDialog = false"><X :size="16" /></button></header>
         <form @submit.prevent="submitTransfer" class="transfer-form">
           <label>接收人</label>
           <input v-model="transferTarget" placeholder="如 张三 / 现场指挥组" />

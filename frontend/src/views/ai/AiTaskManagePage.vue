@@ -250,7 +250,7 @@ onMounted(() => loadTasks())
       <SkeletonList :count="6" />
     </template>
     <div v-else-if="filteredTasks.length === 0" class="empty-row">
-      当前条件下没有任务 —— 点击右上角「新建任务」或上方触发卡片开始
+      暂无任务
     </div>
     <table v-else class="task-table">
       <thead>

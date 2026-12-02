@@ -974,12 +974,6 @@ onBeforeUnmount(() => {
   color: var(--color-foreground);
 }
 
-.timeline-empty-desc {
-  max-width: 34ch;
-  font-size: var(--text-sm);
-  color: var(--color-muted-foreground);
-}
-
 /* ═══════════════════════════════════════════════════════════
    RESPONSIVE - MOBILE (补充要求6: 移动端适配)
    ═══════════════════════════════════════════════════════════ */
@@ -1429,9 +1423,6 @@ onBeforeUnmount(() => {
             <div v-if="!timelineItems.length" class="timeline-empty">
               <span class="timeline-empty-icon"><History :size="24" /></span>
               <p class="timeline-empty-title">暂无处置记录</p>
-              <small class="timeline-empty-desc">
-                该预警尚未产生发布、确认或派发动作，记录生成后会按时间顺序在此展示。
-              </small>
             </div>
 
             <ol v-else class="timeline-list">

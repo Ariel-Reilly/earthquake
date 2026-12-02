@@ -623,7 +623,7 @@ onBeforeUnmount(() => {
         </label>
         <div class="dialog-actions">
           <button class="dialog-btn" @click="transferDialog = false">取消</button>
-          <button class="dialog-btn primary" :disabled="transferAction.loading" @click="submitTransfer">
+          <button class="dialog-btn primary" :disabled="transferAction.loading || !transferAction.toUser" @click="submitTransfer">
             {{ transferAction.loading ? '转派中…' : '确认转派' }}
           </button>
         </div>

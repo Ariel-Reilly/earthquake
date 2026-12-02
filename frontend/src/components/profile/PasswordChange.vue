@@ -74,7 +74,7 @@ async function submit() {
       <label>旧密码</label>
       <div class="input-with-icon">
         <input :type="show.current ? 'text' : 'password'" v-model="form.current" autocomplete="current-password" />
-        <button class="icon" type="button" @click="show.current = !show.current">
+        <button class="icon" type="button" :title="show.current ? '隐藏旧密码' : '显示旧密码'" :aria-label="show.current ? '隐藏旧密码' : '显示旧密码'" @click="show.current = !show.current">
           <Eye v-if="show.current" :size="16" />
           <EyeOff v-else :size="16" />
         </button>
@@ -84,7 +84,7 @@ async function submit() {
       <label>新密码</label>
       <div class="input-with-icon">
         <input :type="show.next ? 'text' : 'password'" v-model="form.next" autocomplete="new-password" />
-        <button class="icon" type="button" @click="show.next = !show.next">
+        <button class="icon" type="button" :title="show.next ? '隐藏新密码' : '显示新密码'" :aria-label="show.next ? '隐藏新密码' : '显示新密码'" @click="show.next = !show.next">
           <Eye v-if="show.next" :size="16" />
           <EyeOff v-else :size="16" />
         </button>
@@ -98,7 +98,7 @@ async function submit() {
       <label>确认新密码</label>
       <div class="input-with-icon">
         <input :type="show.confirm ? 'text' : 'password'" v-model="form.confirm" autocomplete="new-password" />
-        <button class="icon" type="button" @click="show.confirm = !show.confirm">
+        <button class="icon" type="button" :title="show.confirm ? '隐藏确认密码' : '显示确认密码'" :aria-label="show.confirm ? '隐藏确认密码' : '显示确认密码'" @click="show.confirm = !show.confirm">
           <Eye v-if="show.confirm" :size="16" />
           <EyeOff v-else :size="16" />
         </button>

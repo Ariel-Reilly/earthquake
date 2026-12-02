@@ -1,7 +1,7 @@
 # ADR-003：预警状态机与流转约束
 
 > 状态：**待建（Draft placeholder）** ｜ 日期：2026-11-14
-> 当前权威来源：`docs/UNIFIED_EVENT_STATEMACHINE.md`（7 状态 × 12 转移）
+> 当前权威来源：`docs/UNIFIED_EVENT_STATEMACHINE.md`（7 状态 · 10 触发 · 16 流转；真源 `EventStateMachineConfig.java`）
 
 ## 背景
 

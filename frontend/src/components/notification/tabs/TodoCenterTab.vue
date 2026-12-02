@@ -153,10 +153,6 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div class="unsupported-hint">
-      后端暂不支持在待办中心直接接受 / 完成 / 拒绝，请点击条目进入待办详情处理。
-    </div>
-
     <!-- 加载中 -->
     <div v-if="loading" class="loading-state">
       <Loader2 class="spin-icon" size="20" />
@@ -278,15 +274,6 @@ onBeforeUnmount(() => {
   border-color: var(--c-brand);
   background: var(--c-brand-light);
   color: var(--c-brand-deep);
-}
-
-.unsupported-hint {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--c-separator);
-  color: var(--c-text-3-ink);
-  font-size: 12px;
-  line-height: 1.5;
-  flex-shrink: 0;
 }
 
 .loading-state,

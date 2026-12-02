@@ -744,7 +744,8 @@ onMounted(async () => {
         </div>
         <p class="fip-example-desc">
           <Info :size="13" />
-          此为移动端联调参考的请求/响应样例。提交 URL：<code>{{ examplePayload?.submitUrl }}</code>，方法：<b>{{ examplePayload?.method }}</b>
+          <span>提交 <code>{{ examplePayload?.submitUrl }}</code></span>
+          <span>方法 <b>{{ examplePayload?.method }}</b></span>
         </p>
         <pre v-if="examplePayload" class="fip-code">{{ JSON.stringify(examplePayload, null, 2) }}</pre>
         <div v-else class="fip-empty"><Loader2 :size="24" class="spin" /></div>

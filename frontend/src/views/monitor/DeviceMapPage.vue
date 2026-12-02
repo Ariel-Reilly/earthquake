@@ -579,8 +579,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-else-if="demoMode" class="dm-notice dm-notice-demo">
       <AlertCircle :size="16" />
-      <span><strong>演示数据</strong>：当前为内置 mock 设备，不代表真实库；正式交付请关闭
-        <code>VITE_DEVICE_MAP_DEMO_FALLBACK</code>。</span>
+      <span><strong>演示数据</strong>：当前为内置 mock 设备，不代表真实设备库。</span>
     </div>
 
     <!-- Stat cards -->
@@ -660,6 +659,7 @@ onBeforeUnmount(() => {
               <div class="dm-device-meta">
                 <code>{{ d.deviceCode }}</code>
                 <span>{{ d.deviceType }}</span>
+                <span class="dm-device-status">{{ d.onlineStatus }}</span>
               </div>
             </div>
             <div class="dm-device-tail">
@@ -687,13 +687,17 @@ onBeforeUnmount(() => {
           <div><span class="dm-dash"></span>轨迹线</div>
           <div><span class="dm-dot dm-dot--current"></span>当前位置</div>
         </div>
-        <div v-if="trajectoryPoints.length && showTrajectory" class="dm-trajectory-meta">
+        <div v-if="trajectoryPoints.length" class="dm-trajectory-meta">
           <Compass :size="14" />
-          <span>{{ trajectoryPoints.length }} 个采样点</span>
-          <span v-if="trajectory?.mock" class="dm-mock-tag">MOCK</span>
+          <template v-if="showTrajectory">
+            <span>{{ trajectoryPoints.length }} 个采样点</span>
+            <span v-if="trajectory?.mock" class="dm-mock-tag">MOCK</span>
+          </template>
           <button
             class="dm-btn dm-btn-sm"
-            aria-label="隐藏轨迹信息"
+            :title="showTrajectory ? '隐藏轨迹信息' : '显示轨迹信息'"
+            :aria-label="showTrajectory ? '隐藏轨迹信息' : '显示轨迹信息'"
+            :aria-expanded="showTrajectory"
             @click="showTrajectory = !showTrajectory"
           >
             <component :is="showTrajectory ? Eye : EyeOff" :size="12" />

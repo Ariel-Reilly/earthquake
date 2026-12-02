@@ -435,17 +435,16 @@ const currentManual = manuals.find((m) => m.role === operator.role) ?? manuals[0
 </template>
 
 <script>
-// 状态机说明（非 SFC setup 块）
+// 状态机说明：与后端 EventState 的 7 个状态一一对应（真源 EventStateMachineConfig.java），
+// 「可执行操作」列对应 16 条流转里从该状态出发的 trigger；不要在这里另造状态。
 const stateRows = [
-  { state: "疑似事件", color: "#6366f1", desc: "AI 检测到异常或舆情上报的初始状态", ops: "认领 / 驳回" },
-  { state: "人工确认", color: "#f59e0b", desc: "值班员认领并开始核实", ops: "开始确认 / 转派" },
-  { state: "确认中", color: "#87b096", desc: "正在二次核实与评估", ops: "确认 / 驳回" },
-  { state: "已确认", color: "#22c55e", desc: "灾害事件确认，进入档案", ops: "创建预警 / 升级应急" },
-  { state: "预警发布", color: "#ef4444", desc: "预警已发布，等待处置", ops: "解除 / 升级应急" },
-  { state: "应急事件", color: "#dc2626", desc: "橙/红预警触发的应急处置流程", ops: "开始处置" },
-  { state: "已闭环", color: "#6b7f7c", desc: "处置完成，等待归档", ops: "归档" },
-  { state: "已解除", color: "#8a9c90", desc: "预警已解除，系统恢复", ops: "归档" },
-  { state: "已驳回", color: "#8a9c90", desc: "事件被驳回，无需处置", ops: "归档" },
+  { state: "已发现", color: "#6f9e7f", desc: "AI 自动识别或人工上报，等待认领", ops: "认领 / 直接确认 / 标记误报" },
+  { state: "确认中", color: "#cbaa76", desc: "已认领，等待复核签认", ops: "确认 / 驳回 / 标记误报" },
+  { state: "已确认", color: "#638fc2", desc: "复核通过，待发布预警或升级应急", ops: "发布预警 / 升级应急 / 标记误报" },
+  { state: "预警发布", color: "#d88561", desc: "预警已发布，等待处置", ops: "升级应急 / 解除关闭" },
+  { state: "应急处置", color: "#e06060", desc: "应急处置进行中", ops: "关闭" },
+  { state: "已关闭", color: "#9aab9f", desc: "处置完成 / 误报 / 自动解除", ops: "重开" },
+  { state: "已驳回", color: "#76847a", desc: "复核不予立项", ops: "重开（重新进入确认）" },
 ];
 </script>
 

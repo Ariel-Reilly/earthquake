@@ -504,8 +504,8 @@ onBeforeUnmount(() => {
         v-if="loadingSeconds < 8"
         message="研判较慢，可先查看左侧清单与其它模块；结果返回后会自动替换。"
       />
-      <p v-if="loadingSeconds >= 8" class="loading-hint">
-        AI 服务响应较慢，可先查看其它页面，稍后点「重新分析」；超过 30 秒仍无结果请检查 ai-service。
+      <p v-if="loadingSeconds >= 8" class="loading-hint" title="超过 30 秒仍无结果请检查 ai-service">
+        AI 服务响应较慢
       </p>
     </div>
 
@@ -626,7 +626,7 @@ onBeforeUnmount(() => {
             </li>
           </ul>
           <p v-else class="dim-empty">
-            当前为旧缓存评估，气象数据未刷新；不展示 0.0 以免误导，等待后台实时研判后自动替换。
+            旧缓存评估，等待实时研判
           </p>
         </div>
 
@@ -688,6 +688,8 @@ onBeforeUnmount(() => {
           <div class="fusion-actions">
             <button
               class="fusion-refresh-btn"
+              title="刷新多模态融合分析"
+              aria-label="刷新多模态融合分析"
               :disabled="fusionLoading"
               @click.stop="handleRefreshFusion"
             >

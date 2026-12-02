@@ -349,6 +349,38 @@
 - **未动（供后续裁决）**：DeviceMap 轨迹显隐按钮点后无恢复入口的既有交互缺陷；
   HazardsList 转派空下拉括号原因；TaskDetail 失败态「请检查输入或重试」；
   HelpCenter「7 状态 × 12 转移」与页面实际 10 状态 / 16 转移的口径漂移；
-  其余 icon-only 按钮缺少可访问名的既有情况。
+  其余 icon-only 按钮缺少可访问名的既有情况。→ **以上 5 项已在第三轮全部处理，见下。**
+
+### 第三轮（2026-12-02 续，收尾上一轮「未动」清单）
+
+- **文案审计补跨行文本扫描**：修掉单行正则漏掉的 `chart-hint` 类多行说明，新增建议项 29 处；
+  逐条裁决后全库仅剩 **16 条建议、高危 0**（删除实现细节/操作引导/演示库解释；保留数据诚实性与安全警告）。
+- **布局 / 语义 / 交互修复**：
+  - DeviceMap 轨迹显隐按钮不再把自己一起隐藏（容器常显、按钮常驻可恢复，`aria-label`/`title`/`aria-expanded`
+    随状态切换）；设备列表补可见在线状态（不再只靠颜色点，WCAG 1.4.1）；删界面里的
+    `VITE_DEVICE_MAP_DEMO_FALLBACK` 部署说明。
+  - HazardsList / ConfirmationWorkbench 转派：无人可选/未选接收人时按钮 disabled + 空态短词；
+    TaskDetail 失败态删重复操作引导。
+  - Overview 删 OpenLayers/3D、瓦片金字塔、备用子域切换等实现说明；TodoCenter 删「后端暂不支持…」说明；
+    WarningAnalysisDetail 分数色阶解释改为「触发值 / 触发时间」数据结构，空态与快照说明收敛；
+    Register 注册说明收敛为审核后果；AiTask 空态「暂无任务」；HazardDetail「等待 AI 研判」；
+    FieldInspection 示例页去掉联调说明只留数据。
+  - HelpCenter 状态说明表由 9 行非对齐口径改为与后端 `EventState` 一致的 **7 行**；
+    ProfilePage 删 4 个不可点击假链接；清 `.card-tag` / `.help-links` / `.unsupported-hint` /
+    `.timeline-empty-desc` / `.sentinel-info-sub` / `.map-overlay-hint` / `.panel-foot-tip code` /
+    AiForecast `.empty-state p/ul/li` 等零引用 CSS。
+- **AX（智能体/无障碍）**：全站 icon-only 按钮补齐中文 `title` + `aria-label`
+  （核心 27 处 + 同文件一致性 20 处；同页多个「关闭」按对象区分、密码显隐动态命名、`aria-expanded`）；
+  扫描器把 21 处 `{{ }}` 动态文案按钮判为误报、保留原样。
+- **DX / 口径统一**：状态机计数统一为「**7 状态 · 10 触发 · 16 流转**」，唯一真源
+  `backend/.../EventStateMachineConfig.java`；同步 README / docs README / architecture README / ADR-003 /
+  HARDWARE_SANDBOX / UNIFIED_EVENT_STATEMACHINE 流转图 / EventState.java 注释 / StateMachineDiagram 组件注释。
+- **契约测试扩展**：`uiCopyLayoutContract.spec.js` 增加「设备列表必须有可见状态文字、
+  界面不得出现部署变量名、HelpCenter stateRows = 7」。
+- **验证**：check:sfc 115/115 · `check:all`（含 `check:copy`）通过 · stylelint / prettier / eslint 全绿 ·
+  `vite build` ✓ · vitest **30 文件 290 用例全过**。
+- **仍未动（记录在案）**：AiComprehensiveTab 慢响应状态引用的「重新分析」按钮全仓不存在
+  （原文案指向失效入口，本轮只收敛为状态词、未新增按钮）；DeviceMap 轨迹显隐只控制信息条、
+  不控制地图轨迹线（语义可再收敛）；Overview 业务图层动态小字等未逐条处理。
 
 - 甲方签字：____________________　日期：____________________

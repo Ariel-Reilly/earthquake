@@ -823,6 +823,9 @@ onBeforeUnmount(() => {
           <button
             class="nav-burger"
             :class="{ open: showMobileNav }"
+            :aria-label="showMobileNav ? '关闭菜单' : '打开菜单'"
+            :aria-expanded="showMobileNav"
+            title="菜单"
             @click="showMobileNav = !showMobileNav"
           >
             <span />
@@ -1359,7 +1362,7 @@ onBeforeUnmount(() => {
       <Transition name="modal">
         <div v-if="showLoginModal" class="login-modal-overlay" @click.self="closeLogin">
           <div class="login-modal">
-            <button class="modal-close" @click="closeLogin">
+            <button class="modal-close" title="关闭登录弹窗" aria-label="关闭登录弹窗" @click="closeLogin">
               <X :size="20" />
             </button>
             <div class="login-modal-head">
@@ -2677,20 +2680,6 @@ onBeforeUnmount(() => {
 .card-icon.purple {
   background: linear-gradient(135deg, var(--c-brand-deeper) 0%, var(--c-brand) 100%);
   box-shadow: 0 8px 20px rgb(56 95 73 / 30%);
-}
-
-.card-tag {
-  position: absolute;
-  top: 28px;
-  right: 24px;
-  padding: 4px 10px;
-  color: var(--c-brand-deep);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--c-brand) 10%, transparent) /* = rgba 111,158,127/.1 */;
 }
 
 .card h3 {

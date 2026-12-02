@@ -349,10 +349,10 @@ function goVideo() {
         </div>
       </div>
       <div class="header-right">
-        <button class="icon-btn" @click="refresh" :disabled="refreshing">
+        <button class="icon-btn" title="刷新指挥台数据" aria-label="刷新指挥台数据" @click="refresh" :disabled="refreshing">
           <RefreshCw :size="18" :class="{ spinning: refreshing }" />
         </button>
-        <button class="icon-btn" @click="goFullSite">
+        <button class="icon-btn" title="进入完整版指挥中心" aria-label="进入完整版指挥中心" @click="goFullSite">
           <Eye :size="18" />
         </button>
       </div>

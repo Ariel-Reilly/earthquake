@@ -252,7 +252,7 @@ watch(() => props.warningId, load)
         </header>
 
         <div v-if="!ai" class="empty-inline">
-          暂无 AI 研判结果：该灾害点尚未生成综合分析（可等待下一次 5 分钟落库，或在 AI 洞察页立即重算）。
+          暂无 AI 研判结果
         </div>
 
         <div v-else class="conclusion-body">
@@ -278,11 +278,10 @@ watch(() => props.warningId, load)
                 置信度 {{ (Number(ai.confidence) * 100).toFixed(0) }}%
               </span>
             </div>
-            <p class="conclusion-note">
-              该预警由 AI 综合研判产出，分数区间与预警颜色一致：≥80 红、60–80 橙、35–60 黄、&lt;35 蓝。
-              预警触发值：<strong>{{ warning?.triggerValue || '—' }}</strong>
-              ，触发时间：<strong>{{ formatTime(warning?.triggeredAt) }}</strong>。
-            </p>
+            <div class="conclusion-note">
+              <span>触发值 <strong>{{ warning?.triggerValue || '—' }}</strong></span>
+              <span>触发时间 <strong>{{ formatTime(warning?.triggeredAt) }}</strong></span>
+            </div>
             <div v-if="dimensions.length" class="dimension-grid">
               <div v-for="dim in dimensions" :key="dim.key" class="dimension-item">
                 <span class="dimension-label">{{ dim.label }}</span>
@@ -325,10 +324,10 @@ watch(() => props.warningId, load)
           <span v-if="formattedWindow" class="sub">观察窗口 {{ formattedWindow }}（触发时刻 ±2h）</span>
         </header>
         <div v-if="fallbackMetrics" class="fallback-note">
-          触发时刻 ±2 小时内无真实监测样本，以下为该灾害点各指标的最新快照（仅作参考，不构成事前/事后对比）。
+          无真实监测样本，以下为最新快照（仅作参考，不构成事前/事后对比）。
         </div>
         <div v-if="!metrics.series?.length" class="empty-inline">
-          该灾害点暂无关联设备指标数据。
+          暂无关联设备指标
         </div>
         <div v-else class="metric-list">
           <article v-for="series in metrics.series" :key="series.metricCode" class="metric-item">
@@ -560,6 +559,9 @@ watch(() => props.warningId, load)
 }
 
 .conclusion-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   margin: 10px 0 0;
   font-size: 12px;
   line-height: 1.7;

@@ -5573,20 +5573,6 @@ textarea {
   z-index: 4;
 }
 
-.map-overlay-hint {
-  position: absolute;
-  z-index: 6;
-  left: 18px;
-  top: 16px;
-  padding: 8px 12px;
-  color: var(--c-ink-1);
-  border: 1px solid rgb(231 238 235 / 90%);
-  border-radius: var(--r-pill);
-  background: rgb(255 255 255 / 88%);
-  box-shadow: 0 10px 24px rgb(25 56 55 / 8%);
-  font-size: 11px;
-}
-
 .real-map-popover {
   z-index: 7;
 }
@@ -6678,12 +6664,6 @@ textarea {
   font-weight: 600;
   color: var(--c-brand-deeper);
   margin-bottom: 2px;
-}
-
-.sentinel-info-sub {
-  color: var(--c-ink-2);
-  font-size: 12px;
-  margin-bottom: 6px;
 }
 
 .sentinel-loaded-badge {

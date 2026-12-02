@@ -28,6 +28,10 @@ describe('文案裁剪布局契约（第二轮）', () => {
     expect(src).toContain('deviceTypeLegend')
     expect(src).toContain('mobilityBadge')
     expect(src).toContain('未选择设备')
+    // 状态不能只靠颜色点：列表项必须有可见状态文字
+    expect(src).toContain('dm-device-status')
+    // 部署配置名不应出现在用户界面
+    expect(src).not.toContain('VITE_DEVICE_MAP_DEMO_FALLBACK')
     // 颜色解释句不能作为文案回归（源码注释里引用旧写法不算）
     expect(src).not.toMatch(/紫色 = 无人机；橙色 = 车辆；绿色 = 手持终端/)
     expect(src).not.toMatch(/dm-tips|dm-card-tip/)
@@ -49,10 +53,12 @@ describe('文案裁剪布局契约（第二轮）', () => {
     expect(src.match(/地质灾害全流程智能监测预警平台/g) ?? []).toHaveLength(1)
   })
 
-  it('帮助中心：状态机由结构化状态表承载，不直出 mermaid 源码', () => {
+  it('帮助中心：状态机由结构化状态表承载，状态数与后端 EventState 对齐（7 个）', () => {
     const src = read('src/views/system/HelpCenterPage.vue')
     expect(src).toContain('role="table"')
     expect(src).not.toMatch(/class="mermaid"/)
     expect(src).not.toMatch(/stateDiagram-v2/)
+    const rows = src.match(/const stateRows = \[([\s\S]*?)\];/)?.[1] ?? ''
+    expect(rows.match(/state:/g) ?? []).toHaveLength(7)
   })
 })

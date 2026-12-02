@@ -2,11 +2,15 @@
 /**
  * 统一事件状态机可视化组件（StateMachineDiagram.vue）。
  *
- * 7 状态 × 10 触发器的有限状态机图形化展示：
- *   DETECTED → CONFIRMING → CONFIRMED → WARNING_ISSUED → EMERGENCY_ACTIVE → CLOSED
- *                                                       ↘ CLOSED (从 WARNING_ISSUED CLOSE)
- *   CONFIRMING → REJECTED
- *   CLOSED → WARNING_ISSUED (REOPEN)
+ * 7 状态 · 10 触发事件 · 16 条流转的有限状态机图形化展示
+ * （唯一真源：backend EventStateMachineConfig.java，改流转先改代码再同步此处与本注释）：
+ *   DETECTED →(AI_DETECT / MANUAL_REPORT / START_CONFIRM)→ CONFIRMING
+ *   DETECTED →(CONFIRM)→ CONFIRMED / →(DISMISS)→ CLOSED
+ *   CONFIRMING →(CONFIRM)→ CONFIRMED / →(REJECT)→ REJECTED / →(DISMISS)→ CLOSED
+ *   CONFIRMED →(ISSUE_WARNING)→ WARNING_ISSUED / →(TRIGGER_EMERGENCY)→ EMERGENCY_ACTIVE / →(DISMISS)→ CLOSED
+ *   WARNING_ISSUED →(TRIGGER_EMERGENCY)→ EMERGENCY_ACTIVE / →(CLOSE)→ CLOSED
+ *   EMERGENCY_ACTIVE →(CLOSE)→ CLOSED
+ *   CLOSED →(REOPEN)→ WARNING_ISSUED ；REJECTED →(REOPEN)→ CONFIRMING
  *
  * 数据契约：与 dashboardApi.getStateMachineGraph() 返回结构完全一致。
  *

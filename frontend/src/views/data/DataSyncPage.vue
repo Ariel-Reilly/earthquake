@@ -364,6 +364,7 @@ async function toggleTask(taskId, currentStatus) {
               <button
                 class="ds-icon-btn"
                 title="触发同步"
+                aria-label="触发同步"
                 :disabled="refreshing === task.id"
                 @click="refreshTask(task.id)"
               >
@@ -372,6 +373,7 @@ async function toggleTask(taskId, currentStatus) {
               <button
                 class="ds-icon-btn"
                 :title="task.status === 'running' ? '暂停' : '恢复'"
+                :aria-label="task.status === 'running' ? '暂停' : '恢复'"
                 :disabled="toggling === task.id"
                 @click="toggleTask(task.id, task.status)"
               >
@@ -394,7 +396,7 @@ async function toggleTask(taskId, currentStatus) {
               {{ statusMeta(selectedTask.status).label }}
             </span>
           </div>
-          <button class="ds-icon-btn" @click="closeDetail"><XCircle :size="18" /></button>
+          <button class="ds-icon-btn" title="关闭同步任务详情抽屉" aria-label="关闭同步任务详情抽屉" @click="closeDetail"><XCircle :size="18" /></button>
         </div>
         <div class="drawer-body">
           <div class="detail-section">

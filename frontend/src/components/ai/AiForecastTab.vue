@@ -353,22 +353,6 @@ const maxValue = computed(() => {
   color: var(--c-text);
 }
 
-.empty-state p {
-  margin: 8px 0;
-  font-size: 13px;
-}
-
-.empty-state ul {
-  margin: 8px 0;
-  padding-left: 20px;
-  font-size: 12px;
-  text-align: left;
-}
-
-.empty-state li {
-  margin: 4px 0;
-}
-
 .cta-btn,
 .retry-btn {
   margin-top: 12px;

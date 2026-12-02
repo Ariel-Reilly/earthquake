@@ -211,7 +211,7 @@ const onTabClick = (tab) => {
               </span>
             </div>
           </div>
-          <button class="ed-close" @click="$emit('close')" aria-label="关闭"><X :size="18" /></button>
+          <button class="ed-close" title="关闭" @click="$emit('close')" aria-label="关闭"><X :size="18" /></button>
         </header>
 
         <div class="ed-body">
@@ -376,7 +376,7 @@ const onTabClick = (tab) => {
             <div class="reason-modal">
               <header>
                 <h3>{{ availableTriggers.find((x) => x.trigger === reasonDialog.trigger)?.label }}</h3>
-                <button @click="closeReasonDialog"><X :size="16" /></button>
+                <button title="关闭原因填写弹窗" aria-label="关闭原因填写弹窗" @click="closeReasonDialog"><X :size="16" /></button>
               </header>
               <div class="reason-body">
                 <label>原因 / 备注（必填）</label>

@@ -251,12 +251,6 @@ onMounted(runServiceCheck)
                 <HelpCircle :size="18" color="#6f9e7f" />
                 <strong>帮助中心</strong>
               </div>
-              <ul class="help-links">
-                <li>快速入门指南</li>
-                <li>预警处置工作流</li>
-                <li>设备接入与配置</li>
-                <li>权限与角色管理</li>
-              </ul>
               <button class="help-btn primary" @click="openHelpCenter">
                 打开帮助中心
               </button>
@@ -636,31 +630,6 @@ onMounted(runServiceCheck)
   font-size: 11px;
   color: var(--dashboard-text, var(--c-scrim));
   border: 1px solid var(--dashboard-border, var(--c-separator));
-}
-
-.help-links {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.help-links li {
-  font-size: 12px;
-  color: var(--dashboard-text, var(--c-ink-1));
-  padding: 4px 8px;
-  background: var(--c-surface);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--dashboard-border, var(--c-separator));
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.help-links li:hover {
-  border-color: var(--c-brand);
-  color: var(--c-brand);
 }
 
 .help-btn {

@@ -287,7 +287,7 @@ onMounted(() => loadResults())
       <div class="modal-card large">
         <header>
           <h3><Eye :size="16" />{{ selected.name }} 推理详情</h3>
-          <button class="icon-btn" @click="detailDialog = false"><X :size="14" /></button>
+          <button class="icon-btn" title="关闭推理详情弹窗" aria-label="关闭推理详情弹窗" @click="detailDialog = false"><X :size="14" /></button>
         </header>
         <div class="detail-grid">
           <section class="evidence-block">
@@ -323,7 +323,7 @@ onMounted(() => loadResults())
               风险等级：{{ selected.level || "—" }} · 分析时间：{{ selected.analyzedAt ? selected.analyzedAt.slice(0, 19).replace("T", " ") : "—" }}
             </p>
             <p v-if="selected.deviceAvailable === false" class="metric-warn">
-              该灾害点暂无在线监测设备，本次评估仅使用遥感与气象数据。
+              无在线监测设备，仅使用遥感与气象数据
             </p>
           </section>
           <section class="reason-block">
@@ -335,7 +335,7 @@ onMounted(() => loadResults())
               当前状态：<code>{{ selected.eventState || "—" }}</code>
             </p>
             <p class="hint-text">
-              提交人工确认后，该灾害点会进入确认工作台，由值班员认领、复核，再决定发布预警或归档。
+              提交后进入确认工作台，由值班员复核
             </p>
           </section>
         </div>
@@ -346,7 +346,7 @@ onMounted(() => loadResults())
       <div class="modal-card">
         <header>
           <h3><X :size="16" />归档为误报</h3>
-          <button class="icon-btn" @click="dismissDialog = false"><X :size="14" /></button>
+          <button class="icon-btn" title="关闭误报归档弹窗" aria-label="关闭误报归档弹窗" @click="dismissDialog = false"><X :size="14" /></button>
         </header>
         <p class="dismiss-tip">
           将「{{ dismissTarget.name }}」归档为误报后，对应统一事件会流转到 CLOSED 并记录原因。

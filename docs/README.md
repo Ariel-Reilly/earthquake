@@ -18,7 +18,7 @@
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 系统分层、数据流、模块依赖、关键时序图 | **必读** — 第一次接触项目时 |
 | [DEVELOPER.md](./DEVELOPER.md) | 开发环境、技术栈、API、数据库、权限、部署、二次开发 | **必读** — 准备动手改代码前 |
 | [FRONTEND_API.md](./FRONTEND_API.md) | 前端功能 ↔ 后端 REST 接口对照表 | 写前端或调试接口时 |
-| [UNIFIED_EVENT_STATEMACHINE.md](./UNIFIED_EVENT_STATEMACHINE.md) | 统一事件中心 7 状态 × 12 转移的详细规则 | 改 hazard/warning/emergency 业务时 |
+| [UNIFIED_EVENT_STATEMACHINE.md](./UNIFIED_EVENT_STATEMACHINE.md) | 统一事件中心 7 状态 · 10 触发 · 16 流转的详细规则 | 改 hazard/warning/emergency 业务时 |
 | [CDSE_SETUP.md](./CDSE_SETUP.md) | Copernicus Data Space OAuth 接入 + STAC fallback 链路 | 第一次部署卫星合成功能时 |
 
 ---

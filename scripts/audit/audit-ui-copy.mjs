@@ -101,6 +101,45 @@ function visibleText(inner) {
   return inner.replace(/<[^>]*>/g, '').replace(/\s|&nbsp;/g, '').trim();
 }
 
+/**
+ * 把模板切成 tag / text 两种 token（正确处理引号里的 `>`，例如 `@click="x => y"`）。
+ * 用于捕获跨行文本节点 —— 单行正则抓不到 `chart-hint` 那类多行静态文案。
+ */
+function tokenizeTemplate(tpl) {
+  const tokens = [];
+  let i = 0;
+  let textStart = 0;
+  const pushText = (end) => {
+    if (end > textStart) tokens.push({ type: 'text', content: tpl.slice(textStart, end), index: textStart });
+  };
+  while (i < tpl.length) {
+    if (tpl[i] !== '<') {
+      i++;
+      continue;
+    }
+    pushText(i);
+    let j = i + 1;
+    let quote = null;
+    while (j < tpl.length) {
+      const c = tpl[j];
+      if (quote) {
+        if (c === quote) quote = null;
+      } else if (c === '"' || c === "'") {
+        quote = c;
+      } else if (c === '>') {
+        break;
+      }
+      j++;
+    }
+    const end = j < tpl.length ? j + 1 : tpl.length;
+    tokens.push({ type: 'tag', content: tpl.slice(i, end), index: i });
+    i = end;
+    textStart = end;
+  }
+  pushText(tpl.length);
+  return tokens;
+}
+
 function score(text, line) {
   const len = text.length;
   let s = len >= 40 ? 3 : len >= 25 ? 2 : len >= 15 ? 1 : 0;
@@ -207,6 +246,32 @@ for (const file of walk(SRC)) {
       });
     }
   });
+
+  // 6) 跨行文本节点（单行启发式会漏：chart-hint 那类多行静态说明）
+  let lastTag = '';
+  for (const token of tokenizeTemplate(clean)) {
+    if (token.type === 'tag') {
+      lastTag = token.content;
+      continue;
+    }
+    const content = token.content;
+    if (!content.trim() || content.includes('{{')) continue;
+    const text = content.replace(/\s+/g, ' ').trim();
+    if (!/[\u4e00-\u9fa5]/.test(text)) continue;
+    if (text.length < 12) continue;
+    const s = score(text, lastTag);
+    if (s < 2) continue;
+    const leading = content.match(/^\s*/)[0];
+    const lineOffset = (leading.match(/\n/g) ?? []).length;
+    findings.push({
+      file: rel,
+      line: tpl.startLine + lineOf(clean, token.index) + lineOffset - 1,
+      text,
+      category: categorize(text, lastTag),
+      score: s,
+      multiline: true,
+    });
+  }
 }
 
 // 去重：同一文件同一文本只留一条（优先保留高危分类），避免 h2 规则与 class 规则重复计数

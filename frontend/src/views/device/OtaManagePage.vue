@@ -427,13 +427,13 @@ onMounted(loadAll)
               <td>{{ fw.uploadedAt }}</td>
               <td class="muted">{{ fw.remark || "—" }}</td>
               <td class="ops">
-                <button class="ghost-btn" disabled title="后端暂未提供固件下载接口，暂不可用">
+                <button class="ghost-btn" disabled title="后端暂未提供固件下载接口，暂不可用" aria-label="后端暂未提供固件下载接口，暂不可用">
                   <Download :size="13" />
                 </button>
-                <button v-if="has('devices:ota')" class="ghost-btn" @click="pushFromFirmware(fw)" title="推升级任务">
+                <button v-if="has('devices:ota')" class="ghost-btn" @click="pushFromFirmware(fw)" title="推升级任务" aria-label="推升级任务">
                   <PlayCircle :size="13" />
                 </button>
-                <button v-if="has('devices:ota')" class="ghost-btn danger" @click="removeFirmware(fw)" title="删除">
+                <button v-if="has('devices:ota')" class="ghost-btn danger" @click="removeFirmware(fw)" title="删除" aria-label="删除">
                   <Trash2 :size="13" />
                 </button>
               </td>
@@ -502,13 +502,14 @@ onMounted(loadAll)
                   class="ghost-btn"
                   @click="cancelTask(t)"
                   title="取消"
+                  aria-label="取消"
                 >
                   <X :size="13" />
                 </button>
-                <button v-if="t.status === 'failed'" class="ghost-btn" @click="retryTask(t)" title="重试">
+                <button v-if="t.status === 'failed'" class="ghost-btn" @click="retryTask(t)" title="重试" aria-label="重试">
                   <RefreshCcw :size="13" />
                 </button>
-                <button class="ghost-btn" @click="openDetail(t)" title="详情">
+                <button class="ghost-btn" @click="openDetail(t)" title="详情" aria-label="详情">
                   <GitBranch :size="13" />
                 </button>
               </td>
@@ -599,7 +600,7 @@ onMounted(loadAll)
       <aside class="drawer">
         <header>
           <h3>升级任务详情</h3>
-          <button class="ghost-btn icon" @click="detailDrawer = false"><X :size="14" /></button>
+          <button class="ghost-btn icon" title="关闭升级任务详情抽屉" aria-label="关闭升级任务详情抽屉" @click="detailDrawer = false"><X :size="14" /></button>
         </header>
         <div v-if="detailTask" class="drawer-body">
           <div class="detail-meta">

@@ -49,28 +49,36 @@
 
 ### 状态枚举（`EventState.java`）
 
+> 计数口径（唯一真源：`EventStateMachineConfig.java`）：**7 个状态 / 10 个触发事件 / 16 条流转**。
+> 修改状态机时同步更新本文件与 `EventState.java` 注释，不要让文档先于代码漂移。
+
 ```
-DETECTED ─AI_DETECT/MANUAL_REPORT──> CONFIRMING
-DETECTED ─DISMISS──────────────────> CLOSED
-CONFIRMING ─CONFIRM───────────────> CONFIRMED
-CONFIRMING ─REJECT────────────────> REJECTED (终态)
-CONFIRMING ─DISMISS───────────────> CLOSED (终态)
-CONFIRMED ─ISSUE_WARNING──────────> WARNING_ISSUED
-CONFIRMED ─TRIGGER_EMERGENCY──────> EMERGENCY_ACTIVE
-CONFIRMED ─DISMISS────────────────> CLOSED (终态)
+DETECTED ─AI_DETECT───────────────> CONFIRMING
+DETECTED ─MANUAL_REPORT───────────> CONFIRMING
+DETECTED ─START_CONFIRM───────────> CONFIRMING（人工认领）
+DETECTED ─CONFIRM─────────────────> CONFIRMED（管理员直接确认）
+DETECTED ─DISMISS─────────────────> CLOSED
+CONFIRMING ─CONFIRM──────────────> CONFIRMED
+CONFIRMING ─REJECT───────────────> REJECTED（业务终态，可 REOPEN）
+CONFIRMING ─DISMISS──────────────> CLOSED
+CONFIRMED ─ISSUE_WARNING─────────> WARNING_ISSUED
+CONFIRMED ─TRIGGER_EMERGENCY─────> EMERGENCY_ACTIVE
+CONFIRMED ─DISMISS───────────────> CLOSED
 WARNING_ISSUED ─TRIGGER_EMERGENCY─> EMERGENCY_ACTIVE
-WARNING_ISSUED ─CLOSE─────────────> CLOSED (终态)
-EMERGENCY_ACTIVE ─CLOSE───────────> CLOSED (终态)
-CLOSED ─REOPEN─────────────────────> WARNING_ISSUED
+WARNING_ISSUED ─CLOSE────────────> CLOSED
+EMERGENCY_ACTIVE ─CLOSE──────────> CLOSED
+CLOSED ─REOPEN───────────────────> WARNING_ISSUED
+REJECTED ─REOPEN─────────────────> CONFIRMING
 ```
 
 ### 事件枚举（`EventTrigger.java`）
 
 `AI_DETECT / MANUAL_REPORT / START_CONFIRM / CONFIRM / REJECT / DISMISS /
-ISSUE_WARNING / TRIGGER_EMERGENCY / CLOSE / REOPEN`
+ISSUE_WARNING / TRIGGER_EMERGENCY / CLOSE / REOPEN`（10 个）
 
-每个事件对应状态机里一条 `transition`，非法的状态组合直接被 Spring StateMachine
-拒绝，业务层收不到 `false`。
+同一个事件可能有多条流转（如 `CONFIRM` 可从 DETECTED 或 CONFIRMING 出发，`DISMISS`
+可从 DETECTED / CONFIRMING / CONFIRMED 出发），因此 10 个事件对应 16 条 transition。
+非法的状态组合直接被 Spring StateMachine 拒绝，业务层收到 `false`。
 
 ## 关键代码
 

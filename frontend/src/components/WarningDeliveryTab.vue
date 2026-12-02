@@ -546,7 +546,7 @@ watch(() => props.warningId, () => loadData());
       <div class="modal confirm-modal">
         <div class="modal-head">
           <strong>确认重发</strong>
-          <button class="close-popover" @click="closeConfirm"><X :size="14" /></button>
+          <button class="close-popover" title="关闭重发确认弹窗" aria-label="关闭重发确认弹窗" @click="closeConfirm"><X :size="14" /></button>
         </div>
         <div class="modal-body">
           <p>

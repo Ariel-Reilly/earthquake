@@ -233,7 +233,7 @@ defineExpose({ reset })
         <div>
           <h2>发布预警</h2>
         </div>
-        <button class="close-btn" @click="emit('close')"><X :size="18" /></button>
+        <button class="close-btn" title="关闭发布预警弹窗" aria-label="关闭发布预警弹窗" @click="emit('close')"><X :size="18" /></button>
       </header>
 
       <div class="step-indicator">

@@ -420,7 +420,6 @@ onMounted(async () => {
                 <strong>任务状态：{{ runtimeStatusLabel }}</strong>
                 <small v-if="runtime?.status === 'RUNNING'">实时监控中</small>
                 <small v-else-if="runtime?.status === 'PENDING'">等待调度</small>
-                <small v-else-if="runtime?.status === 'FAILED'">请检查输入或重试</small>
               </div>
               <div class="runtime-retries">
                 <small><RefreshCcw :size="13" />重试次数</small>

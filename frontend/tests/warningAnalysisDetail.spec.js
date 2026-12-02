@@ -65,7 +65,7 @@ describe('WarningAnalysisDetail 三态', () => {
     const text = wrapper.text()
     expect(wrapper.find('.state-card').exists()).toBe(false)
     expect(text).toContain('暂无 AI 研判结果')
-    expect(text).toContain('该灾害点暂无关联设备指标数据')
+    expect(text).toContain('暂无关联设备指标')
     expect(text).toContain('暂无现场影像')
     // 空态不应伪造分数 / 模型名
     expect(wrapper.find('.score-ring').exists()).toBe(false)

@@ -111,7 +111,7 @@ function close() {
         <h4>规则测试</h4>
         <small>{{ rule.name }}</small>
       </div>
-      <button class="close-btn" @click="close">
+      <button class="close-btn" title="关闭规则测试面板" aria-label="关闭规则测试面板" @click="close">
         <X :size="16" />
       </button>
     </header>

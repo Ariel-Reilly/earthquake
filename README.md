@@ -406,7 +406,7 @@ DisasterGuard/
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 系统分层、数据流、模块依赖、时序图 |
 | [docs/DEVELOPER.md](docs/DEVELOPER.md) | 开发环境、技术栈、数据库、权限、二次开发 |
 | [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | 前端功能 ↔ 后端接口映射 |
-| [docs/UNIFIED_EVENT_STATEMACHINE.md](docs/UNIFIED_EVENT_STATEMACHINE.md) | 统一事件状态机（7 状态 × 12 转移） |
+| [docs/UNIFIED_EVENT_STATEMACHINE.md](docs/UNIFIED_EVENT_STATEMACHINE.md) | 统一事件状态机（7 状态 · 10 触发 · 16 流转） |
 | [docs/CDSE_SETUP.md](docs/CDSE_SETUP.md) | Copernicus Data Space 接入 |
 | [docs/HARDWARE_SANDBOX.md](docs/HARDWARE_SANDBOX.md) | 硬件沙箱与设备模拟 |
 | [ai-service/models/README.md](ai-service/models/README.md) | AI 模型资产、实测指标与训练复现 |

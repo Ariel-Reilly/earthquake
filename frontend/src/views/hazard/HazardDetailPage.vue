@@ -720,7 +720,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else-if="aiComprehensiveLoading" class="ai-hazard-card ai-hazard-card--hint">AI 综合研判加载中...</div>
           <div v-else class="ai-hazard-card ai-hazard-card--hint-3">
-            等待 AI 综合研判（5 分钟内自动更新，<a href="javascript:void(0)" @click="refreshAiComprehensive" class="u-link-inline">立即重算</a>）
+            等待 AI 研判，<a href="javascript:void(0)" @click="refreshAiComprehensive" class="u-link-inline">立即重算</a>
           </div>
 
           <!-- AI 预测趋势 -->

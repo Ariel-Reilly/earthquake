@@ -493,10 +493,10 @@ onMounted(async () => {
       </div>
     </div>
     <p v-if="kpiUnavailable" class="kpi-unavailable-note">
-      模型统计接口不可用：以上指标显示「未接入」，不把 0 当作真实统计。
+      统计接口不可用，指标显示「未接入」
     </p>
     <p v-else-if="kpiAllZero" class="kpi-unavailable-note">
-      模型统计表为空：以上 0 是真实统计值（演示库未初始化模型数据），不是接口故障。
+      以上 0 为真实统计值
     </p>
 
     <!-- Tab 切换 -->
@@ -560,7 +560,7 @@ onMounted(async () => {
               </tr>
               <tr v-else-if="!filteredVersions.length">
                 <td colspan="8" class="table-empty">
-                  暂无模型版本数据（演示库尚未初始化模型版本表），非接口故障；导入版本后此处自动显示。
+                  暂无模型版本数据
                 </td>
               </tr>
               <tr v-for="m in filteredVersions" :key="m.versionId" class="table-row-hover" @click="openVersionDrawer(m.versionId)">
@@ -584,7 +584,7 @@ onMounted(async () => {
                 <td>{{ formatDate(m.onlineAt) }}</td>
                 <td @click.stop>
                   <div class="row-actions">
-                    <button class="icon-btn" title="查看" @click="openVersionDrawer(m.versionId)">
+                    <button class="icon-btn" title="查看" aria-label="查看" @click="openVersionDrawer(m.versionId)">
                       <Settings :size="14" />
                     </button>
                     <PermissionButton permission="ai:model:edit" variant="secondary" @click="async ({ allowed, reason }) => {
@@ -675,7 +675,7 @@ onMounted(async () => {
                       <div class="row-actions">
                         <button
                           v-if="job.status === 'pending' || job.status === 'paused'"
-                          class="icon-btn green" title="启动"
+                          class="icon-btn green" title="启动" aria-label="启动"
                           :disabled="job.status === 'running'"
                           @click="startJob(job.id)"
                         >
@@ -683,16 +683,16 @@ onMounted(async () => {
                         </button>
                         <button
                           v-if="job.status === 'running'"
-                          class="icon-btn yellow" title="停止"
+                          class="icon-btn yellow" title="停止" aria-label="停止"
                           @click="stopJob(job.id)"
                         >
                           <PauseCircle :size="14" />
                         </button>
-                        <button class="icon-btn" title="查看日志" @click="toggleJobLog(job.id)">
+                        <button class="icon-btn" title="查看日志" aria-label="查看日志" @click="toggleJobLog(job.id)">
                           <Terminal :size="14" />
                         </button>
                         <button
-                          class="icon-btn red" title="删除"
+                          class="icon-btn red" title="删除" aria-label="删除"
                           @click="removeJob(job.id)"
                         >
                           <Trash2 :size="14" />
@@ -747,7 +747,7 @@ onMounted(async () => {
               <h3>模型详情</h3>
               <p v-if="versionDrawerData">{{ versionDrawerData.versionId }}</p>
             </div>
-            <button class="icon-btn close-btn" @click="closeDrawer"><Square :size="16" /></button>
+            <button class="icon-btn close-btn" title="关闭模型详情抽屉" aria-label="关闭模型详情抽屉" @click="closeDrawer"><Square :size="16" /></button>
           </div>
 
           <div v-if="drawerLoading" class="drawer-body">
@@ -907,7 +907,7 @@ onMounted(async () => {
                 {{ getDriftLevelInfo(driftStatus)?.label || driftStatus }}
               </div>
               <p v-if="driftNotComparable" class="drift-status-note">
-                本次未做漂移判定（没有基线或缺少当前样本），不代表模型正常。
+                未做漂移判定，不代表模型正常
               </p>
             </div>
 
@@ -1026,7 +1026,7 @@ onMounted(async () => {
               <strong>新建训练任务</strong>
               <p>配置模型族、数据集与超参数</p>
             </div>
-            <button class="icon-btn close-btn" @click="showCreateDialog = false"><Square :size="15" /></button>
+            <button class="icon-btn close-btn" title="关闭新建训练任务弹窗" aria-label="关闭新建训练任务弹窗" @click="showCreateDialog = false"><Square :size="15" /></button>
           </div>
           <div class="modal-body">
             <div class="modal-row">

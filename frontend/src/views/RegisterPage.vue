@@ -401,10 +401,7 @@ onBeforeUnmount(stopCountdown)
       <form v-if="!isSubmitted" novalidate class="register-form" @submit.prevent="submit">
         <div class="form-intro">
           <h1>申请账号</h1>
-          <p>
-            本系统不开放自助注册。提交后申请进入「待审核」，
-            由系统管理员审核通过后账号才会创建。
-          </p>
+          <p>提交后需管理员审核，通过后创建账号。</p>
         </div>
 
         <!-- 1. 账号信息 -->

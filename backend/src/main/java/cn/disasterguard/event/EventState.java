@@ -7,18 +7,24 @@ package cn.disasterguard.event;
  * 收敛到同一张状态机的有限状态集合。前端 / TodoCenter / 消息中心都基于这套状态
  * 聚合展示。
  *
- * 流转图（StateMachine 配置见 EventStateMachineConfig.java）：
+ * 流转图（7 状态 / 10 触发事件 / 16 条流转；唯一真源 EventStateMachineConfig.java）：
  *
- *   DETECTED ──AI_DETECT/MANUAL_REPORT──> CONFIRMING
- *   CONFIRMING ──CONFIRM──> CONFIRMED ──ISSUE_WARNING──> WARNING_ISSUED
- *      │                                       │
- *      │                                       └──TRIGGER_EMERGENCY──> EMERGENCY_ACTIVE
- *      │                                                                  │
- *      ├──REJECT──> REJECTED (终态)                                          │
- *      └──DISMISS──> CLOSED  ◀── CLOSE ───────────────────────┘
+ *   DETECTED ──AI_DETECT / MANUAL_REPORT / START_CONFIRM──> CONFIRMING
+ *   DETECTED ──CONFIRM──> CONFIRMED
+ *   DETECTED ──DISMISS──> CLOSED
+ *   CONFIRMING ──CONFIRM──> CONFIRMED
+ *   CONFIRMING ──REJECT──> REJECTED
+ *   CONFIRMING ──DISMISS──> CLOSED
+ *   CONFIRMED ──ISSUE_WARNING──> WARNING_ISSUED
+ *   CONFIRMED ──TRIGGER_EMERGENCY──> EMERGENCY_ACTIVE
+ *   CONFIRMED ──DISMISS──> CLOSED
+ *   WARNING_ISSUED ──TRIGGER_EMERGENCY──> EMERGENCY_ACTIVE
+ *   WARNING_ISSUED ──CLOSE──> CLOSED
+ *   EMERGENCY_ACTIVE ──CLOSE──> CLOSED
+ *   CLOSED ──REOPEN──> WARNING_ISSUED
+ *   REJECTED ──REOPEN──> CONFIRMING
  *
- * 任意活动态都可以 CLOSE 进入 CLOSED，REOPEN 从 CLOSED 回到 WARNING_ISSUED 或
- * EMERGENCY_ACTIVE（按当前绑定的最大阶段决定）。
+ * 终态（CLOSED / REJECTED）仅接受 REOPEN 出口，其余事件被状态机拒绝。
  */
 public enum EventState {
   /** 监测发现 / AI 推送 / 人工上报 - 待复核 */

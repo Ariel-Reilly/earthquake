@@ -1819,10 +1819,7 @@ function toggleCompareLegend(which) {
                   </div>
                   <div class="sentinel-layer-info">
                     <p class="sentinel-info-text">
-                      <Layers :size="12" />高德卫星影像瓦片（多级别金字塔，支持 19 级缩放）
-                    </p>
-                    <p class="sentinel-info-sub">
-                      国内合规影像源 · 无需合成任务 · 主源失败自动切换天地图/备用子域
+                      <Layers :size="12" />高德卫星影像
                     </p>
                     <p class="sentinel-loaded-badge">
                       <span class="badge-dot success"></span>
@@ -1872,9 +1869,6 @@ function toggleCompareLegend(which) {
                 </section>
               </div>
             </transition>
-            <div class="map-overlay-hint">
-              系统默认采用 OpenLayers 二维地图；3D 视角仅在灾害点详情页按需加载
-            </div>
             <div v-if="selectedPoint" class="point-popover real-map-popover">
               <button class="close-popover" type="button" aria-label="关闭点位详情" title="关闭点位详情" @click="selectedPoint = null">
                 <X :size="15" />

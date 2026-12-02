@@ -195,10 +195,10 @@ onBeforeUnmount(() => {
           <span>{{ new Date(approval.createdAt).toLocaleDateString('zh-CN') }}</span>
         </div>
         <div v-if="approval.status === 'pending'" class="approval-actions">
-          <button class="action-btn approve" @click="approve(approval.id, $event)">
+          <button class="action-btn approve" title="通过该审批申请" aria-label="通过该审批申请" @click="approve(approval.id, $event)">
             <Check size="13" />
           </button>
-          <button class="action-btn reject" @click="reject(approval.id, $event)">
+          <button class="action-btn reject" title="驳回该审批申请" aria-label="驳回该审批申请" @click="reject(approval.id, $event)">
             <X size="13" />
           </button>
         </div>

@@ -9,7 +9,7 @@
  *   │  7 状态 KPI 卡片（一排）                              │
  *   ├────────────────────┬─────────────────────────────────┤
  *   │  状态机可视化       │  过滤栏                          │
- *   │  7 节点 + 12 箭头   │  ────────────────────────────   │
+ *   │  7 状态 + 16 流转   │  ────────────────────────────   │
  *   │                    │  事件列表（卡片式 / 表格）        │
  *   │  可点击节点过滤     │  - 事件号 / 状态 / 关联           │
  *   │                    │  - 点击打开右侧抽屉              │
@@ -352,7 +352,7 @@ function stateMeta(id) {
             <div class="search-input">
               <Search :size="14" />
               <input v-model="filter.keyword" placeholder="搜索事件号或标题" />
-              <button v-if="filter.keyword" class="clear-input" @click="filter.keyword = ''">
+              <button v-if="filter.keyword" class="clear-input" title="清除搜索" aria-label="清除搜索" @click="filter.keyword = ''">
                 <X :size="12" />
               </button>
             </div>

@@ -287,7 +287,7 @@ watch(() => props.rule, initForm)
             </select>
             <input type="number" v-model.number="item.value" step="0.1" />
             <span class="unit-label">{{ item.unit }}</span>
-            <button class="icon-btn danger" @click="removeCondition(index)">
+            <button class="icon-btn danger" title="删除此触发条件" aria-label="删除此触发条件" @click="removeCondition(index)">
               <Trash2 :size="14" />
             </button>
           </div>
@@ -339,7 +339,7 @@ watch(() => props.rule, initForm)
               v-model="action.params.template"
               placeholder="模板ID"
             />
-            <button class="icon-btn danger" @click="removeAction(index)">
+            <button class="icon-btn danger" title="删除此触发动作" aria-label="删除此触发动作" @click="removeAction(index)">
               <Trash2 :size="14" />
             </button>
           </div>
