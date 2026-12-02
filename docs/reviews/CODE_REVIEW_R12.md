@@ -144,7 +144,7 @@
 2. **B（可用性/门禁 P1）**：P1-6 分页溢出、P1-7 CI pytest。
 3. **C（前端 P1）**：P1-8 移动指挥状态词表、P1-9 批量假成功。
 4. **D（P2 清理）**：P2-1 终态、P2-3 资源指派、P2-4 账户安全、P2-5 prod-check、P2-6 oneclick、P2-7/8 AI 异常可观测性。
-5. **E（需独立迭代）**：P2-2 AI 全量刷新事务重构（涉及代理调用 + 并发锁，单独评估）。
+5. **E（P2-2 事务重构）**：已按 `c18f34b` 落地（TransactionTemplate + 三入口互斥 + 8 例测试），详见 6.3。
 
 每批合并后跑门禁四件套 + 全量测试 + CI，最后统一归档。
 
@@ -158,13 +158,34 @@
 | A | `79cbcc4` | 5 项鉴权/审计 P1（登录 401、数据源 edit、转派 transfer、审批走状态机+终态 409、resolvedBy 忽略） | 编译成功、全量 169 例 0 失败、CI #72 全绿 |
 | B | `3f34e78` | 分页溢出（Pagination 工具类，14 处内存分页 + 4 处 PageRequest）、CI AI pytest 门禁（requirements-test.txt，36 例）、前端状态词表/批量假成功、终态 P2 | 后端 169 / 前端 263 / build / eslint / format 全绿、CI #73 四 job 全绿（**AI pytest 门禁首次在 CI 通过**） |
 | D | `d219a22` | 4 项 P2（prod-check `\|\|`、oneclick srcDir、feedback_store 日志、batch `failed_count`） | AI 全量 126 passed / 4 skipped、CI #74 四 job 全绿 |
+| E | `c18f34b` | P2-2 AI 全量刷新长事务拆分 + 三入口互斥（见 6.3） | 全量 177 例 0 失败（+8 例事务边界测试） |
 
-**本轮共修 15 项（9 P1 + 6 P2），CI #71→#74 连续四批全绿。**
+**本轮共修 16 项（9 P1 + 7 P2），CI #71→#74 及后续 E 批全绿。**
 
 ### 6.1 未在本次修复、登记独立迭代（2 项）
 
-- **P2-2 AI 全量刷新长事务**：`AiInsightService.refreshAll/refreshAllNow` 的 `@Transactional` 包住 N 次 ~27.6s 远程推理。修复需把事务下沉到单条 `analyzeOnePersist`（注意自调用需经代理）+ 手动/定时入口互斥锁，改动涉及并发语义，单独评估。
 - **P2-3 资源指派假成功 / P2-4 账户安全全量返回**：前者需新建「资源↔任务」关联表 + 实体 + 迁移才能真正落库（现仅拼 Map 返回"成功"）；后者 payload 无 username 字段且 `profile:edit` 覆盖全角色，需给 LoginSession/LoginHistory/AuditEntry 加用户维度并写入才能真正按人过滤。两项均需数据模型改造，非纯代码修复。
+
+### 6.3 P2-2 已修复（E 批 `c18f34b`）
+
+原判断"需独立评估"成立，但拆解后发现**不涉及数据模型改造**，可以单独干净修复，故补齐：
+
+| 改造点 | 做法 |
+|---|---|
+| 事务边界 | 移除 `refreshAll`/`refreshAllNow`/`refreshOne` 的方法级 `@Transactional`，注入 `PlatformTransactionManager` 构造 `TransactionTemplate`；远程推理在事务外，只有 `persistOne` 落库走独立短事务 |
+| 并发入口 | 三入口（cron / 手动 / 启动预热）共用 `ReentrantLock`：调度重叠时跳过本轮并记日志，手动入口 `tryLock` 失败返回 409 |
+| 缓存时序 | `riskEnricher.invalidate()` 从 `persistOne`（事务内）移到 `analyzeOne`（提交后），避免回滚后白清缓存 |
+
+**为什么不用自调用代理方案**：报告原建议"下沉到 `analyzeOnePersist` 并注意自调用需经代理"，但类内 `this.xxx()` 不经过 Spring 代理，要靠自注入或 `AopContext` 才能生效。`TransactionTemplate` 是编程式事务，无代理依赖、边界显式可见，更符合"单条落库"这种细粒度语义。
+
+**测试守护（8 例，`AiInsightTransactionalBoundaryTest`）**：
+- `InOrder` 断言 `aiClient.disasterAssessment` 早于 `txManager.getTransaction`、`save` 在其后、`commit` 收尾
+- 真实两线程并发：第二路 `refreshAllNow` 抛 409，调度路径跳过且 `findAll` 只调 1 次
+- 远程失败时不开事务、不落库、不失效缓存
+- 反射断言三个批量入口**不得**带 `@Transactional`（单元测试不经过代理，只能这样锁住方法级回归）
+
+**测试有效性已实证**：把 `analyzeOne` 临时改回"事务包裹远程调用"后，`remoteCallHappensOutsideTransaction` 与 `remoteFailureSkipsTransaction` 立即转红；恢复后转绿。
+
 
 ### 6.2 验证要点（历史教训复用）
 
