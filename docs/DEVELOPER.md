@@ -575,6 +575,15 @@ docker compose up -d postgres redis minio emqx tdengine   # 重新初始化
 审计工具：`npm run audit:copy`（扫全部 `.vue` 的模板段，只统计静态中文，
 含 `{{ }}` 的动态内容不算），输出按噪音分排序，用于做增量评审。
 
+> **陷阱：不要在 `v-if` 与 `v-else` 之间插入元素。**
+> Vue 不报错、lint/build/单测全绿，但 `v-else` 会静默改配**最近的** `v-if`。
+> 2026-12-02 在账号安全页往 `v-if="!canView"` 和 `<template v-else>` 中间插了一条
+> 提示条，结果管理员进页面只看到那条说明、**三张表格全部消失**。
+> 语法层无法检测（编译器认为这是合法的 if/if/else），只能靠**渲染断言**防：
+> `tests/accountSecurityRender.spec.js` 断言「管理员全局视角必须渲染表格」，
+> 重现该改动会立即变红。新增多分支页面时请照此写一条渲染断言，
+> 不要只断言模板字符串或 class 名。
+
 ### 5.1 应用入口
 
 - `src/main.js`：创建应用、挂载路由、引入 `styles.css`。
