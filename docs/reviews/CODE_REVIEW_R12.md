@@ -162,11 +162,9 @@
 
 **本轮共修 16 项（9 P1 + 7 P2），CI #71→#74 及后续 E 批全绿。**
 
-### 6.1 未在本次修复、登记独立迭代（1 项）
+### 6.1 未在本次修复、登记独立迭代（0 项）
 
-- **P2-3 资源指派假成功**：需新建「资源↔任务」关联表 + 实体 + 迁移才能真正落库（现仅拼 Map 返回"成功"）。属数据模型改造，非纯代码修复。
-
-> P2-4（账户安全全量返回）已于 6.5 节修复。
+R12 全部 17 项已闭环：P2-2 见 6.3，P2-4 见 6.5，P2-3 见 6.6。
 
 ### 6.3 P2-2 已修复（E 批 `c18f34b`）
 
@@ -265,3 +263,33 @@
 
 **遗留**：会话记录随登录累积（每次登录一条，登出删除）。多设备场景合理，但若长期运行
 可加「保留最近 N 条」的清理策略。
+
+### 6.6 P2-3 已修复：资源指派真实落库（`4e71335`）
+
+现场比报告描述的更严重——不只是「不落库」：
+
+- 后端读 `taskCode`，前端传 `hazardCode` → **点一次「一键指派」直接 400「缺少参数 taskCode」**
+- 即使参数对上，也只拼 Map 返回「资源分配成功」，全程无 `save`
+- `/resources` 返回英文枚举 `AVAILABLE/DEPLOYED`，前端表格与筛选都用中文（可用/已派出）
+  → 状态列显示英文、筛选永远空、「已派出」按钮禁用判断失效
+- `resource:assign` 权限码从未被后端使用，`maintenance`（派出执行者）也没有该码
+
+**改造**
+
+| 层 | 内容 |
+|---|---|
+| DB | 新增 `resource_assignment`（resource_id / hazard_code / priority / note / operator / assigned_at / status / released_at）+ 3 索引；迁移脚本 `migrate_resource_assignment.sql` |
+| 后端 | `/assign` 真正落库并同步 `resource.status=DEPLOYED`；改派把旧记录置 `RELEASED`（保留调度审计链）；操作人取服务端身份，不采信请求体；新增 `POST /resources/{id}/release`，无其它生效指派时资源回到 `AVAILABLE` |
+| 接口契约 | `/resources` 返回中文 `status` + `statusCode` + `currentTask`；状态筛选同时接受中文与枚举 |
+| 权限 | `/assign`、`/release` 改用 `resource:assign`；`PermissionRegistry`、`data.sql`、前端 `ROLE_PERMISSION_MAP` 三处同步给 `maintenance` 授权 |
+| 前端 | 「一键指派」按钮权限码改为 `resource:assign` |
+
+**验证**
+- `ResourceAssignmentIntegrationTest` 5 例（真实 PG + 真实登录）：落库、列表中文状态与 `currentTask`、
+  改派只留一条生效、释放回可用、无权限角色 403
+- 测试有效性已实证：注释掉 `save` 后 4 例立即转红
+- 真机：fieldops 指派 → 列表「已派出」+ `currentTask`；改派 GS-001→GS-002；释放 → 「可用」；expert 指派 403
+- 后端 190 例、前端 271 例全绿
+
+**副产品**：`resource:assign` 从「定义了但从未使用」变成真正生效的权限码，
+`maintenance` 也因此恢复「一键指派」按钮（此前被更严的前端判断挡住）。
