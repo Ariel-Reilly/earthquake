@@ -5,6 +5,7 @@ import cn.disasterguard.ai.dto.DisasterAssessmentRequestDto;
 import cn.disasterguard.ai.dto.DisasterAssessmentResponseDto;
 import cn.disasterguard.ai.entity.AiComprehensiveScore;
 import cn.disasterguard.ai.repository.AiComprehensiveScoreRepository;
+import cn.disasterguard.common.exception.AppException;
 import cn.disasterguard.hazard.entity.HazardPoint;
 import cn.disasterguard.hazard.repository.HazardPointRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -18,13 +19,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * AI 综合分析服务：把综合分析结果落库 + 提供批量查询 / 自然语言对话路由。
@@ -52,6 +55,16 @@ public class AiInsightService {
   private final boolean schedulerEnabled;
   private final AiDeviceHealthService deviceHealthService;
   private final AiRiskEnricher riskEnricher;
+  /**
+   * 编程式事务：把「单条落库」与「远程推理」隔离开。
+   *
+   * <p>远程推理单次约 27.6s，若由方法级 {@code @Transactional} 包住整个批量循环，
+   * N 个灾害点会让事务持续 N×秒级、长期持有 JDBC 连接与行锁，且并发入口
+   * （cron / 手动按钮 / 启动预热）之间会互相阻塞甚至覆盖。
+   */
+  private final TransactionTemplate transactionTemplate;
+  /** 全量刷新互斥：调度、手动、启动预热三个入口共用，避免同一批灾害点被并发重算。 */
+  private final ReentrantLock fullRefreshLock = new ReentrantLock();
 
   public AiInsightService(AiServiceClient aiClient,
                           AiComprehensiveScoreRepository scoreRepository,
@@ -60,7 +73,8 @@ public class AiInsightService {
                           ObjectMapper objectMapper,
                           @Value("${disasterguard.ai.comprehensive-scheduler-enabled:true}") boolean schedulerEnabled,
                           AiDeviceHealthService deviceHealthService,
-                          AiRiskEnricher riskEnricher) {
+                          AiRiskEnricher riskEnricher,
+                          PlatformTransactionManager transactionManager) {
     this.aiClient = aiClient;
     this.scoreRepository = scoreRepository;
     this.hazardRepository = hazardRepository;
@@ -69,71 +83,91 @@ public class AiInsightService {
     this.schedulerEnabled = schedulerEnabled;
     this.deviceHealthService = deviceHealthService;
     this.riskEnricher = riskEnricher;
+    this.transactionTemplate = new TransactionTemplate(transactionManager);
   }
 
   /**
    * 定时刷新：对所有 hazard 跑综合分析并 UPSERT 到 ai_comprehensive_score。
    * AI 失败时静默跳过（调度器已 try-catch 兜底），下一轮再试。
+   *
+   * <p>不加方法级事务：远程推理在事务外执行，落库由 {@link #persistOne} 走独立短事务。
+   * 若上一轮尚未跑完（单轮可能超过 cron 周期），本轮直接跳过，避免同一批灾害点被并发重算。
    */
   @Scheduled(cron = "${disasterguard.ai.comprehensive-scheduler-cron:0 */5 * * * *}")
-  @Transactional
   public void refreshAll() {
     if (!schedulerEnabled) return;
     if (!aiClient.isEnabled()) {
       log.debug("AI 服务不可用，跳过综合分析调度");
       return;
     }
-    List<HazardPoint> hazards = hazardRepository.findAll();
-    if (hazards.isEmpty()) {
+    if (!fullRefreshLock.tryLock()) {
+      log.info("上一轮 AI 综合分析仍在执行，跳过本轮调度");
       return;
     }
-    int ok = 0;
-    int fail = 0;
-    for (HazardPoint h : hazards) {
-      try {
-        analyzeOnePersist(h.getHazardCode());
-        ok++;
-      } catch (Exception ex) {
-        fail++;
-        log.warn("AI 综合分析落库失败 hazard={}: {}", h.getHazardCode(), ex.getMessage());
+    try {
+      List<HazardPoint> hazards = hazardRepository.findAll();
+      if (hazards.isEmpty()) {
+        return;
       }
+      int ok = 0;
+      int fail = 0;
+      for (HazardPoint h : hazards) {
+        try {
+          analyzeOne(h.getHazardCode());
+          ok++;
+        } catch (Exception ex) {
+          fail++;
+          log.warn("AI 综合分析落库失败 hazard={}: {}", h.getHazardCode(), ex.getMessage());
+        }
+      }
+      log.info("AI 综合分析调度：成功 {} / 失败 {} / 总计 {}", ok, fail, hazards.size());
+    } finally {
+      fullRefreshLock.unlock();
     }
-    log.info("AI 综合分析调度：成功 {} / 失败 {} / 总计 {}", ok, fail, hazards.size());
   }
 
   /**
    * 立即刷新单个 hazard（手动触发，例如 AiAssistant 用户问完后刷新 DB 缓存）。
    */
-  @Transactional
   public void refreshOne(String hazardCode) {
-    analyzeOnePersist(hazardCode);
+    analyzeOne(hazardCode);
   }
 
   /**
    * 立即刷新所有 hazard 的强制入口（管理端"一键分析"按钮调用）。
+   *
+   * <p>与调度共用互斥锁：已有全量分析在跑时返回 409，而不是排队再跑一遍
+   * （排队会让用户等 2×N×27.6s，且两次写入互相覆盖）。
    */
-  @Transactional
   public Map<String, Object> refreshAllNow() {
-    int before = (int) scoreRepository.count();
-    int ok = 0;
-    int fail = 0;
-    List<String> failedHazards = new ArrayList<>();
-    for (HazardPoint h : hazardRepository.findAll()) {
-      try {
-        analyzeOnePersist(h.getHazardCode());
-        ok++;
-      } catch (Exception ex) {
-        fail++;
-        failedHazards.add(h.getHazardCode());
-      }
+    if (!fullRefreshLock.tryLock()) {
+      throw new AppException(409, "已有全量 AI 综合分析在执行中，请稍后再试");
     }
-    Map<String, Object> result = new LinkedHashMap<>();
-    result.put("analyzedCount", ok);
-    result.put("failedCount", fail);
-    result.put("failedHazards", failedHazards);
-    result.put("beforeCount", before);
-    result.put("afterCount", scoreRepository.count());
-    return result;
+    try {
+      int before = (int) scoreRepository.count();
+      int ok = 0;
+      int fail = 0;
+      List<String> failedHazards = new ArrayList<>();
+      for (HazardPoint h : hazardRepository.findAll()) {
+        try {
+          analyzeOne(h.getHazardCode());
+          ok++;
+        } catch (Exception ex) {
+          fail++;
+          failedHazards.add(h.getHazardCode());
+          log.warn("AI 综合分析落库失败 hazard={}: {}", h.getHazardCode(), ex.getMessage());
+        }
+      }
+      Map<String, Object> result = new LinkedHashMap<>();
+      result.put("analyzedCount", ok);
+      result.put("failedCount", fail);
+      result.put("failedHazards", failedHazards);
+      result.put("beforeCount", before);
+      result.put("afterCount", scoreRepository.count());
+      return result;
+    } finally {
+      fullRefreshLock.unlock();
+    }
   }
 
   /** 列出所有最新分数（按 score 倒序）。 */
@@ -308,15 +342,23 @@ public class AiInsightService {
 
   /**
    * 对单个 hazard 跑灾害评估（地理 + 天气 + 可选设备），把结果 UPSERT 进 ai_comprehensive_score。
-   * 调用方负责保证在事务内（refreshAll 已加 @Transactional）。
+   *
+   * <p><b>事务边界</b>：远程推理在事务外执行（单次约 27.6s），只有落库走独立短事务。
+   * 这样 N 个灾害点不会合成一个 N×秒级的长事务，也不会长期占用连接与行锁。
    *
    * <p>v1.3.0 起改用 {@code /api/ai/disaster-assessment/score} 新端点：
    * 输出三件套 risk_level + concern_label + disaster_type，落库新增 5 字段并保留 v1.2.0 的 dimensions/reasoning/actions。
    */
-  private void analyzeOnePersist(String hazardCode) {
+  private void analyzeOne(String hazardCode) {
     DisasterAssessmentRequestDto req = support.buildDisasterAssessmentRequest(hazardCode);
     DisasterAssessmentResponseDto result = aiClient.disasterAssessment(req);
+    transactionTemplate.executeWithoutResult(status -> persistOne(hazardCode, result));
+    // 单条落完后让 AiRiskEnricher 立即失效缓存，避免前端继续读到旧快照
+    riskEnricher.invalidate();
+  }
 
+  /** 落库（由 {@link #analyzeOne} 通过 TransactionTemplate 在独立短事务内调用）。 */
+  private void persistOne(String hazardCode, DisasterAssessmentResponseDto result) {
     AiComprehensiveScore entity = scoreRepository.findByHazardCode(hazardCode)
         .orElseGet(AiComprehensiveScore::new);
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -351,9 +393,7 @@ public class AiInsightService {
     }
     entity.setUpdatedAt(now);
     scoreRepository.save(entity);
-
-    // 单条落完后让 AiRiskEnricher 立即失效缓存，避免前端继续读到旧快照
-    riskEnricher.invalidate();
+    // 缓存失效放在 analyzeOne 的事务提交之后执行，避免回滚后缓存已被清空的白跑动作。
   }
 
   private static <T> T orDefault(T value, T fallback) {
