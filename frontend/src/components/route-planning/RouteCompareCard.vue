@@ -32,7 +32,7 @@ function modeLabel(m) {
 
 <template>
   <div class="compare-list">
-    <div v-if="!routes.length" class="empty">未生成路径，请点击右上角"计算避障路径"。</div>
+    <div v-if="!routes.length" class="empty">未生成路径</div>
     <article
       v-for="r in routes"
       :key="r.id"

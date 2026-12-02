@@ -508,8 +508,7 @@ onMounted(async () => {
     <!-- Empty State -->
     <div v-else-if="!loading" class="dfp-empty">
       <TrendingUp :size="48" class="dfp-empty-icon" />
-      <p>选择一个设备并设置参数后，点击「开始预测」</p>
-      <p class="dfp-empty-sub">基于 LSTM 时序模型对未来 {{ selectedHorizon }} 小时进行风险预测</p>
+      <p>选择设备并设置参数</p>
     </div>
   </div>
 </template>
@@ -1105,10 +1104,6 @@ onMounted(async () => {
   color: var(--c-brand-deep);
 }
 
-.dfp-empty-sub {
-  font-size: 13px;
-  color: var(--c-text-4);
-}
 
 @media (width <= 720px) {
   .dfp-root {

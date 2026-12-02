@@ -334,7 +334,7 @@ onMounted(() => loadResources())
           </div>
         </li>
       </ul>
-      <div v-else class="empty-row">没有匹配的资源</div>
+      <div v-else class="empty-row">暂无匹配资源</div>
     </template>
 
     <!-- ========== 路径规划 Tab ========== -->

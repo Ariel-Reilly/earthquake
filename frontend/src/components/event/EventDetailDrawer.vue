@@ -297,7 +297,7 @@ const onTabClick = (tab) => {
                   查看预警详情 <ChevronRight :size="14" />
                 </button>
               </template>
-              <div v-else class="empty">当前事件未发布预警</div>
+              <div v-else class="empty">未发布预警</div>
             </div>
 
             <div v-if="activeTab === 'emergency'" class="tab-content">
@@ -309,7 +309,7 @@ const onTabClick = (tab) => {
                   跳到应急工作台 <ChevronRight :size="14" />
                 </button>
               </template>
-              <div v-else class="empty">当前事件未联动应急</div>
+              <div v-else class="empty">未联动应急</div>
             </div>
           </section>
 

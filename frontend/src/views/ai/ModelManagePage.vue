@@ -955,7 +955,7 @@ onMounted(async () => {
                   />
                   <circle :cx="driftCoords.lastPoint.x" :cy="driftCoords.lastPoint.y" r="3" :fill="driftLineColor"/>
                 </svg>
-                <p v-else class="drift-trend-empty">暂无趋势数据（漂移历史尚未持久化）</p>
+                <p v-else class="drift-trend-empty">暂无趋势数据</p>
               </div>
             </div>
 
