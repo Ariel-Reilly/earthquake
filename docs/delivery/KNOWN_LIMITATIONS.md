@@ -307,6 +307,24 @@
 - **结论**：本轮**不做半真半假的聚合**，正式登记为二期能力；演示时按「未接入」说明，
   不得宣称已具备该统计。证据：`RETEST_FIX_REPORT.md` §二.5。
 
+### L-22 前端 AI 能力首选直连 8001，生产未配置直连时回落 501（刻意设计，非遗漏）
+
+- **现状**：`driftMonitorService.js` / `multiModalService.js` / `aiApi.js` 三处仍**首选**浏览器直连
+  `VITE_AI_SERVICE_BASE || 'http://localhost:8001/api/ai'`，仅当请求抛错且 `USE_BACKEND` 为真时才
+  回退到 Java 网关代理（`/ai/drift/*`、`/ai/multimodal/*`）。`sentinelService` 是唯一被明确禁止直连的
+  链路（已在 R11 删除其 286 行死代码，现役 `satelliteCompareApi` 走 `/api/ai/sentinel/**` 代理）。
+- **生产影响**：`docker-compose.prod.yml` 只按「网关形态」配 CORS/端口（nginx 代理 `/api`），
+  未对 8001 做浏览器可达暴露。因此生产环境直连会失败并回退到网关；若网关侧该能力是 501 桩
+  （见 L-01 / L-08），页面显示「能力未接入」而非编造数据 —— 这是**诚实降级**，不是页面 bug。
+- **约束**：`AiDeprecatedGapController` 注释明确「不补代理」是刻意设计，不视为待修缺口；
+  审计脚本 `check-frontend-endpoints.mjs` 已把该 501 路径列入 KNOWN_GAPS，不会误报为新增缺口。
+- **接入条件**：若要让 drift/multimodal 在生产可用，二选一 —— ① 网关补对应代理路由（需评估
+  L-10 的鉴权边界）；② 部署时显式暴露 8001 并配 CORS（须同时解决 L-10 的无鉴权风险）。
+  任一方案都属独立迭代，本轮不做。
+- **证据**：`frontend/src/services/_architecture/domain/driftMonitorService.js:10-16`、
+  `multiModalService.js:9-15`、`aiApi.js:371`；`backend/.../AiDeprecatedGapController.java`；
+  `.github/...` 审计输出「命中已弃用 501 桩：GET /api/ai/multimodal」。
+
 ---
 
 ## 附：限制清单维护约定

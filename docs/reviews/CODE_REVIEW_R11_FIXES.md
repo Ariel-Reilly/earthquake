@@ -95,15 +95,15 @@ AI 侧 `SUPPORTED_DISASTER_TYPES` 返回**中文**六类（含「塌陷」「其
 |---|---|---|
 | `adaptive_normalizer`「单例 + 可变 deque，**无锁**，并发写 dict/deque 无保护」 | `AdaptiveNormalizer` 自 `__init__` 起就有 `threading.Lock`，`fit_one` / `get_dynamic_max` / `get_stats` 全部在锁内读写 | 并发写不是风险点，未加锁；真问题是「窗口是**进程级共享状态**，由别的请求推进 → 同输入分数不可复现」，按此修复 |
 | `device_health_model`「实际参与打分」 | `_score_series` 里 `local_p95 = get_dynamic_max(...)` 取了之后**从未参与计算**，分数用 `-raw * 100` | 该模型分数本来就是确定的；删掉死变量，并把 `model` 标签里的 `+adaptive-norm` 去掉（标签曾宣称一个没生效的能力）。真正受影响的只有 `disaster_assessment` 的 16 处分母 |
-| P1-D1「主配置 `never` + `application-dev.yml` 显式 `always`」 | 12 个 `PostgresTestBase` 集成测试跑在 `default` profile，schema 正是靠主配置的 `always` 建出来的 | 只改这两行会让这批用例集体失败；需同时给测试侧显式注入 `sql.init.mode=always`。本 PR 不做（见第 3 节） |
+| P1-D1「主配置 `never` + `application-dev.yml` 显式 `always`」 | ① 12 个 `PostgresTestBase` 集成测试跑在 `default` profile，schema 正是靠主配置的 `always` 建出来的；② `schema.sql:97` 的 `DROP VIEW IF EXISTS hazard_point` 不是残留，是 v2.1.0 迁移闭环的**必要步骤**（顶部先建物理表让下游 `REFERENCES hazard_point` 的 DDL 通过，底部 `:1401 DROP TABLE ... CASCADE` 再用 `CREATE OR REPLACE VIEW` 换成视图）；③ `ddl-auto: none`，`schema.sql` 是全新库唯一建表来源 | 只改这两行会让 12 个集成测试集体失败，且 prod 全新部署直接建不出表 —— 从「启动窗口风险」换成「冷启动 P0」。`always` + 幂等迁移块是当前唯一自洽的设计，**本轮维持原样**；真要收窄启动窗口，只能改造成 Flyway/Liquibase 版本化迁移，属独立迭代 |
 
 ## 3. 未做（需决策，非技术阻塞）
 
 | 项 | 现状 | 为什么没动 |
 |---|---|---|
-| E7 前端直连 8001 | `AiDeprecatedGapController` 注释写明「不补代理」是刻意设计；生产回落 501 并显示「能力未接入」 | 死掉的那条直连链路（`sentinelService`）已删，剩余为文档化决策，宜写进 `KNOWN_LIMITATIONS` |
+| E7 前端直连 8001 | `AiDeprecatedGapController` 注释写明「不补代理」是刻意设计；生产回落 501 并显示「能力未接入」 | 死掉的那条直连链路（`sentinelService`）已删；余下 drift/multimodal/aiApi 三处仍首选直连、失败回退网关。已正式登记为 `docs/delivery/KNOWN_LIMITATIONS.md` **L-22**，含证据路径与两种接入条件 |
 | A1 残项 | `dashboardApi` 61 个方法生产零引用 | 其中 16 个被 `apiPagedContract.spec.js` 显式锁定为「零消费但契约在」，删除需同时削弱契约测试；已加 knip 报告让零引用持续可见 |
-| P1-D1 残余 | seed 幂等已修，但 `schema.sql` 仍含 `DROP VIEW IF EXISTS hazard_point`，dev 仍 `mode: always` → 每次重启仍走迁移块 | **改法不是「主配置 never + dev always」这么简单**：`PostgresTestBase` 的 12 个集成测试跑在 `default` profile 上，正是靠主配置的 `always` 建 schema；直接改会让这批用例集体失败。正确改法需同时给测试侧显式 `spring.sql.init.mode=always`（如 `@DynamicPropertySource`）。属部署/测试配置联动改动，留待单独 PR 并在 CI 上验证 |
+| P1-D1 残余 | seed 幂等已修；`schema.sql:97 DROP VIEW` + `mode: always` **维持原样**（见 2.1 节第 3 条实测：是 v2.1.0 迁移闭环的必要步骤，不是启动窗口 bug） | 改成 `never` 会让 12 个集成测试与 prod 冷启动同时失效；唯一正解是引入 Flyway/Liquibase 版本化迁移替换 `schema.sql` 全量重放，属独立迭代，不在这批修复里 |
 | P2 批量 | `mock` 38 个 0 引用导出、后端 34 个死 Repository 派生方法、`styles.css` 130 个重复选择器 | 纯体积/整洁问题，改动面大且无行为收益，建议随对应模块重构一并处理 |
 
 ## 4. 推送前检查
