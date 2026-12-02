@@ -27,6 +27,13 @@ management:
   metrics:
     tags:
       application: disasterguard-backend
+    distribution:
+      # 默认只导出 count/sum/max，没有 bucket ⇒ histogram_quantile 算不出 P99。
+      # 只配 slo（不配 percentiles-histogram + min/max expected-value）：
+      # 后者会让 Micrometer 生成 ~70 个自动桶，乘以 uri×method×status 后基数膨胀十倍；
+      # slo 会精确地只产出这 6 个边界 + +Inf，足够算 P99。
+      slo:
+        http.server.requests: 50ms,100ms,200ms,500ms,1s,3s
   health:
     db:
       enabled: true
