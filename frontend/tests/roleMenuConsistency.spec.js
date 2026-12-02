@@ -111,4 +111,13 @@ describe('角色菜单 × 路由权限码 一致性（防「菜单可点、进�
     const src = readSource('src/views/warning/ResourceDispatchPage.vue')
     expect(src).not.toContain("has('resource:assign')")
   })
+
+  it('账号安全页必须读取后端扁平响应（globalView/realName），不能再用不存在的 data.profile', () => {
+    const src = readSource('src/views/settings/AccountSecurityPage.vue')
+    // 后端 /api/account/security 返回扁平结构；旧代码读 data.profile / data.twofa 导致
+    // 姓名与邮箱永远显示 '—'。这里锁住契约，避免又改回去。
+    expect(src).not.toContain('data.profile ??')
+    expect(src).toContain('data.globalView')
+    expect(src).toContain('isGlobalView')
+  })
 })
