@@ -1,7 +1,9 @@
 package cn.disasterguard.approval;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.warning.repository.WarningEventRepository;
+import cn.disasterguard.warning.service.WarningService;
 import cn.disasterguard.warning.WarningStatus;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,9 +42,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 public class ApprovalCenterController {
 
   private final WarningEventRepository warningRepository;
+  private final WarningService warningService;
 
-  public ApprovalCenterController(WarningEventRepository warningRepository) {
+  public ApprovalCenterController(WarningEventRepository warningRepository, WarningService warningService) {
     this.warningRepository = warningRepository;
+    this.warningService = warningService;
   }
 
   /** 审批统计（顶栏红点 + 审批中心顶部 4 个数字 + 14 天每日审批量）。 */
@@ -136,10 +140,10 @@ public class ApprovalCenterController {
           return tb.compareTo(ta);
         })
         .toList();
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
-    int fromIndex = Math.min((safePage - 1) * safeSize, filtered.size());
-    int toIndex = Math.min(fromIndex + safeSize, filtered.size());
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
+    int fromIndex = Pagination.fromIndex(page, size, filtered.size());
+    int toIndex = Pagination.toIndex(page, size, filtered.size());
     List<Map<String, Object>> items = new ArrayList<>();
     for (var w : filtered.subList(fromIndex, toIndex)) {
       Map<String, Object> row = new LinkedHashMap<>();
@@ -182,16 +186,15 @@ public class ApprovalCenterController {
     if (warning == null) {
       return ApiResponse.fail(404, "未找到预警 id=" + id);
     }
-    warning.setStatus("approve".equals(decision) ? WarningStatus.CONFIRMED : WarningStatus.IGNORED);
-    warning.setClosedAt(java.time.OffsetDateTime.now());
-    warning.setClosedBy(currentUsername());
-    warning.setCloseReason(String.valueOf(body.getOrDefault("comment", "")));
-    warningRepository.save(warning);
+    boolean approve = "approve".equals(decision);
+    String comment = String.valueOf(body.getOrDefault("comment", ""));
+    // R12 P1-4：走状态机 + 终态校验（Service 内对终态抛 409），不再直接 setStatus + save。
+    String finalStatus = warningService.approveDecision(id, approve, comment, currentUsername());
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("id", id);
     result.put("decision", decision);
-    result.put("status", toUiStatus(warning.getStatus()));
-    result.put("rawStatus", warning.getStatus());
+    result.put("status", toUiStatus(finalStatus));
+    result.put("rawStatus", finalStatus);
     return ApiResponse.success(result);
   }
 

@@ -1,5 +1,6 @@
 package cn.disasterguard.auth;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.auth.entity.AccountAuditEntry;
 import cn.disasterguard.auth.entity.LoginHistoryEntry;
 import cn.disasterguard.auth.entity.LoginSession;
@@ -192,11 +193,11 @@ public class AccountSecurityController {
         })
         .toList();
 
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
     int total = all.size();
-    int fromIndex = Math.min((safePage - 1) * safeSize, total);
-    int toIndex = Math.min(fromIndex + safeSize, total);
+    int fromIndex = Pagination.fromIndex(page, size, total);
+    int toIndex = Pagination.toIndex(page, size, total);
     List<Map<String, Object>> items = all.subList(fromIndex, toIndex);
 
     Map<String, Object> result = new LinkedHashMap<>();
@@ -242,11 +243,11 @@ public class AccountSecurityController {
                 OffsetDateTime.parse(String.valueOf(a.get("timestamp")))).reversed())
         .toList();
 
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
     int total = all.size();
-    int fromIndex = Math.min((safePage - 1) * safeSize, total);
-    int toIndex = Math.min(fromIndex + safeSize, total);
+    int fromIndex = Pagination.fromIndex(page, size, total);
+    int toIndex = Pagination.toIndex(page, size, total);
     List<Map<String, Object>> items = all.subList(fromIndex, toIndex);
 
     Map<String, Object> result = new LinkedHashMap<>();

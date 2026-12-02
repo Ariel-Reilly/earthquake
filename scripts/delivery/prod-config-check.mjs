@@ -95,7 +95,9 @@ strongSecret('DATA_ENCRYPTION_KEY', 32, 'E02_DATA_ENCRYPTION_KEY')
 strongSecret('POSTGRES_PASSWORD', 12, 'E03_POSTGRES_PASSWORD')
 strongSecret('REDIS_PASSWORD', 12, 'E04_REDIS_PASSWORD')
 strongSecret('MINIO_ROOT_PASSWORD', 16, 'E05_MINIO_SECRET')
-add('E06_MINIO_ACCESS_KEY', 'error', !isPlaceholder(get('MINIO_ROOT_USER')) || !isPlaceholder(get('MINIO_ACCESS_KEY')),
+// R12 P2-5：compose.prod 实际只消费 MINIO_ROOT_USER 作为 MinIO access key，
+// MINIO_ACCESS_KEY 从未被引用。原用 || 会让往无效变量填强值掩盖真实弱口令。
+add('E06_MINIO_ACCESS_KEY', 'error', !isPlaceholder(get('MINIO_ROOT_USER')),
   `MINIO_ROOT_USER=${get('MINIO_ROOT_USER') || '(未设置)'}`, '不要把默认 disasterguard 作为生产 AccessKey')
 
 booleanCheck('DEV_USERS_ENABLED', 'false', 'E07_DEV_USERS', 'prod profile 会拒绝启动；生产禁止硬编码账号 fallback')

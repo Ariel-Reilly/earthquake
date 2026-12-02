@@ -1,5 +1,6 @@
 package cn.disasterguard.system;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.auth.entity.SysUser;
 import cn.disasterguard.auth.repository.SysUserRepository;
 import cn.disasterguard.audit.entity.OperationLog;
@@ -89,10 +90,10 @@ public class UserController {
         })
         .toList();
 
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
-    int fromIndex = Math.min((safePage - 1) * safeSize, filtered.size());
-    int toIndex = Math.min(fromIndex + safeSize, filtered.size());
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
+    int fromIndex = Pagination.fromIndex(page, size, filtered.size());
+    int toIndex = Pagination.toIndex(page, size, filtered.size());
     List<Map<String, Object>> items = filtered.subList(fromIndex, toIndex).stream()
         .map(this::toDto)
         .collect(Collectors.toList());

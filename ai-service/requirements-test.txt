@@ -1,0 +1,24 @@
+# CI 契约测试最小依赖（R12 P1-7）
+#
+# requirements.txt 含 torch==2.5.1 / ultralytics / xgboost 等 GB 级依赖，
+# 在 CI 全量安装既慢又易触发 pip 缓存超限（History: ci.yml AI job 注释）。
+# 经核对，R11 修好的 4 类契约测试涉及的模块重依赖全部是函数内懒加载
+# （lstm_model/isolation_forest/xgboost_model 的 torch/sklearn/xgboost import
+# 均在方法体内），顶层只需要下列轻量依赖即可真实执行：
+#   - test_model_contract.py            → json/pytest/model_contract（纯标准库）
+#   - test_drift_monitor.py             → numpy
+#   - test_adaptive_norm_determinism.py → numpy + pydantic(app.config)
+#   - test_feedback_store.py            → pytest（纯标准库）
+pytest==8.3.3
+numpy>=1.26,<3
+pydantic==2.10.4
+python-dotenv==1.0.1
+# test_adaptive_norm_determinism.py 的 test_comprehensive_api_exposes_adaptive_status
+# 用 fastapi.testclient.TestClient，需要 fastapi + httpx（httpx 是 TestClient 底层）
+fastapi==0.115.6
+httpx==0.27.2
+# TestClient 启动完整 app 时路由模块顶层 import aiohttp（detection.py）、
+# Pillow（image 路由）与 python-multipart（上传路由），缺一会 collection 失败。
+aiohttp==3.11.11
+python-multipart==0.0.20
+Pillow==11.1.0

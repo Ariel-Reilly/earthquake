@@ -1,5 +1,6 @@
 package cn.disasterguard.warning;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.notification.NotificationDispatcher;
 import cn.disasterguard.notification.dto.SendResultDto;
@@ -135,11 +136,11 @@ public class WarningDeliveryController {
         .filter(r -> channel == null || channel.isBlank() || channel.equals(r.get("channel")))
         .toList();
 
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
     int total = filtered.size();
-    int fromIndex = Math.min((safePage - 1) * safeSize, total);
-    int toIndex = Math.min(fromIndex + safeSize, total);
+    int fromIndex = Pagination.fromIndex(page, size, total);
+    int toIndex = Pagination.toIndex(page, size, total);
 
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("items", filtered.subList(fromIndex, toIndex));

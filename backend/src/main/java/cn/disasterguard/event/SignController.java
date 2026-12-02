@@ -88,7 +88,7 @@ public class SignController {
 
   /** 转派。 */
   @PostMapping("/transfer")
-  @PreAuthorize("hasAuthority('confirmation:view')")
+  @PreAuthorize("hasAuthority('confirmation:transfer')")
   public ApiResponse<Map<String, Object>> transfer(@PathVariable String eventId,
                                                    @RequestBody Map<String, String> body,
                                                    Authentication auth) {

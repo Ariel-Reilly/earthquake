@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -115,6 +116,17 @@ public class GlobalExceptionHandler {
     log.warn("鉴权拒绝: {}", ex.getMessage());
     return ResponseEntity.status(HttpStatus.FORBIDDEN)
         .body(ApiResponse.fail(403, "无权访问该资源"));
+  }
+
+  /**
+   * 登录时未知/禁用用户抛出的 {@code UsernameNotFoundException} 与密码错误统一返回 401，
+   * 避免落到兜底处理器变成 500（既误导排障，又用状态码差异暴露账号是否存在）。
+   */
+  @ExceptionHandler(UsernameNotFoundException.class)
+  public ResponseEntity<ApiResponse<Void>> handleUsernameNotFound(UsernameNotFoundException ex) {
+    log.warn("登录失败：用户不存在或已禁用");
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(ApiResponse.fail(401, "用户名或密码错误"));
   }
 
   @ExceptionHandler(Exception.class)

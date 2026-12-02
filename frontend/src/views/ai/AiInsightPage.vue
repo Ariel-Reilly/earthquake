@@ -86,18 +86,27 @@ function selectHazard(code) {
 // 批量分析所有灾害点
 async function loadAllReports() {
   batchLoading.value = true
-  try {
-    for (const h of hazards.value) {
-      selectedCode.value = h.hazardCode
-      try {
-        await aiApi.disasterAssessment(h.hazardCode)
-      } catch (_e) {
-        // 继续处理下一个
-      }
+  let success = 0
+  let failed = 0
+  let firstError = ''
+  for (const h of hazards.value) {
+    selectedCode.value = h.hazardCode
+    try {
+      await aiApi.disasterAssessment(h.hazardCode)
+      success += 1
+    } catch (e) {
+      failed += 1
+      if (!firstError) firstError = e?.message ?? String(e)
+      // 继续处理下一个，但累计失败数——不能全部失败还提示"已完成"（R12 P1-9）
     }
-    emit('notify', '所有灾害点已分析完成')
-  } finally {
-    batchLoading.value = false
+  }
+  batchLoading.value = false
+  if (failed === 0) {
+    emit('notify', `所有灾害点已分析完成（${success} 个）`)
+  } else if (success === 0) {
+    emit('notify', `批量分析失败：${failed} 个灾害点均未成功${firstError ? `，${firstError}` : ''}`)
+  } else {
+    emit('notify', `批量分析完成：成功 ${success} 个，失败 ${failed} 个（${firstError}）`)
   }
 }
 

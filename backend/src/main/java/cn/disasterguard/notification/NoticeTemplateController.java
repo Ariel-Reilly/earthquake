@@ -1,5 +1,6 @@
 package cn.disasterguard.notification;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.common.api.PageResponse;
 import cn.disasterguard.notification.dto.NoticeTemplateDto;
@@ -91,8 +92,8 @@ public class NoticeTemplateController {
       @RequestParam(required = false) String level,
       @RequestParam(required = false) String channel,
       @RequestParam(required = false) String status) {
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
 
     // findByFilters 是 nativeQuery，SQL 内已写 ORDER BY t.updated_at DESC。
     // 若再传 Sort.by("updatedAt")，Spring Data 会把驼峰属性原样追加成

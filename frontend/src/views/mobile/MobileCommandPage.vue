@@ -88,14 +88,36 @@ const MOBILE_LEVEL_COLORS = {
   blue: "#3182ce",
 };
 
-/** 预警状态中文标签。 */
-const WARNING_STATUS_LABEL = {
-  published: "已发布",
-  draft: "待发布",
-  resolved: "已解除",
-  closed: "已关闭",
-  ignored: "已忽略",
+/**
+ * 预警状态词表——R12 P1-8：与后端 WarningStatus 中文常量逐字对齐。
+ * 此前用 draft/published/resolved 这套后端不存在的值，导致按钮永不渲染、
+ * 操作后本地状态与后端永久不一致。
+ * 后端值域：待确认 / 已确认 / 处理中 / 已解除 / 已忽略 / 已关闭。
+ */
+const PENDING = "待确认";
+const CONFIRMED = "已确认";
+const PROCESSING = "处理中";
+const RESOLVED = "已解除";
+const IGNORED = "已忽略";
+const CLOSED = "已关闭";
+
+/** 兼容历史/外部数据里可能混入的英文状态，统一归一到后端中文词表。 */
+const STATUS_ALIASES = {
+  draft: PENDING,
+  pending: PENDING,
+  published: PROCESSING,
+  confirmed: CONFIRMED,
+  processing: PROCESSING,
+  resolved: RESOLVED,
+  ignored: IGNORED,
+  closed: CLOSED,
 };
+const normalizeWarningStatus = (status) => STATUS_ALIASES[status] ?? status;
+
+/** 哪些状态可发布（派发处置）：待确认 / 已确认。 */
+const canPublish = (status) => status === PENDING || status === CONFIRMED;
+/** 哪些状态可解除：处理中。 */
+const canResolve = (status) => status === PROCESSING;
 
 /** 风险分 → 等级（用于待确认项展示）。 */
 function levelFromScore(score) {
@@ -111,11 +133,17 @@ function levelFromScore(score) {
 // ─────────────────────────────────────────────
 const levelColor = (level) => MOBILE_LEVEL_COLORS[normalizeWarningLevel(level)] ?? "#718096";
 
-const statusBadge = (status) => ({
-  published: { bg: "#c6f6d5", color: "#276749", label: "已发布" },
-  draft: { bg: "#feebc8", color: "#975a16", label: "待发布" },
-  resolved: { bg: "#dde8e0", color: "#4a5568", label: "已解除" },
-}[status] ?? { bg: "#edf2f7", color: "#4a5568", label: status });
+const statusBadge = (raw) => {
+  const status = normalizeWarningStatus(raw);
+  return {
+    [PENDING]: { bg: "#feebc8", color: "#975a16", label: PENDING },
+    [CONFIRMED]: { bg: "#bee3f8", color: "#2b6cb0", label: CONFIRMED },
+    [PROCESSING]: { bg: "#c6f6d5", color: "#276749", label: PROCESSING },
+    [RESOLVED]: { bg: "#dde8e0", color: "#4a5568", label: RESOLVED },
+    [IGNORED]: { bg: "#e2e8f0", color: "#718096", label: IGNORED },
+    [CLOSED]: { bg: "#e2e8f0", color: "#718096", label: CLOSED },
+  }[status] ?? { bg: "#edf2f7", color: "#4a5568", label: status ?? "未知" };
+};
 
 // ─────────────────────────────────────────────
 // 3. 生命周期
@@ -205,9 +233,8 @@ async function loadData() {
         title: w.title ?? w.content ?? w.warningTitle ?? "未命名预警",
         level: w.level ?? w.warningLevel ?? "blue",
         levelLabel: warningLevelLabel(w.level ?? w.warningLevel, { short: true }),
-        status: w.status ?? "draft",
-        statusLabel:
-          w.statusLabel ?? WARNING_STATUS_LABEL[w.status] ?? w.status ?? "未知",
+        status: normalizeWarningStatus(w.status ?? PENDING),
+        statusLabel: w.statusLabel ?? normalizeWarningStatus(w.status) ?? "未知",
         // 保留 ISO 绝对时刻，供 formatWarningTime 按浏览器本地时区渲染；
         // time 只作为旧数据 / mock 无 triggeredAt 时的兼容快照（HH:mm）。
         triggeredAt: w.triggeredAt,
@@ -264,11 +291,20 @@ async function quickConfirm(item, approve) {
   }
 }
 
+/** 操作成功后以服务端返回的 DTO 为准更新本地状态，不再硬写 published/resolved。 */
+function applyWarningDto(warning, dto) {
+  if (!dto) return;
+  const next = normalizeWarningStatus(dto.status ?? dto.rawStatus);
+  if (next) {
+    warning.status = next;
+    warning.statusLabel = next;
+  }
+}
+
 async function quickPublish(warning) {
   try {
-    await dashboardApi.dispatchWarning(warning.id);
-    warning.status = "published";
-    warning.statusLabel = WARNING_STATUS_LABEL.published;
+    const dto = await dashboardApi.dispatchWarning(warning.id);
+    applyWarningDto(warning, dto);
     emit("notify", "预警已发布");
   } catch (e) {
     emit("notify", `发布失败：${e?.message ?? e}`);
@@ -277,9 +313,8 @@ async function quickPublish(warning) {
 
 async function quickResolve(warning) {
   try {
-    await dashboardApi.resolveWarning(warning.id);
-    warning.status = "resolved";
-    warning.statusLabel = WARNING_STATUS_LABEL.resolved;
+    const dto = await dashboardApi.resolveWarning(warning.id);
+    applyWarningDto(warning, dto);
     emit("notify", "预警已解除");
   } catch (e) {
     emit("notify", `解除失败：${e?.message ?? e}`);
@@ -464,12 +499,12 @@ function goVideo() {
             <Clock :size="12" />
             <span class="warning-time">{{ formatWarningTime(w) }}</span>
           </div>
-          <div v-if="w.status === 'draft'" class="warning-actions">
+          <div v-if="canPublish(w.status)" class="warning-actions">
             <button class="btn-publish" @click="quickPublish(w)">
               <Zap :size="13" /> 立即发布
             </button>
           </div>
-          <div v-else-if="w.status === 'published'" class="warning-actions">
+          <div v-else-if="canResolve(w.status)" class="warning-actions">
             <button class="btn-resolve" @click="quickResolve(w)">
               <XCircle :size="13" /> 解除预警
             </button>

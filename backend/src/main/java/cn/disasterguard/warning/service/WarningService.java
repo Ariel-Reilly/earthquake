@@ -272,6 +272,36 @@ public class WarningService {
     return dto;
   }
 
+  /**
+   * R12 P1-4：审批中心专用决策入口。此前 ApprovalCenterController 直接 setStatus + save，
+   * 绕过状态机与终态保护，可对「已关闭」预警再审批令其"复活"，且 unified_event 不同步。
+   * 这里集中处理终态拒绝、审计字段与统一事件推进，Controller 只负责鉴权与响应组装。
+   *
+   * @param approve true=通过（CONFIRMED），false=驳回（IGNORED，终态）
+   * @return 落库后的最终 status（中文常量）
+   */
+  @Transactional
+  public String approveDecision(Long id, boolean approve, String comment, String operator) {
+    WarningEvent warning = warningRepository.findById(id).orElseThrow(() -> new AppException(404, "未找到预警"));
+    if (WarningStatus.isTerminal(warning.getStatus())) {
+      throw new AppException(409, "当前状态不允许审批：" + warning.getStatus());
+    }
+    if (approve) {
+      warning.setStatus(WarningStatus.CONFIRMED);
+      warning.setConfirmedAt(OffsetDateTime.now());
+      transitionUnifiedEvent(warning, "CONFIRM");
+    } else {
+      warning.setStatus(WarningStatus.IGNORED);
+      warning.setClosedAt(OffsetDateTime.now());
+      warning.setClosedBy(operator);
+      warning.setCloseReason(comment == null ? "" : comment);
+      transitionUnifiedEvent(warning, "CLOSE");
+    }
+    WarningDto dto = toDto(warningRepository.save(warning));
+    broadcastWarning(dto);
+    return warning.getStatus();
+  }
+
   @Transactional
   public WarningDto dismiss(Long id, String operator) {
     WarningEvent warning = warningRepository.findById(id).orElseThrow(() -> new AppException(404, "未找到预警"));

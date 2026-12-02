@@ -1,5 +1,6 @@
 package cn.disasterguard.confirmation;
 
+import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.event.EventState;
 import cn.disasterguard.event.EventTrigger;
@@ -127,11 +128,11 @@ public class ConfirmationQueueController {
         })
         .toList();
 
-    int safeSize = Math.min(Math.max(size, 1), 200);
-    int safePage = Math.max(page, 1);
+    int safeSize = Pagination.safeSize(size);
+    int safePage = Pagination.safePage(page);
     int total = filtered.size();
-    int fromIndex = Math.min((safePage - 1) * safeSize, total);
-    int toIndex = Math.min(fromIndex + safeSize, total);
+    int fromIndex = Pagination.fromIndex(page, size, total);
+    int toIndex = Pagination.toIndex(page, size, total);
     List<Map<String, Object>> items = filtered.subList(fromIndex, toIndex).stream()
         .map(e -> toQueueItem(e, latestTransfer.get(e.getEventCode())))
         .collect(Collectors.toList());
