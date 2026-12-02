@@ -205,4 +205,37 @@ main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链�
 
 `20f4fc6`（放开集成测试）→ `b973fa5`（依赖清零）→ `1e26f73`（死导出收敛）→ `d5f0ec9`/`4c42ae5`（Docker API 试错，已由后续修复覆盖）→ `a7ff09e`（pin 修复，CI #59 全绿）。全部已推送 `origin/main`，工作区干净。
 
-**最终门禁**：CI #59 四 job 全绿（含 12 个此前被排除的集成测试）、前端 263 例、AI 语法检查、架构审计、npm audit 0 漏洞。
+**阶段门禁**：CI #59 四 job 全绿（含 12 个此前被排除的集成测试）、前端 263 例、AI 语法检查、架构审计、npm audit 0 漏洞。
+
+## 7. DB 变更真实回归测试（2026-12-02 11:43-11:55）
+
+### 7.1 补齐静态扫描无法覆盖的 4 类契约
+
+此前 R11 的 4 类 DB 变更只有 `SeedIdempotencyContractTest` / `AiWarningSeedContractTest` 的 **data.sql 静态文本扫描**，以及一次性真机验证，没有可持续回归。新增 `DbContractIntegrationTest`（继承 `PostgresTestBase`，`@SpringBootTest` 启动完整 context，schema.sql/data.sql 在 Testcontainers 空库真实执行），5 个用例通过 JdbcTemplate 断言：
+
+| 用例 | 覆盖的 R11 变更 |
+|---|---|
+| `notificationRecordHasReadAtColumn` | P1-C1 已读与投递状态分列（`read_at` 列真实存在） |
+| `aiComprehensiveRuleSeededAndDisabled` | P0-1 FK 目标行存在且 `enabled=false` |
+| `warningEventRuleCodeHasForeignKey` | P0-1 `warning_event.rule_code → warning_rule` 外键存在 |
+| `sysDictDisasterTypesAreClean` | E4 灾种码值域（英文码、无重复键）+ D1 字典去重 |
+| `rerunningDataSeedDoesNotAccumulateRows` | D1 **真正的幂等验证**：重跑 data.sql 后 4 张表行数不变（静态扫描做不到） |
+
+### 7.2 新发现：3 处等价外键重复（未在本轮修）
+
+写外键断言时 `expected 1 but was 2`，下钻发现是真问题而非测试 bug：`DatabaseForeignKeyInitializer` 按「约束名」判重，但用的名字与 schema.sql 内联 FK 自动生成的名字**不一致**，导致 initializer 每次都新建一条等价外键。本地真实库确认 3 处重复：
+
+| 列 | 两条等价约束 |
+|---|---|
+| `warning_event.rule_code → warning_rule` | `warning_event_rule_code_fkey`(schema 内联) + `fk_warning_rule`(initializer) |
+| `emergency_event.warning_code → warning_event` | `emergency_event_warning_code_fkey` + `fk_emergency_warning` |
+| `inspection_record.task_code → inspection_task` | `inspection_record_task_code_fkey` + `fk_inspection_record_task` |
+
+- 注释声称「约束名与 schema.sql 一致」，实际不一致。
+- 不能简单把 initializer 名字改成内联名——老库已有旧名约束，改完会因新名字不存在又建一条，更糟。
+- 正解：initializer 改为按「源表+列+目标表」查重（不论约束名），或统一由 schema.sql 用显式 `CONSTRAINT <name>` 命名后 initializer 沿用同名。
+- 影响：双份写入校验开销，无功能错误。本轮只把契约断言放宽为 `>=1` 并在测试注释登记，列为独立迭代项。
+
+### 7.3 门禁
+
+新增 5 例后全量 **169 例 0 失败**；提交 `4bdc755` 已推送，CI **#61 四 job 全绿**（真实 PG 上验证通过）。main 与 origin/main 同步，工作区干净。
