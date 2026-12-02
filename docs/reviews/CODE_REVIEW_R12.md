@@ -192,3 +192,24 @@
 - AI 契约测试在隔离 venv（Python 3.13）实测过：顶层只依赖 pytest/numpy/pydantic/fastapi/httpx/aiohttp/python-multipart/Pillow，torch/sklearn/xgboost 均为函数内懒加载 → CI（Python 3.11）不需装 GB 级依赖即可跑 36 例契约测试。
 - `numpy` 用范围版本 `>=1.26,<3` 而非硬 pin 1.26.4：后者在 Python 3.13 无 wheel 会编译失败，CI 3.11 与本地 3.13 需兼容。
 - `Pagination.fromIndex` 用 long 计算再 `Math.min`，从根上消除 `(safePage-1)*safeSize` 的 int 溢出（R12 P1-6 涉及 14 处内存分页 + 4 处 PageRequest）。
+
+### 6.4 角色界面一致性修复（`7673a3a`，用户反馈「不要出现当前角色无权限」）
+
+**问题**：账号安全页存在三层权限码漂移 —— 路由要 `profile:edit`、前端整页门控要 `settings:view`、后端 4 个读接口也要 `settings:view`。`emergency_commander` 与 `ai_engineer` 的权限表里没有 `settings:view`，因此**能进菜单、进去即整页「当前角色无权访问此页面」，且四个数据接口全 403**。
+
+这是 R11 P1-A5「路由从 settings:view 改为 profile:*」时的漏网：路由改了，页面门控与后端接口没跟着改。
+
+| 位置 | 旧值 | 新值 | 原因 |
+|---|---|---|---|
+| `AccountSecurityController` 4 个读接口 | `settings:view` | `profile:view` | 该页语义是「当前账户」，不是系统设置 |
+| `AccountSecurityController` 4 个写接口 | `settings:edit` | `profile:edit` | 同上 |
+| `AccountSecurityPage.vue` canView + 提示文案 | `settings:view` | `profile:view` | 与路由/后端对齐 |
+| `NotificationChannelsPage.vue` 新增/配置/删除 | `notice:view` | `notice:edit` | 写操作用只读码，commander 可见按钮但点击 403 |
+| `ResourceDispatchPage.vue` 分配按钮 | `resource:assign` | `resource:view` | 后端 `/resources/assign` 实际只要 `resource:view`，旧值过严使 maintenance 看不到按钮 |
+
+**诊断方法**（可复用）：用 vitest 在真实模块环境 `import router` + `auth.js`，遍历「7 角色 × 菜单路径」，交叉校验 `canAccessPath` → 路由 name → `routePermissionMap` → `ROLE_PERMISSION_MAP`。结果：路由级 0 处权限码缺失，23 项"无对应 name"均为 redirect 或参数化路径（非 403）。据此把排查下推到**页面级门控**与**后端接口级**，才定位到账号安全这条三层漂移。
+
+**验证**：
+- 新增 `tests/roleMenuConsistency.spec.js` 6 例，锁定菜单×路由×页面门控三方一致；已实证注入旧码会立即转红。
+- 真机：7 角色登录后调用 `/api/account/{security,login-history,sessions,audit}` **全部 200**；核心模块接口无 403。
+- 门禁：后端 177 例、前端 269 例、build/eslint/format 全绿，CI 见后续 run。
