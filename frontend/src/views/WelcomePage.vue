@@ -1480,7 +1480,6 @@ onBeforeUnmount(() => {
               <X :size="20" />
             </button>
             <div class="login-modal-head">
-              <span class="eyebrow">SIGN IN</span>
               <h2>登录系统</h2>
               <p class="login-subtitle">御灾智巡 · 地质灾害智能监测预警平台</p>
             </div>
@@ -5724,24 +5723,6 @@ onBeforeUnmount(() => {
 
 .login-modal-head {
   margin-bottom: 32px;
-}
-
-.login-modal-head .eyebrow {
-  display: inline-block;
-  padding: 4px 12px;
-  color: var(--c-brand-deep);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--c-brand) 10%, transparent),
-    color-mix(in srgb, var(--c-brand) 8%, transparent)
-  ); /* = 原 rgba 111,158,127,.10) + rgba 111,158,127,.08) */
-
-  border: 1px solid color-mix(in srgb, var(--c-brand) 15%, transparent) /* = rgba 111,158,127/.15 */;
-  border-radius: var(--r-pill);
-  margin-bottom: 12px;
 }
 
 .login-modal-head h2 {
