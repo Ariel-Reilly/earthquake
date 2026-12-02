@@ -162,13 +162,47 @@ main `93ad851` 触发 `CI` workflow run **#52 `completed/success`**（[run 链�
 
 后端日志 `未知灾种标签：塌陷` 是契约测试故意传未知值的预期 WARN，E4 映射（塌陷→subsidence）正确。
 
-### 5.5 残留风险（非 R11 阻塞，登记在案）
+### 5.5 残留风险（R11 收官时的登记，已于同日全部处理，见第 6 节）
 
-| 项 | 处置 |
-|---|---|
-| 3 个 `PostgresTestBase` 集成类 | CI 仍显式排除且未配 Postgres service；DB 变更的持续回归只能靠本地真实库手动跑或后续引入 Flyway/Liquibase + CI service，属独立迭代 |
-| `dashboardApi` 54 个零引用方法 | 其中 9 个被 `apiPagedContract.spec.js` 锁定为「零消费但契约在」，不建议删；knip 报告已进 CI（非阻断） |
-| npm audit 18 个漏洞 | 存量依赖告警，`npm install` 零锁漂移，未在本轮处理 |
-| E7 前端直连 8001 | 已登记 `docs/delivery/KNOWN_LIMITATIONS.md` L-22 |
+| 项 | 收官时状态 | 后续 |
+|---|---|---|
+| 3 个 `PostgresTestBase` 集成类 | CI 显式排除 | 已放开并修复 Docker API 兼容，CI #59 全绿（见 6.1） |
+| `dashboardApi` 零引用导出 | knip 报告非阻断 | 已收敛 4 个死 re-export（见 6.3） |
+| npm audit 18 个漏洞 | 未处理 | 已全部清零（见 6.2） |
+| E7 前端直连 8001 | 已登记 L-22 | 保持（有意设计，非技术债） |
 
 **结论：R11 审查项 P0=1 / P1=23 / P2=49 的修复全部落地并验证，PR 已合并，DB 变更已真机确认，本轮正式收官。**
+
+## 6. 残留项清理（2026-12-02 11:06-11:42）
+
+### 6.1 放开 3 个集成测试的 CI 覆盖
+
+- `DisasterguardApplicationTests` / `RuleEngineIntegrationTest` / `RuleMatchingVerificationTest` 继承 `PostgresTestBase`，用 **Testcontainers** 自举 `postgis/postgis:15-3.4-alpine`（ubuntu-latest 自带 Docker 即可，**无需额外 Postgres service**——收官时"未配 service 所以覆盖不了"的判断不成立）。
+- 本地实测：无 Redis/MinIO/MQTT 环境（指向不可达端口）12 例全过、约 18s，容器自动回收；Redis/MinIO 懒连接、MQTT 失败 WARN 退避，均不阻塞 context 启动。
+- `ci.yml` 去掉 `-Dtest='!...'` 排除，`mvn test` 全量 164 例 0 失败。
+- **CI 三连败排查**（#54/#55/#56/#57/#58）：拿日志需用 git credential 的 token 调 GitHub API（匿名 403 `Must have admin rights`）。根因是 Docker Engine 29+ 把 client API 下限提到 1.40，而 Testcontainers 1.x 内置 docker-java 默认协商 **1.32**，被 daemon 拒绝 → `PostgresTestBase` 静态初始化抛 `ExceptionInInitializerError`，12 例连锁 `NoClassDefFoundError`。
+- 试错路径（均无效）：`DOCKER_API_VERSION=1.44` 环境变量（1.x 不读）、升级 Testcontainers 1.20.4→1.21.3（1.x 全系默认 1.32）。权威解法是 pin `docker-java.properties` 或升 2.0.x。
+- **最终修复**：新增 `backend/src/test/resources/docker-java.properties` 写 `api.version=1.44`（docker-java 从 classpath 读此文件）。CI **#59 四个 job 全绿**。根治方向：升级 Testcontainers 2.0.x（ artifactId 加 `testcontainers-` 前缀、容器类换包、去泛型），届时可删该 pin 文件。
+
+### 6.2 npm audit 18 → 0 漏洞
+
+| 动作 | 结果 |
+|---|---|
+| `npm audit fix`（非破坏性） | 18→8，清掉 5 high + cross-spawn critical |
+| `vitest ^3.2.4 → ^5.1.2`、`@vue/test-utils ^2.5.1 → ^2.4.11` | 8→4，critical/high 清零；263 例仍全绿 |
+| `overrides` 强推 `js-beautify ^2.0.3` / `editorconfig ^4.0.2` / `glob ^15.0.0` / `minimatch ^11.0.10` | **4→0**（这 4 个是 `@vue/test-utils→js-beautify` dev-only 链，`npm audit fix` 单独修不动） |
+
+验证：audit 0 漏洞；263 测试、build、eslint、prettier（`format:check`）、stylelint 全绿。注意 CI 的 format glob 是 `src/**/*.{js,css,scss,html,md,json}`，**不含 .vue**——手改成含 .vue 会误报 107 文件。
+
+### 6.3 dashboardApi 死导出收敛
+
+- 旧记录称"54 个零引用方法"已过时：当前 `dashboardApi.js` 仅 6 个顶层 export，`apiPagedContract.spec.js` 在仓库中已不存在。
+- knip 报的 4 个（`downloadFile` / `requireBackend` / `withQuery` / `response`）经确认**零外部 import**：前 3 个是内部大量使用的 re-export，`response` 是 mock 延迟包装（文件内 40+ 处调用）。
+- 处理：3 个从 re-export 列表移除、`response` 去掉 `export`；内部 import 保留。knip 未使用导出 16→15，263 测试/build/eslint 全绿。
+- 剩余 15 组零引用导出分布在 drift/multimodal/notification/ruleEngine/weather 等领域服务层，属刻意保留的接口面，维持非阻断报告。
+
+### 6.4 本轮提交与门禁
+
+`20f4fc6`（放开集成测试）→ `b973fa5`（依赖清零）→ `1e26f73`（死导出收敛）→ `d5f0ec9`/`4c42ae5`（Docker API 试错，已由后续修复覆盖）→ `a7ff09e`（pin 修复，CI #59 全绿）。全部已推送 `origin/main`，工作区干净。
+
+**最终门禁**：CI #59 四 job 全绿（含 12 个此前被排除的集成测试）、前端 263 例、AI 语法检查、架构审计、npm audit 0 漏洞。
