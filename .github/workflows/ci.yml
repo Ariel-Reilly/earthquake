@@ -117,8 +117,8 @@ jobs:
       # 此前排除的 3 个 @SpringBootTest 集成类继承 PostgresTestBase，用 Testcontainers
       # 自举 postgis/postgis:15-3.4-alpine（ubuntu-latest 自带 Docker 即可，无需额外 service）；
       # Redis/MinIO/MQTT 均懒连接或失败容错，实测在无外部服务环境 12 例全过、约 18s。
-      # Docker Engine 29+ 的 API 版本兼容由 backend/src/test/resources/docker-java.properties
-      # 里的 api.version=1.44 保证（Testcontainers 1.x 默认协商 1.32 会被 daemon 拒绝）。
+      # Docker Engine 29+ 的 API 兼容由 Testcontainers 2.0.4 根治：docker-java 3.7.x
+      # 默认协商新版 API，无需 docker-java.properties 的 api.version pin。
       - name: Unit + integration tests (mvn)
         run: mvn -B -q test
 

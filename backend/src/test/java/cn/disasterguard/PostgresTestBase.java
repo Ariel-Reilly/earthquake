@@ -2,7 +2,7 @@ package cn.disasterguard;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -18,8 +18,8 @@ import org.testcontainers.utility.DockerImageName;
  */
 public abstract class PostgresTestBase {
 
-  static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>(
+  static final PostgreSQLContainer POSTGRES =
+      new PostgreSQLContainer(
               DockerImageName.parse("postgis/postgis:15-3.4-alpine")
                   .asCompatibleSubstituteFor("postgres"))
           .withDatabaseName("disasterguard")
