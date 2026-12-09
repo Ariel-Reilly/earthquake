@@ -107,7 +107,9 @@ button {
 .filter-btn:active,
 .op-btn:active,
 .toolbar-btn:active {
-  transform: translateY(1px);
+  /* 与 styles.css「按钮按压」统一为 iOS 微缩，不再用 translateY(1px)：
+     两处曾各写一套，谁后加载谁生效，同一种按钮在不同页面会出现两种手感 */
+  transform: scale(0.97);
 }
 
 .form-input,

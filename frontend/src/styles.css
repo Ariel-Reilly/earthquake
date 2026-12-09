@@ -6394,17 +6394,53 @@ html[data-theme='dark'] .map-real-container {
 
   /* Panels */
   .panel-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
     padding-left: 14px;
     padding-right: 14px;
   }
 
+  .panel-tools {
+    flex-wrap: wrap;
+  }
+
+  /* 地图面板工具最多 6 个：窄屏下标题独占一行、按钮整行换行，
+     否则 flex 会把每个按钮压到 46px（文字竖排 3–4 行）并溢出卡片。 */
+  .map-panel .panel-header > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .map-panel .panel-tools {
+    flex: 1 1 100%;
+    gap: 6px;
+  }
+
+  .map-panel .panel-tools .filter-btn,
+  .map-panel .panel-tools .square-btn {
+    flex: 0 0 auto;
+    padding: 6px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
   .map-toolbar {
-    padding: 0 14px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    min-height: 0;
+    padding: 8px 14px;
   }
 
   .map-legend,
   .map-tools {
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+
+  .map-legend button,
+  .map-tools button {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   /* Settings */
@@ -9246,8 +9282,61 @@ a,
 .secondary-btn:active,
 .filter-btn:active,
 .icon-btn:active,
-.ghost-btn:active {
+.ghost-btn:active,
+.square-btn:active,
+.segment-btn:active,
+.map-legend button:active,
+.map-tools button:active,
+.refresh-btn:active,
+.help-btn:active,
+.ds-btn:active,
+.dm-btn:active,
+.op-btn:active,
+.action-btn:active,
+.mark-read-btn:active,
+.close-btn:active {
   transform: scale(0.97);
+}
+
+/* 可点卡片 / 列表行：按下整块压暗一点，不加 transform。
+   这些元素多带 `transition: all`(0.15–0.2s)，缩放在按下时会发闷；
+   卡片内也可能有 position:fixed 弹层，transform 会改其定位基准。
+   用 filter 而非 background-color：卡片底色写在各自 scoped 样式里
+   （`.event-card[data-v-x]` 与 `.event-card:active` 同为 (0,2,0)），
+   全局规则会被后注入的 scoped 样式覆盖，实测完全不生效。 */
+.event-card:active,
+.kpi-card:active,
+.warning-item:active,
+.manual-card:active,
+.hazard-row:active,
+.model-item:active,
+.service-item:active,
+.fip-task-card:active,
+.pmp-person:active,
+.quick-link:active {
+  filter: brightness(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary-btn:active,
+  .secondary-btn:active,
+  .filter-btn:active,
+  .icon-btn:active,
+  .ghost-btn:active,
+  .square-btn:active,
+  .segment-btn:active,
+  .map-legend button:active,
+  .map-tools button:active,
+  .refresh-btn:active,
+  .help-btn:active,
+  .ds-btn:active,
+  .dm-btn:active,
+  .op-btn:active,
+  .action-btn:active,
+  .mark-read-btn:active,
+  .close-btn:active {
+    transform: none;
+  }
 }
 
 /* ── 9. 输入框:统一 iOS 内阴影聚焦感 ── */
