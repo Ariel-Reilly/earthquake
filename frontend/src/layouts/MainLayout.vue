@@ -22,6 +22,7 @@ import { ShieldCheck, X } from 'lucide-vue-next'
 import TopToolbar from '../components/layout/TopToolbar.vue'
 import SidebarNav from '../components/layout/SidebarNav.vue'
 import ContentArea from '../components/layout/ContentArea.vue'
+import RuntimeModeBadge from '../components/common/RuntimeModeBadge.vue'
 import NotificationDrawer from '../components/notification/NotificationDrawer.vue'
 import GlobalAlarmModal from '../components/alarm/GlobalAlarmModal.vue'
 import { useEscapeClose } from '../composables/useEscapeClose'
@@ -425,6 +426,11 @@ onBeforeUnmount(() => {
               <component :is="Component" @notify="notify" />
             </Transition>
           </router-view>
+          <!-- 窄屏（≤768px）侧栏收起后，左下角的浮层徽标会直接压在卡片上；
+               这里把徽标放进内容滚动区（.content-body > .content-slot）末尾，
+               让它排在所有卡片之后，桌面端由 CSS 隐藏。
+               只覆盖 MainLayout 的页面，公开页/大屏仍用 App 里的浮动版。 -->
+          <RuntimeModeBadge variant="inline" />
         </ContentArea>
       </main>
     </div>

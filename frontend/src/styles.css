@@ -8036,11 +8036,6 @@ html[data-theme='dark'] .ol-zoom .ol-zoom-out:hover {
     padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
 
-  /* 左下角运行模式角标上移,避免与 Tab 栏重叠 */
-  .runtime-mode-badge {
-    bottom: calc(78px + env(safe-area-inset-bottom)) !important;
-  }
-
   /* 移动端内容区收窄内边距,更贴近 iPhone 版式 */
   .page-content {
     padding-left: var(--sp-4);
