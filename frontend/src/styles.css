@@ -9146,7 +9146,11 @@ a,
 .data-table td.num,
 .data-table td[data-type='number'],
 .pagination span,
-.badge-count {
+.badge-count,
+.notification-badge,
+.task-stats strong,
+.system-list strong,
+.people-main > div:nth-child(2) strong {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
 }
