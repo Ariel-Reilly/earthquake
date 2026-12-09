@@ -73,7 +73,7 @@ function chip(status) {
 }
 
 .empty {
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   font-size: 13px;
 }
 
@@ -127,7 +127,7 @@ li {
 
 .role {
   font-size: 11px;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   background: var(--c-brand-mist);
   padding: 1px 8px;
   border-radius: var(--r-pill);
@@ -148,7 +148,7 @@ li {
   gap: 10px;
   flex-wrap: wrap;
   font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
 }
 
 .time.pending {

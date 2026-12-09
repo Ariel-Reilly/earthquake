@@ -494,7 +494,7 @@ onMounted(loadData)
 }
 
 .system-list .step-pending strong {
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 /* ──────────────────────────────────────────────────────────
@@ -677,7 +677,7 @@ onMounted(loadData)
 }
 
 .id-meta-cell .v.blue {
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 /* ──────────────────────────────────────────────────────────
@@ -706,7 +706,7 @@ onMounted(loadData)
   place-items: center;
   flex: 0 0 auto;
   background: rgb(60 60 67 / 8%);
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
   z-index: 1;
   transition: all var(--duration-fast) var(--ease-out);
 }
@@ -736,7 +736,7 @@ onMounted(loadData)
 .id-step-info span {
   display: block;
   font-size: var(--text-xs);
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
   margin-top: var(--space-xs);
 }
 
@@ -826,7 +826,7 @@ onMounted(loadData)
 .id-empty {
   padding: var(--space-md);
   text-align: center;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
   font-size: var(--text-sm);
   background: rgb(247 250 253 / 50%);
   border-radius: var(--radius-md);

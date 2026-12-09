@@ -558,7 +558,7 @@ onBeforeUnmount(() => { if (tabTimer.value) window.clearInterval(tabTimer.value)
   border: none;
   padding: 8px 16px;
   cursor: pointer;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   border-bottom: 2px solid transparent;
   font-size: 14px;
 }
@@ -614,7 +614,7 @@ onBeforeUnmount(() => { if (tabTimer.value) window.clearInterval(tabTimer.value)
 .loading,
 .empty,
 .placeholder {
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   font-size: 13px;
   padding: 12px;
   text-align: center;
@@ -703,7 +703,7 @@ ul {
 .meta {
   margin: 4px 0 0;
   font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -860,7 +860,7 @@ ul {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
 }
 
 .transfer-form {

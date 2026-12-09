@@ -127,7 +127,8 @@ function clearError() {
 }
 
 .error-info {
-  color: #64748b;
+  /* 错误面板本身固定深色，原 #64748b 在其上仅 3.1:1，改用 5.8:1 的浅灰蓝 */
+  color: #94a3b8;
   font-size: 13px;
   margin: 0 0 32px;
   font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
@@ -264,7 +265,7 @@ html.theme-dark .error-message {
 
 html[data-theme='dark'] .error-info,
 html.theme-dark .error-info {
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 html[data-theme='dark'] .eb-btn,

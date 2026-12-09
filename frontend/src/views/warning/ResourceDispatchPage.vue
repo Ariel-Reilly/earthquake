@@ -176,9 +176,10 @@ function exportRouteGPX() {
 
 // 原资源调度功能
 const typeMeta = {
-  team:    { label: "救援队伍", icon: Users,    color: "#6f9e7f" },
-  material:{ label: "应急物资",  icon: Package,  color: "#9b761e" },
-  shelter: { label: "避难场所", icon: MapPin,   color: "#2c7a3f" },
+  // color 用于图标/边框（图形元素 3:1 即可）；ink/inkDark 用于文字（type-tag），跟随主题切换
+  team:    { label: "救援队伍", icon: Users,    color: "#6f9e7f", ink: "#41725a", inkDark: "#8fc7a3" },
+  material:{ label: "应急物资",  icon: Package,  color: "#9b761e", ink: "#7a5a10", inkDark: "#d6c27a" },
+  shelter: { label: "避难场所", icon: MapPin,   color: "#2c7a3f", ink: "#1f6b37", inkDark: "#7fd79b" },
 }
 
 const filteredResources = computed(() => {
@@ -316,14 +317,21 @@ onMounted(() => loadResources())
             <div class="meta">
               <strong>{{ r.name }}</strong><code>{{ r.code }}</code>
             </div>
-            <span class="type-tag" :style="{ background: typeInfo(r).color + '22', color: typeInfo(r).color }">{{ r.type }}</span>
+            <span
+              class="type-tag"
+              :style="{
+                background: typeInfo(r).color + '22',
+                '--tt-ink': typeInfo(r).ink,
+                '--tt-ink-dark': typeInfo(r).inkDark,
+              }"
+            >{{ r.type }}</span>
           </div>
           <ul class="props">
             <li><span>位置</span>{{ r.location ?? "—" }}</li>
             <li><span>规模</span>{{ r.count ?? "—" }}</li>
             <li>
               <span>状态</span>
-              <strong :style="{ color: r.status === '已派出' ? '#c7553b' : (r.status === '可用' || r.status === '在岗') ? '#2c7a3f' : '#9aab9f' }">{{ r.status }}</strong>
+              <strong :style="{ color: r.status === '已派出' ? 'var(--c-danger-strong)' : (r.status === '可用' || r.status === '在岗') ? 'var(--c-success-ink)' : 'var(--c-text-3-ink)' }">{{ r.status }}</strong>
             </li>
           </ul>
           <div class="card-actions">
@@ -599,6 +607,12 @@ onMounted(() => loadResources())
   border-radius: var(--r-xs);
   font-size: 11px;
   font-weight: 600;
+  color: var(--tt-ink, var(--c-text-2));
+}
+
+html.theme-dark .type-tag,
+html[data-theme='dark'] .type-tag {
+  color: var(--tt-ink-dark, var(--c-text-2));
 }
 
 .props {

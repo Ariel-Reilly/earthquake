@@ -2994,7 +2994,7 @@ p {
 }
 
 .point-type {
-  color: #d47f61;
+  color: var(--c-danger-ink);
   font-size: 12px;
 }
 
@@ -3009,7 +3009,9 @@ p {
   align-items: center;
   gap: 5px;
   margin-top: 10px;
-  color: #57817d;
+
+  /* #57817d 在白弹层上只有 4.34:1，压深到 6.9:1 */
+  color: #31625f;
   font-size: 11px;
 }
 
@@ -3024,7 +3026,9 @@ p {
   gap: 4px;
   margin-top: 12px;
   padding: 0;
-  color: #398382;
+
+  /* #398382 在白弹层上只有 4.43:1，压深一档 */
+  color: #2f6663;
   border: 0;
   background: transparent;
   font-size: 11px;
@@ -3765,7 +3769,7 @@ p {
 
 .warning-body small {
   margin-top: 9px;
-  color: #9eafac;
+  color: var(--c-text-3-ink);
   gap: 3px;
   font-size: 12px;
 }
@@ -4056,7 +4060,7 @@ p {
 .system-list div {
   gap: 8px;
   margin: 13px 0;
-  color: #748a80;
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -6908,6 +6912,24 @@ html[data-theme='dark'] .ol-scale-step-marker {
   background-color: var(--shell-text) !important;
 }
 
+/* OpenLayers 缩放按钮：库默认是白底 + #666 字，深色下没覆盖，
+   实测灰字压在深底只有 2.6~2.8:1。这里给容器深底、字用壳层浅色。 */
+html.theme-dark .ol-zoom .ol-zoom-in,
+html.theme-dark .ol-zoom .ol-zoom-out,
+html[data-theme='dark'] .ol-zoom .ol-zoom-in,
+html[data-theme='dark'] .ol-zoom .ol-zoom-out {
+  color: var(--shell-text) !important;
+  background: rgb(18 38 28 / 92%) !important;
+  border: 1px solid var(--c-border) !important;
+}
+
+html.theme-dark .ol-zoom .ol-zoom-in:hover,
+html.theme-dark .ol-zoom .ol-zoom-out:hover,
+html[data-theme='dark'] .ol-zoom .ol-zoom-in:hover,
+html[data-theme='dark'] .ol-zoom .ol-zoom-out:hover {
+  background: rgb(36 66 50 / 96%) !important;
+}
+
 /* 归档态的预警条目 */
 .warning-item.archived {
   opacity: 0.78;
@@ -8536,8 +8558,12 @@ body,
 }
 
 /* ── KPI 大数字:贴近 iOS 的数值排版 ── */
+
+/* 这里原本还挂着 `.kpi-num + *`，会把「紧跟在数字后面的兄弟元素」
+   （移动端的 .kpi-label、大屏的 .kpi-suffix）也当成卡片刷上白底和描边，
+   实测表现为卡片里多出一条白色横条、文字被压成浅色不可读。
+   该选择器无任何页面依赖，直接移除。 */
 .kpi-card,
-.kpi-num + *,
 div.kpi-card {
   border-radius: var(--r-lg) !important;
   border: 1px solid var(--c-border-2) !important;

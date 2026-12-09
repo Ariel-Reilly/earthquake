@@ -1197,15 +1197,15 @@ onBeforeUnmount(() => {
 }
 
 .warning-symbol.orange {
-  background: #e85b61;
+  background: #c0392b;
 }
 
 .warning-symbol.yellow {
-  background: #f5a623;
+  background: #8a5a00;
 }
 
 .warning-symbol.blue {
-  background: #5db686;
+  background: #2f7a52;
 }
 
 .warning-body {

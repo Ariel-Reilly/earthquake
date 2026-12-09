@@ -1535,7 +1535,7 @@ onBeforeUnmount(() => {
 
 .ref-row__clip {
   flex-shrink: 0;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 /* 行标题带图标时用 flex 排列：全局 svg 是块级元素，直接内联会被挤成两行 */
@@ -1547,7 +1547,7 @@ onBeforeUnmount(() => {
 
 .row-label__icon {
   flex-shrink: 0;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 .field-pair {

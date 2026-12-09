@@ -641,7 +641,7 @@
 
 .ref-row__arrow {
   flex-shrink: 0;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 /* 可点击行：保留行样式，只补上键盘焦点与悬停反馈 */

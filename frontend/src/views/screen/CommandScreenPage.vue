@@ -851,13 +851,21 @@ function relativeTime(isoStr) {
   --cs-accent-purple: #a855f7;
   --cs-accent-yellow: #eab308;
 
+  /* 本页是固定深色大屏，不随主题翻转。
+     原写法把 --c-brand-soft(12%) / --c-brand-mist(6%) 当成文字色，等于半透明绿压在深底上；
+     --c-text-3-ink / --c-ink-1 在浅色主题下又是深墨绿。这里就地钉死一组深底可读的文字色。 */
+  --cs-text: #eaf4ec;      /* 主要文字 17.6:1 */
+  --cs-text-2: #c6ddcb;    /* 次要文字 13.8:1 */
+  --cs-text-3: #a9bfaf;    /* 三级文字 10.1:1 */
+  --cs-brand-text: #86e0a3; /* 品牌绿文字 12.4:1 */
+
   display: flex;
   flex-direction: column;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
   background: var(--cs-bg);
-  color: var(--c-brand-soft);
+  color: var(--cs-text-2);
   font-family: "Microsoft YaHei UI", "PingFang SC", "Helvetica Neue", sans-serif;
   user-select: none;
 }
@@ -887,7 +895,7 @@ function relativeTime(isoStr) {
 .cs-logo-text {
   font-size: 18px;
   font-weight: 700;
-  color: var(--c-brand-mist);
+  color: var(--cs-brand-text);
   letter-spacing: 1px;
 }
 
@@ -909,7 +917,7 @@ function relativeTime(isoStr) {
   border-radius: var(--r-sm);
   border: none;
   background: transparent;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.2s;
@@ -917,13 +925,14 @@ function relativeTime(isoStr) {
 }
 
 .cs-tab:hover {
-  color: var(--c-brand-soft);
+  color: var(--cs-text-2);
   background: var(--cs-brand-a15);
 }
 
 .cs-tab.active {
-  background: var(--c-brand-deeper);
-  color: var(--c-on-brand);
+  /* 固定深色大屏：用不随主题翻转的亮绿底 + 深墨字，避免深色主题下 on-brand 变深压在深底 */
+  background: #4bbd6a;
+  color: #08150d;
   font-weight: 600;
 }
 
@@ -946,19 +955,19 @@ function relativeTime(isoStr) {
 
 .ws-ok {
   background: var(--c-success-bg);
-  color: var(--c-success);
+  color: #7fcb92;
   border: 1px solid var(--cs-success-a30);
 }
 
 .ws-off {
   background: var(--c-danger-bg);
-  color: var(--c-danger);
+  color: #e29a9a;
   border: 1px solid var(--cs-danger-a30);
 }
 
 .cs-clock {
   font-size: 14px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
 }
@@ -1049,7 +1058,7 @@ function relativeTime(isoStr) {
 }
 
 .kpi-icon-wrap {
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   flex-shrink: 0;
 }
 
@@ -1067,25 +1076,25 @@ function relativeTime(isoStr) {
 .kpi-num {
   font-size: 28px;
   font-weight: 700;
-  color: var(--c-brand-mist);
+  color: var(--cs-brand-text);
   line-height: 1;
 }
 
 .kpi-suffix {
   font-size: 13px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   margin-left: 2px;
 }
 
 .kpi-label {
   font-size: 12px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   margin-top: 3px;
 }
 
 .kpi-trend {
   font-size: 11px;
-  color: var(--c-success);
+  color: #7fcb92;
   margin-top: 2px;
 }
 
@@ -1114,7 +1123,7 @@ function relativeTime(isoStr) {
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   border-bottom: 1px solid var(--cs-brand-a10);
   background: var(--cs-elev-dim);
   flex-shrink: 0;
@@ -1203,7 +1212,7 @@ function relativeTime(isoStr) {
 
 .hazard-name {
   font-size: 13px;
-  color: var(--c-brand-tint);
+  color: var(--cs-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1211,7 +1220,7 @@ function relativeTime(isoStr) {
 
 .hazard-meta {
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--cs-text);
   margin-top: 2px;
 }
 
@@ -1277,7 +1286,7 @@ function relativeTime(isoStr) {
 }
 
 .w-icon {
-  color: var(--c-warning-ink);
+  color: var(--cs-lvl-yellow);
   flex-shrink: 0;
 }
 
@@ -1288,7 +1297,7 @@ function relativeTime(isoStr) {
 
 .w-title {
   font-size: 13px;
-  color: var(--c-brand-tint);
+  color: var(--cs-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1310,7 +1319,7 @@ function relativeTime(isoStr) {
 
 .w-time {
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--cs-text);
 }
 
 /* ─── 视图 B: 实时地图 ─── */
@@ -1343,12 +1352,12 @@ function relativeTime(isoStr) {
   border-radius: var(--r-sm);
   padding: 6px 12px;
   font-size: 12px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   backdrop-filter: blur(6px);
 }
 
 .overlay-stat strong {
-  color: var(--c-brand-mist);
+  color: var(--cs-brand-text);
   font-size: 15px;
 }
 
@@ -1380,17 +1389,17 @@ function relativeTime(isoStr) {
 
 .warn-critical {
   border-color: var(--cs-danger-a30);
-  color: var(--c-danger);
+  color: #e29a9a;
 }
 
 .warn-high {
   border-color: var(--cs-warning-a30);
-  color: var(--c-warning-ink);
+  color: var(--cs-lvl-yellow);
 }
 
 .warn-online {
   border-color: var(--cs-success-a30);
-  color: var(--c-success);
+  color: #7fcb92;
 }
 
 .warn-device {
@@ -1401,13 +1410,13 @@ function relativeTime(isoStr) {
 .wsc-num {
   font-size: 26px;
   font-weight: 700;
-  color: var(--c-brand-mist);
+  color: var(--cs-brand-text);
   line-height: 1;
 }
 
 .wsc-label {
   font-size: 12px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   margin-top: 3px;
 }
 
@@ -1427,7 +1436,7 @@ function relativeTime(isoStr) {
   padding: 6px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-warning-ink);
+  color: var(--cs-lvl-yellow);
   background: var(--cs-warning-a10);
   border-bottom: 1px solid var(--c-warning-bg);
 }
@@ -1462,7 +1471,7 @@ function relativeTime(isoStr) {
   gap: 8px;
   padding: 0 16px;
   font-size: 13px;
-  color: var(--c-brand-tint);
+  color: var(--cs-text-2);
 }
 
 .ti-level {
@@ -1474,11 +1483,11 @@ function relativeTime(isoStr) {
 
 .ti-time {
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--cs-text);
 }
 
 .ti-sep {
-  color: var(--c-ink-1);
+  color: var(--cs-text);
   font-size: 10px;
 }
 
@@ -1544,18 +1553,18 @@ function relativeTime(isoStr) {
 .wcard-status {
   margin-left: auto;
   font-size: 11px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
 }
 
 .wcard-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--c-brand-soft);
+  color: var(--cs-text-2);
 }
 
 .wcard-desc {
   font-size: 12px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   line-height: 1.4;
   overflow: hidden;
   display: -webkit-box;
@@ -1568,7 +1577,7 @@ function relativeTime(isoStr) {
   justify-content: space-between;
   align-items: center;
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--cs-text);
   margin-top: 2px;
 }
 
@@ -1631,26 +1640,26 @@ function relativeTime(isoStr) {
 }
 
 .rate-online {
-  color: var(--c-success);
+  color: #7fcb92;
 }
 
 .rate-offline {
-  color: var(--c-danger);
+  color: #e29a9a;
 }
 
 .rate-total {
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
 }
 
 .rs-num {
   font-size: 20px;
   font-weight: 700;
-  color: var(--c-brand-mist);
+  color: var(--cs-brand-text);
 }
 
 .rs-label {
   font-size: 11px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
 }
 
 .cs-device-types {
@@ -1689,7 +1698,7 @@ function relativeTime(isoStr) {
 .dtype-label {
   width: 80px;
   font-size: 12px;
-  color: var(--c-text-3-ink);
+  color: var(--cs-text-3);
   flex-shrink: 0;
 }
 
@@ -1712,7 +1721,7 @@ function relativeTime(isoStr) {
   width: 28px;
   text-align: right;
   font-size: 12px;
-  color: var(--c-brand-soft);
+  color: var(--cs-text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1753,15 +1762,15 @@ function relativeTime(isoStr) {
 }
 
 .dev-icon {
-  color: var(--c-ink-1);
+  color: var(--cs-text);
 }
 
 .dev-online .dev-icon {
-  color: var(--c-success);
+  color: #7fcb92;
 }
 
 .dev-offline .dev-icon {
-  color: var(--c-danger);
+  color: #e29a9a;
 }
 
 .dev-info {
@@ -1771,7 +1780,7 @@ function relativeTime(isoStr) {
 
 .dev-name {
   font-size: 13px;
-  color: var(--c-brand-tint);
+  color: var(--cs-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1779,7 +1788,7 @@ function relativeTime(isoStr) {
 
 .dev-type {
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--cs-text);
   margin-top: 2px;
 }
 
@@ -1793,11 +1802,11 @@ function relativeTime(isoStr) {
 }
 
 .dev-online .dev-status-badge {
-  color: var(--c-success);
+  color: #7fcb92;
 }
 
 .dev-offline .dev-status-badge {
-  color: var(--c-danger);
+  color: #e29a9a;
 }
 
 /* ─── 空状态 ─── */
@@ -1805,7 +1814,7 @@ function relativeTime(isoStr) {
   padding: 16px;
   text-align: center;
   font-size: 12px;
-  color: var(--c-ink-1);
+  color: var(--cs-text);
 }
 
 .cs-empty-large {
@@ -1830,7 +1839,7 @@ function relativeTime(isoStr) {
   background: var(--cs-panel-deep);
   border-top: 1px solid var(--cs-brand-a15);
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--cs-text);
   flex-shrink: 0;
 }
 

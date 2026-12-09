@@ -79,6 +79,8 @@ const channelTypes = [
     label: "短信",
     icon: MessageSquare,
     color: "#6366f1",
+    ink: "#4338CA",
+    inkDark: "#C7D2FE",
     desc: "通过短信网关发送通知",
     fields: [
       { key: "endpoint", label: "网关地址", placeholder: "https://sms-api.example.com/send" },
@@ -93,6 +95,8 @@ const channelTypes = [
     label: "APP 推送",
     icon: Smartphone,
     color: "#22c55e",
+    ink: "#15803D",
+    inkDark: "#86EFAC",
     desc: "移动端实时推送",
     fields: [
       { key: "fcmKey", label: "FCM Server Key", placeholder: "" },
@@ -107,6 +111,8 @@ const channelTypes = [
     label: "邮件",
     icon: Mail,
     color: "#87b096",
+    ink: "#41725A",
+    inkDark: "#B9DCC7",
     desc: "SMTP 邮件发送",
     fields: [
       { key: "smtpHost", label: "SMTP 服务器", placeholder: "smtp.example.com" },
@@ -122,6 +128,8 @@ const channelTypes = [
     label: "LED 屏",
     icon: Monitor,
     color: "#f59e0b",
+    ink: "#B45309",
+    inkDark: "#FDE68A",
     desc: "指挥大厅 LED 大屏推送",
     fields: [
       { key: "endpoint", label: "LED 控制器地址", placeholder: "http://192.168.1.100:8080" },
@@ -135,6 +143,8 @@ const channelTypes = [
     label: "Webhook",
     icon: Webhook,
     color: "#8b5cf6",
+    ink: "#6D28D9",
+    inkDark: "#DDD6FE",
     desc: "HTTP 回调通知第三方系统",
     fields: [
       { key: "url", label: "Webhook URL", placeholder: "https://third-party.example.com/webhook" },
@@ -148,6 +158,8 @@ const channelTypes = [
     label: "声光报警",
     icon: Volume2,
     color: "#ef4444",
+    ink: "#B91C1C",
+    inkDark: "#FECACA",
     desc: "现场声光报警器触发",
     fields: [
       { key: "deviceIp", label: "设备 IP", placeholder: "192.168.1.200" },
@@ -495,14 +507,19 @@ const channelColor = (type) => {
       </div>
     </div>
 
-    <!-- 渠道类型标签 -->
+    <!-- 渠道类型标签：文字色走 CSS 变量，随主题在 ink / inkDark 间切换 -->
     <div class="channel-tabs">
       <button
         v-for="ct in channelTypes"
         :key="ct.id"
         class="channel-tab"
         :class="{ active: activeTab === ct.id }"
-        :style="activeTab === ct.id ? { borderColor: ct.color, color: ct.color } : {}"
+        :style="{
+          '--ct-color': ct.color,
+          '--ct-ink': ct.ink,
+          '--ct-ink-dark': ct.inkDark,
+          ...(activeTab === ct.id ? { borderColor: ct.color } : {}),
+        }"
         @click="activeTab = ct.id"
       >
         <component :is="ct.icon" :size="15" />
@@ -522,7 +539,12 @@ const channelColor = (type) => {
           v-for="ct in channelTypes"
           :key="ct.id"
           class="summary-chip"
-          :style="{ borderColor: ct.color + '40', color: ct.color }"
+          :style="{
+            '--ct-color': ct.color,
+            '--ct-ink': ct.ink,
+            '--ct-ink-dark': ct.inkDark,
+            borderColor: ct.color + '40',
+          }"
         >
           <component :is="ct.icon" :size="12" />
           {{ ct.label }}: {{ channels.filter(c => c.type === ct.id && c.enabled).length }} 启用
@@ -841,6 +863,12 @@ const channelColor = (type) => {
 
 .channel-tab.active {
   font-weight: 700;
+  color: var(--ct-ink, var(--c-text));
+}
+
+html.theme-dark .channel-tab.active,
+html[data-theme='dark'] .channel-tab.active {
+  color: var(--ct-ink-dark, var(--c-text));
 }
 
 .tab-count {
@@ -905,6 +933,14 @@ const channelColor = (type) => {
   border-radius: var(--r-xl);
   font-size: 12px;
   font-weight: 500;
+
+  /* 品牌色直接当文字在白底/深底都不达标，改用对应主题的 ink 变体 */
+  color: var(--ct-ink, var(--c-text-2));
+}
+
+html.theme-dark .summary-chip,
+html[data-theme='dark'] .summary-chip {
+  color: var(--ct-ink-dark, var(--c-text-2));
 }
 
 /* ── 主体 ── */

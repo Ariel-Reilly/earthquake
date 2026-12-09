@@ -203,15 +203,15 @@ onMounted(() => loadResults())
       <h3><BarChart3 :size="14" />置信度分布</h3>
       <div class="bars">
         <div v-for="b in confidenceBuckets" :key="b.range" class="bar-col">
+          <!-- 数值移到柱体上方：柱色跨越中明度，柱内白字只有 2.3~4.4:1，放外面用普通文字色 -->
+          <span class="bar-count">{{ b.count }}</span>
           <div
             class="bar"
             :style="{
               height: Math.max(10, Math.round((b.count / maxBucketCount) * 96)) + 'px',
               background: b.color,
             }"
-          >
-            <span class="bar-count">{{ b.count }}</span>
-          </div>
+          ></div>
           <span class="bar-label">{{ b.range }}</span>
         </div>
       </div>
@@ -448,19 +448,15 @@ onMounted(() => loadResults())
 .bar {
   width: 36px;
   border-radius: var(--r-xs) 4px 0 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 4px;
-  color: var(--c-on-brand);
-  font-size: 11px;
-  font-weight: 600;
   min-height: 8px;
   transition: height 0.3s;
 }
 
 .bar-count {
-  color: var(--c-on-brand);
+  color: var(--c-text-2);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .bar-label {

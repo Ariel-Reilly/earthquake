@@ -30,9 +30,12 @@
 
   /* 深绿外壳（顶栏 / 侧栏），与浅色内容区形成截图式的层叠深度 */
   --shell-bg: #1B412D;
-  --shell-bg-grad: linear-gradient(100deg, #2E8B3E 0%, #1B412D 62%);
+  /* 起点原为 #2E8B3E：该处实测底色 rgb(45,139,63)，连纯白字都只有 4.0:1，
+     品牌名（14.5px）与版本号、分组标签全都不达标。压深到 #256B2D 后
+     78% 白（--shell-text-2）可达 4.7:1，视觉上仍是绿→深绿的同一渐变。 */
+  --shell-bg-grad: linear-gradient(100deg, #256B2D 0%, #1B412D 62%);
   --shell-text: #F2F8F3;
-  --shell-text-2: rgba(242, 248, 243, 0.78);
+  --shell-text-2: rgba(242, 248, 243, 0.92);
   --shell-text-3: rgba(242, 248, 243, 0.56);
   --shell-border: rgba(255, 255, 255, 0.14);
   --shell-hover: rgba(255, 255, 255, 0.10);
@@ -91,7 +94,7 @@
   /* 危险·高危预警 */
   --color-destructive: #C48B8B;
   --color-destructive-bg: rgba(196, 139, 139, 0.12);
-  --color-destructive-strong: #B76565;
+  --color-destructive-strong: #A04A4A;   /* 原 #B76565 在 12% 粉底上仅 3.7:1，压深到 5.3:1 */
   --color-on-destructive: #1F2B25;
 
   /* 警告·中危预警 */
@@ -316,6 +319,10 @@
   --c-text-3-ink: var(--color-muted-foreground);
   /* --c-text-4 同样映射到 tertiary（浅色），当文字用一样不达标，配套 ink 版 */
   --c-text-4-ink: var(--color-muted-foreground);
+  /* 旧版 dashboard 变量：全项目 48 处引用但一直没定义，靠 var() 兜底才生效。
+     这里显式补上，避免未来兜底被改掉时这些文字突然掉回低对比灰。 */
+  --dashboard-muted: var(--color-muted-foreground);
+  --dashboard-muted-bg: var(--color-primary-mist);
   --c-text-inv: #FFFFFF;
   --c-ink-1: var(--color-foreground);
   --c-ink-2: #3B5545;

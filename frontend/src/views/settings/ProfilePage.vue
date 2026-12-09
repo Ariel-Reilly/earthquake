@@ -340,7 +340,9 @@ onMounted(runServiceCheck)
   justify-content: space-between;
   align-items: center;
   background: linear-gradient(135deg, var(--c-brand) 0%, var(--c-brand-hover) 100%);
-  color: white;
+
+  /* 深色主题下 --c-brand 提亮成 #6FD48A，白字只有 1.83:1；改用随主题翻转的 on-brand */
+  color: var(--c-on-brand);
   padding: 18px 22px;
   border-radius: var(--r-lg);
   box-shadow: 0 8px 24px rgb(79 143 153 / 18%);
@@ -356,8 +358,8 @@ onMounted(runServiceCheck)
 
 .logout-btn {
   background: rgb(255 255 255 / 18%);
-  color: white;
-  border: 1px solid rgb(255 255 255 / 40%);
+  color: inherit;
+  border: 1px solid currentcolor;
   padding: 6px 14px;
   border-radius: var(--r-pill);
   cursor: pointer;
@@ -445,7 +447,7 @@ onMounted(runServiceCheck)
 
 .user-email {
   font-size: 11px;
-  color: var(--dashboard-muted, var(--c-text-4));
+  color: var(--c-text-4-ink);
 }
 
 /* 导航菜单 */
@@ -505,7 +507,7 @@ onMounted(runServiceCheck)
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: var(--dashboard-muted, var(--c-text-4));
+  color: var(--c-text-4-ink);
   padding-top: 10px;
   border-top: 1px solid var(--dashboard-border, var(--c-brand-mist));
 }
@@ -675,7 +677,7 @@ onMounted(runServiceCheck)
 
 .fb-label {
   font-size: 11px;
-  color: var(--dashboard-muted, var(--c-text-4));
+  color: var(--c-text-4-ink);
 }
 
 .feedback-item code {

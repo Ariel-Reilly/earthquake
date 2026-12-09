@@ -670,7 +670,7 @@ watch(() => props.warningId, () => loadData());
 .metric-figure small {
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 /* 次要指标数字更小，视觉权重低于核心指标 */
@@ -681,7 +681,7 @@ watch(() => props.warningId, () => loadData());
 
 /* 数值为 0：数字降级为 tertiary，避免大号 0 抢戏 */
 .metric-figure.is-empty strong {
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 .metric-card--hero .metric-figure.is-empty strong {
@@ -875,7 +875,7 @@ watch(() => props.warningId, () => loadData());
   font-style: normal;
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
   background: var(--color-surface-2);
   border-radius: var(--radius-full);
   padding: 1px 6px;

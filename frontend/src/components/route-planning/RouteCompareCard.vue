@@ -74,7 +74,7 @@ function modeLabel(m) {
 }
 
 .empty {
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   font-size: 13px;
   padding: 24px;
   text-align: center;

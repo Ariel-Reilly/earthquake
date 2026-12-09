@@ -180,7 +180,7 @@ header {
 
 .meta small {
   font-size: 11px;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
 }
 
 .warn {
@@ -302,7 +302,7 @@ textarea:focus {
 
 .ghost {
   background: transparent;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   border-color: var(--dashboard-border, var(--c-brand-tint));
 }
 

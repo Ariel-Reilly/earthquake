@@ -289,7 +289,7 @@ loadFromApi()
 
 .field input:disabled {
   background: var(--dashboard-muted-bg, var(--c-brand-mist));
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
 }
 
 .field input:focus {

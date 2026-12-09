@@ -86,8 +86,8 @@
   --tech-edge-shadow: -18px 0 46px rgb(0 0 0 / 62%);
   --tech-edge-shadow-soft: -16px 0 40px color-mix(in srgb, var(--color-forest) 24%, transparent);
   --tech-topbar:
-    radial-gradient(120% 220% at 18% -40%, rgb(82 240 138 / 18%), transparent 58%),
-    linear-gradient(105deg, #2e8b3e 0%, #1b412d 58%, #123322 100%);
+    radial-gradient(120% 220% at 18% -40%, rgb(82 240 138 / 10%), transparent 58%),
+    linear-gradient(105deg, #256b2d 0%, #1b412d 58%, #123322 100%);
   --tech-sidebar: linear-gradient(180deg, #1b412d 0%, #123322 62%, #0d281b 100%);
 }
 

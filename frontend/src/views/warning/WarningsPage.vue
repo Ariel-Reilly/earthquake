@@ -1022,7 +1022,7 @@ onBeforeUnmount(() => {
 /* 数值单位：跟着字号缩小，不抢主数字 */
 .stat-copy strong small {
   margin-left: 0;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
   font-size: var(--text-xs);
   font-weight: var(--font-medium);
 }
@@ -1041,7 +1041,7 @@ onBeforeUnmount(() => {
 .stat-note {
   margin-left: auto;
   padding-left: var(--space-sm);
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
   font-size: var(--text-xs);
   font-style: normal;
   white-space: nowrap;
@@ -1428,7 +1428,7 @@ onBeforeUnmount(() => {
 
 .warning-body .archive-meta em {
   font-style: normal;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1618,7 +1618,7 @@ onBeforeUnmount(() => {
 
 .system-item-label svg {
   flex: 0 0 auto;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 .system-item-value {
@@ -1667,7 +1667,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-2xl) var(--space-lg);
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 .system-empty p {

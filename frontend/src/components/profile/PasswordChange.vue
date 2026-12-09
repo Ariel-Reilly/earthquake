@@ -191,7 +191,7 @@ async function submit() {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
   padding: 4px;
 }
 
@@ -237,7 +237,7 @@ async function submit() {
 
 small {
   font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-3));
+  color: var(--c-text-3-ink);
 }
 
 .err {

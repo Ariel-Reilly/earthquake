@@ -740,7 +740,7 @@ onBeforeUnmount(() => {
 }
 
 .risk--neutral {
-  --risk-color: var(--color-tertiary);
+  --risk-color: var(--c-text-3-ink);
   --risk-bg: var(--color-muted);
 }
 
@@ -763,14 +763,14 @@ onBeforeUnmount(() => {
 
 .ref-row__clip {
   flex-shrink: 0;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 .ref-row__arrow {
   flex-shrink: 0;
   font-size: var(--text-lg);
   line-height: 1;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 .delivery {
@@ -1036,7 +1036,7 @@ onBeforeUnmount(() => {
 
 .timeline-operator svg {
   flex-shrink: 0;
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 /* 应急响应标签：米色底 + 深色文字，保证小字号也满足 AA 对比度 */

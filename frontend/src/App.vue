@@ -84,10 +84,12 @@ onMounted(async () => {
   animation: pulse 2s infinite;
 }
 
+/* 徽标固定在左下角，浅色主题下会压在深森林绿侧栏上；
+   半透明绿底与深绿字叠在深底上仅 1.95:1，因此改为不透明浅底，自带宽高对比 */
 .mode-backend {
-  background: rgb(46 139 74 / 14%);
-  color: #1f6b37;
-  border: 1px solid rgb(46 139 74 / 28%);
+  background: #e8f5ec;
+  color: #1a5c30;
+  border: 1px solid rgb(46 139 74 / 32%);
 }
 
 .mode-backend .mode-dot {
@@ -95,9 +97,9 @@ onMounted(async () => {
 }
 
 .mode-mock {
-  background: rgb(255 149 0 / 16%);
-  color: #b35a00;
-  border: 1px solid rgb(255 149 0 / 36%);
+  background: #fff4e5;
+  color: #8a4500;
+  border: 1px solid rgb(255 149 0 / 40%);
 }
 
 .mode-mock .mode-dot {
@@ -105,9 +107,9 @@ onMounted(async () => {
 }
 
 .mode-unknown {
-  background: rgb(142 142 147 / 16%);
-  color: #6c6c70;
-  border: 1px solid rgb(142 142 147 / 30%);
+  background: #f2f2f4;
+  color: #4a4a4f;
+  border: 1px solid rgb(142 142 147 / 34%);
 }
 
 .mode-unknown .mode-dot {

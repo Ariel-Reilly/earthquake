@@ -1262,6 +1262,9 @@ onMounted(() => {
 .qr-placeholder small {
   font-size: 10px;
   letter-spacing: 0.08em;
+
+  /* 底纹是浅绿斜纹（实测约 #C6DACB），--c-text-2 在其上只有 4.44:1，取主文字色 */
+  color: var(--c-ink-1);
 }
 
 .qr-info {

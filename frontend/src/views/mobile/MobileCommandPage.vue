@@ -525,9 +525,18 @@ function goVideo() {
 <style scoped>
 /* ── 基础 ── */
 .mobile-root {
+  /* 本页是常驻深色的移动指挥终端，不随浅/深主题切换。
+     原写法 background: var(--c-text) 把「主文字色」当成背景，
+     于是浅色主题下是深底深字、深色主题下是浅底浅字，两边都读不清。
+     这里改为固定深底 + 一组深底可读的文字色。 */
+  --mc-bg: #0f1a14;
+  --mc-text: #eaf4ec;
+  --mc-text-2: #c6ddcb;
+  --mc-text-3: #a9bfaf;
+
   min-height: 100vh;
-  background: var(--c-text);
-  color: var(--c-brand-soft);
+  background: var(--mc-bg);
+  color: var(--mc-text-2);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   display: flex;
   flex-direction: column;
@@ -573,7 +582,7 @@ function goVideo() {
 .brand-name {
   font-size: 16px;
   font-weight: 700;
-  color: var(--c-brand-mist);
+  color: var(--mc-text);
   line-height: 1.2;
 }
 
@@ -588,7 +597,7 @@ function goVideo() {
   border-radius: var(--r-sm);
   border: 1px solid var(--c-ink-1);
   background: var(--c-scrim);
-  color: var(--c-text-3-ink);
+  color: var(--mc-text-3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -598,7 +607,7 @@ function goVideo() {
 
 .icon-btn:active {
   background: var(--c-ink-1);
-  color: var(--c-brand-mist);
+  color: var(--mc-text);
 }
 
 /* ── 加载 ── */
@@ -609,7 +618,7 @@ function goVideo() {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: var(--c-text-3-ink);
+  color: var(--mc-text-3);
   font-size: 14px;
 }
 
@@ -622,7 +631,7 @@ function goVideo() {
 
 .update-time {
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--mc-text-3);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
@@ -638,14 +647,16 @@ function goVideo() {
 }
 
 .kpi-card {
-  background: var(--c-scrim);
+  /* 全局玻璃层会把 .kpi-card 刷成浅色玻璃，浅卡配浅字只有 2:1。
+     本页固定深色，因此只把背景/描边拉回深色玻璃，其余尺寸与布局保持原样。 */
+  background: rgb(255 255 255 / 7%) !important;
+  border: 1px solid rgb(255 255 255 / 12%) !important;
   border-radius: var(--r-lg);
   padding: 14px;
   position: relative;
   overflow: hidden;
   cursor: pointer;
   transition: transform 0.15s;
-  border: 1px solid var(--c-ink-1);
 }
 
 .kpi-card:active {
@@ -673,34 +684,38 @@ function goVideo() {
   font-weight: 800;
   line-height: 1;
   margin-bottom: 4px;
+
+  /* 全局 .kpi-num 用 !important 把数字压成 --c-text（浅色主题下是深墨绿），
+     在本页深色卡上不可见；这里同权重覆盖回浅色。 */
+  color: var(--mc-text) !important;
 }
 
 .kpi-danger .kpi-num {
-  color: #fca5a5;
+  color: #fca5a5 !important;
 }
 
 .kpi-warning .kpi-num {
-  color: #fcd34d;
+  color: #fcd34d !important;
 }
 
 .kpi-emergency .kpi-num {
-  color: #fca5a5;
+  color: #fca5a5 !important;
 }
 
 .kpi-device .kpi-num {
-  color: #86efac;
+  color: #86efac !important;
 }
 
 .kpi-label {
   font-size: 12px;
-  color: var(--c-text-3-ink);
+  color: var(--mc-text-3);
 }
 
 .kpi-icon {
   position: absolute;
   top: 12px;
   right: 12px;
-  color: var(--c-ink-1);
+  color: var(--mc-text-3);
 }
 
 /* ── 快捷操作 ── */
@@ -720,7 +735,7 @@ function goVideo() {
   background: var(--c-scrim);
   border: 1px solid var(--c-ink-1);
   border-radius: var(--r-md);
-  color: var(--c-text-3-ink);
+  color: var(--mc-text-3);
   font-size: 11px;
   cursor: pointer;
   transition: all 0.15s;
@@ -728,7 +743,7 @@ function goVideo() {
 
 .action-btn:active {
   background: var(--c-ink-1);
-  color: var(--c-brand-mist);
+  color: var(--mc-text);
 }
 
 .action-video {
@@ -772,7 +787,7 @@ function goVideo() {
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--c-brand-soft);
+  color: var(--mc-text-2);
 }
 
 .link-btn {
@@ -780,7 +795,9 @@ function goVideo() {
   align-items: center;
   gap: 2px;
   font-size: 12px;
-  color: var(--sys-cyan);
+
+  /* --sys-cyan(#2A8A98) 在本页深底上仅 4.4:1，提亮一档 */
+  color: #67e8f9;
   background: none;
   border: none;
   cursor: pointer;
@@ -806,7 +823,7 @@ function goVideo() {
 .hazard-id {
   font-size: 13px;
   font-weight: 700;
-  color: var(--c-brand-mist);
+  color: var(--mc-text);
 }
 
 .confirm-score {
@@ -820,7 +837,7 @@ function goVideo() {
 
 .confirm-location {
   font-size: 13px;
-  color: var(--c-text-3-ink);
+  color: var(--mc-text-3);
   margin-bottom: 6px;
 }
 
@@ -828,7 +845,7 @@ function goVideo() {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--c-text-3-ink);
+  color: var(--mc-text-3);
   margin-bottom: 8px;
 }
 
@@ -893,7 +910,7 @@ function goVideo() {
 .warning-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--c-brand-mist);
+  color: var(--mc-text);
   margin-bottom: 5px;
 }
 
@@ -902,11 +919,11 @@ function goVideo() {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--c-text-3-ink);
+  color: var(--mc-text-3);
 }
 
 .meta-sep {
-  color: var(--c-ink-1);
+  color: var(--mc-text-3);
 }
 
 .warning-actions {
@@ -917,8 +934,8 @@ function goVideo() {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: var(--c-brand-deeper);
-  color: var(--sys-blue-soft);
+  background: #4bbd6a;
+  color: #08150d;
   border: none;
   border-radius: var(--r-sm);
   padding: 7px 12px;
@@ -933,8 +950,8 @@ function goVideo() {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: var(--c-ink-1);
-  color: var(--c-border);
+  background: #7f1d1d;
+  color: #ffe4e6;
   border: none;
   border-radius: var(--r-sm);
   padding: 7px 12px;
@@ -952,7 +969,7 @@ function goVideo() {
   align-items: center;
   gap: 8px;
   padding: 24px;
-  color: var(--c-ink-1);
+  color: var(--mc-text-3);
   font-size: 13px;
 }
 
@@ -970,7 +987,7 @@ function goVideo() {
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--c-ink-1);
+  color: var(--mc-text-3);
 }
 
 .online-dot {
@@ -1003,14 +1020,14 @@ function goVideo() {
 }
 
 .text-danger {
-  color: var(--c-danger);
+  color: #e29a9a;
 }
 
 .text-warning {
-  color: var(--c-warning);
+  color: #e8ce9e;
 }
 
 .text-success {
-  color: var(--c-success);
+  color: #7fcb92;
 }
 </style>

@@ -54,54 +54,69 @@ useEscapeClose(
 const STATE_META = {
   DETECTED: {
     label: '已发现',
-    color: '#6f9e7f',
+    color: '#3f6b4f',
+    ink: '#33604a',
+    inkDark: '#8fc7a3',
     icon: GitBranch,
     description: 'AI 自动识别或人工上报，待人工复核',
   },
   CONFIRMING: {
     label: '确认中',
-    color: '#cbaa76',
+    color: '#8a6a28',
+    ink: '#7a5c20',
+    inkDark: '#e0c49a',
     icon: ClipboardCheck,
     description: '已认领，等待现场复核并签认',
   },
   CONFIRMED: {
     label: '已确认',
-    color: '#638fc2',
+    color: '#3a6291',
+    ink: '#31577f',
+    inkDark: '#a9cbef',
     icon: CheckCircle2,
     description: '签认通过，准备发起预警或应急响应',
   },
   WARNING_ISSUED: {
     label: '预警发布',
-    color: '#d88561',
+    color: '#a85a2e',
+    ink: '#96501f',
+    inkDark: '#f0b48c',
     icon: Bell,
     description: '预警已发布，进入公众通知阶段',
   },
   EMERGENCY_ACTIVE: {
     label: '应急处置',
-    color: '#e06060',
+    color: '#b23b3b',
+    ink: '#9e2f2f',
+    inkDark: '#f2a6a6',
     icon: Truck,
     description: '应急事件进行中，联动救援资源',
   },
   CLOSED: {
     label: '已关闭',
-    color: '#9aab9f',
+    color: '#5f7168',
+    ink: '#54655c',
+    inkDark: '#a8beaf',
     icon: ShieldCheck,
     description: '处置完成 / 自动解除 / 误报归档',
   },
-  REJECTED: { label: '已驳回', color: '#76847a', icon: XCircle, description: '复核不予立项' },
+  REJECTED: { label: '已驳回', color: '#4e5c54', ink: '#44534b', inkDark: '#a8beaf', icon: XCircle, description: '复核不予立项' },
 }
 
 const SOURCE_META = {
-  AI_AUTO: { label: 'AI 自动识别', color: '#638fc2' },
-  RULE_ENGINE: { label: '规则引擎触发', color: '#9b761e' },
-  MANUAL: { label: '人工现场上报', color: '#2c7a3f' },
+  AI_AUTO: { label: 'AI 自动识别', color: '#3a6291', ink: '#31577f', inkDark: '#a9cbef' },
+  RULE_ENGINE: { label: '规则引擎触发', color: '#8a6a28', ink: '#7a5c20', inkDark: '#e0c49a' },
+  MANUAL: { label: '人工现场上报', color: '#2f6b41', ink: '#1f6b37', inkDark: '#9cddac' },
 }
 
 const stateMeta = computed(() => STATE_META[props.event?.state] ?? null)
 const sourceMeta = computed(
   () => SOURCE_META[props.event?.source ?? 'AI_AUTO']?.label ?? 'AI 自动识别'
 )
-const sourceColor = computed(() => SOURCE_META[props.event?.source]?.color ?? '#638fc2')
+const sourceColor = computed(() => SOURCE_META[props.event?.source]?.color ?? '#3a6291')
+// 文字用 ink 版：来源标签压在白色卡片上，原 color 只有 3.2:1
+const sourceInk = computed(() => SOURCE_META[props.event?.source]?.ink ?? '#31577f')
+const sourceInkDark = computed(() => SOURCE_META[props.event?.source]?.inkDark ?? '#a9cbef')
 
 const dwellMinutes = computed(() => {
   if (!props.event?.lastTransitionAt) return '—'
@@ -239,7 +254,7 @@ const onTabClick = (tab) => {
     <div v-if="visible && event" class="event-drawer-backdrop" @click.self="$emit('close')">
       <aside class="event-drawer" role="complementary">
         <!-- Header -->
-        <header class="ed-header" :style="{ background: stateMeta?.color ?? '#6f9e7f' }">
+        <header class="ed-header" :style="{ background: stateMeta?.color ?? '#3f6b4f' }">
           <div class="ed-header-meta">
             <h2>
               <component :is="stateMeta?.icon ?? GitBranch" :size="22" />
@@ -253,7 +268,7 @@ const onTabClick = (tab) => {
               >
                 {{ stateMeta?.label }}
               </span>
-              <span class="source-tag" :style="{ color: sourceColor }">
+              <span class="source-tag" :style="{ color: sourceInk }">
                 <span class="dot" :style="{ background: sourceColor }"></span>
                 {{ sourceMeta }}
               </span>
@@ -271,7 +286,7 @@ const onTabClick = (tab) => {
             <div class="meta-grid">
               <div class="meta-cell">
                 <span class="k">当前状态</span>
-                <strong class="v" :style="{ color: stateMeta?.color }">{{
+                <strong class="v state-ink" :style="{ '--st-ink': stateMeta?.ink, '--st-ink-dark': stateMeta?.inkDark }">{{
                   stateMeta?.label
                 }}</strong>
               </div>
@@ -293,7 +308,7 @@ const onTabClick = (tab) => {
               </div>
               <div class="meta-cell">
                 <span class="k">来源</span>
-                <strong class="v" :style="{ color: sourceColor }">{{ sourceMeta }}</strong>
+                <strong class="v source-ink" :style="{ '--src-ink': sourceInk, '--src-ink-dark': sourceInkDark }">{{ sourceMeta }}</strong>
               </div>
             </div>
             <p class="state-desc">{{ stateMeta?.description }}</p>
@@ -673,6 +688,26 @@ const onTabClick = (tab) => {
   color: var(--c-ink-1);
 }
 
+/* 状态名：文字用各状态自己的 ink，深色主题切到提亮版，否则状态深色字压在深底上 */
+.state-ink {
+  color: var(--st-ink, var(--c-ink-1));
+}
+
+html.theme-dark .state-ink,
+html[data-theme='dark'] .state-ink {
+  color: var(--st-ink-dark, var(--c-ink-1));
+}
+
+/* 来源文字：浅色主题用 ink，深色主题切提亮版 */
+.source-ink {
+  color: var(--src-ink, var(--c-ink-1));
+}
+
+html.theme-dark .source-ink,
+html[data-theme='dark'] .source-ink {
+  color: var(--src-ink-dark, var(--c-ink-1));
+}
+
 .meta-cell .v.code {
   font-family: ui-monospace, monospace;
   font-size: 12px;
@@ -732,7 +767,8 @@ const onTabClick = (tab) => {
 }
 
 .tabs small.muted {
-  color: var(--c-border);
+  /* 原用 --c-border（浅色主题下是接近白的描边色）当文字，白底几乎不可见 */
+  color: var(--c-text-3-ink);
 }
 
 .tabs button.active small {
@@ -1134,17 +1170,17 @@ html.theme-dark .lineage-node.clickable:hover {
 
 html[data-theme='dark'] .lineage-arrow,
 html.theme-dark .lineage-arrow {
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 html[data-theme='dark'] .tabs small,
 html.theme-dark .tabs small {
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 html[data-theme='dark'] .tabs small.muted,
 html.theme-dark .tabs small.muted {
-  color: var(--color-tertiary);
+  color: var(--c-text-3-ink);
 }
 
 html[data-theme='dark'] .tabs button.active small,

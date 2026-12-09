@@ -901,7 +901,8 @@ const stateRows = [
 }
 
 .required {
-  color: var(--c-danger);
+  /* 原 --c-danger(#C48B8B) 白底仅 2.8:1，星号虽小但属可见文字，改用 ink 版 6.9:1 */
+  color: var(--c-danger-ink);
 }
 
 .form-input,
