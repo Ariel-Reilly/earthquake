@@ -556,7 +556,7 @@ onMounted(async () => {
             </thead>
             <tbody>
               <tr v-if="versionsLoading">
-                <td colspan="8" class="table-empty">加载中...</td>
+                <td colspan="8" class="table-empty">加载中…</td>
               </tr>
               <tr v-else-if="!filteredVersions.length">
                 <td colspan="8" class="table-empty">
@@ -639,7 +639,7 @@ onMounted(async () => {
             </thead>
             <tbody>
               <template v-if="jobsLoading">
-                <tr><td colspan="7" class="table-empty">加载中...</td></tr>
+                <tr><td colspan="7" class="table-empty">加载中…</td></tr>
               </template>
               <template v-else-if="!trainingJobs.length">
                 <tr><td colspan="7" class="table-empty">暂无训练任务</td></tr>
@@ -707,7 +707,7 @@ onMounted(async () => {
                         <div class="log-panel-header">
                           <span>训练日志 <small>{{ job.id }}</small></span>
                           <div class="log-panel-actions">
-                            <span v-if="jobLogLoading[job.id]" class="log-loading-hint">加载中...</span>
+                            <span v-if="jobLogLoading[job.id]" class="log-loading-hint">加载中…</span>
                             <button class="text-btn" @click="fetchJobLog(job.id)">
                               <RefreshCcw :size="12" />刷新
                             </button>
@@ -751,7 +751,7 @@ onMounted(async () => {
           </div>
 
           <div v-if="drawerLoading" class="drawer-body">
-            <div class="loading-row">加载中...</div>
+            <div class="loading-row">加载中…</div>
           </div>
           <div v-else-if="!versionDrawerData" class="drawer-body">
             <div class="loading-row">暂无数据</div>
@@ -1166,7 +1166,7 @@ onMounted(async () => {
 
 .stat-body span {
   display: block;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -1182,7 +1182,7 @@ onMounted(async () => {
   align-items: center;
   gap: 6px;
   padding: 9px 18px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -1223,7 +1223,7 @@ onMounted(async () => {
 }
 
 .filter-group label {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   white-space: nowrap;
 }
@@ -1254,7 +1254,7 @@ onMounted(async () => {
 
 .data-table th {
   padding: 10px 14px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   font-weight: 600;
   text-align: left;
@@ -1285,7 +1285,7 @@ onMounted(async () => {
 
 .table-empty {
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   padding: 24px 0;
   font-size: 11px;
 }
@@ -1410,7 +1410,7 @@ code {
 
 .progress-label {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   min-width: 30px;
   text-align: right;
 }
@@ -1557,7 +1557,7 @@ code {
 
 .drawer-header p {
   margin: 3px 0 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -1577,7 +1577,7 @@ code {
 }
 
 .loading-row {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   text-align: center;
   padding: 24px;
@@ -1614,7 +1614,7 @@ code {
 }
 
 .meta-item span {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 9px;
 }
 
@@ -1648,7 +1648,7 @@ code {
 }
 
 .eval-card small {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 9px;
 }
 
@@ -1697,13 +1697,13 @@ code {
 
 .feature-val {
   flex: 0 0 50px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 9px;
   text-align: right;
 }
 
 .chart-empty-mini {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   text-align: center;
   padding: 12px;
@@ -1725,7 +1725,7 @@ code {
 .curve-card span {
   display: block;
   margin-bottom: 6px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 9px;
 }
 
@@ -1769,7 +1769,7 @@ code {
 
 .modal-head p {
   margin: 3px 0 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -1916,7 +1916,7 @@ code {
 }
 
 .model-item-info small {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
 }
 
@@ -1962,7 +1962,7 @@ code {
 .drift-status-note {
   margin: 0;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   line-height: 1.6;
 }
 
@@ -1988,7 +1988,7 @@ code {
 
 .drift-model-info span {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   background: var(--c-brand-mist);
   padding: 3px 10px;
   border-radius: var(--r-lg);
@@ -2022,7 +2022,7 @@ code {
 .drift-status-badge.status-insufficient,
 .drift-status-badge.status-unknown {
   background: var(--c-surface);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   border: 1px solid var(--c-border);
 }
 
@@ -2030,7 +2030,7 @@ code {
   margin: 0;
   padding: 12px 0;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   text-align: center;
 }
 
@@ -2086,7 +2086,7 @@ code {
 .feat-psi-val {
   flex: 0 0 80px;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-family: monospace;
 }
 
@@ -2184,7 +2184,7 @@ code {
 
 .retrain-info small {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .retrain-progress {
@@ -2211,7 +2211,7 @@ code {
 
 .retrain-progress span {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   min-width: 35px;
 }
 
@@ -2238,7 +2238,7 @@ code {
   align-items: center;
   justify-content: center;
   padding: 60px 20px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   text-align: center;
   background: var(--c-surface);
   border: 1px solid var(--c-brand-soft);

@@ -1565,7 +1565,7 @@ onBeforeUnmount(() => {
 .brand-copy small {
   display: block;
   margin-top: 4px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -2353,7 +2353,7 @@ onBeforeUnmount(() => {
 
 .preview-kpi small {
   display: block;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -2569,7 +2569,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   margin-top: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   font-weight: 500;
 }
@@ -2979,7 +2979,7 @@ onBeforeUnmount(() => {
 
 .mini-map-info small {
   display: block;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   font-weight: 500;
 }
@@ -3114,7 +3114,7 @@ onBeforeUnmount(() => {
 .alert-row small {
   display: block;
   margin-top: 4px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -3917,7 +3917,7 @@ onBeforeUnmount(() => {
 .footer-brand small {
   display: block;
   margin-top: 4px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   font-weight: 500;
 }
@@ -3942,7 +3942,7 @@ onBeforeUnmount(() => {
 .footer-copy {
   width: 100%;
   margin: 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   padding-top: 24px;
   border-top: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
@@ -4085,7 +4085,7 @@ onBeforeUnmount(() => {
   height: var(--s, 6px);
   border-radius: 50%;
   background: #6fd48a;
-  box-shadow: 0 0 12px 2px rgb(111 212 138 / 55%);
+  box-shadow: var(--tech-pulse);
   opacity: 0;
   translate: 0 calc(var(--parallax-y, 0px) * var(--p, 1));
   will-change: transform, opacity;
@@ -4636,7 +4636,7 @@ onBeforeUnmount(() => {
 
 .lg-f {
   background: #dce9e1;
-  box-shadow: 0 0 8px rgb(111 212 138 / 90%);
+  box-shadow: var(--tech-pulse-core);
 }
 
 /* 状态机 / 时间轴：可点击，悬停暂停自动推进 */
@@ -4697,7 +4697,7 @@ onBeforeUnmount(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
   font-weight: 700;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .state-node.active .state-index,
@@ -4720,7 +4720,7 @@ onBeforeUnmount(() => {
 .state-text small {
   display: block;
   margin-top: 3px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -4846,7 +4846,7 @@ onBeforeUnmount(() => {
   height: 8px;
   border-radius: 50%;
   background: #6fd48a;
-  box-shadow: 0 0 12px 2px rgb(111 212 138 / 70%);
+  box-shadow: var(--tech-pulse-strong);
   animation: glow-pulse 2.4s ease-in-out infinite;
 }
 
@@ -5375,7 +5375,7 @@ onBeforeUnmount(() => {
 
 .login-input svg {
   flex: 0 0 auto;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .login-input select,
@@ -5395,7 +5395,7 @@ onBeforeUnmount(() => {
 }
 
 .login-input input::placeholder {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-weight: 400;
 }
 
@@ -5406,7 +5406,7 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   cursor: pointer;
   transition: color 0.2s;
 }
@@ -5475,7 +5475,7 @@ onBeforeUnmount(() => {
   margin: 14px 0 0;
   text-align: center;
   font-size: 12px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .login-register a {

@@ -979,7 +979,7 @@ onBeforeUnmount(() => {
 
 .dm-stat-label {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-weight: 600;
 }
 
@@ -1053,7 +1053,7 @@ onBeforeUnmount(() => {
   padding: 4px 8px;
   border-radius: var(--r-sm);
   margin-bottom: 6px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dm-search input {
@@ -1084,7 +1084,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dm-type-dot {
@@ -1154,7 +1154,7 @@ onBeforeUnmount(() => {
 
 .dm-device-meta {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1173,7 +1173,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dm-battery {
@@ -1186,7 +1186,7 @@ onBeforeUnmount(() => {
 .dm-empty {
   padding: 30px 12px;
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1319,7 +1319,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dm-detail-grid > div span {
@@ -1351,7 +1351,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -1381,7 +1381,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-top: 4px;
 }
 
@@ -1401,7 +1401,7 @@ onBeforeUnmount(() => {
 
 .dm-control-label {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dm-current-point {
@@ -1428,7 +1428,7 @@ onBeforeUnmount(() => {
 .dm-current-grid > div {
   display: flex;
   flex-direction: column;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dm-current-grid > div span {

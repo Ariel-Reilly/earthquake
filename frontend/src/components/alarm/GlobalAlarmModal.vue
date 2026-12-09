@@ -821,7 +821,7 @@ html.theme-dark .warn-card {
   --warn-hint-ink: #efb97a;
   --warn-progress-track: var(--color-muted);
 
-  box-shadow: 0 22px 54px rgb(0 0 0 / 55%);
+  box-shadow: var(--tech-modal-shadow);
 }
 
 html[data-theme='dark'] .warn-card.severity-caution,

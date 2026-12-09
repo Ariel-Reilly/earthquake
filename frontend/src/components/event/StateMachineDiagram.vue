@@ -319,7 +319,7 @@ const SUMMARY = computed(() => {
 
 .chip.teal {
   background: rgb(79 143 153 / 12%);
-  color: var(--c-brand);
+  color: var(--c-brand-ink);
 }
 
 .chip.gray {
@@ -376,6 +376,7 @@ const SUMMARY = computed(() => {
   border-radius: var(--r-sm);
   cursor: pointer;
   transition: all 0.18s ease;
+
   /* 文字用语义主文字色：终态灰在深色底仅 1.1:1，业务色只保留给边框/图标 */
   color: var(--c-ink-1);
   box-shadow: 0 2px 6px rgb(46 67 93 / 5%);
@@ -409,6 +410,7 @@ const SUMMARY = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+
   /* 图标保留业务色用于状态识别；终态灰在深色下提亮到次级文字色 */
   color: var(--node-color, var(--c-brand));
 }
@@ -477,7 +479,7 @@ const SUMMARY = computed(() => {
 
 .sm-legend .hint {
   margin-left: auto;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-style: italic;
 }
 </style>

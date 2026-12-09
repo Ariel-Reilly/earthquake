@@ -942,7 +942,7 @@ onMounted(() => {
 }
 
 .info-cell small {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
 }
 
@@ -986,7 +986,7 @@ onMounted(() => {
 .profile-loading {
   grid-column: 1 / -1;
   font-size: 11px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   text-align: right;
 }
 
@@ -1219,7 +1219,7 @@ onMounted(() => {
 
 .hint {
   font-size: 11px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 /* QR block */
@@ -1271,7 +1271,7 @@ onMounted(() => {
 }
 
 .qr-info small {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 10px;
   margin-top: 4px;
 }
@@ -1471,7 +1471,7 @@ onMounted(() => {
 
 .data-table td small {
   display: block;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
   margin-top: 2px;
 }
@@ -1479,7 +1479,7 @@ onMounted(() => {
 .loading-state,
 .empty-state {
   text-align: center;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   padding: 30px 0;
 }
 

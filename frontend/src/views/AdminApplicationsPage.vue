@@ -435,7 +435,7 @@ onMounted(loadApplications)
 
 .result-count {
   margin-left: auto;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
 }
 
@@ -461,7 +461,7 @@ onMounted(loadApplications)
 .empty-state {
   padding: 34px 0;
   text-align: center;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .empty-state :deep(svg) {
@@ -541,7 +541,7 @@ onMounted(loadApplications)
 }
 
 .cell-sub {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 10px;
 }
 
@@ -551,7 +551,7 @@ onMounted(loadApplications)
   justify-content: space-between;
   padding: 10px 14px;
   border-top: 1px solid var(--c-brand-mist);
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
 }
 
@@ -574,7 +574,7 @@ textarea.form-input {
 .modal-counter {
   margin: 6px 0 4px;
   text-align: right;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 10px;
 }
 

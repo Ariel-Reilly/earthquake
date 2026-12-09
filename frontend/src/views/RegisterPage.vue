@@ -860,7 +860,7 @@ onBeforeUnmount(stopCountdown)
 .form-intro p {
   margin: 0;
   max-width: 620px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -915,13 +915,13 @@ textarea.form-input {
 }
 
 .field-hint {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
 }
 
 .counter {
   align-self: flex-end;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 10px;
 }
 
@@ -1012,7 +1012,7 @@ textarea.form-input {
   border: 1px solid var(--c-brand-tint);
   border-radius: var(--r-sm);
   background: var(--c-surface);
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
   cursor: pointer;
 }
@@ -1033,7 +1033,7 @@ textarea.form-input {
   position: absolute;
   right: 4px;
   bottom: 3px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   opacity: 0.65;
 }
 
@@ -1072,7 +1072,7 @@ textarea.form-input {
 .form-foot {
   margin: 14px 0 0;
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -1125,7 +1125,7 @@ textarea.form-input {
 .status-sub {
   margin: 0 auto 22px;
   max-width: 460px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 13px;
   line-height: 1.65;
 }
@@ -1149,7 +1149,7 @@ textarea.form-input {
 }
 
 .status-detail dt {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
   margin-bottom: 5px;
 }

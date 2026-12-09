@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
     <!-- 加载中 -->
     <div v-if="loading" class="loading-state">
       <Loader2 class="spin-icon" size="20" />
-      <p>加载中...</p>
+      <p>加载中…</p>
     </div>
 
     <!-- 待办列表 -->

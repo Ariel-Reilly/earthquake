@@ -140,7 +140,7 @@ function requestAccess() {
 .btn-primary:hover {
   background: var(--c-bright-hover, #3ecf26);
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px -4px rgb(48 189 25 / 40%);
+  box-shadow: var(--tech-accent-shadow-soft);
 }
 
 .btn-secondary {

@@ -2306,9 +2306,9 @@ function toggleCompareLegend(which) {
                   <ArrowUpRight v-if="card.direction === 'up'" :size="13" :color="card.color" />
                   <ArrowDownRight v-else-if="card.direction === 'down'" :size="13" :color="card.color" />
                   <span v-else class="compare-kpi-flat">—</span>
-                  <strong :style="{ color: card.color }">{{ formatCompareNumber(card.compare, card.nice) }}</strong>
+                  <strong>{{ formatCompareNumber(card.compare, card.nice) }}</strong>
                 </div>
-                <em :style="{ color: card.color }">
+                <em>
                   {{ card.direction === 'flat' ? '持平' : (card.direction === 'up' ? '+' : '') + card.deltaRate.toFixed(1) + '%' }}
                 </em>
               </div>
@@ -2656,7 +2656,7 @@ function toggleCompareLegend(which) {
 .warning-empty {
   margin: 12px 0 4px;
   padding: 18px 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .warning-empty p {
@@ -2775,11 +2775,11 @@ function toggleCompareLegend(which) {
 .compare-input:focus {
   outline: none;
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(46 139 74 / 15%);
+  box-shadow: var(--tech-ring-focus);
 }
 
 .compare-input-sep {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -2837,7 +2837,7 @@ function toggleCompareLegend(which) {
   margin: 0;
   padding: 48px 20px;
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 14px;
   border: 2px dashed var(--c-separator);
   border-radius: var(--r-lg);
@@ -2884,7 +2884,7 @@ function toggleCompareLegend(which) {
 
 .compare-kpi-unit {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   background: var(--c-brand-mist);
   padding: 1px 6px;
   border-radius: var(--r-pill);
@@ -2915,7 +2915,7 @@ function toggleCompareLegend(which) {
 .compare-kpi-compare em {
   font-style: normal;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .compare-kpi-compare-line {
@@ -2925,7 +2925,7 @@ function toggleCompareLegend(which) {
 }
 
 .compare-kpi-flat {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 14px;
 }
 
@@ -2945,7 +2945,7 @@ function toggleCompareLegend(which) {
   display: flex;
   gap: 12px;
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   align-items: center;
 }
 
@@ -3124,7 +3124,7 @@ function toggleCompareLegend(which) {
 
 .compare-diff-sentence {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin: 0;
 }
 

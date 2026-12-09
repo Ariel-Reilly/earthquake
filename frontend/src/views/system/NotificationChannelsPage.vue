@@ -829,7 +829,7 @@ const channelColor = (type) => {
   border-bottom: 2px solid transparent;
   font-size: 13px;
   font-weight: 500;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.15s;
@@ -845,7 +845,7 @@ const channelColor = (type) => {
 
 .tab-count {
   background: var(--c-brand-mist);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   font-weight: 700;
   padding: 1px 5px;
@@ -873,7 +873,7 @@ const channelColor = (type) => {
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .search-input {
@@ -981,7 +981,7 @@ const channelColor = (type) => {
 
 .priority-badge {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 /* Toggle */
@@ -1036,7 +1036,7 @@ const channelColor = (type) => {
 
 .config-key {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -1072,7 +1072,7 @@ const channelColor = (type) => {
 
 .stat-label {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-bottom: 2px;
 }
 
@@ -1143,7 +1143,7 @@ const channelColor = (type) => {
   justify-content: center;
   gap: 12px;
   padding: 48px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 14px;
 }
 
@@ -1181,7 +1181,7 @@ const channelColor = (type) => {
   text-align: left;
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   border-bottom: 1px solid var(--c-brand-soft);
 }
 
@@ -1192,7 +1192,7 @@ const channelColor = (type) => {
 }
 
 .log-time {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-family: monospace;
   font-size: 12px;
 }
@@ -1252,7 +1252,7 @@ const channelColor = (type) => {
   height: 32px;
   border: none;
   background: none;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1298,7 +1298,7 @@ const channelColor = (type) => {
 .form-field label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .required {
@@ -1336,7 +1336,7 @@ const channelColor = (type) => {
   border: 1px solid var(--c-brand-soft);
   border-radius: var(--r-sm);
   background: var(--c-surface);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;

@@ -3834,7 +3834,7 @@ p {
   align-items: center;
   gap: 5px;
   margin: 6px 0;
-  color: #819795;
+  color: var(--c-text-2);
   font-size: 12px;
 }
 
@@ -4014,7 +4014,7 @@ p {
 }
 
 .task-overview p b {
-  color: #c08a72;
+  color: var(--c-text);
 }
 
 .task-stats {
@@ -4038,7 +4038,7 @@ p {
 }
 
 .task-stats strong {
-  color: #4e685d;
+  color: var(--c-text);
   font-size: 18px;
 }
 
@@ -4095,7 +4095,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--c-success);
+  color: var(--c-success-ink);
   font-size: 12px;
 }
 
@@ -4172,7 +4172,7 @@ textarea {
 }
 
 .settings-subhead strong {
-  color: #396065;
+  color: var(--c-text-2);
   font-size: 13px;
 }
 
@@ -4208,8 +4208,9 @@ textarea {
 
 .settings-input {
   width: min(320px, 55%);
+  min-height: var(--control-h-md);
   padding: 10px 12px;
-  color: #2b4c50;
+  color: var(--c-text);
   border: 1px solid var(--c-separator);
   border-radius: var(--r-md);
   background: var(--c-surface);
@@ -4630,7 +4631,7 @@ textarea {
 }
 
 .people-main > div:nth-child(2) strong {
-  color: #3a4a40;
+  color: var(--c-text);
   font-size: 14px;
 }
 
@@ -5564,6 +5565,12 @@ textarea {
   background: #dbe8f0;
 }
 
+/* 深色指挥模式：地图瓦片加载前的占位底改深，避免比例尺浅字压在浅底上 */
+html.theme-dark .map-real-container,
+html[data-theme='dark'] .map-real-container {
+  background: #12261a;
+}
+
 .real-map-view {
   position: absolute;
   inset: 0;
@@ -5646,9 +5653,9 @@ textarea {
 
 .panel-empty {
   text-align: center;
-  border: 1px dashed #dbe4e0;
+  border: 1px dashed var(--c-border);
   border-radius: var(--r-lg);
-  background: #fafcfb;
+  background: var(--c-surface-2);
 }
 
 .personnel-tooltip {
@@ -6873,13 +6880,32 @@ html.theme-dark .action-chip {
   background: var(--c-brand-soft) !important;
 }
 
-/* OpenLayers 比例尺默认深灰字，深色底上几乎不可见 */
-html.theme-dark .ol-scale-step-text {
-  color: #d8e5de !important;
+/* OpenLayers 比例尺：深色指挥模式下容器改深底深边，避免白底浅字穿帮 */
+html.theme-dark .ol-scale-line,
+html[data-theme='dark'] .ol-scale-line,
+html.theme-dark .map-real-container .ol-scale-line,
+html[data-theme='dark'] .map-real-container .ol-scale-line {
+  border-color: var(--c-border) !important;
+  background: rgb(18 38 28 / 92%) !important;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 30%) !important;
 }
 
-html.theme-dark .ol-scale-step-marker {
-  background-color: #d8e5de !important;
+/* OpenLayers 默认给 scale-bar / inner 也带浅色底，深色下一并压暗 */
+html.theme-dark .ol-scale-bar,
+html[data-theme='dark'] .ol-scale-bar,
+html.theme-dark .ol-scale-line-inner,
+html[data-theme='dark'] .ol-scale-line-inner {
+  background: transparent !important;
+}
+
+html.theme-dark .ol-scale-step-text,
+html[data-theme='dark'] .ol-scale-step-text {
+  color: var(--shell-text) !important;
+}
+
+html.theme-dark .ol-scale-step-marker,
+html[data-theme='dark'] .ol-scale-step-marker {
+  background-color: var(--shell-text) !important;
 }
 
 /* 归档态的预警条目 */
@@ -8159,7 +8185,7 @@ html.theme-dark .ol-scale-step-marker {
 .secondary-btn {
   gap: 7px;
   padding: 10px 18px;
-  min-height: 38px;
+  min-height: var(--control-h-md);
   border-radius: var(--r-pill); /* iOS 药丸 */
   font-size: 12.5px;
   font-weight: 600;
@@ -8329,7 +8355,7 @@ html.theme-dark .ol-scale-step-marker {
 }
 
 .chip {
-  color: var(--c-brand-deep);
+  color: var(--c-brand-ink);
   background: var(--c-brand-soft);
   border: 1px solid var(--c-brand-light);
 }
@@ -8576,7 +8602,7 @@ div.kpi-card {
   align-items: center;
   gap: 6px;
   padding: 7px 13px;
-  min-height: 32px;
+  min-height: var(--control-h-sm);
   border-radius: var(--r-pill);
   border: 1px solid var(--c-border-2);
   background: var(--c-surface);
@@ -9140,8 +9166,8 @@ a,
 .data-table thead th {
   border-bottom: 1px solid var(--c-border-2);
   font-weight: 600;
-  font-size: 11.5px;
-  letter-spacing: 0.03em;
+  font-size: 11px;
+  letter-spacing: 0.04em;
   color: var(--c-text-3-ink);
 }
 

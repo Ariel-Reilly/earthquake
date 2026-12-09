@@ -406,7 +406,7 @@ const levelColor = {
 }
 
 .svc-state-disabled {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-style: normal;
 }
 
@@ -426,7 +426,7 @@ const levelColor = {
 
 .svc-meta small {
   width: 28px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .svc-meta code {
@@ -462,7 +462,7 @@ const levelColor = {
 }
 
 .kpi-card small {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
 }
 
@@ -541,7 +541,7 @@ const levelColor = {
 
 .trend-empty small {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .alerts-section {
@@ -594,7 +594,7 @@ const levelColor = {
 
 .count-chip {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--c-surface-2);

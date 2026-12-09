@@ -496,7 +496,7 @@ function stateMeta(id) {
 .kpi-card.active {
   border-color: var(--tone-color, var(--c-brand));
   background: var(--c-surface);
-  box-shadow: 0 6px 16px rgb(46 139 74 / 15%);
+  box-shadow: var(--tech-brand-shadow);
 }
 
 .kpi-card.active::before {
@@ -543,7 +543,7 @@ function stateMeta(id) {
 
 .kpi-sub {
   font-size: 10.5px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-top: 1px;
 }
 
@@ -640,12 +640,12 @@ function stateMeta(id) {
   background: var(--c-surface);
   flex: 1;
   max-width: 320px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .search-input:focus-within {
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(46 139 74 / 8%);
+  box-shadow: var(--tech-ring-focus-soft);
 }
 
 .search-input input {
@@ -662,7 +662,7 @@ function stateMeta(id) {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   padding: 0;
   display: inline-flex;
 }
@@ -762,7 +762,7 @@ function stateMeta(id) {
 .event-card:hover {
   border-color: var(--c-brand);
   transform: translateY(-2px);
-  box-shadow: 0 6px 14px rgb(46 139 74 / 12%);
+  box-shadow: var(--tech-brand-shadow-xs);
 }
 
 .ec-head {
@@ -859,7 +859,7 @@ function stateMeta(id) {
 
 .ec-time {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 /* Loading / Empty */
@@ -867,7 +867,7 @@ function stateMeta(id) {
 .empty-block {
   padding: 48px 16px;
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 13px;
   display: flex;
   flex-direction: column;

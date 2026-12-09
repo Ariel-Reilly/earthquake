@@ -826,7 +826,7 @@ onBeforeUnmount(() => {
 }
 
 .queue-list li:hover {
-  border-color: var(--c-text-3);
+  border-color: var(--c-text-3-ink);
 }
 
 .queue-list li.active {
@@ -914,7 +914,7 @@ onBeforeUnmount(() => {
 }
 
 .queue-row3 .status-tag {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
 }
 
@@ -928,7 +928,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   padding-top: 8px;
   font-size: 11px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   border-top: 1px dashed var(--c-brand-soft);
   margin-top: 8px;
 }
@@ -936,7 +936,7 @@ onBeforeUnmount(() => {
 .empty-state {
   text-align: center;
   padding: 50px 20px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .empty-state p {
@@ -1103,7 +1103,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   background: var(--c-bg);
   border: 1px dashed var(--c-separator);
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 10px;
 }
 
@@ -1236,7 +1236,7 @@ onBeforeUnmount(() => {
 
 
 .muted {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 12px;
   margin: 6px 0 0;
   line-height: 1.55;
@@ -1324,7 +1324,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 @media (width <= 1300px) {

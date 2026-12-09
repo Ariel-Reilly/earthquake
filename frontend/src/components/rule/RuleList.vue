@@ -345,7 +345,7 @@ defineExpose({ load })
 
 .rule-table th {
   background: rgb(60 60 67 / 4%);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   font-weight: 600;
 }
@@ -444,16 +444,16 @@ defineExpose({ load })
 
 .status-badge.inactive {
   background: var(--c-brand-mist);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .version-badge {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .muted {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .action-btns {

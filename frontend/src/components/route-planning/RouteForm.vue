@@ -306,7 +306,7 @@ input:focus {
 .del {
   background: none;
   border: none;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   cursor: pointer;
   padding: 0 4px;
   font-size: 14px;

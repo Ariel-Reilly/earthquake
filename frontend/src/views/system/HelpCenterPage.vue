@@ -567,7 +567,7 @@ const stateRows = [
 
 .manual-meta {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .manual-detail {
@@ -606,7 +606,7 @@ const stateRows = [
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   background: var(--c-surface);
   border: 1px solid var(--c-brand-soft);
   padding: 3px 8px;
@@ -684,7 +684,7 @@ const stateRows = [
 .state-row.header {
   background: var(--c-brand-mist);
   font-weight: 700;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .state-name {
@@ -692,7 +692,7 @@ const stateRows = [
 }
 
 .state-desc {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .state-ops {
@@ -756,7 +756,7 @@ const stateRows = [
 
 .api-desc {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .swagger-link {
@@ -843,7 +843,7 @@ const stateRows = [
 
 .video-duration {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 /* ── 反馈表单 ── */
@@ -897,7 +897,7 @@ const stateRows = [
 .form-field label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .required {
@@ -975,7 +975,7 @@ const stateRows = [
 }
 
 .contact-label {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .contact-value {

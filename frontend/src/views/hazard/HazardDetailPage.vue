@@ -503,7 +503,7 @@ onBeforeUnmount(() => {
           :disabled="cesiumBusy"
           @click="open3DView"
         >
-          <MapPinned :size="14" aria-hidden="true" />{{ cesiumBusy ? "加载中..." : "打开 3D" }}
+          <MapPinned :size="14" aria-hidden="true" />{{ cesiumBusy ? "加载中…" : "打开 3D" }}
         </button>
       </div>
     </header>

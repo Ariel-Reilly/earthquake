@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
             <button class="primary-btn" @click="editMode = !editMode"><PencilLine :size="15" />{{ editMode ? '取消编辑' : '编辑详情' }}</button>
           </div>
         </div>
-        <div v-if="loading" style="padding: 0 20px 18px; color: #76847a;">加载中...</div>
+        <div v-if="loading" style="padding: 0 20px 18px; color: var(--c-text-2);">加载中…</div>
         <template v-else-if="device">
           <div class="system-list">
             <div><span><Radio :size="16" />设备编号</span><strong v-if="!editMode">{{ device.name }}</strong><input v-else v-model="form.name" /></div>
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
                 <strong v-if="aiHealth" :class="`ai-tag ai-tag-${(aiHealth.healthLevel || '').toLowerCase()}`">
                   {{ aiHealthLabel }} · {{ Number(aiHealth.healthScore || 0).toFixed(1) }} / 100
                 </strong>
-                <strong v-else style="color:#76847a">AI 待评分</strong>
+                <strong v-else style="color: var(--c-text-2)">AI 待评分</strong>
               </div>
               <span v-if="aiHealth?.analyzedAt" class="ai-card-time">{{ new Date(aiHealth.analyzedAt).toLocaleString('zh-CN', { hour12: false }) }}</span>
             </div>

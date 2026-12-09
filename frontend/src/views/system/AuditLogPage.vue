@@ -200,7 +200,7 @@ onMounted(() => loadLogs())
               <span>{{ log.operator }}</span>
             </td>
             <td>
-              <em class="action-chip" :style="{ background: actionBadge(log.action) + '22', color: actionBadge(log.action) }">
+              <em class="action-chip" :style="{ background: actionBadge(log.action) + '22', color: 'var(--c-text-2)' }">
                 {{ log.action }}
               </em>
             </td>
@@ -212,9 +212,8 @@ onMounted(() => loadLogs())
       </table>
 
       <footer class="panel-foot">
-        <span>当前页 {{ filteredItems.length }} 条 · 总计 {{ logs.total ?? filteredItems.length }} 条</span>
+        <span>共 {{ logs.total ?? filteredItems.length }} 条 · 第 {{ page }}/{{ totalPages }} 页</span>
         <span class="foot-pager">
-          第 {{ page }} / {{ totalPages }} 页
           <button class="op-btn pager-btn" :disabled="page <= 1" @click="changePage(-1)">上一页</button>
           <button class="op-btn pager-btn" :disabled="page >= totalPages" @click="changePage(1)">下一页</button>
         </span>
@@ -384,7 +383,7 @@ onMounted(() => loadLogs())
 .loading-state,
 .empty-state {
   text-align: center;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   padding: 30px 0;
 }
 
@@ -423,7 +422,7 @@ code.target {
   padding: 10px 14px;
   border-top: 1px solid var(--c-brand-mist);
   font-size: 11px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .foot-pager {

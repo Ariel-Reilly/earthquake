@@ -478,7 +478,7 @@ watch(() => props.warningId, load)
 
 .card-head .sub {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .head-tags {
@@ -555,7 +555,7 @@ watch(() => props.warningId, load)
 }
 
 .conclusion-line .dot {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .conclusion-note {
@@ -587,7 +587,7 @@ watch(() => props.warningId, load)
 
 .dimension-label {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dimension-item strong {
@@ -596,7 +596,7 @@ watch(() => props.warningId, load)
 
 .dimension-item small {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .analysis-columns {
@@ -623,7 +623,7 @@ watch(() => props.warningId, load)
   padding: 10px 0;
   font-size: 12px;
   line-height: 1.7;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .fallback-note {
@@ -664,7 +664,7 @@ watch(() => props.warningId, load)
 
 .metric-code {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .spark {
@@ -696,7 +696,7 @@ watch(() => props.warningId, load)
 }
 
 .muted {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .image-grid {
@@ -731,7 +731,7 @@ watch(() => props.warningId, load)
   padding: 12px;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   text-align: center;
   background: #eff6f0;
 }
@@ -754,7 +754,7 @@ watch(() => props.warningId, load)
 
 .image-meta {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .spin {

@@ -607,7 +607,7 @@ onMounted(() => {
 
 .ai-rank-label.lvl-medium {
   background: var(--c-surface-2);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .ai-rank-label.lvl-low {
@@ -618,7 +618,7 @@ onMounted(() => {
 .empty-hint {
   padding: 30px 0;
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -792,7 +792,7 @@ onMounted(() => {
   height: 8px;
   border-radius: 50%;
   background: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(46 139 74 / 15%);
+  box-shadow: var(--tech-ring-focus);
 }
 
 /* 堆叠柱图占位 */
@@ -917,7 +917,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   height: 110px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   border: 1px dashed var(--c-brand-soft);
   border-radius: var(--r-sm);

@@ -281,7 +281,7 @@ function formatTime(t) {
 .timeline-header h3 small {
   font-weight: 400;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-left: 6px;
 }
 
@@ -293,7 +293,7 @@ function formatTime(t) {
   border-radius: var(--r-sm);
   border: 1px solid var(--c-brand-soft);
   background: var(--c-surface);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   cursor: pointer;
 }
@@ -313,7 +313,7 @@ function formatTime(t) {
   align-items: center;
   gap: 8px;
   padding: 28px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 13px;
   justify-content: center;
 }
@@ -378,7 +378,7 @@ function formatTime(t) {
 
 .step-label {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-weight: 500;
 }
 
@@ -408,7 +408,7 @@ function formatTime(t) {
 
 .step-meta small {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -487,7 +487,7 @@ function formatTime(t) {
 }
 
 .rel-time {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   white-space: nowrap;
 }

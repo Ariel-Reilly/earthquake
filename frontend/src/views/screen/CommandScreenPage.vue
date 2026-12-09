@@ -909,7 +909,7 @@ function relativeTime(isoStr) {
   border-radius: var(--r-sm);
   border: none;
   background: transparent;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.2s;
@@ -958,7 +958,7 @@ function relativeTime(isoStr) {
 
 .cs-clock {
   font-size: 14px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
 }
@@ -1049,7 +1049,7 @@ function relativeTime(isoStr) {
 }
 
 .kpi-icon-wrap {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   flex-shrink: 0;
 }
 
@@ -1073,13 +1073,13 @@ function relativeTime(isoStr) {
 
 .kpi-suffix {
   font-size: 13px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-left: 2px;
 }
 
 .kpi-label {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-top: 3px;
 }
 
@@ -1114,7 +1114,7 @@ function relativeTime(isoStr) {
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   border-bottom: 1px solid var(--cs-brand-a10);
   background: var(--cs-elev-dim);
   flex-shrink: 0;
@@ -1343,7 +1343,7 @@ function relativeTime(isoStr) {
   border-radius: var(--r-sm);
   padding: 6px 12px;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   backdrop-filter: blur(6px);
 }
 
@@ -1407,7 +1407,7 @@ function relativeTime(isoStr) {
 
 .wsc-label {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-top: 3px;
 }
 
@@ -1544,7 +1544,7 @@ function relativeTime(isoStr) {
 .wcard-status {
   margin-left: auto;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .wcard-title {
@@ -1555,7 +1555,7 @@ function relativeTime(isoStr) {
 
 .wcard-desc {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   line-height: 1.4;
   overflow: hidden;
   display: -webkit-box;
@@ -1639,7 +1639,7 @@ function relativeTime(isoStr) {
 }
 
 .rate-total {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .rs-num {
@@ -1650,7 +1650,7 @@ function relativeTime(isoStr) {
 
 .rs-label {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .cs-device-types {
@@ -1689,7 +1689,7 @@ function relativeTime(isoStr) {
 .dtype-label {
   width: 80px;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   flex-shrink: 0;
 }
 

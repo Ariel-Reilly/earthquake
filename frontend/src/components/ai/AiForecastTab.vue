@@ -429,7 +429,7 @@ const maxValue = computed(() => {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   flex-shrink: 0;
 }
 
@@ -499,7 +499,7 @@ const maxValue = computed(() => {
 
 .forecast-error .hint {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 /* 置信度指示 */
@@ -568,7 +568,7 @@ const maxValue = computed(() => {
 
 .data-item .label {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .data-item .value {
@@ -639,7 +639,7 @@ const maxValue = computed(() => {
 .table-note {
   margin-top: 8px;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   text-align: center;
 }
 
@@ -670,7 +670,7 @@ const maxValue = computed(() => {
 
 .metric-label {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-bottom: 4px;
 }
 

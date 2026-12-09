@@ -741,7 +741,7 @@ onMounted(async () => {
 .loading-state,
 .empty-state {
   text-align: center;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   padding: 30px 0;
 }
 
@@ -776,7 +776,7 @@ onMounted(async () => {
   padding: 11px 18px;
   border-top: 1px solid var(--c-brand-mist);
   font-size: 11px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .mask {
@@ -829,7 +829,7 @@ onMounted(async () => {
 
 .form-grid label input:disabled {
   background: var(--c-brand-mist);
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .callout {
@@ -975,7 +975,7 @@ onMounted(async () => {
   padding: 28px 16px;
   text-align: center;
   font-size: 13px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .matrix-error {
@@ -997,7 +997,7 @@ onMounted(async () => {
 }
 
 .retry-btn:hover {
-  border-color: var(--c-text-3);
+  border-color: var(--c-text-3-ink);
   background: var(--c-brand-mist);
 }
 

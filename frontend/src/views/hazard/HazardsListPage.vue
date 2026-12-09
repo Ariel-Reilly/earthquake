@@ -596,7 +596,7 @@ onBeforeUnmount(() => {
                 </div>
               </article>
             </div>
-            <div v-else class="panel-empty" style="padding: 0 20px 18px; color: #76847a;">
+            <div v-else class="panel-empty" style="padding: 0 20px 18px; color: var(--c-text-2);">
               <template v-if="currentTab === 'ai-monitor'">
                 暂无 AI 监测灾害
               </template>
@@ -650,7 +650,7 @@ onBeforeUnmount(() => {
               <button class="primary-btn" @click="openRouteDetail">查看完整档案</button>
             </div>
           </template>
-          <div v-else class="panel-empty" style="padding: 0 20px 18px; color: #76847a;">暂无灾害点数据</div>
+          <div v-else class="panel-empty" style="padding: 0 20px 18px; color: var(--c-text-2);">暂无灾害点数据</div>
         </section>
       </div>
 
@@ -916,7 +916,7 @@ onBeforeUnmount(() => {
                   {{ op.name }}（{{ op.role }}{{ op.expertise ? ' / ' + op.expertise : '' }}）
                 </option>
               </select>
-              <small v-if="!confirmationState.availableOperators.length" style="color: var(--c-text-4);">暂无可选值守人员</small>
+              <small v-if="!confirmationState.availableOperators.length" style="color: var(--c-text-4-ink);">暂无可选值守人员</small>
             </label>
             <label>转派说明
               <textarea v-model="confirmationState.transferAction.reason" placeholder="例如：需要地质专家判读岩层结构" rows="3"></textarea>
@@ -1246,7 +1246,7 @@ onBeforeUnmount(() => {
   /* 正常状态是列表里的默认态，降低绿色填充权重，异常级别才承担视觉焦点。 */
   background: var(--c-bg);
   border: 1px solid var(--c-separator);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .source-badge {
@@ -1298,14 +1298,14 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   margin-top: 4px;
 }
 
 .panel-empty {
   text-align: center;
   padding: 40px 20px;
-  color: #76847a;
+  color: var(--c-text-2);
 }
 
 .panel-footer {
@@ -1461,7 +1461,7 @@ onBeforeUnmount(() => {
 
 .task-overview p {
   font-size: 11px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   margin: 0;
 }
 
@@ -1632,7 +1632,7 @@ onBeforeUnmount(() => {
 .empty-state {
   text-align: center;
   padding: 50px 20px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .empty-state p {
@@ -1660,7 +1660,7 @@ onBeforeUnmount(() => {
 }
 
 .queue-list li:hover {
-  border-color: var(--c-text-3);
+  border-color: var(--c-text-3-ink);
 }
 
 .queue-list li.active {
@@ -1748,7 +1748,7 @@ onBeforeUnmount(() => {
 }
 
 .queue-row3 .status-tag {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
 }
 
@@ -2038,7 +2038,7 @@ onBeforeUnmount(() => {
 
 
 .muted {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 12px;
   margin: 6px 0 0;
   line-height: 1.55;
@@ -2143,7 +2143,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .loading-container {

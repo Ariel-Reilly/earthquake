@@ -385,7 +385,7 @@ onBeforeUnmount(() => {
   height: 64px;
   background: var(--shell-bg-grad, #1b412d);
   border-bottom: 1px solid var(--shell-border, rgb(255 255 255 / 14%));
-  box-shadow: 0 6px 20px rgb(16 40 27 / 18%);
+  box-shadow: var(--tech-panel-shadow-sm);
   flex-shrink: 0;
   box-sizing: border-box;
 

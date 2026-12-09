@@ -38,6 +38,53 @@
   --tech-shadow-hover:
     0 1px 0 rgb(255 255 255 / 92%) inset, 0 30px 60px -28px rgb(16 64 40 / 28%),
     0 4px 14px rgb(16 64 40 / 7%);
+
+  /* 亮绿 CTA 的辉光（参考版式 .ref-cta / .ios-btn），随 --color-bright 双主题渐变 */
+  --tech-cta-glow: 0 6px 18px color-mix(in srgb, var(--color-bright) 28%, transparent);
+  --tech-cta-glow-hover: 0 8px 22px color-mix(in srgb, var(--color-bright) 34%, transparent);
+
+  /* HUD / 辉光 / 玻璃组件阴影：语义化收编，值与原写死值逐字一致（视觉零变化） */
+  --tech-shadow-toolbar:
+    0 1px 0 rgb(255 255 255 / 8%) inset, 0 12px 32px -12px rgb(6 32 18 / 55%);
+  --tech-shadow-mark: 0 0 0 1px rgb(255 255 255 / 16%) inset, 0 6px 18px rgb(48 189 25 / 32%);
+  --tech-shadow-rail: 1px 0 0 rgb(255 255 255 / 6%) inset;
+  --tech-shadow-active-inset: inset 0 0 0 1px rgb(82 240 138 / 18%);
+  --tech-shadow-indicator: 0 0 12px rgb(48 189 25 / 75%);
+  --tech-shadow-toggle: 0 0 18px -2px rgb(48 189 25 / 65%);
+  --tech-shadow-hud:
+    0 0 0 1px rgb(82 240 138 / 8%), 0 24px 48px -20px rgb(6 32 18 / 45%),
+    0 0 44px -20px rgb(48 189 25 / 38%);
+  --tech-shadow-hud-cta: 0 0 0 1px rgb(82 240 138 / 35%), 0 8px 26px -6px rgb(48 189 25 / 55%);
+  --tech-shadow-tile: 0 1px 0 rgb(255 255 255 / 85%) inset, 0 10px 24px -18px rgb(16 64 40 / 35%);
+  --tech-shadow-tile-dark: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 10px 24px -18px #000;
+  --tech-shadow-icon-glow: 0 0 14px -6px rgb(48 189 25 / 60%);
+  --tech-shadow-tab: 0 1px 0 rgb(255 255 255 / 90%) inset, 0 2px 8px rgb(16 64 40 / 10%);
+  --tech-shadow-tab-active: 0 0 18px -6px rgb(48 189 25 / 55%);
+  --tech-shadow-dot: 0 0 12px rgb(82 240 138 / 55%);
+  --tech-shadow-modal: 0 30px 80px -20px #000;
+
+  /* 组件层科技阴影：从 .vue 收编，值逐字照搬（视觉零变化） */
+  --tech-ring-focus: 0 0 0 3px rgb(46 139 74 / 15%);
+  --tech-ring-focus-soft: 0 0 0 3px rgb(46 139 74 / 8%);
+  --tech-inset-hairline: inset 0 0 0 1px rgb(46 139 74 / 32%);
+  --tech-inset-hairline-soft: inset 0 0 0 1px rgb(46 139 74 / 25%);
+  --tech-panel-shadow-sm: 0 6px 20px rgb(16 40 27 / 18%);
+  --tech-accent-shadow-sm: 0 6px 18px rgb(48 189 25 / 28%);
+  --tech-brand-shadow: 0 6px 16px rgb(46 139 74 / 15%);
+  --tech-dark-shadow-sm: 0 6px 16px rgb(0 0 0 / 45%);
+  --tech-accent-shadow-soft: 0 6px 16px -4px rgb(48 189 25 / 40%);
+  --tech-brand-shadow-xs: 0 6px 14px rgb(46 139 74 / 12%);
+  --tech-accent-shadow-xs: 0 4px 14px rgb(48 189 25 / 20%);
+  --tech-brand-shadow-tiny: 0 4px 10px rgb(46 139 74 / 18%);
+  --tech-forest-shadow-xs: 0 2px 6px rgb(27 65 45 / 14%);
+  --tech-modal-shadow: 0 22px 54px rgb(0 0 0 / 55%);
+  --tech-forest-shadow-hair: 0 1px 3px rgb(27 65 45 / 18%);
+  --tech-brand-shadow-md: 0 10px 24px rgb(46 139 74 / 12%);
+  --tech-pulse-core: 0 0 8px rgb(111 212 138 / 90%);
+  --tech-pulse-strong: 0 0 12px 2px rgb(111 212 138 / 70%);
+  --tech-pulse: 0 0 12px 2px rgb(111 212 138 / 55%);
+  --tech-edge-shadow: -18px 0 46px rgb(0 0 0 / 62%);
+  --tech-edge-shadow-soft: -16px 0 40px color-mix(in srgb, var(--color-forest) 24%, transparent);
   --tech-topbar:
     radial-gradient(120% 220% at 18% -40%, rgb(82 240 138 / 18%), transparent 58%),
     linear-gradient(105deg, #2e8b3e 0%, #1b412d 58%, #123322 100%);
@@ -62,6 +109,8 @@ html.theme-dark {
   --tech-shadow-hover:
     0 0 0 1px rgb(82 240 138 / 18%) inset, 0 30px 60px -26px #000,
     0 0 48px -18px rgb(48 189 25 / 48%);
+  --tech-cta-glow: 0 6px 18px color-mix(in srgb, var(--color-bright) 28%, transparent);
+  --tech-cta-glow-hover: 0 8px 22px color-mix(in srgb, var(--color-bright) 34%, transparent);
   --tech-topbar:
     radial-gradient(120% 220% at 18% -40%, rgb(82 240 138 / 16%), transparent 58%),
     linear-gradient(105deg, #17482c 0%, #0f2e1e 58%, #081a11 100%);
@@ -118,9 +167,7 @@ html.theme-dark .content-area {
 
 .top-toolbar {
   background: var(--tech-topbar) !important;
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 8%) inset,
-    0 12px 32px -12px rgb(6 32 18 / 55%) !important;
+  box-shadow: var(--tech-shadow-toolbar) !important;
   backdrop-filter: blur(14px) saturate(160%);
 }
 
@@ -142,14 +189,12 @@ html.theme-dark .content-area {
 }
 
 .top-toolbar .brand-mark {
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 16%) inset,
-    0 6px 18px rgb(48 189 25 / 32%) !important;
+  box-shadow: var(--tech-shadow-mark) !important;
 }
 
 .sidebar-nav {
   background: var(--tech-sidebar) !important;
-  box-shadow: 1px 0 0 rgb(255 255 255 / 6%) inset;
+  box-shadow: var(--tech-shadow-rail);
 }
 
 /* 侧栏是深绿底：激活项文字必须用浅色（亮绿小字在深绿底只有 ~4:1），
@@ -164,13 +209,13 @@ html[data-theme='dark'] .sidebar-item.is-active,
 html.theme-dark .sidebar-item.is-active {
   color: #eaf6ee !important;
   background: rgb(82 240 138 / 12%) !important;
-  box-shadow: inset 0 0 0 1px rgb(82 240 138 / 18%);
+  box-shadow: var(--tech-shadow-active-inset);
 }
 
 html[data-theme='dark'] .sidebar-item.is-active .sidebar-item-indicator,
 html.theme-dark .sidebar-item.is-active .sidebar-item-indicator {
   background: var(--color-bright);
-  box-shadow: 0 0 12px rgb(48 189 25 / 75%);
+  box-shadow: var(--tech-shadow-indicator);
 }
 
 html[data-theme='dark'] .sidebar-item.is-active .sidebar-item-icon,
@@ -188,7 +233,7 @@ html.theme-dark .group-tab.is-active {
   color: var(--color-on-bright) !important;
   background: var(--color-bright) !important;
   border-color: transparent !important;
-  box-shadow: 0 0 18px -2px rgb(48 189 25 / 65%);
+  box-shadow: var(--tech-shadow-toggle);
 }
 
 /* 事件状态机：深色下节点标题用正文色，状态色留在图标/边框上 */
@@ -257,10 +302,7 @@ html.theme-dark .ref-rail {
     radial-gradient(120% 200% at 88% -40%, rgb(82 240 138 / 26%), transparent 55%),
     linear-gradient(110deg, #0c2318 0%, #1b412d 58%, #0e2a1b 100%) !important;
   border: 1px solid rgb(82 240 138 / 24%) !important;
-  box-shadow:
-    0 0 0 1px rgb(82 240 138 / 8%),
-    0 24px 48px -20px rgb(6 32 18 / 45%),
-    0 0 44px -20px rgb(48 189 25 / 38%) !important;
+  box-shadow: var(--tech-shadow-hud) !important;
 }
 
 .ref-summary::before {
@@ -302,9 +344,7 @@ html.theme-dark .ref-rail {
 }
 
 .ref-cta {
-  box-shadow:
-    0 0 0 1px rgb(82 240 138 / 35%),
-    0 8px 26px -6px rgb(48 189 25 / 55%) !important;
+  box-shadow: var(--tech-shadow-hud-cta) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -314,9 +354,7 @@ html.theme-dark .ref-rail {
 .ref-tile {
   background: linear-gradient(180deg, rgb(255 255 255 / 88%), rgb(243 249 245 / 72%)) !important;
   border-color: var(--tech-hairline) !important;
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 85%) inset,
-    0 10px 24px -18px rgb(16 64 40 / 35%);
+  box-shadow: var(--tech-shadow-tile);
 }
 
 .ref-tile--tint {
@@ -328,9 +366,7 @@ html[data-theme='dark'] .ref-tile,
 html.theme-dark .ref-tile {
   background: linear-gradient(180deg, rgb(23 47 35 / 88%), rgb(12 28 20 / 82%)) !important;
   border-color: rgb(82 240 138 / 13%) !important;
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 4%) inset,
-    0 10px 24px -18px #000;
+  box-shadow: var(--tech-shadow-tile-dark);
 }
 
 html[data-theme='dark'] .ref-tile--tint,
@@ -348,7 +384,7 @@ html[data-theme='dark'] .ref-tile__icon,
 html.theme-dark .ref-tile__icon {
   color: var(--color-bright) !important;
   background: rgb(82 240 138 / 10%) !important;
-  box-shadow: 0 0 14px -6px rgb(48 189 25 / 60%);
+  box-shadow: var(--tech-shadow-icon-glow);
 }
 
 .ref-row {
@@ -370,9 +406,7 @@ html.theme-dark .ref-tabs {
 .ref-tab[aria-selected='true'],
 .ref-tab.is-active {
   background: var(--color-card) !important;
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 90%) inset,
-    0 2px 8px rgb(16 64 40 / 10%) !important;
+  box-shadow: var(--tech-shadow-tab) !important;
 }
 
 html[data-theme='dark'] .ref-tab[aria-pressed='true'],
@@ -384,7 +418,7 @@ html.theme-dark .ref-tab.is-active {
   color: var(--tech-number) !important;
   background: rgb(82 240 138 / 14%) !important;
   border-color: rgb(82 240 138 / 28%) !important;
-  box-shadow: 0 0 18px -6px rgb(48 189 25 / 55%) !important;
+  box-shadow: var(--tech-shadow-tab-active) !important;
 }
 
 .ref-tab:hover {
@@ -462,7 +496,7 @@ html.theme-dark .ref-summary__value {
 
 .top-toolbar .group-tab.is-active::after {
   background: var(--color-bright) !important;
-  box-shadow: 0 0 12px rgb(82 240 138 / 55%);
+  box-shadow: var(--tech-shadow-dot);
 }
 
 .ref-pagehead__title {
@@ -638,7 +672,7 @@ html.theme-dark .drawer,
 html.theme-dark .detail-drawer {
   background: linear-gradient(180deg, #122a1e 0%, #0a1c12 100%) !important;
   border-color: rgb(82 240 138 / 18%) !important;
-  box-shadow: 0 30px 80px -20px #000 !important;
+  box-shadow: var(--tech-shadow-modal) !important;
 }
 
 html[data-theme='dark'] .modal h3,

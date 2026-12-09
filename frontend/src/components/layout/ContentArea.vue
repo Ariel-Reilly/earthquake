@@ -352,12 +352,12 @@ function handleCreate() {
 .toolbar-btn-primary {
   background: var(--c-bright, #30bd19);
   color: var(--c-on-bright, #0f2a1b);
-  box-shadow: 0 4px 14px rgb(48 189 25 / 20%);
+  box-shadow: var(--tech-accent-shadow-xs);
 }
 
 .toolbar-btn-primary:hover {
   background: var(--c-bright-hover, #3ecf26);
-  box-shadow: 0 6px 18px rgb(48 189 25 / 28%);
+  box-shadow: var(--tech-accent-shadow-sm);
 }
 
 /* ── 【维度二·维度四】数据列表区：padding: 24px ── */

@@ -294,7 +294,7 @@ async function toggleTask(taskId, currentStatus) {
           class="ds-input"
         />
       </div>
-      <select v-model="filter.status" class="ds-select">
+      <select v-model="filter.status" class="ds-select" aria-label="按同步状态筛选">
         <option value="">全部状态</option>
         <option value="running">运行中</option>
         <option value="completed">已完成</option>
@@ -489,7 +489,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .stat-icon {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .ds-stat-card.ds-ok .stat-icon {
@@ -525,7 +525,7 @@ async function toggleTask(taskId, currentStatus) {
 
 .stat-label {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-top: 3px;
 }
 
@@ -545,7 +545,7 @@ async function toggleTask(taskId, currentStatus) {
   border-radius: var(--r-sm);
   padding: 8px 12px;
   flex: 1;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .ds-input {
@@ -558,7 +558,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .ds-input::placeholder {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .ds-select {
@@ -609,7 +609,7 @@ async function toggleTask(taskId, currentStatus) {
   justify-content: center;
   gap: 12px;
   padding: 60px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 14px;
 }
 
@@ -637,7 +637,7 @@ async function toggleTask(taskId, currentStatus) {
   text-align: left;
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   background: var(--c-brand-mist);
   border-bottom: 1px solid var(--c-brand-soft);
   white-space: nowrap;
@@ -681,7 +681,7 @@ async function toggleTask(taskId, currentStatus) {
 
 .td-source,
 .td-target {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 13px;
 }
 
@@ -691,7 +691,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .td-time {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -725,7 +725,7 @@ async function toggleTask(taskId, currentStatus) {
 
 .badge-gray {
   background: var(--c-border-2);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .badge-orange {
@@ -753,7 +753,7 @@ async function toggleTask(taskId, currentStatus) {
   border-radius: var(--r-sm);
   border: 1px solid var(--c-brand-soft);
   background: var(--c-surface);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -811,7 +811,7 @@ async function toggleTask(taskId, currentStatus) {
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-bottom: 10px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -830,7 +830,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .detail-key {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   min-width: 70px;
   flex-shrink: 0;
 }
@@ -862,7 +862,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .alert-time {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   white-space: nowrap;
 }

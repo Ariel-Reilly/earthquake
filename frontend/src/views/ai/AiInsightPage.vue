@@ -196,7 +196,7 @@ function fmtTime(iso) {
         <!-- 加载中 -->
         <div v-if="hazardsLoading" class="list-loading">
           <Loader2 class="spin-icon" size="20" />
-          <span>加载中...</span>
+          <span>加载中…</span>
         </div>
 
         <!-- 加载失败 -->
@@ -311,7 +311,7 @@ function fmtTime(iso) {
 .page-head-info p {
   margin: 0;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .page-head-actions {
@@ -394,7 +394,7 @@ function fmtTime(iso) {
 .panel-header p {
   margin: 0;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .list-loading,
@@ -482,12 +482,12 @@ function fmtTime(iso) {
 
 .hazard-type {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .hazard-row-main small {
   font-size: 9px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -505,7 +505,7 @@ function fmtTime(iso) {
 
 .hazard-row-arrow {
   flex-shrink: 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-left: 4px;
 }
 
@@ -534,7 +534,7 @@ function fmtTime(iso) {
 .report-head-info p {
   margin: 0 0 12px;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .report-head-info code {
@@ -562,7 +562,7 @@ function fmtTime(iso) {
   border-radius: var(--r-sm);
   font-size: 12px;
   font-weight: 500;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -608,7 +608,7 @@ function fmtTime(iso) {
     border-radius: var(--r-md);
     background: var(--c-surface);
     font-size: 12px;
-    color: var(--c-text-3);
+    color: var(--c-text-3-ink);
   }
 
   .mobile-hazard-picker select {

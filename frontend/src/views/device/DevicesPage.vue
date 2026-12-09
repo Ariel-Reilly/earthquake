@@ -241,7 +241,7 @@ onMounted(loadData)
                 <strong v-if="selectedDevice.aiHealthScore != null" :class="`ai-tag ai-tag-${(selectedDevice.aiHealthLevel || '').toLowerCase()}`">
                   {{ aiHealthLabel(selectedDevice.aiHealthLevel) }} · {{ Number(selectedDevice.aiHealthScore).toFixed(1) }} / 100
                 </strong>
-                <strong v-else style="color:#76847a" aria-label="AI 暂未评分" title="AI 暂未评分">—</strong>
+                <strong v-else style="color: var(--c-text-2)" aria-label="AI 暂未评分" title="AI 暂未评分">—</strong>
               </div>
               <span v-if="selectedDevice.aiAnalyzedAt" class="ai-card-time">{{ new Date(selectedDevice.aiAnalyzedAt).toLocaleString('zh-CN', { hour12: false }) }}</span>
             </div>

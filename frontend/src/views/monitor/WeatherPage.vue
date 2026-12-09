@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
 
 .wp-head p {
   margin: 6px 0 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
 }
 
@@ -521,7 +521,7 @@ onBeforeUnmount(() => {
 
 .wp-map-head p {
   margin: 4px 0 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
 
 .wp-map-legend p.wp-empty {
   margin: 12px 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
 }
 
@@ -599,7 +599,7 @@ onBeforeUnmount(() => {
 
 .wp-map-legend span {
   display: block;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   margin-top: 2px;
 }
@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   margin-top: 8px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -685,7 +685,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--c-separator);
   border-radius: var(--r-md);
   background: var(--c-surface-2, #f6f7f4);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
 
 .wp-card.is-on {
   border-color: var(--c-brand);
-  box-shadow: 0 10px 24px rgb(46 139 74 / 12%);
+  box-shadow: var(--tech-brand-shadow-md);
 }
 
 .wp-card-head {
@@ -764,7 +764,7 @@ onBeforeUnmount(() => {
 
 .wp-card-head small {
   display: block;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   margin-top: 1px;
 }
@@ -811,7 +811,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
 }
 
@@ -859,11 +859,11 @@ onBeforeUnmount(() => {
 }
 
 .wp-card-time.muted {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .wp-card-source {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -886,7 +886,7 @@ onBeforeUnmount(() => {
   background: var(--c-brand-light);
   color: var(--c-brand-hover);
   border-color: var(--c-brand);
-  box-shadow: inset 0 0 0 1px rgb(46 139 74 / 25%);
+  box-shadow: var(--tech-inset-hairline-soft);
 }
 
 .spin {

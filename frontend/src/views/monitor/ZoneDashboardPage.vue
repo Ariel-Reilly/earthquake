@@ -727,7 +727,7 @@ watch(
 .loading-panel {
   padding: 28px;
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .loading-row {
@@ -794,12 +794,12 @@ watch(
   padding: 22px 12px;
   border: 1px dashed var(--c-separator);
   border-radius: var(--r-md);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
 .trend-empty-compact small {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 11px;
 }
 
@@ -819,7 +819,7 @@ watch(
 .trend-axis {
   display: flex;
   justify-content: space-between;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   padding: 0 4px;
 }
@@ -923,7 +923,7 @@ watch(
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   margin-top: 4px;
 }
@@ -963,7 +963,7 @@ watch(
 }
 
 .hazard-level.neutral {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   background: var(--c-border-2);
 }
 
@@ -992,7 +992,7 @@ watch(
 
 .data-table th {
   background: var(--c-border-2);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-weight: 600;
   font-size: 11px;
 }
@@ -1046,7 +1046,7 @@ watch(
 }
 
 .status-badge.neutral {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   background: var(--c-border-2);
 }
 
@@ -1150,7 +1150,7 @@ watch(
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
   margin-top: 5px;
 }
@@ -1165,7 +1165,7 @@ watch(
 .panel-empty {
   text-align: center;
   padding: 30px 18px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   display: flex;
   flex-direction: column;
@@ -1180,7 +1180,7 @@ watch(
 }
 
 .panel-empty small {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
 }
 

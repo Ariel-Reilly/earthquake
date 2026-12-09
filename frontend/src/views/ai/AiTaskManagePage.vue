@@ -432,7 +432,7 @@ onMounted(() => loadTasks())
 
 /* 空值占位（原为模板内联 style） */
 .empty-dash {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .trigger-cards {

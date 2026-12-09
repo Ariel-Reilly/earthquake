@@ -755,7 +755,7 @@ onBeforeUnmount(() => {
   background: var(--c-bright);
   color: #0F2A1B;
   font-weight: 600;
-  box-shadow: 0 1px 3px rgb(27 65 45 / 18%);
+  box-shadow: var(--tech-forest-shadow-hair);
 }
 
 .dfp-run-btn {
@@ -773,7 +773,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgb(27 65 45 / 14%);
+  box-shadow: var(--tech-forest-shadow-xs);
 }
 
 .dfp-run-btn:hover:not(:disabled) {
@@ -1120,7 +1120,7 @@ onBeforeUnmount(() => {
 }
 
 .dfp-empty-icon {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .dfp-risk-tag.low {

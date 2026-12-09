@@ -526,7 +526,7 @@ const onTabClick = (tab) => {
   /* 阴影从固定蓝灰改为品牌森林绿衍生（浅色）/纯黑（深色，见文件末尾覆盖层） */
   display: flex;
   flex-direction: column;
-  box-shadow: -16px 0 40px color-mix(in srgb, var(--color-forest) 24%, transparent);
+  box-shadow: var(--tech-edge-shadow-soft);
 }
 
 .ed-header {
@@ -727,7 +727,7 @@ const onTabClick = (tab) => {
 
 .tabs small {
   font-size: 10.5px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-family: ui-monospace, monospace;
 }
 
@@ -781,7 +781,7 @@ const onTabClick = (tab) => {
 .empty {
   padding: 18px 0;
   text-align: center;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -844,7 +844,7 @@ const onTabClick = (tab) => {
 
 .hint {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin: 6px 0 0;
   font-style: italic;
 }
@@ -959,7 +959,7 @@ const onTabClick = (tab) => {
 }
 
 .muted {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   font-style: italic;
 }
@@ -1095,7 +1095,7 @@ const onTabClick = (tab) => {
    ══════════════════════════════════════════════════════════ */
 html[data-theme='dark'] .event-drawer,
 html.theme-dark .event-drawer {
-  box-shadow: -18px 0 46px rgb(0 0 0 / 62%);
+  box-shadow: var(--tech-edge-shadow);
 }
 
 html[data-theme='dark'] .ed-header,
@@ -1129,7 +1129,7 @@ html.theme-dark .lineage-node {
 
 html[data-theme='dark'] .lineage-node.clickable:hover,
 html.theme-dark .lineage-node.clickable:hover {
-  box-shadow: 0 6px 16px rgb(0 0 0 / 45%);
+  box-shadow: var(--tech-dark-shadow-sm);
 }
 
 html[data-theme='dark'] .lineage-arrow,

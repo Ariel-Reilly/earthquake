@@ -567,7 +567,7 @@ export default { components: { ClipboardCheckIcon } }
 }
 
 .kpi-offline {
-  border-left-color: var(--c-text-4);
+  border-left-color: var(--c-text-4-ink);
 }
 
 .kpi-active {
@@ -844,7 +844,7 @@ export default { components: { ClipboardCheckIcon } }
 
 .pmp-person-avatar.offline {
   background: var(--c-brand-soft);
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .pmp-person-info {
@@ -863,7 +863,7 @@ export default { components: { ClipboardCheckIcon } }
 
 .pmp-offline-tag {
   background: var(--c-brand-soft);
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   font-size: 10px;
   padding: 1px 6px;
   border-radius: var(--r-sm);
@@ -969,7 +969,7 @@ export default { components: { ClipboardCheckIcon } }
 
 /* 设计令牌收尾：模板静态色内联样式 → 类（2026-10-09） */
 .pmp-empty-ico {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .pmp-dot-on {
@@ -981,6 +981,6 @@ export default { components: { ClipboardCheckIcon } }
 }
 
 .pmp-unlocated {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 </style>

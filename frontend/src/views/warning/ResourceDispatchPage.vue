@@ -293,13 +293,13 @@ onMounted(() => loadResources())
 
       <section class="filter-bar">
         <input v-model="filter.keyword" class="filter-input" placeholder="搜索资源名 / 编号 / 位置" />
-        <select v-model="filter.type">
+        <select v-model="filter.type" aria-label="按资源类型筛选">
           <option value="">全部类型</option>
           <option value="队伍">救援队伍</option>
           <option value="物资">应急物资</option>
           <option value="场所">避难场所</option>
         </select>
-        <select v-model="filter.status">
+        <select v-model="filter.status" aria-label="按资源状态筛选">
           <option value="">全部状态</option>
           <option value="在岗">在岗</option>
           <option value="可用">可用</option>

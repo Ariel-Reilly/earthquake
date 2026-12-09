@@ -352,7 +352,7 @@ defineExpose({
   border-color: var(--c-brand);
   background: rgb(46 139 74 / 8%);
   color: var(--c-brand-hover);
-  box-shadow: inset 0 0 0 1px rgb(46 139 74 / 32%);
+  box-shadow: var(--tech-inset-hairline);
 }
 
 .wx-overlay-icon .spin {
@@ -374,7 +374,7 @@ defineExpose({
 }
 
 .wx-overlay-meta small {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -477,7 +477,7 @@ defineExpose({
   align-items: center;
   gap: 8px;
   margin-top: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 
@@ -503,7 +503,7 @@ defineExpose({
   align-items: center;
   padding: 8px 14px;
   border-top: 1px solid var(--c-brand-mist);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 

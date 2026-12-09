@@ -798,7 +798,7 @@ onMounted(async () => {
 
 .dap-score-max {
   font-size: 18px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
   margin-left: 4px;
 }
 
@@ -1300,7 +1300,7 @@ onMounted(async () => {
 }
 
 .dap-empty-icon {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .dap-nkpi-val--warn {
@@ -1330,7 +1330,7 @@ onMounted(async () => {
 
 .dap-empty-sub {
   font-size: 13px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .dap-nationwide-empty {

@@ -312,7 +312,7 @@ onMounted(async () => {
               </button>
             </div>
           </div>
-          <div v-if="loading" class="loading-row">加载中...</div>
+          <div v-if="loading" class="loading-row">加载中…</div>
           <template v-else-if="task">
             <div class="system-list">
               <div>
@@ -683,7 +683,7 @@ onMounted(async () => {
 
 .runtime-card strong i {
   margin-left: 3px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-style: normal;
   font-size: 11px;
   font-weight: 500;
@@ -890,7 +890,7 @@ onMounted(async () => {
 }
 
 .log-empty {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   text-align: center;
   padding: 24px 0;
@@ -906,7 +906,7 @@ onMounted(async () => {
 }
 
 .log-time {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .log-level {
@@ -948,7 +948,7 @@ onMounted(async () => {
 }
 
 .log-line.log-debug .log-msg {
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .log-toolbar {
@@ -1010,7 +1010,7 @@ onMounted(async () => {
 .control-info span {
   display: block;
   margin-top: 3px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 10px;
 }
 

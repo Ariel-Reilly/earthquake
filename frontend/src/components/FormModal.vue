@@ -244,7 +244,7 @@ function confirm() {
 
 .form-modal-eyebrow {
   display: block;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;

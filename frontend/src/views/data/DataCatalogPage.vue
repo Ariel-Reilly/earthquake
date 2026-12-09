@@ -405,13 +405,13 @@ onMounted(async () => {
           <Search :size="13" class="muted" />
           <input v-model="filters.keyword" class="filter-input" placeholder="搜索资源名 / 标签 / 描述" />
         </div>
-        <select v-model="filters.type" class="filter-select">
+        <select v-model="filters.type" class="filter-select" aria-label="按资源类型筛选">
           <option v-for="o in TYPE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
-        <select v-model="filters.category" class="filter-select">
+        <select v-model="filters.category" class="filter-select" aria-label="按资源分类筛选">
           <option v-for="o in CATEGORY_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
-        <select v-model="filters.source" class="filter-select">
+        <select v-model="filters.source" class="filter-select" aria-label="按数据来源筛选">
           <option v-for="o in sourceOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
         <button class="ghost-btn small" @click="resetFilters">
@@ -828,7 +828,7 @@ onMounted(async () => {
   border: 0;
   background: var(--c-brand);
   color: var(--c-on-brand);
-  box-shadow: 0 4px 10px rgb(46 139 74 / 18%);
+  box-shadow: var(--tech-brand-shadow-tiny);
 }
 
 .primary-btn:hover {

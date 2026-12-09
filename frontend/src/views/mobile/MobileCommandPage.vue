@@ -588,7 +588,7 @@ function goVideo() {
   border-radius: var(--r-sm);
   border: 1px solid var(--c-ink-1);
   background: var(--c-scrim);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -609,7 +609,7 @@ function goVideo() {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 14px;
 }
 
@@ -693,7 +693,7 @@ function goVideo() {
 
 .kpi-label {
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .kpi-icon {
@@ -720,7 +720,7 @@ function goVideo() {
   background: var(--c-scrim);
   border: 1px solid var(--c-ink-1);
   border-radius: var(--r-md);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 11px;
   cursor: pointer;
   transition: all 0.15s;
@@ -820,7 +820,7 @@ function goVideo() {
 
 .confirm-location {
   font-size: 13px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-bottom: 6px;
 }
 
@@ -828,7 +828,7 @@ function goVideo() {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-bottom: 8px;
 }
 
@@ -902,7 +902,7 @@ function goVideo() {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .meta-sep {

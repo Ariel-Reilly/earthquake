@@ -927,7 +927,7 @@ onMounted(async () => {
 
 .fip-empty-sub {
   font-size: 12px;
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .spin {
@@ -1003,7 +1003,7 @@ onMounted(async () => {
 .fip-task-detail-code {
   font-family: monospace;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .fip-task-detail-meta {
@@ -1011,7 +1011,7 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 6px 16px;
   font-size: 12px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .fip-task-detail-meta span {

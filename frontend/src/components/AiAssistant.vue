@@ -843,7 +843,7 @@ onBeforeUnmount(() => {
 .ai-card-head small {
   display: block;
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin-bottom: 2px;
 }
 
@@ -865,7 +865,7 @@ onBeforeUnmount(() => {
 .ai-card-reasons small {
   display: block;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   margin: 6px 0 4px;
 }
 
@@ -906,7 +906,7 @@ onBeforeUnmount(() => {
 
 .ai-rank-no {
   font-family: ui-monospace, monospace;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-weight: 500;
 }
 

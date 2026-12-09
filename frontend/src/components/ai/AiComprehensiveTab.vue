@@ -702,7 +702,7 @@ onBeforeUnmount(() => {
         <div v-if="fusionExpanded" class="fusion-body">
           <div v-if="fusionLoading" class="fusion-loading">
             <Loader2 class="spin-icon" size="20" />
-            加载中...
+            加载中…
           </div>
           <!-- AI 融合服务不可用 / 演示模式：显式错误态，不展示任何伪造分数 -->
           <div v-else-if="fusionError" class="fusion-error">
@@ -862,7 +862,7 @@ onBeforeUnmount(() => {
 
 .rs-note {
   margin: 2px 0 0;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
   font-size: 12px;
   text-align: center;
 }
@@ -969,7 +969,7 @@ onBeforeUnmount(() => {
 
 .card-header small {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .spacer {
@@ -1021,7 +1021,7 @@ onBeforeUnmount(() => {
 
 .concern-badge.level-blue {
   background: var(--c-info-bg);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .concern-badge.level-orange {
@@ -1061,7 +1061,7 @@ onBeforeUnmount(() => {
 
 .disaster-type.type-gray {
   background: var(--c-separator);
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .publish-btn {
@@ -1123,7 +1123,7 @@ onBeforeUnmount(() => {
 
 .dim-card small {
   font-size: 10px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .dim-score {
@@ -1135,7 +1135,7 @@ onBeforeUnmount(() => {
 }
 
 .dim-score.is-unavailable {
-  color: var(--c-text-4);
+  color: var(--c-text-4-ink);
 }
 
 .dim-empty {
@@ -1195,7 +1195,7 @@ onBeforeUnmount(() => {
 .contrib-card small {
   margin-left: auto;
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .contrib-list {
@@ -1302,7 +1302,7 @@ onBeforeUnmount(() => {
 
 .fusion-toggle {
   font-size: 11px;
-  color: var(--c-text-3);
+  color: var(--c-text-3-ink);
 }
 
 .fusion-body {

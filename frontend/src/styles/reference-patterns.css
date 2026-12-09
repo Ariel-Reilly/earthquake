@@ -252,7 +252,7 @@
   gap: var(--space-sm);
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--control-h-lg);
   padding: 0 var(--space-lg);
   font-family: inherit;
   font-size: var(--text-base);
@@ -262,7 +262,7 @@
   background: var(--color-bright);
   border: 0;
   border-radius: var(--radius-md);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--color-bright) 28%, transparent);
+  box-shadow: var(--tech-cta-glow);
   transition:
     background-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-fast) var(--ease-out),
@@ -271,7 +271,7 @@
 
 .ref-cta:hover {
   background: var(--color-bright-hover);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--color-bright) 34%, transparent);
+  box-shadow: var(--tech-cta-glow-hover);
 }
 
 .ref-cta:active {
@@ -314,7 +314,7 @@
   gap: var(--space-sm);
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--control-h-lg);
   padding: 0 var(--space-lg);
   font-family: var(--font-sans);
   font-size: var(--text-base);
@@ -324,7 +324,7 @@
   background: var(--color-bright);
   border: 0;
   border-radius: var(--radius-md);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--color-bright) 28%, transparent);
+  box-shadow: var(--tech-cta-glow);
   transition:
     background-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-fast) var(--ease-out),
@@ -333,7 +333,7 @@
 
 .ref-summary__cta .ios-btn:hover {
   background: var(--color-bright-hover);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--color-bright) 34%, transparent);
+  box-shadow: var(--tech-cta-glow-hover);
 }
 
 .ref-summary__cta .ios-btn:focus-visible {
