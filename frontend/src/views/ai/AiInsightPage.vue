@@ -56,6 +56,7 @@ const tabOptions = [
 
 // 加载灾害点列表
 async function loadHazards() {
+  const skeletonStart = performance.now()
   hazardsLoading.value = true
   hazardsError.value = ''
   try {
@@ -71,7 +72,7 @@ async function loadHazards() {
     hazardsError.value = '灾害点加载失败：' + (e?.message || '后端不可达')
     hazards.value = []
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     hazardsLoading.value = false
   }
 }

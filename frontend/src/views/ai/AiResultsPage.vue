@@ -106,6 +106,7 @@ function normalizeResult(item, index) {
 }
 
 async function loadResults() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     const data = await dashboardApi.getAiMonitorHazards?.() ?? []
@@ -115,7 +116,7 @@ async function loadResults() {
     results.value = { items: [], total: 0 }
     emit("notify", e.message ?? "加载推理结果失败")
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

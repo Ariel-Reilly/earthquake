@@ -98,6 +98,7 @@ function aiOf(hazardCode) {
 }
 
 async function loadData() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     const data = await dashboardApi.getEmergency()
@@ -120,7 +121,7 @@ async function loadData() {
       } catch (_) { /* AI 不可用 */ }
     }
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

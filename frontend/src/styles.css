@@ -9768,3 +9768,25 @@ select:focus {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ── 骨架延迟挂载 ──
+   请求在 140ms 内完成时骨架始终不可见：配合 uiTiming 的 120ms 最短展示，
+   快请求既不闪骨架也不空等；慢请求骨架仍会稳定出现。
+   选择器只命中骨架根（aria-label 含「加载中」），不碰 SkeletonSlowHint。 */
+[role="status"][aria-label*="加载中"] {
+  visibility: hidden;
+  animation: skeleton-reveal 0s linear 140ms forwards;
+}
+
+@keyframes skeleton-reveal {
+  to {
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [role="status"][aria-label*="加载中"] {
+    visibility: visible;
+    animation: none;
+  }
+}

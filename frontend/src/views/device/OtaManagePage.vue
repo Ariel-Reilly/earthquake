@@ -138,6 +138,7 @@ function toRecords(data) {
 // 固件 / 升级任务 / 设备三个接口由一次 loadAll 统一加载（两个 tab 共用），
 // try/catch/finally 保证任一失败都收起 loading，并给持久错误态 + 重试入口。
 async function loadAll() {
+  const skeletonStart = performance.now()
   loading.value = true
   loadError.value = ""
   try {
@@ -156,7 +157,7 @@ async function loadAll() {
     devices.value = []
     emit("notify", loadError.value)
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

@@ -245,6 +245,7 @@ function getAiForHazard(hazardCode) {
 }
 
 async function loadData(page = 1) {
+  const skeletonStart = performance.now()
   loading.value = true
   loadError.value = ''
   try {
@@ -290,7 +291,7 @@ async function loadData(page = 1) {
     console.warn('[WarningsPage] 预警列表加载失败:', error)
     loadError.value = error instanceof Error ? error.message : '预警列表加载失败'
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

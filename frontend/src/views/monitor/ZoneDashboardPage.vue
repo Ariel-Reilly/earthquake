@@ -237,6 +237,7 @@ function normalizeRelatedWarning(w) {
 }
 
 async function loadAll() {
+  const skeletonStart = performance.now();
   loading.value = true;
   loadError.value = "";
   try {
@@ -292,7 +293,7 @@ async function loadAll() {
     loadError.value =
       error instanceof Error ? error.message : "加载专项大屏失败";
   } finally {
-    await waitForSkeleton();
+    await waitForSkeleton(skeletonStart);
     loading.value = false;
   }
 }

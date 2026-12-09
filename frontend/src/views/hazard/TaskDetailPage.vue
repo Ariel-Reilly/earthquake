@@ -113,6 +113,7 @@ function formatDuration(seconds) {
 
 // 数据加载
 async function loadBasic() {
+  const skeletonStart = performance.now()
   loading.value = true
   loadError.value = ''
   try {
@@ -133,7 +134,7 @@ async function loadBasic() {
     emit('notify', loadError.value)
     task.value = null
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

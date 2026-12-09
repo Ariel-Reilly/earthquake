@@ -55,6 +55,7 @@ const aiHealthLabel = computed(() => {
 })
 
 async function loadData() {
+  const skeletonStart = performance.now()
   loading.value = true
   loadError.value = ''
   try {
@@ -87,7 +88,7 @@ async function loadData() {
     loadError.value = err instanceof Error ? err.message : '设备详情加载失败'
     device.value = null
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
   if (device.value) loadAiHealth()

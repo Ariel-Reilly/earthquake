@@ -60,6 +60,7 @@ async function loadClientErrors() {
 }
 
 async function load() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     data.value = await dashboardApi.getSystemMonitor?.()
@@ -67,7 +68,7 @@ async function load() {
   } catch (e) {
     emit("notify", e.message ?? "加载监控数据失败")
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

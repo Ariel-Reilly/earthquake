@@ -77,6 +77,7 @@ const aiMonitorCount = ref(0)
 
 async function bootstrapMap() {
   if (!mapContainer.value) return
+  const skeletonStart = performance.now()
   mapError.value = null
   try {
     mapController = await createOpenLayersController(mapContainer.value, {
@@ -91,7 +92,7 @@ async function bootstrapMap() {
     mapError.value = e?.message || "地图初始化失败"
     emit("notify", mapError.value)
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

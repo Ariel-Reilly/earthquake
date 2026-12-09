@@ -35,6 +35,7 @@ const inspectionLoading = ref(false)
 const inspectionSynthetic = computed(() => inspectionReport.value?.synthetic === true)
 
 async function loadInspectionReport() {
+  const inspectionStart = performance.now()
   inspectionLoading.value = true
   try {
     const days = inspectionDays.value === "custom"
@@ -50,7 +51,7 @@ async function loadInspectionReport() {
   } catch {
     inspectionReport.value = {}
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(inspectionStart)
     inspectionLoading.value = false
   }
 }
@@ -119,6 +120,7 @@ function chartBarWidth(value, max = 100) {
 }
 
 async function loadData() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     const data = await dashboardApi.getAnalytics()
@@ -131,7 +133,7 @@ async function loadData() {
     overviewStats.value = []
     charts.value = {}
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
   try {

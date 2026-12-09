@@ -58,6 +58,7 @@ const selectedTask = computed(() =>
 )
 
 async function loadTasks() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     // 后端分页参数是 page/size（不认 pageSize），巡检任务取 100 条
@@ -70,7 +71,7 @@ async function loadTasks() {
     errorMsg.value = '任务加载失败：' + (e?.message || '后端不可达')
     tasks.value = []
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

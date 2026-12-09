@@ -726,6 +726,7 @@ function handleMapClick(event) {
 }
 
 async function loadData() {
+  const skeletonStart = performance.now();
   loading.value = true;
   loadError.value = "";
   try {
@@ -749,11 +750,11 @@ async function loadData() {
   } catch (err) {
     console.warn("[OverviewPage] 态势数据加载失败:", err);
     loadError.value = err instanceof Error ? err.message : "态势数据加载失败";
-    await waitForSkeleton();
+    await waitForSkeleton(skeletonStart);
     loading.value = false;
     return;
   }
-  await waitForSkeleton();
+  await waitForSkeleton(skeletonStart);
   loading.value = false;
   await nextTick();
   createOrResizeMap();

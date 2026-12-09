@@ -84,6 +84,7 @@ function normalizeTask(raw) {
 onMounted(loadTasks);
 
 async function loadTasks() {
+  const skeletonStart = performance.now();
   loading.value = true;
   loadError.value = "";
   try {
@@ -102,7 +103,7 @@ async function loadTasks() {
     loadError.value = e?.message ?? "加载同步状态失败";
     emit("notify", loadError.value);
   } finally {
-    await waitForSkeleton();
+    await waitForSkeleton(skeletonStart);
     loading.value = false;
   }
 }

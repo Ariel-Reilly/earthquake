@@ -123,6 +123,7 @@ function canReject(item) {
 }
 
 async function loadQueue() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     const [data, aiList] = await Promise.all([
@@ -146,7 +147,7 @@ async function loadQueue() {
   } catch (e) {
     emit('notify', e.message ?? '加载待确认队列失败')
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }

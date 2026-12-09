@@ -105,6 +105,7 @@ async function loadEvents() {
 }
 
 async function loadRecords() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     const queue = await dashboardApi.getConfirmationQueue({})
@@ -123,7 +124,7 @@ async function loadRecords() {
     } catch { /* ignore */ }
     records.value = all
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }
@@ -144,6 +145,7 @@ watch(
   () => route.params.id,
   async (id) => {
     if (!id) return
+    const detailStart = performance.now()
     detailLoading.value = true
     try {
       const list = await dashboardApi.listSignRecords(id)
@@ -153,7 +155,7 @@ watch(
       }
     } catch { /* ignore */ }
     finally {
-      await waitForSkeleton()
+      await waitForSkeleton(detailStart)
       detailLoading.value = false
     }
   },

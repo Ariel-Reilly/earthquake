@@ -52,6 +52,7 @@ async function loadStatusDict() {
 
 async function runSingleAssessment() {
   if (!selectedHazardCode.value) { errorMsg.value = '请选择一个灾害点'; return }
+  const skeletonStart = performance.now()
   loading.value = true
   errorMsg.value = ''
   assessmentResult.value = null
@@ -61,7 +62,7 @@ async function runSingleAssessment() {
     errorMsg.value = '评估失败：' + (e?.message || '后端 AI 服务不可达')
   } finally {
     // 接口过快返回时让骨架至少停留一瞬，避免「闪一下」的抖动
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }
@@ -111,6 +112,7 @@ function removePoint(i) { assessmentPoints.value.splice(i, 1) }
 
 async function runNationwideAssessment() {
   if (assessmentPoints.value.length === 0) { nationwideError.value = '请先添加至少一个评估点'; return }
+  const nationwideStart = performance.now()
   nationwideLoading.value = true
   nationwideError.value = ''
   nationwideResult.value = null
@@ -123,7 +125,7 @@ async function runNationwideAssessment() {
   } catch (e) {
     nationwideError.value = '测算失败：' + (e?.message || '后端 AI 服务不可达')
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(nationwideStart)
     nationwideLoading.value = false
   }
 }

@@ -75,6 +75,7 @@ const stats = computed(() => {
 })
 
 async function loadSources() {
+  const skeletonStart = performance.now()
   loading.value = true
   try {
     const data = await dashboardApi.getDataSources?.()
@@ -82,7 +83,7 @@ async function loadSources() {
   } catch (e) {
     emit("notify", e.message ?? "加载数据源失败")
   } finally {
-    await waitForSkeleton()
+    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }
