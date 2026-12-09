@@ -4,6 +4,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue"
 import ConfirmDialog from '../common/ConfirmDialog.vue'
+import { hazardTypeLabel } from '../../utils/hazardTypes'
 import {
   Check,
   Copy,
@@ -198,7 +199,7 @@ defineExpose({ load })
               <strong>{{ rule.name }}</strong>
             </td>
             <td>
-              <span class="disaster-tag">{{ rule.disasterType }}</span>
+              <span class="disaster-tag">{{ hazardTypeLabel(rule.disasterType) }}</span>
               <span
                 class="level-pill"
                 :style="{ background: levelColor(rule.level) + '22', color: levelColor(rule.level) }"
@@ -560,6 +561,94 @@ defineExpose({ load })
   .icon-btn {
     width: 40px;
     height: 40px;
+  }
+}
+
+/* 窄屏改卡片式：9 列表格在 375 下会把「规则名称」挤成逐字竖排。
+   手机只保留决策必需的四项（名称 / 灾种·级别 / 优先级 / 状态）＋操作，
+   生效表达式、动作数、版本、更新时间在规则编辑器里都能看到，这里不再占宽。 */
+@media (width <= 900px) {
+  .rule-table {
+    overflow: visible;
+  }
+
+  .rule-table table,
+  .rule-table tbody,
+  .rule-table tr,
+  .rule-table td {
+    display: block;
+    width: auto;
+  }
+
+  .rule-table thead {
+    display: none;
+  }
+
+  .rule-table tr {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--c-brand-mist);
+  }
+
+  .rule-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .rule-table th:nth-child(3),
+  .rule-table td:nth-child(3),
+  .rule-table th:nth-child(4),
+  .rule-table td:nth-child(4),
+  .rule-table th:nth-child(5),
+  .rule-table td:nth-child(5),
+  .rule-table th:nth-child(7),
+  .rule-table td:nth-child(7),
+  .rule-table th:nth-child(8),
+  .rule-table td:nth-child(8) {
+    display: none;
+  }
+
+  .rule-table td:nth-child(1) {
+    margin-bottom: 6px;
+  }
+
+  .rule-table td:nth-child(1) strong {
+    display: block;
+    line-height: 1.4;
+  }
+
+  .rule-table td:nth-child(2) {
+    margin-bottom: 6px;
+  }
+
+  .rule-table td:nth-child(6) {
+    display: inline-block;
+    margin-right: 8px;
+  }
+
+  .rule-table td:nth-child(9) {
+    margin-top: 8px;
+  }
+}
+
+/* 平板（481–900）卡片变宽后左对齐会散：改成两栏，操作按钮竖排居中在右侧 */
+@media (width > 480px) and (width <= 900px) {
+  .rule-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 16px;
+  }
+
+  .rule-table td:nth-child(1),
+  .rule-table td:nth-child(2),
+  .rule-table td:nth-child(6) {
+    grid-column: 1;
+  }
+
+  .rule-table td:nth-child(9) {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 0;
   }
 }
 </style>
