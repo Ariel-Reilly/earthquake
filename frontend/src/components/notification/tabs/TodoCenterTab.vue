@@ -19,6 +19,7 @@ import {
   AlertCircle,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../../services/dashboardApi'
+import { createVisibilityAwareInterval } from '../../../utils/visibilityPolling'
 import { normalizeList } from '../../../api/client'
 
 const props = defineProps({
@@ -115,11 +116,12 @@ watch(search, () => {
 
 onMounted(async () => {
   await loadTodos()
-  pollTimer = window.setInterval(loadTodos, 45000)
+  pollTimer = createVisibilityAwareInterval(loadTodos, 45000)
 })
 
 onBeforeUnmount(() => {
-  if (pollTimer) window.clearInterval(pollTimer)
+  pollTimer?.stop()
+  pollTimer = null
   window.clearTimeout(searchTimer)
 })
 </script>

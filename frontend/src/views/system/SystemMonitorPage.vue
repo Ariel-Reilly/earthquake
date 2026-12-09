@@ -23,6 +23,7 @@ import {
 import { dashboardApi } from "../../services/dashboardApi"
 import SystemMonitorSkeleton from "../../components/common/SystemMonitorSkeleton.vue"
 import { waitForSkeleton } from "../../utils/uiTiming"
+import { createVisibilityAwareInterval } from "../../utils/visibilityPolling"
 
 const props = defineProps({
   searchTerm: { type: String, default: "" },
@@ -75,9 +76,13 @@ async function load() {
 
 onMounted(() => {
   load()
-  timer = setInterval(load, 30000)
+  // 系统监控 30s 自动刷新；页面隐藏时暂停，恢复后补一次
+  timer = createVisibilityAwareInterval(load, 30000)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  timer?.stop()
+  timer = null
+})
 
 const apiSuccessRate = computed(() => {
   const a = data.value?.apiCalls24h

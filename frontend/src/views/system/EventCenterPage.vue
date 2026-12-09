@@ -50,6 +50,7 @@ import {
 import StateMachineDiagram from "../../components/event/StateMachineDiagram.vue";
 import EventDetailDrawer from "../../components/event/EventDetailDrawer.vue";
 import { dashboardApi } from "../../services/dashboardApi";
+import { createVisibilityAwareInterval } from "../../utils/visibilityPolling";
 
 const props = defineProps({
   searchTerm: { type: String, default: "" },
@@ -246,13 +247,15 @@ watch(linkedEventCode, (code) => {
 
 onMounted(() => {
   loadAll();
-  pollTimer = setInterval(refresh, 30_000);
+  // 事件中心 30s 自动刷新；页面隐藏时暂停，恢复后补一次
+  pollTimer = createVisibilityAwareInterval(refresh, 30_000);
 });
 
 onBeforeUnmount(() => {
   listRequestId++;
   detailRequestId++;
-  if (pollTimer) clearInterval(pollTimer);
+  pollTimer?.stop();
+  pollTimer = null;
   if (filterTimer) clearTimeout(filterTimer);
 });
 

@@ -3,6 +3,7 @@ import { getAuthToken } from '../../../stores/auth.js'
 import { useRealtimeStore } from '../../../stores/realtime.js'
 import { appendWsQuery, resolveWebSocketUrl } from '../../../utils/wsUrl.js'
 import { normalizeWarningLevel } from '../../../utils/warningLevel.js'
+import { isPageHidden } from '../../../utils/visibilityPolling.js'
 
 const listeners = new Set()
 let socket = null
@@ -15,6 +16,16 @@ let wsUrl = ''
 let pollingInterval = 15000
 let warningInterval = 10000
 let personnelInterval = 30000
+/** 实时同步是否处于启动状态（stopRealtimeSync 后为 false） */
+let syncActive = false
+/** 是否已绑定 visibilitychange 监听 */
+let visibilityBound = false
+/** 三个轮询的 single-flight 标志，慢接口不堆叠 */
+let snapshotInFlight = false
+let warningPollInFlight = false
+let personnelPollInFlight = false
+/** 预警预览请求的共享 Promise：快照轮询与高频预警轮询命中同一接口时只发一次 */
+let warningsPreviewRequest = null
 /**
  * WS 在线期间的兜底轮询间隔。WS 静默或后端没推送时，靠这个保底刷新。
  * 默认比正常间隔长 4 倍，避免与 WS 推送打架。
@@ -524,40 +535,61 @@ function tryOpen(fullUrl) {
 }
 
 /**
+ * 预警预览请求去重：pollSnapshot 与 pollWarningsPreview 会同时命中这个接口，
+ * 共享同一个 Promise，避免同一时刻发两份完全相同的请求。
+ */
+function fetchWarningsPreview() {
+  if (!warningsPreviewRequest) {
+    warningsPreviewRequest = dashboardApi.getWarningsPreview().finally(() => {
+      warningsPreviewRequest = null
+    })
+  }
+  return warningsPreviewRequest
+}
+
+/**
  * 设备/灾害点位全量轮询（基础数据，低频兜底）。
  * 设备离线判定由后端按"最后上报时间超阈值"完成，前端只读状态字段（点 7）。
  */
 async function pollSnapshot() {
-  const [warnings, devices, hazards] = await Promise.all([
-    // R11 P1-B3：与 pollWarningsPreview 使用同一数据源（仅活动预警）。
-    // 旧实现这里取 /warnings 全量（含已关闭），而高频轮询取 /warnings/preview
-    // （仅活动），两者都以"后端即权威"整表替换 state.warnings；
-    // 15s 与 10s 两个周期交替执行，大屏点位就在含关闭/不含关闭之间反复抖动。
-    dashboardApi.getWarningsPreview(),
-    dashboardApi.getDevices({ page: 1, size: 200 }),
-    dashboardApi.getHazards({ page: 1, size: 200 }),
-  ])
-  // 全量快照：后端返回即权威。已删除/失效的项会被剔除，
-  // 仅保留 state 中由 WS 推送的 version > 0 的较新增量（防止回退闪烁）。
-  state.warnings = replaceFromSnapshot(
-    state.warnings,
-    (warnings.list ?? warnings.records ?? []).map(normalizeWarning)
-  )
-  state.devices = replaceFromSnapshot(
-    state.devices,
-    (devices.list ?? devices.records ?? []).map(normalizeDevice)
-  )
-  state.hazards = replaceFromSnapshot(
-    state.hazards,
-    (hazards.list ?? hazards.records ?? []).map(normalizeHazard)
-  )
-  emit({
-    type: 'poll',
-    warnings: state.warnings,
-    devices: state.devices,
-    personnel: state.personnel,
-    hazards: state.hazards,
-  })
+  if (snapshotInFlight) {
+    return
+  }
+  snapshotInFlight = true
+  try {
+    const [warnings, devices, hazards] = await Promise.all([
+      // R11 P1-B3：与 pollWarningsPreview 使用同一数据源（仅活动预警）。
+      // 旧实现这里取 /warnings 全量（含已关闭），而高频轮询取 /warnings/preview
+      // （仅活动），两者都以"后端即权威"整表替换 state.warnings；
+      // 15s 与 10s 两个周期交替执行，大屏点位就在含关闭/不含关闭之间反复抖动。
+      fetchWarningsPreview(),
+      dashboardApi.getDevices({ page: 1, size: 200 }),
+      dashboardApi.getHazards({ page: 1, size: 200 }),
+    ])
+    // 全量快照：后端返回即权威。已删除/失效的项会被剔除，
+    // 仅保留 state 中由 WS 推送的 version > 0 的较新增量（防止回退闪烁）。
+    state.warnings = replaceFromSnapshot(
+      state.warnings,
+      (warnings.list ?? warnings.records ?? []).map(normalizeWarning)
+    )
+    state.devices = replaceFromSnapshot(
+      state.devices,
+      (devices.list ?? devices.records ?? []).map(normalizeDevice)
+    )
+    state.hazards = replaceFromSnapshot(
+      state.hazards,
+      (hazards.list ?? hazards.records ?? []).map(normalizeHazard)
+    )
+    emit({
+      type: 'poll',
+      warnings: state.warnings,
+      devices: state.devices,
+      personnel: state.personnel,
+      hazards: state.hazards,
+    })
+  } finally {
+    snapshotInFlight = false
+  }
 }
 
 /**
@@ -565,14 +597,22 @@ async function pollSnapshot() {
  * 列表数据由轮询兜底，地图/总览点位则依赖 WebSocket 增量。
  */
 async function pollWarningsPreview() {
-  const result = await dashboardApi.getWarningsPreview()
-  const list = (result.list ?? result.records ?? []).map(normalizeWarning)
-  // 同样：全量替换，后端已关闭的预警从前端消失
-  state.warnings = replaceFromSnapshot(state.warnings, list)
-  emit({
-    type: 'warning-poll',
-    warnings: state.warnings,
-  })
+  if (warningPollInFlight) {
+    return
+  }
+  warningPollInFlight = true
+  try {
+    const result = await fetchWarningsPreview()
+    const list = (result.list ?? result.records ?? []).map(normalizeWarning)
+    // 同样：全量替换，后端已关闭的预警从前端消失
+    state.warnings = replaceFromSnapshot(state.warnings, list)
+    emit({
+      type: 'warning-poll',
+      warnings: state.warnings,
+    })
+  } finally {
+    warningPollInFlight = false
+  }
 }
 
 /**
@@ -580,19 +620,27 @@ async function pollWarningsPreview() {
  * 演示模式从独立档案生成（点 1、2）。
  */
 async function pollPersonnel() {
-  if (useLivePersonnel()) {
-    const result = await dashboardApi.getPersonnel()
-    // 全量快照：后端返回的人员列表即权威。已离队 / 临时下线的值守人员
-    // 会从前端消失；保留 state 中 version>0 的 WS 较新项避免回退。
-    state.personnel = replaceFromSnapshot(
-      state.personnel,
-      (result.list ?? result.records ?? result.personnel ?? []).map(normalizePersonnel)
-    )
-    emit({ type: 'personnel-poll', personnel: state.personnel })
+  if (personnelPollInFlight) {
     return
   }
-  state.personnel = PERSONNEL_ROSTER.map(bakeMockPersonnel)
-  emit({ type: 'personnel-poll', personnel: state.personnel })
+  personnelPollInFlight = true
+  try {
+    if (useLivePersonnel()) {
+      const result = await dashboardApi.getPersonnel()
+      // 全量快照：后端返回的人员列表即权威。已离队 / 临时下线的值守人员
+      // 会从前端消失；保留 state 中 version>0 的 WS 较新项避免回退。
+      state.personnel = replaceFromSnapshot(
+        state.personnel,
+        (result.list ?? result.records ?? result.personnel ?? []).map(normalizePersonnel)
+      )
+      emit({ type: 'personnel-poll', personnel: state.personnel })
+      return
+    }
+    state.personnel = PERSONNEL_ROSTER.map(bakeMockPersonnel)
+    emit({ type: 'personnel-poll', personnel: state.personnel })
+  } finally {
+    personnelPollInFlight = false
+  }
 }
 
 /** 本地轨迹动画：演示专用。真实系统以移动端上报频率驱动，无需定时推演（点 2、8）。 */
@@ -629,6 +677,9 @@ const WS_SILENCE_THRESHOLD_MS = 90_000
  * 主动关闭 socket 触发重连，并切回全速轮询，避免地图永远不刷新。
  */
 function startWsSilenceWatchdog() {
+  if (isPageHidden()) {
+    return
+  }
   stopWsSilenceWatchdog()
   wsSilenceTimer = window.setInterval(
     () => {
@@ -670,6 +721,97 @@ function stopWsSilenceWatchdog() {
   }
 }
 
+/** 演示模式下的人员轨迹动画：只在页面可见时运行。 */
+function startPersonnelRouteTimer() {
+  if (useLivePersonnel() || personnelRouteTimer || isPageHidden()) {
+    return
+  }
+  personnelRouteTimer = window.setInterval(() => {
+    animatePersonnel()
+  }, 10000)
+}
+
+function stopPersonnelRouteTimer() {
+  if (personnelRouteTimer) {
+    window.clearInterval(personnelRouteTimer)
+    personnelRouteTimer = null
+  }
+}
+
+/**
+ * 按当前 WS 状态重建三个数据轮询定时器。
+ * WS 在线时用 fallback 低频兜底；WS 断开时恢复正常频率。
+ * 页面隐藏时直接返回，等 visibilitychange 恢复后再补。
+ */
+function applyPollingCadence(useFallback = wsActive) {
+  if (!syncActive || isPageHidden()) {
+    return
+  }
+  clearAllPollingTimers()
+  const snapshotDelay = useFallback ? fallbackPollingInterval : pollingInterval
+  const warningDelay = useFallback ? fallbackWarningInterval : warningInterval
+  const personnelDelay = useFallback ? fallbackPersonnelInterval : personnelInterval
+
+  pollingTimer = window.setInterval(
+    () => {
+      pollSnapshot().catch(() => {})
+    },
+    Math.max(15000, snapshotDelay)
+  )
+  warningTimer = window.setInterval(
+    () => {
+      pollWarningsPreview().catch(() => {})
+    },
+    Math.max(5000, warningDelay)
+  )
+  personnelTimer = window.setInterval(
+    () => {
+      pollPersonnel().catch(() => {})
+    },
+    Math.max(10000, personnelDelay)
+  )
+}
+
+/**
+ * 切出页面时停掉轮询、轨迹动画和 WS 静默 watchdog；切回来时补一轮数据再继续。
+ * WS 本身不关闭，避免错过紧急预警推送。
+ */
+function handleVisibilityChange() {
+  if (!syncActive) {
+    return
+  }
+  if (isPageHidden()) {
+    clearAllPollingTimers()
+    stopPersonnelRouteTimer()
+    stopWsSilenceWatchdog()
+    return
+  }
+  applyPollingCadence(wsActive)
+  startPersonnelRouteTimer()
+  if (wsUrl) {
+    startWsSilenceWatchdog()
+  }
+  pollSnapshot().catch(() => {})
+  pollWarningsPreview().catch(() => {})
+  pollPersonnel().catch(() => {})
+}
+
+function bindVisibilityListener() {
+  if (visibilityBound || typeof document === 'undefined') {
+    return
+  }
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  visibilityBound = true
+}
+
+function unbindVisibilityListener() {
+  if (!visibilityBound || typeof document === 'undefined') {
+    return
+  }
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  visibilityBound = false
+}
+
 export function startRealtimeSync(options = {}) {
   try {
     useRealtimeStore().setStatus('connecting')
@@ -703,38 +845,21 @@ export function startRealtimeSync(options = {}) {
   )
 
   stopRealtimeSync({ keepListeners: true })
+  syncActive = true
+  bindVisibilityListener()
   if (options.snapshot) {
     applySnapshot(options.snapshot)
   }
 
-  pollingTimer = window.setInterval(
-    () => {
-      pollSnapshot().catch(() => {})
-    },
-    Math.max(15000, pollingInterval)
-  )
-  warningTimer = window.setInterval(
-    () => {
-      pollWarningsPreview().catch(() => {})
-    },
-    Math.max(5000, warningInterval)
-  )
-  personnelTimer = window.setInterval(
-    () => {
-      pollPersonnel().catch(() => {})
-    },
-    Math.max(10000, personnelInterval)
-  )
-  // 仅在演示模式（非真实人员位置）下启用本地轨迹动画定时器
-  if (!useLivePersonnel()) {
-    personnelRouteTimer = window.setInterval(() => {
-      animatePersonnel()
-    }, 10000)
-  }
+  // 页面隐藏时先只建监听、不建定时器；恢复可见后由 visibilitychange 补启。
+  applyPollingCadence(false)
+  startPersonnelRouteTimer()
 
-  pollSnapshot().catch(() => {})
-  pollWarningsPreview().catch(() => {})
-  pollPersonnel().catch(() => {})
+  if (!isPageHidden()) {
+    pollSnapshot().catch(() => {})
+    pollWarningsPreview().catch(() => {})
+    pollPersonnel().catch(() => {})
+  }
 
   // 先启动轮询兜底，再连 WebSocket：即使 WS 地址/握手异常，实时数据也不会断
   if (wsUrl) {
@@ -768,66 +893,20 @@ function clearAllPollingTimers() {
  * 这样后端 WS 即使静默不推送，地图也能在兜底周期内刷新。
  */
 function demotePollingToFallback() {
-  clearAllPollingTimers()
-  pollingTimer = window.setInterval(
-    () => {
-      pollSnapshot().catch(() => {})
-    },
-    Math.max(15000, fallbackPollingInterval)
-  )
-  warningTimer = window.setInterval(
-    () => {
-      pollWarningsPreview().catch(() => {})
-    },
-    Math.max(5000, fallbackWarningInterval)
-  )
-  personnelTimer = window.setInterval(
-    () => {
-      pollPersonnel().catch(() => {})
-    },
-    Math.max(10000, fallbackPersonnelInterval)
-  )
+  applyPollingCadence(true)
 }
 
 /**
  * WebSocket 断开时恢复正常频率轮询兜底。
  */
 function resumePolling() {
-  if (pollingTimer) {
-    return
-  }
-  // R3 P1-24：此前只判断 pollingTimer 就无条件重建下面两个定时器，
-  // 若它们仍存活，旧句柄会被新句柄覆盖丢失、再也无法 clearInterval。
-  // 重建前先清理，避免产生孤儿定时器。
-  if (warningTimer) {
-    window.clearInterval(warningTimer)
-    warningTimer = null
-  }
-  if (personnelTimer) {
-    window.clearInterval(personnelTimer)
-    personnelTimer = null
-  }
-  pollingTimer = window.setInterval(
-    () => {
-      pollSnapshot().catch(() => {})
-    },
-    Math.max(15000, pollingInterval)
-  )
-  warningTimer = window.setInterval(
-    () => {
-      pollWarningsPreview().catch(() => {})
-    },
-    Math.max(5000, warningInterval)
-  )
-  personnelTimer = window.setInterval(
-    () => {
-      pollPersonnel().catch(() => {})
-    },
-    Math.max(10000, personnelInterval)
-  )
+  // applyPollingCadence 会先清理旧定时器再重建，避免旧句柄被覆盖成孤儿。
+  applyPollingCadence(false)
 }
 
 export function stopRealtimeSync({ keepListeners = false } = {}) {
+  syncActive = false
+  unbindVisibilityListener()
   if (pollingTimer) {
     window.clearInterval(pollingTimer)
     pollingTimer = null
@@ -840,10 +919,7 @@ export function stopRealtimeSync({ keepListeners = false } = {}) {
     window.clearInterval(personnelTimer)
     personnelTimer = null
   }
-  if (personnelRouteTimer) {
-    window.clearInterval(personnelRouteTimer)
-    personnelRouteTimer = null
-  }
+  stopPersonnelRouteTimer()
   if (reconnectTimer) {
     window.clearTimeout(reconnectTimer)
     reconnectTimer = null

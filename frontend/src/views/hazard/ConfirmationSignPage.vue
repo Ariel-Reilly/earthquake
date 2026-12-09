@@ -28,6 +28,7 @@ import { getAuthUser, hasPermission } from '../../stores/auth'
 import SkeletonBar from '../../components/common/SkeletonBar.vue'
 import SkeletonSlowHint from '../../components/common/SkeletonSlowHint.vue'
 import { waitForSkeleton } from '../../utils/uiTiming'
+import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
 
 const emit = defineEmits(['notify'])
 defineProps({ searchTerm: { type: String, default: '' }, userRole: { type: String, default: 'admin' } })
@@ -63,7 +64,7 @@ const transferDialog = ref(false)
 const transferTarget = ref('')
 const transferReason = ref('')
 const opinionDraft = ref('')
-const tabTimer = ref(null)
+let tabTimer = null
 
 // ── 专家池：从真实用户系统按 roleCode=expert 拉取，不再使用硬编码假专家 ──
 const expertPool = ref([])
@@ -278,9 +279,12 @@ onMounted(async () => {
   if (!route.params.id && !selectedRecord.value && draftsEvents.value.length) {
     selectEvent(draftsEvents.value[0])
   }
-  tabTimer.value = window.setInterval(reloadAll, 15_000)
+  tabTimer = createVisibilityAwareInterval(reloadAll, 15_000)
 })
-onBeforeUnmount(() => { if (tabTimer.value) window.clearInterval(tabTimer.value) })
+onBeforeUnmount(() => {
+  tabTimer?.stop()
+  tabTimer = null
+})
 </script>
 
 <template>

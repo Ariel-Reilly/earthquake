@@ -42,6 +42,7 @@ import {
 import { dashboardApi } from '../../services/dashboardApi'
 import { normalizeList } from '../../api/client'
 import { safeMin, safeMax } from '../../utils/safeMinMax'
+import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
 
 const loading = ref(false)
 const errorMsg = ref('')
@@ -191,13 +192,13 @@ const MAP_SVG = computed(() => {
   }
 })
 
-// 自动刷新
+// 自动刷新：页面隐藏时暂停，恢复可见时补一次
 function startAutoRefresh() {
-  if (refreshTimer) clearInterval(refreshTimer)
-  refreshTimer = setInterval(() => loadPersonnel(true), 30000)
+  refreshTimer?.stop()
+  refreshTimer = createVisibilityAwareInterval(() => loadPersonnel(true), 30000)
 }
 function stopAutoRefresh() {
-  if (refreshTimer) clearInterval(refreshTimer)
+  refreshTimer?.stop()
   refreshTimer = null
 }
 

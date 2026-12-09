@@ -10,6 +10,7 @@ import {
 import PermissionButton from '../../components/PermissionButton.vue'
 import TaskDetailSkeleton from '../../components/common/TaskDetailSkeleton.vue'
 import { waitForSkeleton } from '../../utils/uiTiming'
+import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
 import { dashboardApi } from '../../services/dashboardApi'
 
 const emit = defineEmits(['notify'])
@@ -188,18 +189,20 @@ async function refreshDetail() {
   await Promise.all([loadBasic(), loadRuntime(), refreshLogsNow()])
 }
 
-// 轮询控制
+// 轮询控制：页面隐藏时暂停，恢复可见时补一次
 function startPolling() {
   stopPolling()
-  runtimeTimer = window.setInterval(() => { if (!document.hidden) loadRuntime() }, 5000)
-  logTimer = window.setInterval(() => {
-    if (!document.hidden && !logPaused.value) loadLogs(logCursor.value)
+  runtimeTimer = createVisibilityAwareInterval(loadRuntime, 5000)
+  logTimer = createVisibilityAwareInterval(() => {
+    if (!logPaused.value) loadLogs(logCursor.value)
   }, 5000)
 }
 
 function stopPolling() {
-  if (runtimeTimer) { clearInterval(runtimeTimer); runtimeTimer = null }
-  if (logTimer) { clearInterval(logTimer); logTimer = null }
+  runtimeTimer?.stop()
+  runtimeTimer = null
+  logTimer?.stop()
+  logTimer = null
 }
 
 onBeforeUnmount(stopPolling)

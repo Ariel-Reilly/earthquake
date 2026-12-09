@@ -38,6 +38,7 @@ import { dashboardApi } from '../../services/dashboardApi'
 import { hasPermission, getAuthUser } from '../../stores/auth'
 import { normalizeHazardType } from '../../utils/hazardTypes'
 import { warningLevelTone } from '../../utils/warningLevel'
+import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
 
 const props = defineProps({
   searchTerm: { type: String, default: '' },
@@ -97,8 +98,10 @@ const confirmationState = reactive({
   transferDialog: false,
   rejectDialog: false,
   availableOperators: [], // 可用的值守人员列表
-  pollTimer: null,
 })
+
+// 待确认队列 30s 轮询句柄（页面隐藏时暂停）
+let confirmationPollTimer = null
 
 const statusTabs = [
   { value: '待确认', label: '待确认', color: 'orange' },
@@ -494,15 +497,16 @@ onMounted(async () => {
   // 预先加载可用操作员列表（用于转派弹窗）
   confirmationState.availableOperators = await loadAvailableOperators()
   
-  // 待确认队列 30s 自动刷新
-  confirmationState.pollTimer = window.setInterval(() => {
+  // 待确认队列 30s 自动刷新；页面隐藏时暂停，恢复后补一次
+  confirmationPollTimer = createVisibilityAwareInterval(() => {
     if (currentTab.value === 'pending') loadConfirmationQueue()
   }, 30_000)
 })
 
 onBeforeUnmount(() => {
   if (stopRealtime.value) stopRealtime.value()
-  if (confirmationState.pollTimer) window.clearInterval(confirmationState.pollTimer)
+  confirmationPollTimer?.stop()
+  confirmationPollTimer = null
 })
 </script>
 

@@ -17,6 +17,7 @@
  */
 
 import { createApiError } from './errors.js'
+import { isPageHidden } from '../../../utils/visibilityPolling.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -103,7 +104,8 @@ function startReprobeTimer() {
     return
   }
   _reprobeTimer = window.setInterval(async () => {
-    if (_reprobeInFlight) {
+    // 页面隐藏时不做后台健康检查；恢复可见后由路由切换/下一次 tick 继续探测。
+    if (isPageHidden() || _reprobeInFlight) {
       return
     }
     _reprobeInFlight = (async () => {

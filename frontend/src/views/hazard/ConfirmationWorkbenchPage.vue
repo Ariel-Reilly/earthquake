@@ -24,6 +24,7 @@ import { hasPermission, getAuthUser } from '../../stores/auth'
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import SkeletonBar from '../../components/common/SkeletonBar.vue'
 import { waitForSkeleton } from '../../utils/uiTiming'
+import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
 import { normalizeHazardType } from '../../utils/hazardTypes'
 import { warningLevelTone } from '../../utils/warningLevel'
 
@@ -59,7 +60,7 @@ const rejectAction = reactive({ loading: false, reason: '' })
 const transferAction = reactive({ loading: false, toUser: '', reason: '' })
 const transferDialog = ref(false)
 const rejectDialog = ref(false)
-const pollTimer = ref(null)
+let pollTimer = null
 
 const statusTabs = [
   { value: '待确认', label: '待确认', color: 'orange' },
@@ -374,12 +375,13 @@ onMounted(async () => {
     const target = queue.value.items.find((i) => String(i.id) === String(route.query.id))
     if (target) selectItem(target)
   }
-  // 待确认工作台 30s 自动刷新
-  pollTimer.value = window.setInterval(loadQueue, 30_000)
+  // 待确认工作台 30s 自动刷新；页面隐藏时暂停，恢复后补一次
+  pollTimer = createVisibilityAwareInterval(loadQueue, 30_000)
 })
 
 onBeforeUnmount(() => {
-  if (pollTimer.value) window.clearInterval(pollTimer.value)
+  pollTimer?.stop()
+  pollTimer = null
 })
 </script>
 

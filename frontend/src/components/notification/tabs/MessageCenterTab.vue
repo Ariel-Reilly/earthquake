@@ -21,6 +21,7 @@ import {
   Loader2,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../../services/dashboardApi'
+import { createVisibilityAwareInterval } from '../../../utils/visibilityPolling'
 
 const props = defineProps({
   compact: { type: Boolean, default: false },
@@ -137,11 +138,12 @@ watch(search, () => {
 
 onMounted(async () => {
   await loadMessages()
-  pollTimer = window.setInterval(loadMessages, 45000)
+  pollTimer = createVisibilityAwareInterval(loadMessages, 45000)
 })
 
 onBeforeUnmount(() => {
-  if (pollTimer) window.clearInterval(pollTimer)
+  pollTimer?.stop()
+  pollTimer = null
   window.clearTimeout(searchTimer)
 })
 </script>

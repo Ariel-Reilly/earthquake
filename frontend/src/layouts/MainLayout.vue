@@ -25,6 +25,7 @@ import ContentArea from '../components/layout/ContentArea.vue'
 import NotificationDrawer from '../components/notification/NotificationDrawer.vue'
 import GlobalAlarmModal from '../components/alarm/GlobalAlarmModal.vue'
 import { useEscapeClose } from '../composables/useEscapeClose'
+import { createVisibilityAwareInterval } from '../utils/visibilityPolling'
 import { getAllowedMenuPaths, getAuthRole } from '../stores/auth'
 import { NAV_GROUPS, dashboardMenu } from '../data/dashboardData'
 import { dashboardApi } from '../services/dashboardApi'
@@ -146,12 +147,15 @@ const unreadCount = computed(() => {
 })
 
 let badgeTimer = null
+let badgeRefreshing = false
 
 /**
  * 动态红点加载（从 DashboardLayout 迁移）。
  * 失败时静默保留旧值，快速加载优先。
  */
 async function refreshDynamicBadges() {
+  if (badgeRefreshing) return
+  badgeRefreshing = true
   try {
     const [confirm, warn, msg, todoSummary, approvalStat] = await Promise.all([
       dashboardApi.getConfirmationQueueStats?.().catch(() => null),
@@ -186,6 +190,8 @@ async function refreshDynamicBadges() {
     }
   } catch (err) {
     console.warn('[MainLayout] 动态红点刷新失败:', err)
+  } finally {
+    badgeRefreshing = false
   }
 }
 
@@ -335,7 +341,11 @@ removeAfterRoute = router.afterEach(() => endRouteLoading())
 
 onMounted(() => {
   refreshDynamicBadges()
-  badgeTimer = window.setInterval(refreshDynamicBadges, 60_000)
+  // 页面隐藏时停掉 60s 徽标轮询；短暂切标签不立刻补刷（避免 5 个统计接口一起涌出），
+  // 离开超过 1 分钟才在恢复时补一次。
+  badgeTimer = createVisibilityAwareInterval(refreshDynamicBadges, 60_000, {
+    minHiddenMsBeforeRefresh: 60_000,
+  })
 })
 
 onBeforeUnmount(() => {
@@ -345,10 +355,8 @@ onBeforeUnmount(() => {
     window.clearTimeout(routeLoadingTimer)
     routeLoadingTimer = null
   }
-  if (badgeTimer !== null) {
-    window.clearInterval(badgeTimer)
-    badgeTimer = null
-  }
+  badgeTimer?.stop()
+  badgeTimer = null
   if (toastTimer !== null) {
     window.clearTimeout(toastTimer)
     toastTimer = null

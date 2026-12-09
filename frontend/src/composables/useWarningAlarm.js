@@ -22,6 +22,7 @@ import { useRouter } from 'vue-router'
 import { useRealtimeStore } from '../stores/realtime'
 import { startRealtimeSync, stopRealtimeSync } from '../services/realtimeService'
 import { extractWarnings, pickNewAlarmWarnings } from '../utils/alarmWarning'
+import { isPageHidden } from '../utils/visibilityPolling'
 
 /** 已见 ID 的保留上限，避免长时间挂机内存无限增长。 */
 const KNOWN_ID_LIMIT = 1000
@@ -65,7 +66,7 @@ export function useWarningAlarm({ onAlarm } = {}) {
 
   /** 实时流处于 idle 时补启一次，保证换页后仍能收到预警推送。 */
   function ensureRealtimeRunning() {
-    if (disposed || realtimeStore.status !== 'idle') {
+    if (disposed || isPageHidden() || realtimeStore.status !== 'idle') {
       return
     }
     try {
