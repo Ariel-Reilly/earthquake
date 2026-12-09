@@ -11,6 +11,7 @@
  * @component
  */
 import { computed, ref, watch } from 'vue'
+import { useRoutePrefetch } from '../../router/prefetch'
 import {
   Activity, BarChart3, Bot, BellRing, Boxes, Camera, ClipboardCheck, Cloud,
   CloudRain, Cpu, Database, Ellipsis, FileBarChart, FileText, FileWarning, Flame,
@@ -43,6 +44,7 @@ const props = defineProps({
   },
 })
 const emit = defineEmits(['navigate'])
+const { prefetch, prefetchNow, cancel } = useRoutePrefetch()
 
 // 图标映射：键名与 dashboardMenu 里的 icon 字段一一对应
 const iconMap = {
@@ -145,6 +147,11 @@ function navigateTo(path) {
           class="sidebar-item"
           :class="{ 'is-active': isActive(item.path) }"
           :aria-current="isActive(item.path) ? 'page' : undefined"
+          @mouseenter="prefetch(item.path)"
+          @mouseleave="cancel"
+          @focus="prefetch(item.path)"
+          @blur="cancel"
+          @pointerdown="prefetchNow(item.path)"
           @click="navigateTo(item.path)"
         >
           <span class="sidebar-item-indicator" aria-hidden="true" />
@@ -180,6 +187,11 @@ function navigateTo(path) {
               class="sidebar-item sidebar-subitem"
               :class="{ 'is-active': isActive(item.path) }"
               :aria-current="isActive(item.path) ? 'page' : undefined"
+              @mouseenter="prefetch(item.path)"
+              @mouseleave="cancel"
+              @focus="prefetch(item.path)"
+              @blur="cancel"
+              @pointerdown="prefetchNow(item.path)"
               @click="navigateTo(item.path)"
             >
               <span class="sidebar-item-indicator" aria-hidden="true" />

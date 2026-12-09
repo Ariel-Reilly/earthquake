@@ -13,6 +13,7 @@
  */
 import { computed } from 'vue'
 import { BarChart3, Bot, Database, Layers, Radar, Settings, Siren } from 'lucide-vue-next'
+import { useRoutePrefetch } from '../../router/prefetch'
 
 const props = defineProps({
   /** 已按角色裁剪的大类列表：[{ id, label, icon, items }] */
@@ -33,8 +34,17 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['select'])
+const { prefetch, prefetchNow, cancel } = useRoutePrefetch()
 // 图标映射：键名与 NAV_GROUPS 的 icon 字段对应，未知名称回退到 Layers
 const iconMap = { BarChart3, Bot, Database, Layers, Radar, Settings, Siren }
+
+/** 一级 Tab 点击后落到该大类第一项，预取也取同一路径。 */
+function prefetchGroup(group, immediate = false) {
+  const path = group?.items?.[0]?.path
+  if (!path) return
+  if (immediate) prefetchNow(path)
+  else prefetch(path)
+}
 
 function getIcon(name) {
   return iconMap[name] || Layers
@@ -69,6 +79,11 @@ function formatBadge(n) {
       class="group-tab"
       :class="{ 'is-active': group.id === activeGroupId }"
       :aria-current="group.id === activeGroupId ? 'page' : undefined"
+      @mouseenter="prefetchGroup(group)"
+      @mouseleave="cancel"
+      @focus="prefetchGroup(group)"
+      @blur="cancel"
+      @pointerdown="prefetchGroup(group, true)"
       @click="emit('select', group.id)"
     >
       <component :is="getIcon(group.icon)" :size="16" class="group-tab-icon" aria-hidden="true" />

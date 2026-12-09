@@ -18,6 +18,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { MountainSnow, Search, Bell, Plus, ChevronDown, Siren, Menu, Sun, Moon } from 'lucide-vue-next'
 import UserProfileMenu from './UserProfileMenu.vue'
 import GroupTabsNav from './GroupTabsNav.vue'
+import { useRoutePrefetch } from '../../router/prefetch'
 import { getAuthRole, hasPermission, canAccessPath } from '../../stores/auth'
 import { useTheme } from '../../composables/useTheme'
 
@@ -54,6 +55,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['navigate', 'select-group', 'open-notification-drawer', 'toggle-sidebar'])
+const { prefetch, prefetchNow, cancel } = useRoutePrefetch()
 
 const MESSAGE_CENTER_PATH = '/dashboard/message-center'
 const HOME_PATH = '/dashboard'
@@ -109,14 +111,22 @@ function selectItem(path) {
   closeSearch()
 }
 
+/** 搜索结果 hover/focus：同步高亮项并预取目标 chunk。 */
+function hoverResult(item, index) {
+  activeIndex.value = index
+  prefetch(item.path)
+}
+
 function handleSearchKeydown(e) {
   if (!showDropdown.value) return
   if (e.key === 'ArrowDown') {
     e.preventDefault()
     activeIndex.value = Math.min(activeIndex.value + 1, results.value.length - 1)
+    prefetch(results.value[activeIndex.value]?.path)
   } else if (e.key === 'ArrowUp') {
     e.preventDefault()
     activeIndex.value = Math.max(activeIndex.value - 1, 0)
+    prefetch(results.value[activeIndex.value]?.path)
   } else if (e.key === 'Enter') {
     e.preventDefault()
     if (results.value[activeIndex.value]) selectItem(results.value[activeIndex.value].path)
@@ -297,7 +307,11 @@ onBeforeUnmount(() => {
                 role="option"
                 :aria-selected="i === activeIndex"
                 @click="selectItem(item.path)"
-                @mouseenter="activeIndex = i"
+                @mouseenter="hoverResult(item, i)"
+                @mouseleave="cancel"
+                @focus="hoverResult(item, i)"
+                @blur="cancel"
+                @pointerdown="prefetchNow(item.path)"
               >
                 <span class="result-label">{{ item.label }}</span>
                 <span class="result-group">{{ item.groupLabel }}</span>
