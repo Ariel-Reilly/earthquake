@@ -175,6 +175,15 @@ function handleBadgeRefresh() {
   transition: all 0.2s;
 }
 
+/* 触控设备：32px 关闭按钮放大到 44px */
+@media (pointer: coarse) {
+  .close-btn {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .close-btn:hover {
   background: var(--c-surface-2);
   color: var(--c-text);

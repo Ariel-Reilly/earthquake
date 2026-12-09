@@ -703,6 +703,15 @@ onBeforeUnmount(() => {
     color 0.15s ease;
 }
 
+/* 触控设备：30px 关闭按钮太小，放大到 44px（圆形底与图标尺寸不变，只是可点范围变大） */
+@media (pointer: coarse) {
+  .panel-close {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .panel-close:hover {
   background: color-mix(in srgb, var(--c-text) 16%, transparent);
   color: var(--c-text);

@@ -457,4 +457,12 @@ onBeforeUnmount(() => {
 .mark-read-btn:hover {
   background: var(--c-brand-light);
 }
+
+/* 触控设备：24px「标已读」是列表里最难点中的按钮，放大到 44px，图标尺寸不变 */
+@media (pointer: coarse) {
+  .mark-read-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
 </style>

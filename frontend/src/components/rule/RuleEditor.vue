@@ -716,4 +716,12 @@ watch(() => props.rule, initForm)
     transform: rotate(360deg);
   }
 }
+
+/* 触控设备：28px 删除按钮太难点，放大到 44px；图标尺寸不变，行高会略增 */
+@media (pointer: coarse) {
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
 </style>

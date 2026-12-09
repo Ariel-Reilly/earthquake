@@ -433,4 +433,17 @@ onBeforeUnmount(() => {
   color: var(--c-danger-ink);
   background: var(--c-danger-light);
 }
+
+/* 触控设备：24px 图标按钮放大到 44px（图标仍是主题色小图标，只是可点范围变大），
+   间距同步放宽，避免相邻按钮的可点区域互相覆盖 */
+@media (pointer: coarse) {
+  .approval-actions {
+    gap: 10px;
+  }
+
+  .action-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
 </style>

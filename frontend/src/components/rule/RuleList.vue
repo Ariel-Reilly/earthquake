@@ -548,4 +548,18 @@ defineExpose({ load })
 .ghost-btn:hover {
   background: var(--c-bg);
 }
+
+/* 触控设备：表格里 4 个 28px 操作图标并排，间距 4px 太密。
+   放大到 40px 并把间距拉到 8px；不用 44px 是因为 4×44+间距 = 200px，
+   会把 375 宽下的规则标题挤到几乎不可读。 */
+@media (pointer: coarse) {
+  .action-btns {
+    gap: 8px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
 </style>

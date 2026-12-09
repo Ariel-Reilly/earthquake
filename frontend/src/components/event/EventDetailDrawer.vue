@@ -630,6 +630,15 @@ const onTabClick = (tab) => {
   justify-content: center;
 }
 
+/* 触控设备：32px 关闭按钮放大到 44px；抽屉头部是 flex，会自动给按钮让位 */
+@media (pointer: coarse) {
+  .ed-close {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .ed-close:hover {
   background: rgb(255 255 255 / 28%);
 }

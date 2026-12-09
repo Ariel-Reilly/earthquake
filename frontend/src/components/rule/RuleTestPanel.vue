@@ -230,6 +230,15 @@ function close() {
   cursor: pointer;
 }
 
+/* 触控设备：28px 关闭按钮放大到 44px */
+@media (pointer: coarse) {
+  .close-btn {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .close-btn:hover {
   background: var(--c-brand-mist);
 }

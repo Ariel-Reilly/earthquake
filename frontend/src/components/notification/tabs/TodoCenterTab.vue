@@ -451,4 +451,11 @@ onBeforeUnmount(() => {
 .action-btn.complete:hover {
   background: var(--c-success-mist);
 }
+
+/* 触控设备：待办操作按钮 min-height 24 太矮，抬到 44（宽度已经是 flex:1，够宽） */
+@media (pointer: coarse) {
+  .action-btn {
+    min-height: 44px;
+  }
+}
 </style>

@@ -226,6 +226,16 @@ function confirm() {
   z-index: 2;
 }
 
+/* 触控设备：30px 关闭按钮放大到 44px；绝对定位改为右上角对齐，视觉位置不变 */
+@media (pointer: coarse) {
+  .form-modal-close {
+    top: 6px;
+    right: 6px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .form-modal-close:hover {
   background: rgb(120 120 127 / 28%);
   color: var(--c-text);
