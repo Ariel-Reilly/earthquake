@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
 
 .wp-card.is-on {
   border-color: var(--c-brand);
-  box-shadow: 0 10px 24px rgb(111 158 127 / 12%);
+  box-shadow: 0 10px 24px rgb(46 139 74 / 12%);
 }
 
 .wp-card-head {
@@ -743,7 +743,7 @@ onBeforeUnmount(() => {
 
 .wp-card-icon.orange {
   background: var(--c-warning-bg);
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .wp-card-icon.cyan {
@@ -886,7 +886,7 @@ onBeforeUnmount(() => {
   background: var(--c-brand-light);
   color: var(--c-brand-hover);
   border-color: var(--c-brand);
-  box-shadow: inset 0 0 0 1px rgb(111 158 127 / 25%);
+  box-shadow: inset 0 0 0 1px rgb(46 139 74 / 25%);
 }
 
 .spin {

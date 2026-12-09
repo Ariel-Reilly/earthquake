@@ -147,7 +147,7 @@ defineExpose({ load })
 <template>
   <div class="rule-list">
     <div class="filter-bar">
-      <Filter :size="14" color="#4a7a5e" />
+      <Filter :size="14" color="#2c7a3f" />
       <select v-model="filter.disasterType">
         <option v-for="o in disasterOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
       </select>

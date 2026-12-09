@@ -1724,13 +1724,13 @@ onBeforeUnmount(() => {
   /* 面板内部自成一套浅色令牌并带写死的兜底值：
      不依赖全局未定义变量（--c-ink-1 / --c-on-brand），也不受外层继承色或深色主题影响 */
   --mega-bg: var(--bg-card, #fff);
-  --mega-border: var(--border-color, #d1dcd5);
-  --mega-text: var(--text-main, #2c3b34);
-  --mega-text-muted: #55655d; /* 白底对比度 ≥ 5.5:1 */
+  --mega-border: var(--border-color, #c6dacb);
+  --mega-text: var(--text-main, #16291f);
+  --mega-text-muted: #3b5545; /* 白底对比度 ≥ 5.5:1 */
   --mega-heading: #5b6a63; /* 实色代替 opacity，保证小号大写标题可读 */
-  --mega-brand: var(--primary, #5f7a6b);
-  --mega-brand-deep: var(--primary-deep, #385f49);
-  --mega-brand-soft: rgb(95 122 107 / 12%);
+  --mega-brand: var(--primary, #2c7a3f);
+  --mega-brand-deep: var(--primary-deep, #1b412d);
+  --mega-brand-soft: rgb(44 122 63 / 12%);
   --mega-on-brand: #fff;
 
   color-scheme: light;
@@ -1744,8 +1744,8 @@ onBeforeUnmount(() => {
   border: 1px solid var(--mega-border);
   border-radius: var(--r-xl);
   box-shadow:
-    0 1px 2px rgb(44 59 52 / 4%),
-    0 16px 40px -12px rgb(44 59 52 / 14%);
+    0 1px 2px rgb(27 65 45 / 4%),
+    0 16px 40px -12px rgb(27 65 45 / 14%);
   pointer-events: auto;
 
   /* 所有菜单叠在同一网格单元里，面板高度取最高者，切换菜单时不会跳动 */
@@ -1920,7 +1920,7 @@ onBeforeUnmount(() => {
   text-align: left;
   border: 0;
   border-radius: var(--r-lg);
-  background-color: #385f49;
+  background-color: #1b412d;
   background-image: linear-gradient(145deg, var(--mega-brand-deep), var(--mega-brand));
   cursor: pointer;
   overflow: hidden;
@@ -3985,9 +3985,9 @@ onBeforeUnmount(() => {
   width: 1100px;
   height: 1100px;
   margin: -550px 0 0 -550px;
-  border: 1.5px solid rgb(142 177 160 / 30%);
+  border: 1.5px solid rgb(111 212 138 / 30%);
   border-radius: 50%;
-  background: radial-gradient(circle, transparent 58%, rgb(142 177 160 / 7%) 100%);
+  background: radial-gradient(circle, transparent 58%, rgb(111 212 138 / 7%) 100%);
   opacity: 0;
   will-change: transform, opacity;
   animation: radar-expand 6.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
@@ -4001,7 +4001,7 @@ onBeforeUnmount(() => {
   height: 420px;
   margin: -210px 0 0 -210px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(142 177 160 / 22%), transparent 68%);
+  background: radial-gradient(circle, rgb(111 212 138 / 22%), transparent 68%);
   will-change: transform, opacity;
   animation: core-breathe 4.8s ease-in-out infinite;
 }
@@ -4042,7 +4042,7 @@ onBeforeUnmount(() => {
   bottom: 0;
   left: 0;
   width: 180px;
-  background: linear-gradient(90deg, transparent, rgb(142 177 160 / 17%), transparent);
+  background: linear-gradient(90deg, transparent, rgb(111 212 138 / 17%), transparent);
   opacity: 0;
   will-change: transform, opacity;
   animation: beam-sweep 10s linear infinite;
@@ -4084,8 +4084,8 @@ onBeforeUnmount(() => {
   width: var(--s, 6px);
   height: var(--s, 6px);
   border-radius: 50%;
-  background: #8eb1a0;
-  box-shadow: 0 0 12px 2px rgb(142 177 160 / 55%);
+  background: #6fd48a;
+  box-shadow: 0 0 12px 2px rgb(111 212 138 / 55%);
   opacity: 0;
   translate: 0 calc(var(--parallax-y, 0px) * var(--p, 1));
   will-change: transform, opacity;
@@ -4236,7 +4236,7 @@ onBeforeUnmount(() => {
 .shine-text {
   background:
     linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 90%) 50%, transparent 65%) no-repeat,
-    linear-gradient(135deg, var(--c-brand-deep) 0%, var(--c-brand) 55%, #8eb1a0 100%);
+    linear-gradient(135deg, var(--c-brand-deep) 0%, var(--c-brand) 55%, #6fd48a 100%);
   background-size:
     250% 100%,
     100% 100%;
@@ -4246,7 +4246,7 @@ onBeforeUnmount(() => {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  filter: drop-shadow(0 0 16px rgb(142 177 160 / 45%));
+  filter: drop-shadow(0 0 16px rgb(111 212 138 / 45%));
   animation: title-shine 3.8s ease-in-out 1.2s infinite;
 }
 
@@ -4344,17 +4344,17 @@ onBeforeUnmount(() => {
 
 @keyframes kpi-flash {
   0% {
-    text-shadow: 0 0 0 rgb(142 177 160 / 0%);
+    text-shadow: 0 0 0 rgb(111 212 138 / 0%);
     transform: translateY(0);
   }
 
   25% {
-    text-shadow: 0 0 14px rgb(142 177 160 / 90%);
+    text-shadow: 0 0 14px rgb(111 212 138 / 90%);
     transform: translateY(-2px);
   }
 
   100% {
-    text-shadow: 0 0 0 rgb(142 177 160 / 0%);
+    text-shadow: 0 0 0 rgb(111 212 138 / 0%);
     transform: translateY(0);
   }
 }
@@ -4459,9 +4459,9 @@ onBeforeUnmount(() => {
 .aurora-chart {
   position: relative;
   height: 340px;
-  border: 1px solid rgb(142 177 160 / 28%);
+  border: 1px solid rgb(111 212 138 / 28%);
   border-radius: var(--r-xl);
-  background: linear-gradient(160deg, #1f2b25 0%, #26362e 100%);
+  background: linear-gradient(160deg, #0f2a1b 0%, #26362e 100%);
   box-shadow:
     0 24px 60px -18px rgb(31 43 37 / 50%),
     0 0 0 1px rgb(255 255 255 / 4%) inset;
@@ -4484,13 +4484,13 @@ onBeforeUnmount(() => {
 .wave-1 {
   left: -15%;
   top: -20%;
-  background: rgb(142 177 160 / 55%);
+  background: rgb(111 212 138 / 55%);
 }
 
 .wave-2 {
   right: -20%;
   top: 10%;
-  background: rgb(111 158 127 / 40%);
+  background: rgb(46 139 74 / 40%);
   animation-delay: -3s;
   animation-duration: 11s;
 }
@@ -4520,8 +4520,8 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(rgb(142 177 160 / 9%) 1px, transparent 1px) 0 0 / 32px 32px,
-    linear-gradient(90deg, rgb(142 177 160 / 9%) 1px, transparent 1px) 0 0 / 32px 32px;
+    linear-gradient(rgb(111 212 138 / 9%) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgb(111 212 138 / 9%) 1px, transparent 1px) 0 0 / 32px 32px;
   mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
 }
 
@@ -4548,13 +4548,13 @@ onBeforeUnmount(() => {
 }
 
 .ln-b {
-  stroke: rgb(142 177 160 / 50%);
+  stroke: rgb(111 212 138 / 50%);
   stroke-dasharray: 5 7;
   animation: dash-flow 4.2s linear infinite reverse;
 }
 
 .ln-c {
-  stroke: rgb(111 158 127 / 55%);
+  stroke: rgb(46 139 74 / 55%);
   stroke-dasharray: 5 7;
   animation: dash-flow 5.2s linear infinite;
 }
@@ -4564,7 +4564,7 @@ onBeforeUnmount(() => {
   stroke-width: 2.6;
   stroke-dasharray: 520;
   stroke-dashoffset: 520;
-  filter: drop-shadow(0 0 7px rgb(142 177 160 / 95%));
+  filter: drop-shadow(0 0 7px rgb(111 212 138 / 95%));
   animation: fuse-draw 5s ease-in-out infinite;
 }
 
@@ -4627,16 +4627,16 @@ onBeforeUnmount(() => {
 }
 
 .lg-b {
-  background: rgb(142 177 160 / 80%);
+  background: rgb(111 212 138 / 80%);
 }
 
 .lg-c {
-  background: rgb(111 158 127 / 90%);
+  background: rgb(46 139 74 / 90%);
 }
 
 .lg-f {
   background: #dce9e1;
-  box-shadow: 0 0 8px rgb(142 177 160 / 90%);
+  box-shadow: 0 0 8px rgb(111 212 138 / 90%);
 }
 
 /* 状态机 / 时间轴：可点击，悬停暂停自动推进 */
@@ -4772,12 +4772,12 @@ onBeforeUnmount(() => {
   padding: 120px 28px;
   color: #fff;
   background:
-    radial-gradient(ellipse 60% 70% at 78% 40%, rgb(142 177 160 / 14%), transparent 70%),
-    linear-gradient(rgb(142 177 160 / 5%) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(90deg, rgb(142 177 160 / 5%) 1px, transparent 1px) 0 0 / 48px 48px,
-    #1f2b25;
-  border-top: 1px solid rgb(142 177 160 / 22%);
-  border-bottom: 1px solid rgb(142 177 160 / 22%);
+    radial-gradient(ellipse 60% 70% at 78% 40%, rgb(111 212 138 / 14%), transparent 70%),
+    linear-gradient(rgb(111 212 138 / 5%) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgb(111 212 138 / 5%) 1px, transparent 1px) 0 0 / 48px 48px,
+    #0f2a1b;
+  border-top: 1px solid rgb(111 212 138 / 22%);
+  border-bottom: 1px solid rgb(111 212 138 / 22%);
 }
 
 .dark-command-section.reveal {
@@ -4845,8 +4845,8 @@ onBeforeUnmount(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #8eb1a0;
-  box-shadow: 0 0 12px 2px rgb(142 177 160 / 70%);
+  background: #6fd48a;
+  box-shadow: 0 0 12px 2px rgb(111 212 138 / 70%);
   animation: glow-pulse 2.4s ease-in-out infinite;
 }
 
@@ -4863,13 +4863,13 @@ onBeforeUnmount(() => {
 
 .terminal-dark {
   position: relative;
-  border: 1px solid rgb(142 177 160 / 32%);
+  border: 1px solid rgb(111 212 138 / 32%);
   border-radius: var(--r-xl);
   background: rgb(18 27 22 / 88%);
   box-shadow:
     0 30px 70px -20px rgb(0 0 0 / 60%),
-    0 0 40px -8px rgb(142 177 160 / 22%),
-    0 0 0 1px rgb(142 177 160 / 6%) inset;
+    0 0 40px -8px rgb(111 212 138 / 22%),
+    0 0 0 1px rgb(111 212 138 / 6%) inset;
   overflow: hidden;
 }
 
@@ -4880,7 +4880,7 @@ onBeforeUnmount(() => {
   right: 0;
   top: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #8eb1a0, transparent);
+  background: linear-gradient(90deg, transparent, #6fd48a, transparent);
   opacity: 0.8;
 }
 
@@ -4893,7 +4893,7 @@ onBeforeUnmount(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   background: rgb(0 0 0 / 32%);
-  border-bottom: 1px solid rgb(142 177 160 / 16%);
+  border-bottom: 1px solid rgb(111 212 138 / 16%);
 }
 
 .terminal-bar-dark .dot {
@@ -4936,7 +4936,7 @@ onBeforeUnmount(() => {
 
 /* 终端配色：全部落在莫兰迪绿 / 薄荷 / 灰的色域内 */
 .prompt {
-  color: #8eb1a0;
+  color: #6fd48a;
   font-weight: 700;
 }
 
@@ -4946,7 +4946,7 @@ onBeforeUnmount(() => {
 }
 
 .keyword {
-  color: #8eb1a0;
+  color: #6fd48a;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -4966,7 +4966,7 @@ onBeforeUnmount(() => {
   display: inline-block;
   margin-left: 6px;
   padding: 0 8px;
-  color: #1f2b25; /* 深字配莫兰迪红底，对比度约 5:1 */
+  color: #0f2a1b; /* 深字配莫兰迪红底，对比度约 5:1 */
   font-size: 11px;
   font-weight: 800;
   line-height: 18px;
@@ -5510,5 +5510,24 @@ onBeforeUnmount(() => {
 .modal-leave-to .login-modal {
   transform: scale(0.92) translateY(20px);
   opacity: 0;
+}
+
+/* ── 2026-12 三色改版：首页主 CTA 改为亮绿 + 深墨绿字 ──
+   亮绿底用白字只有 2.5:1，不达 AA；深墨绿字 5.9:1。
+   后置覆盖上方 .hero-cta .btn-primary 的深绿渐变。 */
+.hero-cta .btn-primary {
+  color: var(--c-on-bright, #0f2a1b);
+  background: linear-gradient(135deg, var(--c-bright, #30bd19) 0%, var(--c-bright-hover, #3ecf26) 100%);
+  box-shadow:
+    0 18px 38px -8px rgb(48 189 25 / 38%),
+    0 8px 16px rgb(27 65 45 / 12%),
+    inset 0 1px 0 rgb(255 255 255 / 34%);
+}
+
+.hero-cta .btn-primary:hover {
+  box-shadow:
+    0 24px 48px -8px rgb(48 189 25 / 46%),
+    0 10px 20px rgb(27 65 45 / 16%),
+    inset 0 1px 0 rgb(255 255 255 / 40%);
 }
 </style>

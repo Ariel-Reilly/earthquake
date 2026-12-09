@@ -418,7 +418,7 @@ onMounted(loadAll)
             <tr v-for="fw in firmwareList" :key="fw.id">
               <td><strong>{{ fw.version }}</strong></td>
               <td>
-                <span class="pill" style="background:var(--c-border-2);color:#4a7a5e">
+                <span class="pill" style="background:var(--c-border-2);color:#2c7a3f">
                   {{ deviceTypeLabel(fw.deviceType) }}
                 </span>
               </td>
@@ -445,7 +445,7 @@ onMounted(loadAll)
 
     <section v-else class="panel-card">
       <div class="filter-row">
-        <Filter :size="14" color="#4a7a5e" />
+        <Filter :size="14" color="#2c7a3f" />
         <button
           v-for="tab in statusTabs"
           :key="tab.value"

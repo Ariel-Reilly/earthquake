@@ -376,7 +376,8 @@ const SUMMARY = computed(() => {
   border-radius: var(--r-sm);
   cursor: pointer;
   transition: all 0.18s ease;
-  color: var(--node-color, var(--c-brand));
+  /* 文字用语义主文字色：终态灰在深色底仅 1.1:1，业务色只保留给边框/图标 */
+  color: var(--c-ink-1);
   box-shadow: 0 2px 6px rgb(46 67 93 / 5%);
 }
 
@@ -394,7 +395,7 @@ const SUMMARY = computed(() => {
 }
 
 .sm-node.highlighted:not(.terminal, .active) {
-  background: rgb(255 255 255 / 100%);
+  background: var(--c-surface);
   border-style: solid;
   border-width: 2px;
 }
@@ -408,6 +409,16 @@ const SUMMARY = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 图标保留业务色用于状态识别；终态灰在深色下提亮到次级文字色 */
+  color: var(--node-color, var(--c-brand));
+}
+
+.sm-node.terminal .node-icon {
+  color: var(--c-text-3-ink);
+}
+
+.sm-node.active .node-icon {
+  color: inherit;
 }
 
 .node-label {

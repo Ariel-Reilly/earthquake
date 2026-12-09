@@ -226,9 +226,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="satellite-page">
     <header class="page-header">
-      <div>
-        <h2><Satellite :size="18" />时相对比（灾前 / 灾后）</h2>
-      </div>
+      <div></div>
       <div class="actions">
         <button class="ghost-btn" :disabled="hazardsLoading || busy" @click="loadHazards">
           <RefreshCw :size="14" />刷新灾害点

@@ -11,6 +11,21 @@
 **Category:** B2B Service
 **Design Dials:** Variance 5/10 (Balanced / Modern) | Motion 5/10 (Standard) | Density 7/10 (Standard)
 
+> **2026-12 全站风格改版（人工维护，优先于下方生成值）**  
+> 参考配色的三色层次：雾绿 `#DDE7DF` / 森林绿 `#1B412D` / 亮绿 `#30BD19`。  
+> 外壳（顶栏 + 侧栏）为森林绿渐变，内容区为雾绿渐层，主 CTA 为亮绿底 + 深墨绿字。  
+> 卡片大圆角（16/20/28px）+ 柔和玻璃内高光；预警语义色保持独立。  
+> **实际生效值以 `tokens.css` 为准**，本文件的色板表已同步。
+>
+> **2026-12-05 参考版式层**：身份栏 + 深绿摘要条 + 全宽分段 Tab + 字段瓦片 + 列表行。
+> 规则与类名见 `REFERENCE-PATTERN.md`，实现见 `src/styles/reference-patterns.css`，
+> 首批落地页：我的工作台、预警详情。新页面优先复用 `ref-*` 类，不要再复制一套卡片样式。
+>
+> **2026-12-06 高级/科技感 + 双主题**：浅色默认 + 深色指挥模式（顶栏切换），
+> 玻璃面板/发丝边/网格/辉光/HUD 角标/等宽数字。规则见 `PREMIUM-TECH.md`，
+> 实现见 `src/styles/premium-tech.css` 与 `tokens.css` 深色块。
+> **禁止**把 `--c-scrim` 或 `--c-forest` 当文字色（深色下 1.02:1），文字一律 `--c-ink-1`。
+
 ---
 
 ## Global Rules
@@ -19,35 +34,35 @@
 
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
-| Primary | `#0F172A` | `--color-primary` |
+| Primary | `#1B412D` | `--color-primary` |
 | On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#334155` | `--color-secondary` |
+| Secondary | `#236632` | `--color-secondary` |
 | On Secondary | `#FFFFFF` | `--color-on-secondary` |
-| Accent/CTA | `#0369A1` | `--color-accent` |
+| Accent/CTA | `#30BD19` | `--color-accent` |
 | On Accent/CTA | `#FFFFFF` | `--color-on-accent` |
-| Background | `#F8FAFC` | `--color-background` |
-| Foreground | `#020617` | `--color-foreground` |
+| Background | `#FFFFFF` | `--color-background` |
+| Foreground | `#16291F` | `--color-foreground` |
 | Card | `#FFFFFF` | `--color-card` |
-| Card Foreground | `#020617` | `--color-card-foreground` |
-| Muted | `#E8ECF1` | `--color-muted` |
-| Muted Foreground | `#475569` | `--color-muted-foreground` |
-| Border | `#E2E8F0` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
+| Card Foreground | `#16291F` | `--color-card-foreground` |
+| Muted | `#DDE7DF` | `--color-muted` |
+| Muted Foreground | `#4C6354` | `--color-muted-foreground` |
+| Border | `#C6DACB` | `--color-border` |
+| Destructive | `#C48B8B` | `--color-destructive` |
 | On Destructive | `#FFFFFF` | `--color-on-destructive` |
-| Ring | `#0F172A` | `--color-ring` |
+| Ring | `#1B412D` | `--color-ring` |
 
-**Color Notes:** Professional navy + blue CTA
+**Color Notes:** 森林绿外壳 + 雾绿内容 + 亮绿 CTA（2026-12 改版）
 
 ### Typography
 
-- **Heading Font:** Plus Jakarta Sans
-- **Body Font:** Plus Jakarta Sans
+- **Heading Font:** 系统字体栈（-apple-system / Segoe UI / PingFang SC）
+- **Body Font:** 系统字体栈（同上，境内不依赖 Google Fonts）
 - **Mood:** enterprise, saas, b2b, professional, indigo, modern, approachable, legible, ios dynamic type, android scaling
-- **Google Fonts:** [Plus Jakarta Sans + Plus Jakarta Sans](https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400)
+- **Google Fonts:** 已移除（境内不可达且被 CSP 拦截）
 
 **CSS Import:**
 ```css
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap');
+/* 系统字体栈：见 tokens.css 的 --font-sans，无外部字体请求 */
 ```
 
 ### Spacing Variables
@@ -82,10 +97,10 @@
 ```css
 /* Primary Button */
 .btn-primary {
-  background: #0369A1;
-  color: #FFFFFF;
+  background: #30BD19;
+  color: #0F2A1B;
   padding: 12px 24px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-weight: 600;
   transition: all 200ms ease;
   cursor: pointer;
@@ -99,8 +114,8 @@
 /* Secondary Button */
 .btn-secondary {
   background: transparent;
-  color: #0F172A;
-  border: 2px solid #0F172A;
+  color: #1B412D;
+  border: 2px solid #1B412D;
   padding: 12px 24px;
   border-radius: 8px;
   font-weight: 600;
@@ -113,7 +128,7 @@
 
 ```css
 .card {
-  background: #F8FAFC;
+  background: #FFFFFF;
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--shadow-md);
@@ -132,16 +147,16 @@
 ```css
 .input {
   padding: 12px 16px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #C6DACB;
   border-radius: 8px;
   font-size: 16px;
   transition: border-color 200ms ease;
 }
 
 .input:focus {
-  border-color: #0F172A;
+  border-color: #1B412D;
   outline: none;
-  box-shadow: 0 0 0 3px #0F172A20;
+  box-shadow: 0 0 0 3px #1B412D20;
 }
 ```
 

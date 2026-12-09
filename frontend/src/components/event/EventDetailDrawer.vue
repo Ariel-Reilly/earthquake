@@ -10,7 +10,7 @@
  *   5. Section 4：操作面板（按当前状态动态显示可用 triggers）
  *   6. Footer：终态时显示关闭/驳回原因与关闭人
  */
-import { computed, ref } from "vue";
+import { computed, ref } from 'vue'
 import {
   AlertTriangle,
   ArrowRight,
@@ -28,111 +28,147 @@ import {
   User,
   X,
   XCircle,
-} from "lucide-vue-next";
-import { useRouter } from "vue-router";
-import { dashboardApi } from "../../services/dashboardApi";
-import { useEscapeClose } from "../../composables/useEscapeClose";
+} from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { dashboardApi } from '../../services/dashboardApi'
+import { useEscapeClose } from '../../composables/useEscapeClose'
 
 const props = defineProps({
   event: { type: Object, default: null },
   visible: { type: Boolean, default: false },
-});
-const emit = defineEmits(["close", "transitioned", "notify"]);
+})
+const emit = defineEmits(['close', 'transitioned', 'notify'])
 
-const router = useRouter();
+const router = useRouter()
 
-const activeTab = ref("hazard"); // hazard | warning | emergency
-const submitting = ref(false);
-const reasonDialog = ref({ open: false, trigger: null, reason: "", error: "" });
+const activeTab = ref('hazard') // hazard | warning | emergency
+const submitting = ref(false)
+const reasonDialog = ref({ open: false, trigger: null, reason: '', error: '' })
 
 // ESC 键关闭抽屉
-useEscapeClose(() => emit('close'), () => props.visible)
+useEscapeClose(
+  () => emit('close'),
+  () => props.visible
+)
 
 const STATE_META = {
-  DETECTED:         { label: "已发现",      color: "#6f9e7f", icon: GitBranch,  description: "AI 自动识别或人工上报，待人工复核" },
-  CONFIRMING:       { label: "确认中",      color: "#cbaa76", icon: ClipboardCheck, description: "已认领，等待现场复核并签认" },
-  CONFIRMED:        { label: "已确认",      color: "#638fc2", icon: CheckCircle2, description: "签认通过，准备发起预警或应急响应" },
-  WARNING_ISSUED:   { label: "预警发布",    color: "#d88561", icon: Bell, description: "预警已发布，进入公众通知阶段" },
-  EMERGENCY_ACTIVE: { label: "应急处置",    color: "#e06060", icon: Truck, description: "应急事件进行中，联动救援资源" },
-  CLOSED:           { label: "已关闭",      color: "#9aab9f", icon: ShieldCheck, description: "处置完成 / 自动解除 / 误报归档" },
-  REJECTED:         { label: "已驳回",      color: "#76847a", icon: XCircle, description: "复核不予立项" },
-};
+  DETECTED: {
+    label: '已发现',
+    color: '#6f9e7f',
+    icon: GitBranch,
+    description: 'AI 自动识别或人工上报，待人工复核',
+  },
+  CONFIRMING: {
+    label: '确认中',
+    color: '#cbaa76',
+    icon: ClipboardCheck,
+    description: '已认领，等待现场复核并签认',
+  },
+  CONFIRMED: {
+    label: '已确认',
+    color: '#638fc2',
+    icon: CheckCircle2,
+    description: '签认通过，准备发起预警或应急响应',
+  },
+  WARNING_ISSUED: {
+    label: '预警发布',
+    color: '#d88561',
+    icon: Bell,
+    description: '预警已发布，进入公众通知阶段',
+  },
+  EMERGENCY_ACTIVE: {
+    label: '应急处置',
+    color: '#e06060',
+    icon: Truck,
+    description: '应急事件进行中，联动救援资源',
+  },
+  CLOSED: {
+    label: '已关闭',
+    color: '#9aab9f',
+    icon: ShieldCheck,
+    description: '处置完成 / 自动解除 / 误报归档',
+  },
+  REJECTED: { label: '已驳回', color: '#76847a', icon: XCircle, description: '复核不予立项' },
+}
 
 const SOURCE_META = {
-  AI_AUTO:     { label: "AI 自动识别",     color: "#638fc2" },
-  RULE_ENGINE: { label: "规则引擎触发",   color: "#9b761e" },
-  MANUAL:      { label: "人工现场上报",   color: "#4a7a5e" },
-};
+  AI_AUTO: { label: 'AI 自动识别', color: '#638fc2' },
+  RULE_ENGINE: { label: '规则引擎触发', color: '#9b761e' },
+  MANUAL: { label: '人工现场上报', color: '#2c7a3f' },
+}
 
-const stateMeta = computed(() => STATE_META[props.event?.state] ?? null);
-const sourceMeta = computed(() => SOURCE_META[props.event?.source ?? "AI_AUTO"]?.label ?? "AI 自动识别");
-const sourceColor = computed(() => SOURCE_META[props.event?.source]?.color ?? "#638fc2");
+const stateMeta = computed(() => STATE_META[props.event?.state] ?? null)
+const sourceMeta = computed(
+  () => SOURCE_META[props.event?.source ?? 'AI_AUTO']?.label ?? 'AI 自动识别'
+)
+const sourceColor = computed(() => SOURCE_META[props.event?.source]?.color ?? '#638fc2')
 
 const dwellMinutes = computed(() => {
-  if (!props.event?.lastTransitionAt) return "—";
-  const ms = Date.now() - new Date(props.event.lastTransitionAt).getTime();
-  if (ms < 60_000) return "刚刚";
-  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)} 分钟`;
-  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)} 小时`;
-  return `${Math.floor(ms / 86_400_000)} 天`;
-});
+  if (!props.event?.lastTransitionAt) return '—'
+  const ms = Date.now() - new Date(props.event.lastTransitionAt).getTime()
+  if (ms < 60_000) return '刚刚'
+  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)} 分钟`
+  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)} 小时`
+  return `${Math.floor(ms / 86_400_000)} 天`
+})
 
 const formatTime = (iso) => {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("zh-CN", { hour12: false });
-};
+  if (!iso) return '—'
+  return new Date(iso).toLocaleString('zh-CN', { hour12: false })
+}
 
 const availableTriggers = computed(() => {
-  if (!props.event?.state) return [];
-  return dashboardApi.computeAvailableTriggers(props.event.state);
-});
+  if (!props.event?.state) return []
+  return dashboardApi.computeAvailableTriggers(props.event.state)
+})
 
-const requiresReason = (trigger) => ["REJECT", "DISMISS", "CLOSE"].includes(trigger);
+const requiresReason = (trigger) => ['REJECT', 'DISMISS', 'CLOSE'].includes(trigger)
 
 function openReasonDialog(trigger) {
   if (requiresReason(trigger.trigger)) {
-    reasonDialog.value = { open: true, trigger: trigger.trigger, reason: "", error: "" };
+    reasonDialog.value = { open: true, trigger: trigger.trigger, reason: '', error: '' }
   } else {
-    doTransition(trigger.trigger, "");
+    doTransition(trigger.trigger, '')
   }
 }
 
 function closeReasonDialog() {
-  if (submitting.value) return;
-  reasonDialog.value = { open: false, trigger: null, reason: "", error: "" };
+  if (submitting.value) return
+  reasonDialog.value = { open: false, trigger: null, reason: '', error: '' }
 }
 
 async function confirmReasonDialog() {
-  const reason = reasonDialog.value.reason.trim();
+  const reason = reasonDialog.value.reason.trim()
   if (!reason) {
-    reasonDialog.value.error = "请填写理由";
-    return;
+    reasonDialog.value.error = '请填写理由'
+    return
   }
-  await doTransition(reasonDialog.value.trigger, reason);
-  closeReasonDialog();
+  await doTransition(reasonDialog.value.trigger, reason)
+  closeReasonDialog()
 }
 
 async function doTransition(trigger, reason) {
-  if (!props.event) return;
-  submitting.value = true;
+  if (!props.event) return
+  submitting.value = true
   try {
-    const operator = JSON.parse(localStorage.getItem("disasterguard_user") ?? "{}")?.name ?? "system";
+    const operator =
+      JSON.parse(localStorage.getItem('disasterguard_user') ?? '{}')?.name ?? 'system'
     await dashboardApi.transitionUnifiedEvent(props.event.eventCode, {
       trigger,
       operator,
       reason: reason || `${trigger} ${formatTime(new Date().toISOString())}`,
-    });
-    emit("notify", `事件已流转：${trigger}`);
-    emit("transitioned", { code: props.event.eventCode, trigger });
+    })
+    emit('notify', `事件已流转：${trigger}`)
+    emit('transitioned', { code: props.event.eventCode, trigger })
   } catch (e) {
-    emit("notify", e?.message ?? "状态流转失败");
+    emit('notify', e?.message ?? '状态流转失败')
   } finally {
-    submitting.value = false;
+    submitting.value = false
   }
 }
 
 function navigateTo(path) {
-  router.push(path);
+  router.push(path)
 }
 
 /**
@@ -143,50 +179,59 @@ function navigateTo(path) {
  * 而不是 event.id（unified_event 主键，会导致 404）。其它节点若缺 ID 则禁用跳转。
  */
 const lineageNodes = computed(() => {
-  if (!props.event) return [];
-  const hazardId = props.event.hazard?.id;
+  if (!props.event) return []
+  const hazardId = props.event.hazard?.id
   const nodes = [
-    { id: "event",    label: "统一事件",  code: props.event.eventCode, color: "#6f9e7f", icon: GitBranch, clickable: false },
     {
-      id: "hazard",
-      label: "灾害点",
+      id: 'event',
+      label: '统一事件',
+      code: props.event.eventCode,
+      color: '#6f9e7f',
+      icon: GitBranch,
+      clickable: false,
+    },
+    {
+      id: 'hazard',
+      label: '灾害点',
       code: props.event.hazardCode,
-      color: "#c7553b",
+      color: '#c7553b',
       icon: AlertTriangle,
       clickable: !!(hazardId || props.event.hazardCode),
       route: hazardId
         ? `/dashboard/hazards/${hazardId}`
-        : (props.event.hazardCode ? `/dashboard/hazards?code=${encodeURIComponent(props.event.hazardCode)}` : null),
+        : props.event.hazardCode
+          ? `/dashboard/hazards?code=${encodeURIComponent(props.event.hazardCode)}`
+          : null,
     },
     {
-      id: "warning",
-      label: "预警",
+      id: 'warning',
+      label: '预警',
       code: props.event.warningCode,
-      color: "#d88561",
+      color: '#d88561',
       icon: Bell,
       clickable: !!props.event.warningCode,
       route: props.event.warningCode ? `/dashboard/warnings/${props.event.warningCode}` : null,
     },
     {
-      id: "emergency",
-      label: "应急事件",
+      id: 'emergency',
+      label: '应急事件',
       code: props.event.emergencyCode,
-      color: "#e06060",
+      color: '#e06060',
       icon: Truck,
       clickable: !!props.event.emergencyCode,
       route: props.event.emergencyCode ? `/dashboard/emergency` : null,
     },
-  ];
-  return nodes;
-});
+  ]
+  return nodes
+})
 
 function lineageEdge(from, to) {
-  return from && to;
+  return from && to
 }
 
 const onTabClick = (tab) => {
-  activeTab.value = tab;
-};
+  activeTab.value = tab
+}
 </script>
 
 <template>
@@ -202,7 +247,10 @@ const onTabClick = (tab) => {
             </h2>
             <div class="ed-event-code">
               <code>{{ event.eventCode }}</code>
-              <span class="state-pill" :style="{ background: 'rgba(255,255,255,.18)', color: '#fff' }">
+              <span
+                class="state-pill"
+                :style="{ background: 'rgba(255,255,255,.18)', color: '#fff' }"
+              >
                 {{ stateMeta?.label }}
               </span>
               <span class="source-tag" :style="{ color: sourceColor }">
@@ -211,19 +259,21 @@ const onTabClick = (tab) => {
               </span>
             </div>
           </div>
-          <button class="ed-close" title="关闭" @click="$emit('close')" aria-label="关闭"><X :size="18" /></button>
+          <button class="ed-close" title="关闭" @click="$emit('close')" aria-label="关闭"
+            ><X :size="18"
+          /></button>
         </header>
 
         <div class="ed-body">
           <!-- Section 1: 元信息 -->
           <section class="ed-section">
-            <h4 class="ed-section-title">
-              <Clock :size="14" /> 当前状态
-            </h4>
+            <h4 class="ed-section-title"> <Clock :size="14" /> 当前状态 </h4>
             <div class="meta-grid">
               <div class="meta-cell">
                 <span class="k">当前状态</span>
-                <strong class="v" :style="{ color: stateMeta?.color }">{{ stateMeta?.label }}</strong>
+                <strong class="v" :style="{ color: stateMeta?.color }">{{
+                  stateMeta?.label
+                }}</strong>
               </div>
               <div class="meta-cell">
                 <span class="k">停留时长</span>
@@ -231,7 +281,7 @@ const onTabClick = (tab) => {
               </div>
               <div class="meta-cell">
                 <span class="k">最近触发器</span>
-                <strong class="v code">{{ event.lastTrigger ?? "—" }}</strong>
+                <strong class="v code">{{ event.lastTrigger ?? '—' }}</strong>
               </div>
               <div class="meta-cell">
                 <span class="k">最近跳转</span>
@@ -251,20 +301,26 @@ const onTabClick = (tab) => {
 
           <!-- Section 2: 关联实体 Tabs -->
           <section class="ed-section">
-            <h4 class="ed-section-title">
-              <FileText :size="14" /> 关联实体
-            </h4>
+            <h4 class="ed-section-title"> <FileText :size="14" /> 关联实体 </h4>
             <div class="tabs">
               <button :class="{ active: activeTab === 'hazard' }" @click="onTabClick('hazard')">
                 灾害点
                 <small v-if="event.hazardCode">{{ event.hazardCode }}</small>
               </button>
-              <button :class="{ active: activeTab === 'warning' }" @click="onTabClick('warning')" :disabled="!event.warningCode">
+              <button
+                :class="{ active: activeTab === 'warning' }"
+                @click="onTabClick('warning')"
+                :disabled="!event.warningCode"
+              >
                 预警
                 <small v-if="event.warningCode">{{ event.warningCode }}</small>
                 <small v-else class="muted">未关联</small>
               </button>
-              <button :class="{ active: activeTab === 'emergency' }" @click="onTabClick('emergency')" :disabled="!event.emergencyCode">
+              <button
+                :class="{ active: activeTab === 'emergency' }"
+                @click="onTabClick('emergency')"
+                :disabled="!event.emergencyCode"
+              >
                 应急
                 <small v-if="event.emergencyCode">{{ event.emergencyCode }}</small>
                 <small v-else class="muted">未联动</small>
@@ -273,10 +329,23 @@ const onTabClick = (tab) => {
 
             <div v-if="activeTab === 'hazard'" class="tab-content">
               <template v-if="event.hazard">
-                <div class="kv-row"><span class="k">名称</span><strong>{{ event.hazard.name }}</strong></div>
-                <div class="kv-row"><span class="k">类型</span><strong>{{ event.hazard.type }}</strong></div>
-                <div class="kv-row"><span class="k">等级</span><strong :style="{ color: '#c7553b' }">{{ event.hazard.level }}</strong></div>
-                <div class="kv-row"><span class="k">坐标</span><strong>{{ event.hazard.lon?.toFixed(4) ?? "—" }}, {{ event.hazard.lat?.toFixed(4) ?? "—" }}</strong></div>
+                <div class="kv-row"
+                  ><span class="k">名称</span><strong>{{ event.hazard.name }}</strong></div
+                >
+                <div class="kv-row"
+                  ><span class="k">类型</span><strong>{{ event.hazard.type }}</strong></div
+                >
+                <div class="kv-row"
+                  ><span class="k">等级</span
+                  ><strong :style="{ color: '#c7553b' }">{{ event.hazard.level }}</strong></div
+                >
+                <div class="kv-row"
+                  ><span class="k">坐标</span
+                  ><strong
+                    >{{ event.hazard.lon?.toFixed(4) ?? '—' }},
+                    {{ event.hazard.lat?.toFixed(4) ?? '—' }}</strong
+                  ></div
+                >
                 <button
                   v-if="event.hazard.id"
                   class="link-btn"
@@ -290,10 +359,21 @@ const onTabClick = (tab) => {
 
             <div v-if="activeTab === 'warning'" class="tab-content">
               <template v-if="event.warning">
-                <div class="kv-row"><span class="k">标题</span><strong>{{ event.warning.title }}</strong></div>
-                <div class="kv-row"><span class="k">等级</span><strong :style="{ color: '#d88561' }">{{ event.warning.level }}</strong></div>
-                <div class="kv-row"><span class="k">发布时间</span><strong>{{ formatTime(event.warning.issuedAt) }}</strong></div>
-                <button class="link-btn" @click="navigateTo(`/dashboard/warnings/${event.warningCode}`)">
+                <div class="kv-row"
+                  ><span class="k">标题</span><strong>{{ event.warning.title }}</strong></div
+                >
+                <div class="kv-row"
+                  ><span class="k">等级</span
+                  ><strong :style="{ color: '#d88561' }">{{ event.warning.level }}</strong></div
+                >
+                <div class="kv-row"
+                  ><span class="k">发布时间</span
+                  ><strong>{{ formatTime(event.warning.issuedAt) }}</strong></div
+                >
+                <button
+                  class="link-btn"
+                  @click="navigateTo(`/dashboard/warnings/${event.warningCode}`)"
+                >
                   查看预警详情 <ChevronRight :size="14" />
                 </button>
               </template>
@@ -302,9 +382,17 @@ const onTabClick = (tab) => {
 
             <div v-if="activeTab === 'emergency'" class="tab-content">
               <template v-if="event.emergency">
-                <div class="kv-row"><span class="k">标题</span><strong>{{ event.emergency.title }}</strong></div>
-                <div class="kv-row"><span class="k">状态</span><strong :style="{ color: '#e06060' }">{{ event.emergency.status }}</strong></div>
-                <div class="kv-row"><span class="k">救援人数</span><strong>{{ event.emergency.responders ?? "—" }}</strong></div>
+                <div class="kv-row"
+                  ><span class="k">标题</span><strong>{{ event.emergency.title }}</strong></div
+                >
+                <div class="kv-row"
+                  ><span class="k">状态</span
+                  ><strong :style="{ color: '#e06060' }">{{ event.emergency.status }}</strong></div
+                >
+                <div class="kv-row"
+                  ><span class="k">救援人数</span
+                  ><strong>{{ event.emergency.responders ?? '—' }}</strong></div
+                >
                 <button class="link-btn" @click="navigateTo('/dashboard/emergency')">
                   跳到应急工作台 <ChevronRight :size="14" />
                 </button>
@@ -315,9 +403,7 @@ const onTabClick = (tab) => {
 
           <!-- Section 3: 血缘图 -->
           <section class="ed-section">
-            <h4 class="ed-section-title">
-              <GitBranch :size="14" /> 事件血缘
-            </h4>
+            <h4 class="ed-section-title"> <GitBranch :size="14" /> 事件血缘 </h4>
             <!-- eslint-disable-next-line vue/no-v-for-template-key -->
             <!-- Vue 3 官方要求在 <template v-for> 上放置 :key，与该旧版规则冲突 -->
             <div class="lineage">
@@ -325,27 +411,38 @@ const onTabClick = (tab) => {
                 <div
                   class="lineage-node"
                   :class="{ clickable: node.clickable, dim: !node.code }"
-                  :style="{ borderColor: node.color, background: node.clickable ? '#ffffff' : '#f3f6f9' }"
+                  :style="{
+                    borderColor: node.color,
+                    background: node.clickable ? '#ffffff' : '#f3f6f9',
+                  }"
                   @click="node.clickable && navigateTo(node.route)"
                 >
                   <span class="lineage-icon" :style="{ color: node.color }">
                     <component :is="node.icon" :size="14" />
                   </span>
                   <span class="lineage-label">{{ node.label }}</span>
-                  <span class="lineage-code">{{ node.code ?? "—" }}</span>
+                  <span class="lineage-code">{{ node.code ?? '—' }}</span>
                 </div>
-                <ArrowRight v-if="idx < lineageNodes.length - 1 && lineageEdge(lineageNodes[idx].code, lineageNodes[idx + 1].code)" :key="`arrow-${node.id}`" :size="16" class="lineage-arrow" />
+                <ArrowRight
+                  v-if="
+                    idx < lineageNodes.length - 1 &&
+                    lineageEdge(lineageNodes[idx].code, lineageNodes[idx + 1].code)
+                  "
+                  :key="`arrow-${node.id}`"
+                  :size="16"
+                  class="lineage-arrow"
+                />
               </template>
             </div>
           </section>
 
           <!-- Section 4: 终态原因 -->
           <section v-if="event.closeReason" class="ed-section close-section">
-            <h4 class="ed-section-title">
-              <XCircle :size="14" /> 关闭 / 驳回原因
-            </h4>
+            <h4 class="ed-section-title"> <XCircle :size="14" /> 关闭 / 驳回原因 </h4>
             <p class="close-reason">{{ event.closeReason }}</p>
-            <div class="kv-row"><span class="k">操作人</span><strong>{{ event.closedBy ?? "—" }}</strong></div>
+            <div class="kv-row"
+              ><span class="k">操作人</span><strong>{{ event.closedBy ?? '—' }}</strong></div
+            >
           </section>
         </div>
 
@@ -375,12 +472,23 @@ const onTabClick = (tab) => {
           <div v-if="reasonDialog.open" class="reason-backdrop" @click.self="closeReasonDialog">
             <div class="reason-modal">
               <header>
-                <h3>{{ availableTriggers.find((x) => x.trigger === reasonDialog.trigger)?.label }}</h3>
-                <button title="关闭原因填写弹窗" aria-label="关闭原因填写弹窗" @click="closeReasonDialog"><X :size="16" /></button>
+                <h3>{{
+                  availableTriggers.find((x) => x.trigger === reasonDialog.trigger)?.label
+                }}</h3>
+                <button
+                  title="关闭原因填写弹窗"
+                  aria-label="关闭原因填写弹窗"
+                  @click="closeReasonDialog"
+                  ><X :size="16"
+                /></button>
               </header>
               <div class="reason-body">
                 <label>原因 / 备注（必填）</label>
-                <textarea v-model="reasonDialog.reason" rows="4" placeholder="请填写此次操作的理由（将进入审计日志）" />
+                <textarea
+                  v-model="reasonDialog.reason"
+                  rows="4"
+                  placeholder="请填写此次操作的理由（将进入审计日志）"
+                />
                 <p v-if="reasonDialog.error" class="error">{{ reasonDialog.error }}</p>
               </div>
               <footer>
@@ -414,9 +522,11 @@ const onTabClick = (tab) => {
   max-width: 92vw;
   height: 100vh;
   background: var(--c-surface);
+
+  /* 阴影从固定蓝灰改为品牌森林绿衍生（浅色）/纯黑（深色，见文件末尾覆盖层） */
   display: flex;
   flex-direction: column;
-  box-shadow: -16px 0 40px rgb(46 67 93 / 18%);
+  box-shadow: -16px 0 40px color-mix(in srgb, var(--color-forest) 24%, transparent);
 }
 
 .ed-header {
@@ -573,10 +683,10 @@ const onTabClick = (tab) => {
   margin: 10px 0 0;
   font-size: 12px;
   color: var(--c-ink-2);
-  background: rgb(79 143 153 / 6%);
+  background: color-mix(in srgb, var(--color-info) 8%, transparent);
   padding: 8px 10px;
   border-radius: var(--r-sm);
-  border-left: 3px solid rgb(79 143 153 / 40%);
+  border-left: 3px solid color-mix(in srgb, var(--color-info) 45%, transparent);
 }
 
 .tabs {
@@ -816,7 +926,7 @@ const onTabClick = (tab) => {
 }
 
 .action-btn.tone-orange {
-  background: rgb(224 160 80 / 10%);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
   border-color: var(--c-warning);
   color: var(--c-warning-ink);
 }
@@ -827,7 +937,7 @@ const onTabClick = (tab) => {
 }
 
 .action-btn.tone-blue {
-  background: rgb(99 143 194 / 10%);
+  background: color-mix(in srgb, var(--color-info) 12%, transparent);
   border-color: var(--sys-blue);
   color: var(--c-brand);
 }
@@ -917,7 +1027,8 @@ const onTabClick = (tab) => {
 .reason-body textarea:focus {
   outline: none;
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-brand) 10%, transparent) /* = rgba 111,158,127/.1 */;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-brand) 10%, transparent)
+    /* = rgba 111,158,127/.1 */;
 }
 
 .reason-body .error {
@@ -951,7 +1062,7 @@ const onTabClick = (tab) => {
 }
 
 .reason-modal footer button.ghost:hover {
-  background: rgb(203 213 224 / 20%);
+  background: var(--bg-hover);
 }
 
 .reason-modal footer button.primary {
@@ -970,6 +1081,105 @@ const onTabClick = (tab) => {
 .reason-modal footer button.primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式覆盖（2026-12-05）
+   ─────────────────────────────────────────────────────────
+   抽屉本体 / 正文 / 边框已走 --c-* / --color-* 令牌，这里只处理
+   深色下会穿帮的三类硬编码：
+     1) 血缘节点背景来自模板 :style（#ffffff / #f3f6f9），只能 !important 覆盖；
+     2) 头部状态色来自业务数据（inline background），压一层暗色遮罩并统一
+        浅色墨水，保证任意状态色上的标题/编号 ≥4.5:1（浅色主题不受影响）；
+     3) 关闭原因 70% 白底、muted 小字、蓝色操作按钮边框等低对比处。
+   ══════════════════════════════════════════════════════════ */
+html[data-theme='dark'] .event-drawer,
+html.theme-dark .event-drawer {
+  box-shadow: -18px 0 46px rgb(0 0 0 / 62%);
+}
+
+html[data-theme='dark'] .ed-header,
+html.theme-dark .ed-header {
+  --c-on-brand: var(--shell-text);
+
+  color: var(--shell-text);
+}
+
+html[data-theme='dark'] .ed-header::before,
+html.theme-dark .ed-header::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: rgb(4 14 9 / 40%);
+  pointer-events: none;
+}
+
+html[data-theme='dark'] .ed-header-meta,
+html[data-theme='dark'] .ed-close,
+html.theme-dark .ed-header-meta,
+html.theme-dark .ed-close {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-theme='dark'] .lineage-node,
+html.theme-dark .lineage-node {
+  background: color-mix(in srgb, var(--color-card) 82%, transparent) !important;
+}
+
+html[data-theme='dark'] .lineage-node.clickable:hover,
+html.theme-dark .lineage-node.clickable:hover {
+  box-shadow: 0 6px 16px rgb(0 0 0 / 45%);
+}
+
+html[data-theme='dark'] .lineage-arrow,
+html.theme-dark .lineage-arrow {
+  color: var(--color-tertiary);
+}
+
+html[data-theme='dark'] .tabs small,
+html.theme-dark .tabs small {
+  color: var(--color-tertiary);
+}
+
+html[data-theme='dark'] .tabs small.muted,
+html.theme-dark .tabs small.muted {
+  color: var(--color-tertiary);
+}
+
+html[data-theme='dark'] .tabs button.active small,
+html.theme-dark .tabs button.active small {
+  color: var(--color-info);
+}
+
+html[data-theme='dark'] .close-reason,
+html.theme-dark .close-reason {
+  background: var(--color-surface-1);
+}
+
+html[data-theme='dark'] .action-btn.tone-blue,
+html.theme-dark .action-btn.tone-blue {
+  border-color: var(--color-info);
+}
+
+/* 来源标签颜色由模板 :style 注入（业务色），深色下改为浅色文字：
+   语义仍由前面的 .dot 色点承载，避免小字在深色头部上低于 4.5:1 */
+html[data-theme='dark'] .source-tag,
+html.theme-dark .source-tag {
+  color: var(--color-foreground) !important;
+  background: rgb(4 14 9 / 40%);
+}
+
+/* 头部里的半透明白底胶囊在压暗后的深色头部上仍偏亮，小字换成深色胶囊 */
+html[data-theme='dark'] .ed-event-code code,
+html.theme-dark .ed-event-code code {
+  color: var(--shell-text);
+  background: rgb(4 14 9 / 40%);
+}
+
+html[data-theme='dark'] .state-pill,
+html.theme-dark .state-pill {
+  background: rgb(4 14 9 / 40%) !important;
 }
 
 .spin {

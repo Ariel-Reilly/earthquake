@@ -138,7 +138,7 @@ const statusBadge = (raw) => {
   return {
     [PENDING]: { bg: "#feebc8", color: "#975a16", label: PENDING },
     [CONFIRMED]: { bg: "#bee3f8", color: "#2b6cb0", label: CONFIRMED },
-    [PROCESSING]: { bg: "#c6f6d5", color: "#276749", label: PROCESSING },
+    [PROCESSING]: { bg: "#c6f6d5", color: "#1f6b37", label: PROCESSING },
     [RESOLVED]: { bg: "#dde8e0", color: "#4a5568", label: RESOLVED },
     [IGNORED]: { bg: "#e2e8f0", color: "#718096", label: IGNORED },
     [CLOSED]: { bg: "#e2e8f0", color: "#718096", label: CLOSED },

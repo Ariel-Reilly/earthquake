@@ -29,12 +29,12 @@ const actionGroups = [
 
 const actionColor = {
   WARNING_CREATE: '#c7553b', WARNING_CONFIRM: '#c7553b', WARNING_DISPATCH: '#c7553b', WARNING_CLOSE: '#9b761e',
-  HAZARD_CREATE: '#4a7a5e', HAZARD_EDIT: '#4a7a5e', HAZARD_DELETE: '#c7553b',
+  HAZARD_CREATE: '#2c7a3f', HAZARD_EDIT: '#2c7a3f', HAZARD_DELETE: '#c7553b',
   TASK_CREATE: '#6f9e7f', TASK_STATUS: '#6f9e7f',
   DEVICE_EDIT: '#5d95c1', DEVICE_DELETE: '#c7553b',
   CONFIRMATION_CONFIRM: '#9b761e', CONFIRMATION_REJECT: '#76847a', CONFIRMATION_TRANSFER: '#a07ec1',
   USER_CREATE: '#a07ec1', USER_DELETE: '#c7553b', USER_EDIT: '#a07ec1',
-  LOGIN: '#4a7a5e', LOGOUT: '#9aab9f',
+  LOGIN: '#2c7a3f', LOGOUT: '#9aab9f',
 }
 
 const filteredItems = computed(() => {
@@ -140,7 +140,7 @@ onMounted(() => loadLogs())
   <div class="audit-shell">
     <header class="page-header">
       <div class="actions">
-        <select v-model="filter.dateRange">
+        <select v-model="filter.dateRange" aria-label="按时间范围筛选审计日志">
           <option value="24h">最近 24 小时</option>
           <option value="7">最近 7 天</option>
           <option value="30">最近 30 天</option>

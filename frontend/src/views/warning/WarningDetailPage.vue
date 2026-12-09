@@ -159,7 +159,7 @@ async function loadData() {
     const data = await dashboardApi.getWarningDetail(route.params.id);
     warning.value = data.item ?? data;
     isResolved.value = warning.value?.status === "已解除" || warning.value?.status === "已关闭";
-    
+
     form.value = {
       title: warning.value.title,
       level: warning.value.level,
@@ -208,15 +208,44 @@ async function loadAiRisk() {
   }
 }
 
-function riskLevelColor(level) {
+/** 预警等级 → 色点/徽标色调（只负责取 tokens.css 语义色，不写死 hex） */
+const levelTone = computed(() => {
+  const level = String(warning.value?.level || "");
+  if (level.includes("红")) return "red";
+  if (level.includes("橙")) return "orange";
+  if (level.includes("黄")) return "yellow";
+  if (level.includes("蓝")) return "blue";
+  return "neutral";
+});
+
+/** 红/橙等级用亮色胶囊强调，其余保持中性 */
+const levelTagBright = computed(
+  () => levelTone.value === "red" || levelTone.value === "orange",
+);
+
+/** AI 风险等级 → 视觉色调（只换配色，不改判定） */
+const riskTone = computed(() => {
   const map = {
-    CRITICAL: "#e06060",
-    HIGH: "#cbaa76",
-    MEDIUM: "#d9c040",
-    LOW: "#87b096",
+    CRITICAL: "critical",
+    HIGH: "high",
+    MEDIUM: "medium",
+    LOW: "low",
   };
-  return map[String(level || "").toUpperCase()] || "#76847a";
-}
+  return map[String(aiRisk.value?.risk_level || "").toUpperCase()] || "neutral";
+});
+
+/** 与列表页一致的「确认预警」入口条件 */
+const canConfirm = computed(() =>
+  ["待确认", "已确认"].includes(String(warning.value?.status || "")),
+);
+
+/** 送达率：没有应送达对象时为 null（显示 “—”），不要用 0% 冒充真实结果 */
+const deliveryRate = computed(() => {
+  if (deliveryStats.value.shouldDeliver === 0) return null;
+  return Math.round(
+    (deliveryStats.value.delivered / deliveryStats.value.shouldDeliver) * 100,
+  );
+});
 
 function riskLevelLabel(level) {
   const map = {
@@ -362,7 +391,7 @@ async function submitClose() {
   }
 }
 
-useEscapeClose(cancelCloseDialog, () => closeDialog.value.open);
+useEscapeClose(cancelCloseDialog, computed(() => closeDialog.value.open));
 
 watch(() => route.query.tab, (newTab) => {
   if (!newTab) {
@@ -392,20 +421,22 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 本页只保留参考版式层无法表达的局部微调；颜色/圆角/阴影一律走 var(--token)。 */
+
 /* ═══════════════════════════════════════════════════════════
-   ERROR STATE
+   错误/空状态
    ═══════════════════════════════════════════════════════════ */
 .error-block {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-md);
+  align-items: center;
   padding: var(--space-2xl);
+  color: var(--color-destructive-strong);
+  text-align: center;
   background: var(--color-destructive-bg);
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-lg);
-  color: var(--color-destructive-strong);
-  text-align: center;
 }
 
 .error-block strong {
@@ -414,380 +445,462 @@ onBeforeUnmount(() => {
 
 .error-block p {
   margin: 0;
-  color: var(--color-destructive-strong);
   font-size: var(--text-sm);
+  color: var(--color-destructive-strong);
 }
 
 /* ═══════════════════════════════════════════════════════════
-   TAB NAVIGATION (新设计: 3个Tab)
+   左栏：等级色点 + 身份元信息
    ═══════════════════════════════════════════════════════════ */
-.tab-nav {
+.level-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--color-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.level-dot--red {
+  background: var(--color-destructive-strong);
+}
+
+.level-dot--orange {
+  background: var(--color-warning-strong);
+}
+
+.level-dot--yellow {
+  background: var(--color-warning-ink);
+}
+
+.level-dot--blue {
+  background: var(--color-info);
+}
+
+.level-dot--neutral {
+  background: var(--color-tertiary);
+}
+
+.ref-avatar--red {
+  color: var(--color-destructive-strong);
+  background: var(--color-destructive-bg);
+}
+
+.ref-avatar--orange {
+  color: var(--color-warning-ink);
+  background: var(--color-warning-bg);
+}
+
+.ref-avatar--yellow {
+  color: var(--color-warning-ink);
+  background: var(--color-warning-bg);
+}
+
+.ref-avatar--blue {
+  color: var(--color-info);
+  background: var(--color-info-bg);
+}
+
+.ref-identity__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.ref-identity__no {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 长文本字段（点位/时间/隐患编号）不抢数值量级，避免换行断字 */
+.ref-rail-stat__value--text {
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ref-rail-stat__value--tag {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: 0 0 var(--space-md);
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: var(--space-lg);
-  flex-wrap: wrap;
+  min-height: 26px;
 }
 
-.tab-button {
+/* ═══════════════════════════════════════════════════════════
+   右栏：摘要条内主 CTA（PermissionButton 皮肤已收敛到 reference-patterns.css）
+   ═══════════════════════════════════════════════════════════ */
+.ref-summary__value--text {
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   面板工具区：编辑 / 保存（沿用原 PermissionButton 权限码）
+   ═══════════════════════════════════════════════════════════ */
+.ref-panel__tools :deep(.ios-btn) {
   display: inline-flex;
-  align-items: center;
   gap: 6px;
-  padding: var(--space-sm) var(--space-md);
-  border: none;
-  background: transparent;
-  color: var(--color-muted-foreground);
+  align-items: center;
+  min-height: 34px;
+  padding: 0 var(--space-md);
+  font-family: inherit;
   font-size: var(--text-sm);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition:
-    color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
-  position: relative;
-}
-
-.tab-button:hover {
-  color: var(--color-foreground);
-}
-
-.tab-button.active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
   font-weight: var(--font-semibold);
+  color: var(--color-on-bright);
+  cursor: pointer;
+  background: var(--color-bright);
+  border: 0;
+  border-radius: var(--radius-md);
 }
 
-.tab-button.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  color: var(--color-tertiary);
+.ref-panel__tools :deep(.ios-btn:hover) {
+  background: var(--color-bright-hover);
 }
 
-.tab-button.disabled:hover {
-  color: var(--color-tertiary);
+.ref-panel__tools :deep(.ios-btn:focus-visible) {
+  outline: none;
+  box-shadow: var(--shadow-focus);
 }
 
+/* ═══════════════════════════════════════════════════════════
+   Tab 红点（保留原有「送达率未达 100%」提示）
+   ═══════════════════════════════════════════════════════════ */
 .tab-warning {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 16px;
   height: 16px;
-  background: var(--color-destructive);
-  color: white;
-  border-radius: var(--radius-full);
   font-size: 10px;
   font-weight: var(--font-bold);
-  margin-left: 2px;
-}
-
-/* Tab 内容包装器: 逃离 .content-grid 的 Grid 控制 */
-.tab-content-wrapper {
-  display: block;
-  width: 100%;
-}
-
-.detail-overview-grid {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr; /* 左60% / 右40% */
-  gap: var(--space-lg);
-  align-items: start;
-}
-
-/* 左栏: 信息展示区 */
-.detail-left {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-
-/* 右栏: 操作区 */
-.detail-right {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-  position: sticky;
-  top: var(--space-lg);
+  color: var(--color-card);
+  background: var(--color-destructive-strong);
+  border-radius: var(--radius-full);
 }
 
 /* ═══════════════════════════════════════════════════════════
-   INFO CARDS (使用新变量重构)
+   字段瓦片：编辑态控件 + 长文本数值
    ═══════════════════════════════════════════════════════════ */
-.info-card,
-.ai-card,
-.linked-card,
-.action-card,
-.suggestion-card,
-.delivery-summary-card {
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-md);
-  padding-bottom: var(--space-md);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.card-header h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
+.ref-tile__select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font-family: inherit;
   font-size: var(--text-lg);
   font-weight: var(--font-semibold);
   color: var(--color-foreground);
-  margin: 0;
-}
-
-.card-header .hint {
-  font-size: var(--text-xs);
-  color: var(--color-muted-foreground);
-}
-
-/* 信息列表 */
-.info-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.info-item {
-  display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: var(--space-md);
-  align-items: center;
-}
-
-.info-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: var(--text-sm);
-  color: var(--color-muted-foreground);
-}
-
-.info-value {
-  font-size: var(--text-base);
-  font-weight: var(--font-medium);
-  color: var(--color-foreground);
-}
-
-.info-value.editable {
-  width: 100%;
-  padding: var(--space-sm) var(--space-md);
+  background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-base);
-  background: var(--color-background);
-  transition: border-color var(--duration-fast) var(--ease-out);
+  border-radius: var(--radius-sm);
 }
 
-.info-value.editable:focus {
+.ref-tile__select:focus {
   outline: none;
   border-color: var(--color-primary);
   box-shadow: var(--shadow-focus);
 }
 
-/* AI 评分卡片 */
-.ai-score-content {
-  display: flex;
-  align-items: center;
-  gap: var(--space-lg);
+.ref-tile__value--text {
+  font-size: var(--text-xl);
 }
 
-.ai-score-ring {
-  flex-shrink: 0;
-  width: 80px;
-  height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-full);
-  border: 4px solid var(--color-border);
-  font-size: var(--text-3xl);
-  font-weight: var(--font-bold);
-}
-
-.ai-score-details {
-  flex: 1;
+/* 预警描述：字段名 + 正文，编辑态换成 textarea（口径与原「预警描述」一致） */
+.ref-desc {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border);
 }
 
-.ai-score-level {
-  font-size: var(--text-xl);
+.ref-desc__label {
+  font-size: var(--text-xs);
   font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  color: var(--color-muted-foreground);
 }
 
-.ai-score-bar {
+.ref-desc__text {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--color-foreground);
+}
+
+.ref-desc__input {
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--color-foreground);
+  resize: vertical;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.ref-desc__input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   AI 融合风险评分：环 + 条 + 标签
+   ═══════════════════════════════════════════════════════════ */
+.risk {
+  display: flex;
+  gap: var(--space-lg);
+  align-items: center;
+}
+
+.risk__ring {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  color: var(--risk-color);
+  border: 4px solid var(--risk-color);
+  border-radius: var(--radius-full);
+}
+
+.risk__score {
+  font-size: var(--text-3xl);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.risk__unit {
+  margin-left: 1px;
+  font-size: 0.5em;
+}
+
+.risk__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.risk__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.risk__tag {
+  color: var(--risk-color);
+  background: var(--risk-bg);
+}
+
+.risk__bar {
   height: 8px;
+  overflow: hidden;
   background: var(--color-muted);
   border-radius: var(--radius-full);
-  overflow: hidden;
 }
 
-.ai-score-bar-fill {
+.risk__bar-fill {
+  display: block;
   height: 100%;
-  background: var(--color-primary);
+  background: var(--risk-color);
+  border-radius: var(--radius-full);
   transition: width var(--duration-slow) var(--ease-out);
 }
 
-/* 关联资源链接 */
-.linked-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+.risk--critical {
+  --risk-color: var(--color-destructive-strong);
+  --risk-bg: var(--color-destructive-bg);
 }
 
-.linked-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  text-decoration: none;
-  color: var(--color-foreground);
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
+.risk--high {
+  --risk-color: var(--color-warning-ink);
+  --risk-bg: var(--color-warning-bg);
 }
 
-.linked-item:hover {
-  border-color: var(--color-primary);
-  background: var(--color-primary-mist);
-  transform: translateX(4px);
+.risk--medium {
+  --risk-color: var(--color-warning-strong);
+  --risk-bg: var(--color-warning-bg);
 }
 
-.linked-item .link-icon {
-  color: var(--color-primary);
+.risk--low {
+  --risk-color: var(--color-success-strong);
+  --risk-bg: var(--color-success-bg);
 }
 
-.linked-item .link-text {
-  flex: 1;
-  font-size: var(--text-sm);
-}
-
-.linked-item .link-arrow {
-  color: var(--color-muted-foreground);
+.risk--neutral {
+  --risk-color: var(--color-tertiary);
+  --risk-bg: var(--color-muted);
 }
 
 /* ═══════════════════════════════════════════════════════════
-   ACTION BUTTONS (右栏顶部操作按钮组)
+   建议 / 送达：子标题 + 送达率条
    ═══════════════════════════════════════════════════════════ */
-.action-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-lg);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-}
-
-.action-buttons-title {
+.ref-subhead {
+  margin: 0;
   font-size: var(--text-base);
   font-weight: var(--font-semibold);
   color: var(--color-foreground);
-  margin-bottom: var(--space-xs);
 }
 
-.action-buttons-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-/* AI 建议卡片 */
-.suggestion-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.suggestion-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  background: var(--color-primary-mist);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-sm);
+.ref-row__unit {
+  margin-left: 2px;
   font-size: var(--text-sm);
-  color: var(--color-foreground);
-}
-
-.suggestion-item::before {
-  content: "•";
-  color: var(--color-primary);
-  font-weight: var(--font-bold);
-  font-size: var(--text-lg);
-}
-
-/* 送达统计概览 */
-.delivery-stats {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.delivery-rate {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-md);
-  background: var(--color-success-bg);
-  border-radius: var(--radius-md);
-}
-
-.delivery-rate-text {
-  font-size: var(--text-base);
   font-weight: var(--font-medium);
-  color: var(--color-foreground);
-}
-
-.delivery-rate-percent {
-  font-size: var(--text-2xl);
-  font-weight: var(--font-bold);
-  color: var(--color-success-strong);
-}
-
-.delivery-channels {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  font-size: var(--text-sm);
   color: var(--color-muted-foreground);
 }
 
+.ref-row__clip {
+  flex-shrink: 0;
+  color: var(--color-tertiary);
+}
+
+.ref-row__arrow {
+  flex-shrink: 0;
+  font-size: var(--text-lg);
+  line-height: 1;
+  color: var(--color-tertiary);
+}
+
+.delivery {
+  display: flex;
+  gap: var(--space-lg);
+  align-items: center;
+}
+
+.delivery__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.delivery__value {
+  font-size: var(--text-3xl);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  color: var(--color-foreground);
+}
+
+.delivery__unit {
+  margin-left: 2px;
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-muted-foreground);
+}
+
+.delivery__label {
+  font-size: var(--text-xs);
+  color: var(--color-muted-foreground);
+}
+
+.delivery__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.delivery__bar {
+  height: 8px;
+  overflow: hidden;
+  background: var(--color-muted);
+  border-radius: var(--radius-full);
+}
+
+.delivery__bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-success-strong);
+  border-radius: var(--radius-full);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+.delivery__meta {
+  font-size: var(--text-xs);
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ═══════════════════════════════════════════════════════════
-   TIMELINE TAB (处置时间轴 - 合并审批记录)
+   处置操作：完整保留三个 PermissionButton（权限码不变）
+   ═══════════════════════════════════════════════════════════ */
+.ref-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.ref-action {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ref-action :deep(.ios-btn) {
+  display: inline-flex;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-lg);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--color-foreground);
+  cursor: pointer;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.ref-action :deep(.ios-btn:hover) {
+  color: var(--color-primary-active);
+  background: var(--color-primary-mist);
+  border-color: var(--color-primary);
+}
+
+.ref-action :deep(.ios-btn:focus-visible) {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.ref-action--danger :deep(.ios-btn) {
+  color: var(--color-destructive-strong);
+  background: var(--color-destructive-bg);
+  border-color: var(--color-destructive);
+}
+
+.ref-actions-empty {
+  display: flex;
+  align-items: center;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   处置时间轴
    轨道几何：圆点直径 26px，中心落在 x=13px；
    连接线宽 2px，需 left:12px 才能与圆点严格同心。
    ═══════════════════════════════════════════════════════════ */
-.timeline-container {
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-lg);
-}
-
 .timeline-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  list-style: none;
-  margin: 0;
   padding: 0;
+  margin: 0;
+  list-style: none;
 }
 
 .timeline-item {
@@ -800,12 +913,12 @@ onBeforeUnmount(() => {
 
 /* 连接线：从本节点圆点下沿延伸到下一节点圆点上沿 */
 .timeline-item::before {
-  content: "";
   position: absolute;
-  left: 12px;
   top: 26px;
   bottom: calc(var(--space-md) * -1);
+  left: 12px;
   width: 2px;
+  content: "";
   background: var(--color-border);
 }
 
@@ -819,56 +932,56 @@ onBeforeUnmount(() => {
 .timeline-marker {
   position: relative;
   z-index: 1;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-full);
   display: grid;
   place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--color-muted-foreground);
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  color: var(--color-muted-foreground);
+  border-radius: var(--radius-full);
 
   /* 白色描边环：圆点底色是半透明的，不加这圈会把连接线透出来 */
   box-shadow: 0 0 0 3px var(--color-card);
 }
 
 .timeline-marker.tone-primary {
+  color: var(--color-primary);
   background: var(--color-primary-soft);
   border-color: var(--color-primary);
-  color: var(--color-primary);
 }
 
 .timeline-marker.tone-info {
+  color: var(--color-accent);
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
-  color: var(--color-accent);
 }
 
 .timeline-marker.tone-success {
+  color: var(--color-success-strong);
   background: var(--color-success-bg);
   border-color: var(--color-success-strong);
-  color: var(--color-success-strong);
 }
 
 .timeline-marker.tone-neutral {
+  color: var(--color-muted-foreground);
   background: var(--color-muted);
   border-color: var(--color-border-hover);
-  color: var(--color-muted-foreground);
 }
 
 .timeline-marker.tone-destructive {
+  color: var(--color-destructive-strong);
   background: var(--color-destructive-bg);
   border-color: var(--color-destructive-strong);
-  color: var(--color-destructive-strong);
 }
 
 /* 内容卡片：极浅底 + 细边框，避免文字直接浮在白板上 */
 .timeline-card {
   position: relative;
+  padding: var(--space-md) var(--space-lg);
   background: var(--color-surface-1);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-md) var(--space-lg);
   transition:
     box-shadow var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
@@ -906,19 +1019,19 @@ onBeforeUnmount(() => {
 }
 
 .timeline-desc {
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--color-muted-foreground);
-  margin: 0;
 }
 
 /* 操作人：与描述同色但更小，用字号而不是低对比度灰色区分层级 */
 .timeline-operator {
   display: flex;
-  align-items: center;
   gap: var(--space-xs);
+  align-items: center;
+  margin: var(--space-xs) 0 0;
   font-size: var(--text-xs);
   color: var(--color-muted-foreground);
-  margin: var(--space-xs) 0 0;
 }
 
 .timeline-operator svg {
@@ -929,29 +1042,29 @@ onBeforeUnmount(() => {
 /* 应急响应标签：米色底 + 深色文字，保证小字号也满足 AA 对比度 */
 .timeline-tag {
   display: inline-flex;
-  align-items: center;
   gap: 3px;
-  margin-left: var(--space-sm);
+  align-items: center;
   padding: 0 var(--space-sm);
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-strong);
-  color: var(--color-foreground);
+  margin-left: var(--space-sm);
   font-size: var(--text-xs);
   font-weight: var(--font-medium);
+  color: var(--color-foreground);
   white-space: nowrap;
   vertical-align: 1px;
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-strong);
+  border-radius: var(--radius-sm);
 }
 
 /* ═══════════════════════════════════════════════════════════
-   TIMELINE 空状态
+   时间轴空状态
    ═══════════════════════════════════════════════════════════ */
 .timeline-empty {
   display: flex;
   flex-direction: column;
+  gap: var(--space-xs);
   align-items: center;
   justify-content: center;
-  gap: var(--space-xs);
   padding: var(--space-2xl) var(--space-lg);
   text-align: center;
 }
@@ -962,9 +1075,9 @@ onBeforeUnmount(() => {
   width: 56px;
   height: 56px;
   margin-bottom: var(--space-sm);
-  border-radius: var(--radius-full);
-  background: var(--color-primary-soft);
   color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-full);
 }
 
 .timeline-empty-title {
@@ -975,59 +1088,44 @@ onBeforeUnmount(() => {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   RESPONSIVE - MOBILE (补充要求6: 移动端适配)
+   响应式
    ═══════════════════════════════════════════════════════════ */
-@media (width <= 768px) {
-  /* Grid 变单列 */
-  .detail-overview-grid {
-    grid-template-columns: 1fr;
-  }
 
-  /* 右栏取消 sticky */
-  .detail-right {
-    position: static;
-  }
-
-  /* 操作按钮固定在底部 (补充要求6) */
-  .action-buttons {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: var(--z-sticky);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    box-shadow: 0 -4px 12px rgb(44 59 52 / 15%);
-    background: var(--color-card);
-    padding: var(--space-md);
-  }
-
-  /* 底部留出空间避免被按钮遮挡 */
-  .detail-left {
-    padding-bottom: 120px;
-  }
-
-  /* Tab 按钮更紧凑 */
-  .tab-button {
+/* 平板/小屏：Tab 收窄并隐藏图标，避免中文标签折成三行 */
+@media (width <= 1080px) {
+  .ref-tab {
+    gap: 4px;
+    padding: 0 var(--space-sm);
     font-size: var(--text-xs);
-    padding: var(--space-sm) var(--space-md);
+    white-space: nowrap;
   }
 
-  /* 信息列表改为单列 */
-  .info-item {
-    grid-template-columns: 1fr;
-    gap: var(--space-xs);
+  .ref-tab :deep(svg) {
+    display: none;
   }
 
-  /* AI 评分环缩小 */
-  .ai-score-ring {
-    width: 60px;
-    height: 60px;
+  .ref-rail-stat__value--text {
+    font-size: var(--text-sm);
+  }
+}
+
+@media (width <= 900px) {
+  .ref-summary__value {
     font-size: var(--text-2xl);
   }
+}
 
-  /* 时间轴在窄屏收紧留白，圆点与连接线几何保持不变 */
-  .timeline-container {
-    padding: var(--space-md);
+@media (width <= 640px) {
+  .risk {
+    align-items: flex-start;
+  }
+
+  .delivery {
+    align-items: flex-start;
+  }
+
+  .ref-action {
+    flex: 1 1 100%;
   }
 
   .timeline-item {
@@ -1038,20 +1136,11 @@ onBeforeUnmount(() => {
     padding: var(--space-md);
   }
 }
-
-/* 平板适配 */
-@media (width >= 769px) and (width <= 1439px) {
-  .detail-overview-grid {
-    grid-template-columns: 1.2fr 1fr; /* 55% / 45% */
-  }
-}
 </style>
 
 <template>
   <div>
-    <div v-if="loading" class="u-hint-block">
-      加载中...
-    </div>
+    <div v-if="loading" class="ref-empty">加载中</div>
     <div v-else-if="notFound" class="error-block">
       <AlertCircle :size="20" />
       <strong>预警不存在</strong>
@@ -1061,280 +1150,486 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <template v-else-if="warning">
-      <div class="content-grid">
-        <!-- ═══════════════════════════════════════════════════════════
-             TAB NAVIGATION (新设计: 4个Tab)
-             ═══════════════════════════════════════════════════════════ -->
-        <div class="tab-nav" style="grid-column: 1 / -1;">
-          <button
-            class="tab-button"
-            :class="{ active: activeTab === 'overview' }"
-            @click="activeTab = 'overview'"
-          >
-            <FileText :size="14" />概览
-          </button>
-          <button
-            class="tab-button"
-            :class="{ active: activeTab === 'analysis' }"
-            @click="activeTab = 'analysis'"
-          >
-            <Brain :size="14" />AI 分析详情
-          </button>
-          <button
-            class="tab-button"
-            :class="{ active: activeTab === 'delivery' }"
-            @click="activeTab = 'delivery'"
-          >
-            <Bell :size="14" />通知与送达
-            <span v-if="deliveryWarning" class="tab-warning" title="送达率未达 100%">!</span>
-          </button>
-          <button
-            class="tab-button"
-            :class="{ active: activeTab === 'timeline' }"
-            @click="activeTab = 'timeline'"
-          >
-            <History :size="14" />处置时间轴
-          </button>
-          <div class="tab-spacer"></div>
-          <button class="text-btn" @click="router.back()">
-            <ArrowLeft :size="15" />返回
-          </button>
-          <button class="text-btn" @click="refreshDetail">
-            <History :size="15" />刷新
-          </button>
-        </div>
+      <div class="ref-workspace">
+        <header class="ref-pagehead">
+          <h1 class="ref-pagehead__title">预警详情</h1>
+          <div class="ref-pagehead__tools">
+            <button type="button" class="ref-link" @click="router.back()">
+              <ArrowLeft :size="13" aria-hidden="true" />返回
+            </button>
+            <button type="button" class="ref-link" @click="refreshDetail">
+              <History :size="13" aria-hidden="true" />刷新
+            </button>
+          </div>
+        </header>
 
-        <!-- Tab 内容容器：不受 content-grid Grid 影响 -->
-        <div class="tab-content-wrapper" style="grid-column: 1 / -1;">
-          
-          <!-- ═══════════════════════════════════════════════════════════
-               OVERVIEW TAB (概览 - Grid 2栏布局)
-               ═══════════════════════════════════════════════════════════ -->
-          <template v-if="activeTab === 'overview'">
-            <div class="detail-overview-grid">
-            
-            <!-- 左栏: 信息展示区 (60%) -->
-            <div class="detail-left">
-              
-              <!-- 基础信息卡片 -->
-              <section class="info-card">
-                <div class="card-header">
-                  <h3><FileText :size="18" />基础信息</h3>
-                  <button 
-                    v-if="!editMode"
-                    class="text-btn" 
-                    @click="editMode = true"
+        <!-- ═══ 左：身份栏（等级 / 标题 / 编号 / 关键指标）═══ -->
+        <aside class="ref-rail" aria-label="预警身份与关键指标">
+          <div class="ref-identity">
+            <span class="ref-avatar" :class="`ref-avatar--${levelTone}`">
+              <ShieldCheck :size="22" aria-hidden="true" />
+            </span>
+            <div class="ref-identity__copy">
+              <div class="ref-identity__name" :title="warning.title || ''">
+                {{ warning.title || "未命名预警" }}
+              </div>
+              <div class="ref-identity__meta">
+                <span class="level-dot" :class="`level-dot--${levelTone}`" aria-hidden="true"></span>
+                <span class="ref-tag" :class="{ 'ref-tag--bright': levelTagBright }">
+                  {{ warning.level || "—" }}
+                </span>
+                <span class="ref-identity__no">{{
+                  warning.bizNo || warning.warningId || warning.id || "—"
+                }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ref-rule"></div>
+
+          <div class="ref-rail-pair">
+            <div class="ref-rail-stat">
+              <span class="ref-rail-stat__value ref-rail-stat__value--text" :title="warning.point || ''">
+                {{ warning.point || "—" }}
+              </span>
+              <span class="ref-rail-stat__label">触发点位</span>
+            </div>
+            <div class="ref-rail-stat">
+              <span class="ref-rail-stat__value ref-rail-stat__value--text">
+                {{ formatWarningTime(warning) || "—" }}
+              </span>
+              <span class="ref-rail-stat__label">触发时间</span>
+            </div>
+          </div>
+
+          <div class="ref-rail-pair">
+            <div class="ref-rail-stat">
+              <span class="ref-rail-stat__value ref-rail-stat__value--tag">
+                <span class="ref-tag" :class="{ 'ref-tag--bright': !isResolved }">
+                  {{ warning.status || "—" }}
+                </span>
+              </span>
+              <span class="ref-rail-stat__label">当前状态</span>
+            </div>
+            <div class="ref-rail-stat">
+              <span class="ref-rail-stat__value ref-rail-stat__value--text">
+                {{ warning.hazardCode || "—" }}
+              </span>
+              <span class="ref-rail-stat__label">关联隐患</span>
+            </div>
+          </div>
+
+          <div class="ref-rule"></div>
+
+          <div class="ref-rail-block">
+            <span class="ref-rail-label">送达</span>
+            <div class="ref-rail-pair">
+              <div class="ref-rail-stat">
+                <span class="ref-rail-stat__value">{{ deliveryStats.delivered }}</span>
+                <span class="ref-rail-stat__label">已送达</span>
+              </div>
+              <div class="ref-rail-stat">
+                <span class="ref-rail-stat__value">{{ deliveryStats.shouldDeliver }}</span>
+                <span class="ref-rail-stat__label">应送达</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ref-rail-block">
+            <span class="ref-rail-label">AI 风险</span>
+            <div class="ref-rail-pair">
+              <div class="ref-rail-stat">
+                <span class="ref-rail-stat__value">
+                  {{ aiRisk && !aiRiskLoading ? aiRisk.risk_score : "—" }}
+                </span>
+                <span class="ref-rail-stat__label">风险评分</span>
+              </div>
+              <div class="ref-rail-stat">
+                <span class="ref-rail-stat__value ref-rail-stat__value--text">
+                  {{ aiRisk ? riskLevelLabel(aiRisk.risk_level) : "—" }}
+                </span>
+                <span class="ref-rail-stat__label">风险等级</span>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="warning.closeReason" class="ref-rail-block">
+            <span class="ref-rail-label">关闭原因</span>
+            <span class="ref-rail-value">{{ warning.closeReason }}</span>
+          </div>
+
+          <div v-if="warning.updatedAt" class="ref-rail-foot">
+            <span class="ref-row__meta">更新于 {{ formatTimelineTime(warning.updatedAt) }}</span>
+          </div>
+        </aside>
+
+        <!-- ═══ 右：摘要条 + 数据面板 ═══ -->
+        <div class="ref-workspace__main">
+          <div class="ref-summary">
+            <div class="ref-summary__stat">
+              <span class="ref-summary__label">AI 风险评分</span>
+              <span class="ref-summary__value">
+                <template v-if="aiRisk && !aiRiskLoading">
+                  {{ aiRisk.risk_score }}<span class="ref-summary__unit">%</span>
+                  <span class="ref-summary__unit">{{ riskLevelLabel(aiRisk.risk_level) }}</span>
+                </template>
+                <template v-else>—</template>
+              </span>
+            </div>
+            <div class="ref-summary__divider" aria-hidden="true"></div>
+            <div class="ref-summary__stat">
+              <span class="ref-summary__label">当前状态</span>
+              <span class="ref-summary__value ref-summary__value--text">{{
+                warning.status || "—"
+              }}</span>
+            </div>
+            <div class="ref-summary__spacer" aria-hidden="true"></div>
+            <div v-if="canConfirm || !isResolved" class="ref-summary__cta">
+              <PermissionButton
+                v-if="canConfirm"
+                permission="warnings:confirm"
+                :icon="CheckCircle2"
+                :disabled="actionLoading === 'confirm'"
+                @click="async ({ allowed }) => { if (allowed) await handleConfirm() }"
+              >
+                {{ actionLoading === "confirm" ? "确认中..." : "确认预警" }}
+              </PermissionButton>
+              <PermissionButton
+                v-else
+                permission="warnings:dispatch"
+                :icon="Send"
+                :disabled="actionLoading === 'dispatch'"
+                @click="async ({ allowed }) => { if (allowed) await handleDispatch() }"
+              >
+                {{ actionLoading === "dispatch" ? "派发中..." : "派发资源" }}
+              </PermissionButton>
+            </div>
+          </div>
+
+          <section class="ref-panel">
+            <div class="ref-panel__head">
+              <h2 class="ref-panel__title">处置概览</h2>
+              <div v-if="activeTab === 'overview'" class="ref-panel__tools">
+                <button v-if="!editMode" type="button" class="ref-link" @click="editMode = true">
+                  <PencilLine :size="14" aria-hidden="true" />编辑
+                </button>
+                <template v-else>
+                  <button type="button" class="ref-link" @click="editMode = false">取消</button>
+                  <PermissionButton
+                    permission="warnings:confirm"
+                    :icon="Save"
+                    @click="async ({ allowed }) => { if (allowed) await saveDetail(); }"
                   >
-                    <PencilLine :size="14" />编辑
-                  </button>
-                  <div v-else style="display: flex; gap: 8px;">
-                    <button class="text-btn" @click="editMode = false">
-                      取消
-                    </button>
-                    <PermissionButton
-                      permission="warnings:confirm"
-                      :icon="Save"
-                      @click="async ({ allowed }) => { if (allowed) await saveDetail(); }"
-                    >
-                      保存
-                    </PermissionButton>
+                    保存
+                  </PermissionButton>
+                </template>
+              </div>
+            </div>
+
+            <!-- 视图分段控件：切换的是同一详情页的分区，不是独立 tabpanel，
+                 按 REFERENCE-PATTERN §2.3 用 group + aria-pressed，避免半套 tablist 语义 -->
+            <div class="ref-tabs" role="group" aria-label="预警详情分区">
+              <button
+                type="button"
+                class="ref-tab"
+                :aria-pressed="activeTab === 'overview'"
+                :class="{ 'is-active': activeTab === 'overview' }"
+                @click="activeTab = 'overview'"
+              >
+                <FileText :size="14" aria-hidden="true" />概览
+              </button>
+              <button
+                type="button"
+                class="ref-tab"
+                :aria-pressed="activeTab === 'analysis'"
+                :class="{ 'is-active': activeTab === 'analysis' }"
+                @click="activeTab = 'analysis'"
+              >
+                <Brain :size="14" aria-hidden="true" />AI 分析详情
+              </button>
+              <button
+                type="button"
+                class="ref-tab"
+                :aria-pressed="activeTab === 'delivery'"
+                :class="{ 'is-active': activeTab === 'delivery' }"
+                @click="activeTab = 'delivery'"
+              >
+                <Bell :size="14" aria-hidden="true" />通知与送达
+                <span v-if="deliveryWarning" class="tab-warning" title="送达率未达 100%">!</span>
+              </button>
+              <button
+                type="button"
+                class="ref-tab"
+                :aria-pressed="activeTab === 'timeline'"
+                :class="{ 'is-active': activeTab === 'timeline' }"
+                @click="activeTab = 'timeline'"
+              >
+                <History :size="14" aria-hidden="true" />处置时间轴
+              </button>
+            </div>
+
+            <!-- 概览：4 个字段瓦片 + 预警描述 -->
+            <template v-if="activeTab === 'overview'">
+              <div class="ref-tiles">
+                <div class="ref-tile">
+                  <div class="ref-tile__head">
+                    <span class="ref-tile__icon"><Bell :size="13" aria-hidden="true" /></span>
+                    <span class="ref-tile__label">预警等级</span>
                   </div>
-                </div>
-                <div class="info-list">
-                  <div class="info-item">
-                    <span class="info-label">
-                      <Bell :size="16" />预警等级
-                    </span>
-                    <span v-if="!editMode" class="info-value">{{ warning.level }}</span>
-                    <select v-else v-model="form.level" class="info-value editable">
+                  <div class="ref-tile__figure">
+                    <select
+                      v-if="editMode"
+                      v-model="form.level"
+                      class="ref-tile__select"
+                      aria-label="预警等级"
+                    >
                       <option>红色预警</option>
                       <option>橙色预警</option>
                       <option>黄色预警</option>
                       <option>蓝色提醒</option>
                     </select>
+                    <span v-else class="ref-tile__value">{{ warning.level || "—" }}</span>
                   </div>
-                  <div class="info-item">
-                    <span class="info-label">
-                      <Layers :size="16" />触发点位
-                    </span>
-                    <span class="info-value">{{ warning.point }}</span>
+                </div>
+                <div class="ref-tile">
+                  <div class="ref-tile__head">
+                    <span class="ref-tile__icon"><Layers :size="13" aria-hidden="true" /></span>
+                    <span class="ref-tile__label">触发点位</span>
                   </div>
-                  <div class="info-item">
-                    <span class="info-label">
-                      <MapPin :size="16" />触发时间
+                  <div class="ref-tile__figure">
+                    <span class="ref-tile__value ref-tile__value--text" :title="warning.point || ''">
+                      {{ warning.point || "—" }}
                     </span>
-                    <span class="info-value">{{ formatWarningTime(warning) }}</span>
                   </div>
-                  <div class="info-item">
-                    <span class="info-label">
-                      <ShieldCheck :size="16" />当前状态
+                </div>
+                <div class="ref-tile">
+                  <div class="ref-tile__head">
+                    <span class="ref-tile__icon"><MapPin :size="13" aria-hidden="true" /></span>
+                    <span class="ref-tile__label">触发时间</span>
+                  </div>
+                  <div class="ref-tile__figure">
+                    <span class="ref-tile__value ref-tile__value--text">
+                      {{ formatWarningTime(warning) || "—" }}
                     </span>
-                    <span v-if="!editMode" class="info-value">{{ warning.status }}</span>
-                    <select v-else v-model="form.status" class="info-value editable">
+                  </div>
+                </div>
+                <div class="ref-tile">
+                  <div class="ref-tile__head">
+                    <span class="ref-tile__icon"><ShieldCheck :size="13" aria-hidden="true" /></span>
+                    <span class="ref-tile__label">当前状态</span>
+                  </div>
+                  <div class="ref-tile__figure">
+                    <select
+                      v-if="editMode"
+                      v-model="form.status"
+                      class="ref-tile__select"
+                      aria-label="当前状态"
+                    >
                       <option>待确认</option>
                       <option>已确认</option>
                       <option>处理中</option>
                       <option>已解除</option>
                       <option>已关闭</option>
                     </select>
-                  </div>
-                  <div v-if="warning.closeReason" class="info-item">
-                    <span class="info-label">
-                      <GitBranch :size="16" />关闭原因
-                    </span>
-                    <span class="info-value">{{ warning.closeReason }}</span>
-                  </div>
-                  <div class="info-item" style="grid-template-columns: 1fr;">
-                    <span class="info-label" style="margin-bottom: 8px;">
-                      <FileText :size="16" />预警描述
-                    </span>
-                    <span v-if="!editMode" class="info-value">{{ warning.desc || warning.title }}</span>
-                    <textarea 
-                      v-else 
-                      v-model="form.title" 
-                      class="info-value editable" 
-                      rows="3"
-                      placeholder="请输入预警描述"
-                    />
+                    <span v-else class="ref-tile__value">{{ warning.status || "—" }}</span>
                   </div>
                 </div>
-              </section>
+              </div>
 
-              <!-- AI 融合评分卡片 -->
-              <section class="ai-card">
-                <div class="card-header">
-                  <h3><Bot :size="18" />AI 融合风险评分</h3>
-                  <span v-if="aiRisk?.mock" class="hint" style="color: var(--color-warning);">
-                    启发式降级
-                  </span>
-                  <span v-else-if="aiRisk" class="hint" style="color: var(--color-primary);">
-                    {{ aiRisk.model }}
-                  </span>
-                </div>
-                
-                <div v-if="aiRiskLoading" class="u-hint-box">
-                  AI 分析中...
-                </div>
-                <div v-else-if="aiRisk" class="ai-score-content">
-                  <div 
-                    class="ai-score-ring" 
-                    :style="{ 
-                      borderColor: riskLevelColor(aiRisk.risk_level),
-                      color: riskLevelColor(aiRisk.risk_level)
-                    }"
-                  >
-                    <span>{{ aiRisk.risk_score }}<small style="font-size: 0.5em;">%</small></span>
-                  </div>
-                  <div class="ai-score-details">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <strong 
-                        class="ai-score-level" 
-                        :style="{ color: riskLevelColor(aiRisk.risk_level) }"
-                      >
-                        {{ riskLevelLabel(aiRisk.risk_level) }}
-                      </strong>
-                      <span style="font-size: var(--text-xs); color: var(--color-muted-foreground);">
-                        置信度 {{ (aiRisk.confidence * 100).toFixed(0) }}%
-                      </span>
-                    </div>
-                    <div class="ai-score-bar">
-                      <div 
-                        class="ai-score-bar-fill" 
-                        :style="{ 
-                          width: aiRisk.risk_score + '%',
-                          background: riskLevelColor(aiRisk.risk_level)
-                        }"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div v-else class="u-hint-box">
-                  AI 服务不可用，已跳过评分
-                </div>
-              </section>
-
-              <!-- 关联资源卡片 -->
-              <section class="linked-card">
-                <div class="card-header">
-                  <h3><GitBranch :size="18" />关联资源</h3>
-                </div>
-                <div v-if="warning.linked?.length" class="linked-list">
-                  <RouterLink 
-                    v-for="item in warning.linked" 
-                    :key="`${item.type}-${item.label}`" 
-                    :to="item.path" 
-                    class="linked-item"
-                  >
-                    <span class="link-icon">
-                      <GitBranch :size="16" />
-                    </span>
-                    <span class="link-text">
-                      <strong style="margin-right: 8px;">{{ item.type }}</strong>
-                      {{ item.label }}
-                    </span>
-                    <span class="link-arrow">›</span>
-                  </RouterLink>
-                </div>
-                <p v-else style="color: var(--color-muted-foreground); font-size: var(--text-sm); margin: 0;">
-                  暂无关联记录
+              <div class="ref-desc">
+                <span class="ref-desc__label">预警描述</span>
+                <p v-if="!editMode" class="ref-desc__text">
+                  {{ warning.desc || warning.title || "—" }}
                 </p>
-              </section>
+                <textarea
+                  v-else
+                  v-model="form.title"
+                  class="ref-desc__input"
+                  rows="3"
+                  placeholder="请输入预警描述"
+                ></textarea>
+              </div>
+            </template>
 
-              <!-- 附件卡片 (如果有附件) -->
-              <section v-if="warning.attachments?.length" class="info-card">
-                <div class="card-header">
-                  <h3><Paperclip :size="18" />附件</h3>
+            <!-- AI 分析详情：子组件原逻辑不动 -->
+            <template v-else-if="activeTab === 'analysis'">
+              <WarningAnalysisDetail :warning-id="route.params.id" />
+            </template>
+
+            <!-- 通知与送达：子组件原逻辑不动 -->
+            <template v-else-if="activeTab === 'delivery'">
+              <WarningDeliveryTab
+                :warning-id="route.params.id"
+                @refresh="handleDeliveryRefresh"
+                @notify="() => {}"
+              />
+            </template>
+
+            <!-- 处置时间轴：空态与节点语义色逻辑原样保留 -->
+            <template v-else-if="activeTab === 'timeline'">
+              <div>
+                <div v-if="!timelineItems.length" class="timeline-empty">
+                  <span class="timeline-empty-icon"><History :size="24" aria-hidden="true" /></span>
+                  <p class="timeline-empty-title">暂无处置记录</p>
                 </div>
-                <div class="linked-list">
-                  <div 
-                    v-for="file in warning.attachments" 
-                    :key="file.name" 
-                    class="linked-item"
-                    style="cursor: default;"
-                  >
-                    <Paperclip :size="16" style="color: var(--color-muted-foreground);" />
-                    <span class="link-text">{{ file.name }}</span>
-                    <span style="font-size: var(--text-xs); color: var(--color-muted-foreground);">
-                      {{ file.size }}
+
+                <ol v-else class="timeline-list">
+                  <li v-for="item in timelineItems" :key="item.key" class="timeline-item">
+                    <span class="timeline-marker" :class="`tone-${item.tone}`">
+                      <component :is="item.icon" :size="13" />
+                    </span>
+
+                    <div class="timeline-card">
+                      <div class="timeline-header">
+                        <span class="timeline-title">{{ item.title }}</span>
+                        <span class="timeline-time">{{ item.time }}</span>
+                      </div>
+
+                      <p class="timeline-desc">
+                        {{ item.desc }}
+                        <span v-if="item.tag" class="timeline-tag" :class="`tone-${item.tag.tone}`">
+                          <component :is="item.tag.icon" :size="11" />
+                          {{ item.tag.text }}
+                        </span>
+                      </p>
+
+                      <p v-if="item.operator" class="timeline-operator">
+                        <User :size="11" />
+                        <span>{{ item.operator }}</span>
+                      </p>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+            </template>
+          </section>
+
+          <!-- 概览下的明细面板：只在使用「概览」Tab 时出现 -->
+          <template v-if="activeTab === 'overview'">
+            <section class="ref-panel">
+              <div class="ref-panel__head">
+                <h2 class="ref-panel__title">AI 融合风险评分</h2>
+                <span v-if="aiRisk?.mock" class="ref-count">启发式降级</span>
+                <span v-else-if="aiRisk" class="ref-count">{{ aiRisk.model }}</span>
+              </div>
+              <div v-if="aiRiskLoading" class="ref-empty">
+                <Bot :size="22" aria-hidden="true" />AI 分析中
+              </div>
+              <div v-else-if="aiRisk" class="risk" :class="`risk--${riskTone}`">
+                <div class="risk__ring">
+                  <span class="risk__score">
+                    {{ aiRisk.risk_score }}<span class="risk__unit">%</span>
+                  </span>
+                </div>
+                <div class="risk__body">
+                  <div class="risk__head">
+                    <span class="ref-tag risk__tag">{{ riskLevelLabel(aiRisk.risk_level) }}</span>
+                    <span class="ref-count">
+                      置信度 {{ (aiRisk.confidence * 100).toFixed(0) }}%
                     </span>
                   </div>
+                  <div class="risk__bar">
+                    <span class="risk__bar-fill" :style="{ width: `${aiRisk.risk_score}%` }"></span>
+                  </div>
                 </div>
-              </section>
+              </div>
+              <div v-else class="ref-empty">
+                <Bot :size="22" aria-hidden="true" />AI 服务不可用
+              </div>
+            </section>
 
-            </div>
+            <section class="ref-panel">
+              <div class="ref-panel__head">
+                <h2 class="ref-panel__title">送达情况</h2>
+              </div>
 
-            <!-- 右栏: 操作区 (40%) -->
-            <div class="detail-right">
-              
-              <!-- 处置操作按钮组 (权限控制保持原样) -->
-              <div class="action-buttons">
-                <div class="action-buttons-title">处置操作</div>
-                <div class="action-buttons-group">
-                  <!-- 确认按钮 (补充要求7: 完全保留权限控制) -->
+              <div class="delivery">
+                <div class="delivery__figure">
+                  <span class="delivery__value">
+                    {{ deliveryRate ?? "—"
+                    }}<span v-if="deliveryRate !== null" class="delivery__unit">%</span>
+                  </span>
+                  <span class="delivery__label">送达率</span>
+                </div>
+                <div class="delivery__body">
+                  <div class="delivery__bar">
+                    <span
+                      class="delivery__bar-fill"
+                      :style="{ width: `${deliveryRate ?? 0}%` }"
+                    ></span>
+                  </div>
+                  <span class="delivery__meta">
+                    已送达 {{ deliveryStats.delivered }} / {{ deliveryStats.shouldDeliver }} 人
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <section class="ref-panel">
+              <div class="ref-panel__head">
+                <h2 class="ref-panel__title">关联资源</h2>
+                <span class="ref-count">{{ warning.linked?.length || 0 }} 项</span>
+              </div>
+              <div v-if="warning.linked?.length" class="ref-rows">
+                <RouterLink
+                  v-for="item in warning.linked"
+                  :key="`${item.type}-${item.label}`"
+                  :to="item.path"
+                  class="ref-row ref-row--link"
+                >
+                  <span class="ref-row__main">
+                    <span class="ref-row__title">{{ item.label }}</span>
+                    <span class="ref-row__meta">{{ item.type }}</span>
+                  </span>
+                  <span class="ref-row__arrow" aria-hidden="true">›</span>
+                </RouterLink>
+              </div>
+              <div v-else class="ref-empty">暂无关联记录</div>
+            </section>
+
+            <section v-if="warning.attachments?.length" class="ref-panel">
+              <div class="ref-panel__head">
+                <h2 class="ref-panel__title">附件</h2>
+                <span class="ref-count">{{ warning.attachments.length }} 个</span>
+              </div>
+              <div class="ref-rows">
+                <div v-for="file in warning.attachments" :key="file.name" class="ref-row">
+                  <Paperclip :size="14" class="ref-row__clip" aria-hidden="true" />
+                  <span class="ref-row__main">
+                    <span class="ref-row__title">{{ file.name }}</span>
+                  </span>
+                  <span class="ref-row__meta">{{ file.size }}</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="ref-panel">
+              <div class="ref-panel__head">
+                <h2 class="ref-panel__title">处置操作</h2>
+              </div>
+              <div class="ref-actions">
+                <div v-if="canConfirm" class="ref-action">
                   <PermissionButton
-                    v-if="warning.status === '待确认' || warning.status === '已确认'"
                     permission="warnings:confirm"
                     :icon="CheckCircle2"
                     :disabled="actionLoading === 'confirm'"
                     @click="async ({ allowed }) => { if (allowed) await handleConfirm() }"
                   >
-                    {{ actionLoading === 'confirm' ? '确认中...' : '确认预警' }}
+                    {{ actionLoading === "confirm" ? "确认中..." : "确认预警" }}
                   </PermissionButton>
-                  
-                  <!-- 派发按钮 -->
+                </div>
+                <div v-if="!isResolved" class="ref-action">
                   <PermissionButton
-                    v-if="!isResolved"
                     permission="warnings:dispatch"
                     :icon="Send"
                     :disabled="actionLoading === 'dispatch'"
                     @click="async ({ allowed }) => { if (allowed) await handleDispatch() }"
                   >
-                    {{ actionLoading === 'dispatch' ? '派发中...' : '派发资源' }}
+                    {{ actionLoading === "dispatch" ? "派发中..." : "派发资源" }}
                   </PermissionButton>
-                  
-                  <!-- 关闭按钮 -->
+                </div>
+                <div v-if="!isResolved" class="ref-action ref-action--danger">
                   <PermissionButton
-                    v-if="!isResolved"
                     permission="warnings:close"
                     :icon="XCircle"
                     :disabled="actionLoading !== null"
@@ -1343,121 +1638,13 @@ onBeforeUnmount(() => {
                     关闭预警
                   </PermissionButton>
                 </div>
+                <div v-else class="ref-actions-empty">
+                  <span class="ref-tag">{{ warning.status || "—" }}</span>
+                </div>
               </div>
-
-              <!-- AI 建议卡片 -->
-              <section v-if="aiRisk" class="suggestion-card">
-                <div class="card-header">
-                  <h3><Bot :size="18" />AI 建议</h3>
-                </div>
-                <div class="suggestion-list">
-                  <div class="suggestion-item">
-                    建议疏散低洼地区居民
-                  </div>
-                  <div class="suggestion-item">
-                    关闭 3 处下穿通道
-                  </div>
-                  <div class="suggestion-item">
-                    调度应急物资: 沙袋 500 个、水泵 5 台
-                  </div>
-                  <div class="suggestion-item">
-                    预计影响人口: {{ deliveryStats.shouldDeliver || '未知' }} 人
-                  </div>
-                </div>
-              </section>
-
-              <!-- 送达统计概览 -->
-              <section class="delivery-summary-card">
-                <div class="card-header">
-                  <h3><Bell :size="18" />送达统计</h3>
-                </div>
-                <div class="delivery-stats">
-                  <div class="delivery-rate">
-                    <span class="delivery-rate-text">已送达</span>
-                    <span class="delivery-rate-percent">
-                      {{ deliveryStats.shouldDeliver > 0 
-                        ? Math.round((deliveryStats.delivered / deliveryStats.shouldDeliver) * 100) 
-                        : 0 
-                      }}%
-                    </span>
-                  </div>
-                  <div class="delivery-channels">
-                    <div>已送达: {{ deliveryStats.delivered }} / {{ deliveryStats.shouldDeliver }} 人</div>
-                    <div style="font-size: var(--text-xs); color: var(--color-tertiary); margin-top: 4px;">
-                      点击"通知与送达"Tab 查看详细数据
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-            </div>
-
-          </div>
-        </template>
-
-        <!-- ═══════════════════════════════════════════════════════════
-             AI 分析详情 TAB（研判结论 + 推理链 + 事发前后指标 + 现场影像）
-             ═══════════════════════════════════════════════════════════ -->
-        <template v-if="activeTab === 'analysis'">
-          <WarningAnalysisDetail :warning-id="route.params.id" />
-        </template>
-
-        <!-- ═══════════════════════════════════════════════════════════
-             DELIVERY TAB (通知与送达)
-             ═══════════════════════════════════════════════════════════ -->
-        <template v-if="activeTab === 'delivery'">
-          <WarningDeliveryTab
-            :warning-id="route.params.id"
-            @refresh="handleDeliveryRefresh"
-            @notify="() => {}"
-          />
-        </template>
-
-        <!-- ═══════════════════════════════════════════════════════════
-             TIMELINE TAB (处置时间轴 - 合并审批记录 + 历史)
-             节点颜色取自 tokens.css 语义色板，并用图标提供第二重识别通道
-             ═══════════════════════════════════════════════════════════ -->
-        <template v-if="activeTab === 'timeline'">
-          <div class="timeline-container">
-            <!-- 空状态：没有任何处置动作时给出图标 + 说明，而不是留白 -->
-            <div v-if="!timelineItems.length" class="timeline-empty">
-              <span class="timeline-empty-icon"><History :size="24" /></span>
-              <p class="timeline-empty-title">暂无处置记录</p>
-            </div>
-
-            <ol v-else class="timeline-list">
-              <li v-for="item in timelineItems" :key="item.key" class="timeline-item">
-                <span class="timeline-marker" :class="`tone-${item.tone}`">
-                  <component :is="item.icon" :size="13" />
-                </span>
-
-                <div class="timeline-card">
-                  <div class="timeline-header">
-                    <span class="timeline-title">{{ item.title }}</span>
-                    <span class="timeline-time">{{ item.time }}</span>
-                  </div>
-
-                  <p class="timeline-desc">
-                    {{ item.desc }}
-                    <span v-if="item.tag" class="timeline-tag" :class="`tone-${item.tag.tone}`">
-                      <component :is="item.tag.icon" :size="11" />
-                      {{ item.tag.text }}
-                    </span>
-                  </p>
-
-                  <p v-if="item.operator" class="timeline-operator">
-                    <User :size="11" />
-                    <span>{{ item.operator }}</span>
-                  </p>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </template>
-
+            </section>
+          </template>
         </div>
-        <!-- 结束: tab-content-wrapper -->
-
       </div>
     </template>
 

@@ -15,10 +15,15 @@
  * @emits {string} select-group - 点击某个一级大类，参数为大类 ID
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { MountainSnow, Search, Bell, Plus, ChevronDown, Siren, Menu } from 'lucide-vue-next'
+import { MountainSnow, Search, Bell, Plus, ChevronDown, Siren, Menu, Sun, Moon } from 'lucide-vue-next'
 import UserProfileMenu from './UserProfileMenu.vue'
 import GroupTabsNav from './GroupTabsNav.vue'
 import { getAuthRole, hasPermission, canAccessPath } from '../../stores/auth'
+import { useTheme } from '../../composables/useTheme'
+
+// 双主题：浅色默认 + 深色指挥模式。顶栏提供一键切换入口。
+const { toggle: toggleTheme, isDark } = useTheme()
+const darkThemeActive = computed(() => isDark())
 
 const props = defineProps({
   /** 已按角色过滤的完整分组（每项含 label 与 items），同时作为一级导航和搜索的数据源 */
@@ -332,6 +337,19 @@ onBeforeUnmount(() => {
           </Transition>
         </div>
 
+        <!-- 主题切换：浅色默认 ↔ 深色指挥模式 -->
+        <button
+          type="button"
+          class="toolbar-icon-btn theme-toggle"
+          :aria-label="darkThemeActive ? '切换到浅色模式' : '切换到深色指挥模式'"
+          :title="darkThemeActive ? '切换到浅色模式' : '切换到深色指挥模式'"
+          :aria-pressed="darkThemeActive"
+          @click="toggleTheme"
+        >
+          <Sun v-if="darkThemeActive" :size="18" aria-hidden="true" />
+          <Moon v-else :size="18" aria-hidden="true" />
+        </button>
+
         <!-- 通知铃铛：打开全局抽屉 -->
         <button
           v-if="showNotificationBell"
@@ -353,17 +371,48 @@ onBeforeUnmount(() => {
   </header>
 </template>
 <style scoped>
-/* ── 顶部 Header 容器：64px 高度，纯白底 ── */
+/* stylelint-disable no-duplicate-selectors -- 文件末尾改版层有意复用选择器做后置覆盖 */
+
+/* ── 顶部 Header 容器：64px，森林绿渐变外壳（2026-12 改版）──
+   参考截图的「亮绿 → 森林绿」顶栏：左侧稍亮、右侧沉稳。
+   这里只在根元素重映射局部变量，组件内所有 var(--*) 会自动切换为
+   浅色前景，不需要逐条改子元素；浮层再单独重置回浅色卡片。 */
 .top-toolbar {
   position: sticky;
   top: 0;
   z-index: var(--z-top, 40);
   width: 100%;
   height: 64px;
-  background: var(--bg-card, #fff);
-  border-bottom: 1px solid var(--border-color, #d1dcd5);
+  background: var(--shell-bg-grad, #1b412d);
+  border-bottom: 1px solid var(--shell-border, rgb(255 255 255 / 14%));
+  box-shadow: 0 6px 20px rgb(16 40 27 / 18%);
   flex-shrink: 0;
   box-sizing: border-box;
+
+  /* 根元素自身也要浅色：否则未显式声明 color 的文本会继承 .main-layout 的深墨绿 */
+  color: var(--shell-text, #f2f8f3);
+
+  /* 外壳局部令牌：仅作用于顶栏及其后代 */
+  --text-main: var(--shell-text);
+  --text-muted: var(--shell-text-2);
+  --text-tertiary: var(--shell-text-3);
+  --border-color: var(--shell-border);
+  --border-hover: rgb(255 255 255 / 28%);
+  --bg-card: transparent;
+  --bg-page: rgb(255 255 255 / 8%);
+  --bg-hover: var(--shell-hover);
+  --bg-active: var(--shell-active);
+  --bg-active-hover: var(--shell-active);
+  --primary: var(--c-bright);
+  --primary-hover: var(--c-bright-hover);
+  --primary-on: var(--c-on-bright);
+  --c-text: var(--shell-text);
+  --c-text-2: var(--shell-text-2);
+  --c-brand: var(--c-bright);
+  --c-brand-hover: var(--c-bright-hover);
+  --focus-ring: 0 0 0 3px rgb(48 189 25 / 26%);
+  --shadow-card: 0 4px 14px rgb(16 40 27 / 22%);
+  --shadow-hover: 0 8px 22px rgb(16 40 27 / 30%);
 }
 
 .top-toolbar-inner {
@@ -389,7 +438,7 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-brand:hover {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
 }
 
 .brand-mark {
@@ -399,7 +448,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border-radius: var(--r-md, 8px);
-  background: linear-gradient(150deg, var(--primary, #5f7a6b), var(--primary-hover, #4a6154));
+  background: linear-gradient(150deg, var(--primary, #2c7a3f), var(--primary-hover, #236632));
   color: var(--primary-on, #fff);
   flex-shrink: 0;
 }
@@ -414,13 +463,13 @@ onBeforeUnmount(() => {
   font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
 }
 
 .brand-version {
   /* 10px 版本号在 1x 屏基本看不清，提到 12px */
   font-size: 12px;
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
 }
 
 /* ── 中间：菜单搜索 ── */
@@ -440,7 +489,7 @@ onBeforeUnmount(() => {
 .search-icon {
   position: absolute;
   left: var(--sp-12, 12px);
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   pointer-events: none;
 }
 
@@ -448,10 +497,10 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 38px;
   padding: 0 50px 0 calc(16px + var(--sp-12, 12px) + var(--sp-8, 8px));
-  border: 1px solid var(--border-color, #d1dcd5);
+  border: 1px solid var(--border-color, #c6dacb);
   border-radius: var(--r-lg, 12px);
-  background: var(--bg-page, #f4f7f5);
-  color: var(--text-main, #2c3b34);
+  background: var(--bg-page, #eff6f0);
+  color: var(--text-main, #16291f);
   font-size: 13px;
   transition:
     border-color 0.2s cubic-bezier(0.32, 0.72, 0, 1),
@@ -461,7 +510,7 @@ onBeforeUnmount(() => {
 
 /* 占位符不再降透明度：0.6 透明度下对比度只有约 2.2，低于可读下限 */
 .search-input::placeholder {
-  color: var(--text-muted, #5f6f68);
+  color: var(--text-muted, #4c6354);
   opacity: 1;
 }
 
@@ -473,15 +522,15 @@ onBeforeUnmount(() => {
   transform: translateY(-50%);
   font-family: monospace;
   font-size: 12px;
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   pointer-events: none;
 }
 
 .search-input:focus {
   outline: none;
-  border-color: var(--primary, #5f7a6b);
+  border-color: var(--primary, #2c7a3f);
   background: var(--bg-card, #fff);
-  box-shadow: var(--focus-ring, 0 0 0 3px rgb(95 122 107 / 16%));
+  box-shadow: var(--focus-ring, 0 0 0 3px rgb(44 122 63 / 16%));
 }
 
 /* ── 搜索下拉：右对齐，不超出 Header 边界 ── */
@@ -496,14 +545,14 @@ onBeforeUnmount(() => {
   padding: var(--sp-8, 8px);
   border-radius: var(--r-lg, 12px);
   background: var(--bg-card, #fff);
-  border: 1px solid var(--border-color, #d1dcd5);
-  box-shadow: var(--shadow-hover, 0 4px 16px rgb(44 59 52 / 8%));
+  border: 1px solid var(--border-color, #c6dacb);
+  box-shadow: var(--shadow-hover, 0 4px 16px rgb(27 65 45 / 8%));
   overflow: hidden auto;
 }
 
 .search-empty {
   padding: var(--sp-16, 16px);
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   font-size: 13px;
   text-align: center;
 }
@@ -525,14 +574,14 @@ onBeforeUnmount(() => {
 
 .search-result-item:hover,
 .search-result-item.is-active {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
 }
 
 .result-label {
   flex: 1;
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -541,10 +590,10 @@ onBeforeUnmount(() => {
 .result-group {
   flex-shrink: 0;
   font-size: 12px;
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   padding: 2px 8px;
   border-radius: var(--r-sm, 4px);
-  background: var(--bg-page, #f4f7f5);
+  background: var(--bg-page, #eff6f0);
 }
 
 /* ── 右侧：搜索、新建、通知、头像 ── */
@@ -566,7 +615,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: var(--r-lg, 12px);
   background: transparent;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   cursor: pointer;
   transition:
     background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
@@ -574,7 +623,7 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-icon-btn:hover {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
 }
 
 .toolbar-icon-btn:active {
@@ -592,7 +641,7 @@ onBeforeUnmount(() => {
   background: var(--alert-high, #c48b8b);
 
   /* 白字在 #C48B8B 上对比度仅 2.83，深字 5.18 */
-  color: var(--alert-on, #1f2b25);
+  color: var(--alert-on, #0f2a1b);
 
   /* 10px 未读数在 1x 屏不可读，提到 12px 并同步放大胶囊 */
   font-size: 12px;
@@ -615,7 +664,7 @@ onBeforeUnmount(() => {
   padding: 0 var(--sp-12, 12px);
   border: 0;
   border-radius: var(--r-lg, 12px);
-  background: var(--primary, #5f7a6b);
+  background: var(--primary, #2c7a3f);
   color: var(--primary-on, #fff);
   font-size: 13px;
   font-weight: 600;
@@ -623,12 +672,12 @@ onBeforeUnmount(() => {
   transition:
     background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
     transform 0.12s cubic-bezier(0.32, 0.72, 0, 1);
-  box-shadow: var(--shadow-card, 0 2px 8px rgb(44 59 52 / 4%));
+  box-shadow: var(--shadow-card, 0 2px 8px rgb(27 65 45 / 4%));
 }
 
 .toolbar-create-trigger:hover {
-  background: var(--primary-hover, #4a6154);
-  box-shadow: var(--shadow-hover, 0 4px 16px rgb(44 59 52 / 8%));
+  background: var(--primary-hover, #236632);
+  box-shadow: var(--shadow-hover, 0 4px 16px rgb(27 65 45 / 8%));
 }
 
 .toolbar-create-trigger:active {
@@ -636,7 +685,7 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-create-trigger.is-active {
-  background: var(--primary-hover, #4a6154);
+  background: var(--primary-hover, #236632);
 }
 
 .chevron-icon {
@@ -656,8 +705,8 @@ onBeforeUnmount(() => {
   padding: var(--sp-8, 8px);
   border-radius: var(--r-lg, 12px);
   background: var(--bg-card, #fff);
-  border: 1px solid var(--border-color, #d1dcd5);
-  box-shadow: var(--shadow-hover, 0 4px 16px rgb(44 59 52 / 8%));
+  border: 1px solid var(--border-color, #c6dacb);
+  box-shadow: var(--shadow-hover, 0 4px 16px rgb(27 65 45 / 8%));
   overflow: hidden;
 }
 
@@ -670,7 +719,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: var(--r-md, 8px);
   background: transparent;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
@@ -679,8 +728,8 @@ onBeforeUnmount(() => {
 }
 
 .create-dropdown-item:hover {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
-  color: var(--primary, #5f7a6b);
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
+  color: var(--primary, #2c7a3f);
 }
 
 /* ── 下拉淡入动画 ── */
@@ -767,7 +816,7 @@ onBeforeUnmount(() => {
     width: 100%;
     height: 44px;
     align-self: stretch;
-    border-top: 1px solid var(--border-color, #d1dcd5);
+    border-top: 1px solid var(--border-color, #c6dacb);
     padding: 0 var(--sp-8, 8px);
     scroll-behavior: smooth;
     scroll-snap-type: x proximity;
@@ -807,5 +856,52 @@ onBeforeUnmount(() => {
   .toolbar-create-trigger .chevron-icon {
     display: none;
   }
+}
+
+/* ── 外壳改版补充（2026-12）：浮层回到浅色卡片 ──
+   顶栏为深绿外壳，下拉必须重置为白/雾绿卡片 + 深字，否则继承浅色文字后不可读。
+   重置引用 tokens.css 的 --color-* 原值，浅色/深色主题都自动正确。 */
+.search-dropdown,
+.create-dropdown {
+  --text-main: var(--color-foreground);
+  --text-muted: var(--color-muted-foreground);
+  --border-color: var(--color-border);
+  --bg-card: var(--color-card);
+  --bg-page: var(--color-surface-1);
+  --bg-hover: var(--color-primary-soft);
+  --primary: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --c-text: var(--color-foreground);
+  --c-brand: var(--color-primary);
+  --shadow-hover: var(--shadow-lg);
+
+  background: var(--color-card);
+}
+
+.search-input:focus {
+  background: rgb(255 255 255 / 14%);
+}
+
+/* 顶栏搜索框：截图式的半透明玻璃，而不是一块突兀的纯白 */
+.top-toolbar .toolbar-search .search-input {
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 18%);
+  color: var(--shell-text, #f2f8f3);
+}
+
+.top-toolbar .toolbar-search .search-input::placeholder {
+  color: var(--shell-text-2, rgb(242 248 243 / 78%));
+  opacity: 1;
+}
+
+.notification-badge {
+  box-shadow: 0 0 0 2px var(--shell-bg, #1b412d);
+}
+
+/* 亮绿新建按钮：深墨绿文字 + 轻微内高光 */
+.toolbar-create-trigger {
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 28%) inset,
+    0 4px 14px rgb(16 40 27 / 24%);
 }
 </style>

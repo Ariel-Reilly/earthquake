@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
               当前显示最近 {{ visibleWarnings.length }} 条 / 共 {{ tabTotal }} 条
             </span>
             <span v-else>
-              共 {{ tabTotal }} 条<template v-if="(paging.pages || 1) > 1">，第 {{ paging.page }}/{{ paging.pages }} 页</template>
+              共 {{ tabTotal }} 条<template v-if="(paging.pages || 1) > 1"> · 第 {{ paging.page }}/{{ paging.pages }} 页</template>
             </span>
             <div class="detail-utility">
               <button class="secondary-btn" :disabled="paging.page <= 1" @click="changePage(-1)">上一页</button>
@@ -947,7 +947,7 @@ onBeforeUnmount(() => {
 .warning-load-error-desc {
   margin: 0;
   font-size: 13px;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1568,7 +1568,7 @@ onBeforeUnmount(() => {
 .dispatch-hint svg {
   flex: 0 0 auto;
   margin-top: 1px;
-  color: var(--color-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 /* 基础信息：两栏紧凑网格

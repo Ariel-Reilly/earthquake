@@ -669,7 +669,7 @@ onMounted(loadData)
 }
 
 .id-meta-cell .v.orange {
-  color: var(--color-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .id-meta-cell .v.yellow {
@@ -944,5 +944,75 @@ onMounted(loadData)
   .content-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式：只覆盖深色下会穿帮的项，浅色保持原样
+   ══════════════════════════════════════════════════════════ */
+
+/* 进度环读数：全局 #367b72 在深底约 2.3:1 */
+html[data-theme='dark'] .progress-ring span,
+html.theme-dark .progress-ring span {
+  color: var(--color-foreground);
+}
+
+/* 应急步骤行左侧标签：全局 #55776a 在深底约 4.4:1，不足 AA */
+html[data-theme='dark'] .system-list div > span,
+html.theme-dark .system-list div > span {
+  color: var(--color-muted-foreground);
+}
+
+html[data-theme='dark'] .system-list .step-active strong,
+html.theme-dark .system-list .step-active strong {
+  color: var(--color-warning-ink);
+}
+
+/* 预警等级蓝标：--sys-blue 未随深色重映射，深底上仅 3.1:1 */
+html[data-theme='dark'] .warning-title span.blue,
+html.theme-dark .warning-title span.blue {
+  color: var(--color-info);
+}
+
+/* ── 详情抽屉里写死的浅色块（rgb(247 250 253 / …)）── */
+html[data-theme='dark'] .id-meta-cell,
+html.theme-dark .id-meta-cell {
+  background: color-mix(in srgb, var(--color-surface-1) 82%, transparent);
+  border-color: var(--color-border);
+}
+
+html[data-theme='dark'] .id-summary,
+html[data-theme='dark'] .id-ai-score,
+html[data-theme='dark'] .id-empty,
+html.theme-dark .id-summary,
+html.theme-dark .id-ai-score,
+html.theme-dark .id-empty {
+  background: color-mix(in srgb, var(--color-surface-1) 82%, transparent);
+}
+
+html[data-theme='dark'] .id-footer,
+html.theme-dark .id-footer {
+  background: color-mix(in srgb, var(--color-surface-2) 78%, transparent);
+}
+
+html[data-theme='dark'] .id-section,
+html.theme-dark .id-section {
+  border-bottom-color: var(--color-border);
+}
+
+html[data-theme='dark'] .id-step-icon,
+html[data-theme='dark'] .id-step-line,
+html.theme-dark .id-step-icon,
+html.theme-dark .id-step-line {
+  background: var(--color-surface-2);
+}
+
+html[data-theme='dark'] .id-step-row.step-done .id-step-info span,
+html.theme-dark .id-step-row.step-done .id-step-info span {
+  color: var(--color-primary);
+}
+
+html[data-theme='dark'] .id-step-row.step-active .id-step-info span,
+html.theme-dark .id-step-row.step-active .id-step-info span {
+  color: var(--color-warning-ink);
 }
 </style>

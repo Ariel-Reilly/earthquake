@@ -142,7 +142,7 @@ header {
   padding: 10px 12px;
   cursor: pointer;
   text-align: left;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .expert.selected {
@@ -234,7 +234,7 @@ header {
 
 .radios strong {
   font-size: 13px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .radios small {

@@ -211,7 +211,7 @@ onMounted(loadData)
             </article>
           </div>
           <div class="panel-footer pagination-bar">
-            <span>共 {{ paging.total }} 条，{{ paging.page }}/{{ paging.pages || 1 }} 页</span>
+            <span>共 {{ paging.total }} 条 · 第 {{ paging.page }}/{{ paging.pages || 1 }} 页</span>
             <div class="detail-utility">
               <button class="secondary-btn" :disabled="paging.page <= 1" @click="changePage(-1)">上一页</button>
               <button class="secondary-btn" :disabled="paging.page >= (paging.pages || 1)" @click="changePage(1)">下一页</button>
@@ -283,14 +283,6 @@ onMounted(loadData)
               if (!allowed) return emit('notify', reason)
               await deleteDevice()
             }">删除</PermissionButton>
-            <PermissionButton permission="ai:insight:refresh" :icon="Stethoscope" @click="async ({ allowed, reason }) => {
-              if (!allowed) return emit('notify', reason)
-              try {
-                await dashboardApi.refreshAiDeviceHealth()
-                emit('notify', '已请求 AI 重算，稍候刷新')
-                setTimeout(() => loadData(paging.value.page), 3000)
-              } catch (e) { emit('notify', e instanceof Error ? e.message : '重算失败') }
-            }">AI 重算</PermissionButton>
             <button class="primary-btn" @click="openDetail">查看详情页</button>
           </div>
         </section>

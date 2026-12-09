@@ -122,7 +122,7 @@ li {
 
 .row1 strong {
   font-size: 14px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .role {

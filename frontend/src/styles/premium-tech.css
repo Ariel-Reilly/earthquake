@@ -1,0 +1,696 @@
+/* stylelint-disable no-duplicate-selectors */
+
+/**
+ * 高级 / 科技感视觉层（2026-12-05）
+ * ─────────────────────────────────────────────────────────
+ * 目标：在「雾绿 / 森林绿 / 亮绿」品牌三色与参考版式之上，补足两件事：
+ *   1. 高级感：玻璃面板、渐变发丝边、分层阴影、等宽数据数字、精确的字距与留白；
+ *   2. 科技感：深色指挥模式（近黑墨绿 + 亮绿辉光 + 网格 + HUD 角标 + 状态呼吸点）。
+ *
+ * 双主题：
+ *   · 浅色（默认）：浅雾绿内容 + 玻璃卡片 + 柔和绿光；
+ *   · 深色（指挥模式）：顶栏/侧栏更深，内容区近黑墨绿 + 绿色网格与辉光；
+ *     由 TopToolbar 的主题按钮切换，useTheme 写 html.theme-dark / data-theme="dark"。
+ *
+ * 加载顺序：main.js 最后引入（styles.css → tokens.css → visual-refresh → reference-patterns → premium-tech）。
+ * 只消费 tokens 变量；对既有业务类的主题关键属性（背景/边框/文字）用 !important 强制统一，
+ * 避免 100+ 页面里写死的浅色在深色下穿帮；不改任何布局尺寸。
+ */
+
+/* ═══════════════════════════════════════════════════════════
+   0. 主题别名（浅色默认）
+   ═══════════════════════════════════════════════════════════ */
+
+:root {
+  --tech-panel: rgb(255 255 255 / 72%);
+  --tech-panel-2: rgb(246 250 247 / 86%);
+  --tech-panel-strong: rgb(255 255 255 / 92%);
+  --tech-border: rgb(255 255 255 / 90%);
+  --tech-hairline: rgb(27 65 45 / 10%);
+  --tech-grid: rgb(27 65 45 / 4.5%);
+  --tech-glow: rgb(48 189 25 / 20%);
+  --tech-glow-strong: rgb(48 189 25 / 32%);
+  --tech-number: var(--color-foreground);
+  --tech-muted: var(--color-muted-foreground);
+  --tech-shadow:
+    0 1px 0 rgb(255 255 255 / 90%) inset, 0 24px 48px -24px rgb(16 64 40 / 22%),
+    0 2px 8px rgb(16 64 40 / 5%);
+  --tech-shadow-hover:
+    0 1px 0 rgb(255 255 255 / 92%) inset, 0 30px 60px -28px rgb(16 64 40 / 28%),
+    0 4px 14px rgb(16 64 40 / 7%);
+  --tech-topbar:
+    radial-gradient(120% 220% at 18% -40%, rgb(82 240 138 / 18%), transparent 58%),
+    linear-gradient(105deg, #2e8b3e 0%, #1b412d 58%, #123322 100%);
+  --tech-sidebar: linear-gradient(180deg, #1b412d 0%, #123322 62%, #0d281b 100%);
+}
+
+/* 深色指挥模式 */
+html[data-theme='dark'],
+html.theme-dark {
+  --tech-panel: rgb(18 38 28 / 78%);
+  --tech-panel-2: rgb(11 26 19 / 86%);
+  --tech-panel-strong: rgb(20 42 31 / 92%);
+  --tech-border: rgb(82 240 138 / 16%);
+  --tech-hairline: rgb(82 240 138 / 12%);
+  --tech-grid: rgb(82 240 138 / 6%);
+  --tech-glow: rgb(48 189 25 / 30%);
+  --tech-glow-strong: rgb(48 189 25 / 48%);
+  --tech-number: #f2fff6;
+  --tech-muted: #9cb8a8;
+  --tech-shadow:
+    0 0 0 1px rgb(0 0 0 / 40%) inset, 0 24px 48px -24px #000, 0 0 36px -18px rgb(48 189 25 / 36%);
+  --tech-shadow-hover:
+    0 0 0 1px rgb(82 240 138 / 18%) inset, 0 30px 60px -26px #000,
+    0 0 48px -18px rgb(48 189 25 / 48%);
+  --tech-topbar:
+    radial-gradient(120% 220% at 18% -40%, rgb(82 240 138 / 16%), transparent 58%),
+    linear-gradient(105deg, #17482c 0%, #0f2e1e 58%, #081a11 100%);
+  --tech-sidebar: linear-gradient(180deg, #0f2e1e 0%, #0a2116 62%, #07170f 100%);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   1. 页面底：浅色柔光 / 深色指挥网格
+   ═══════════════════════════════════════════════════════════ */
+
+body {
+  background-color: var(--color-background) !important;
+  background-image:
+    radial-gradient(1100px 560px at 8% -10%, rgb(48 189 25 / 7%), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgb(27 65 45 / 6%), transparent 58%),
+    linear-gradient(var(--tech-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tech-grid) 1px, transparent 1px) !important;
+  background-size:
+    auto,
+    auto,
+    44px 44px,
+    44px 44px !important;
+}
+
+html[data-theme='dark'] body,
+html.theme-dark body {
+  background-image:
+    radial-gradient(1100px 560px at 8% -10%, rgb(48 189 25 / 16%), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgb(27 65 45 / 45%), transparent 58%),
+    linear-gradient(var(--tech-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tech-grid) 1px, transparent 1px) !important;
+}
+
+/* 内容区不再铺浅色渐变；浅色下只留一层极淡玻璃高光 */
+.content-area {
+  background: linear-gradient(180deg, rgb(255 255 255 / 26%), transparent 320px) !important;
+}
+
+html[data-theme='dark'] .content-area,
+html.theme-dark .content-area {
+  background:
+    radial-gradient(900px 520px at 72% -12%, rgb(48 189 25 / 9%), transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 3%), transparent 320px) !important;
+}
+
+::selection {
+  color: var(--color-on-bright);
+  background: var(--color-accent-soft);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   2. 外壳：顶栏 / 侧栏的玻璃与辉光
+   ═══════════════════════════════════════════════════════════ */
+
+.top-toolbar {
+  background: var(--tech-topbar) !important;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 8%) inset,
+    0 12px 32px -12px rgb(6 32 18 / 55%) !important;
+  backdrop-filter: blur(14px) saturate(160%);
+}
+
+.top-toolbar::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  content: '';
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(82 240 138 / 55%) 18%,
+    rgb(82 240 138 / 18%) 52%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.top-toolbar .brand-mark {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 16%) inset,
+    0 6px 18px rgb(48 189 25 / 32%) !important;
+}
+
+.sidebar-nav {
+  background: var(--tech-sidebar) !important;
+  box-shadow: 1px 0 0 rgb(255 255 255 / 6%) inset;
+}
+
+/* 侧栏是深绿底：激活项文字必须用浅色（亮绿小字在深绿底只有 ~4:1），
+   亮绿只保留下方指示条/图标。 */
+.sidebar-item.is-active .sidebar-item-label {
+  color: var(--shell-text) !important;
+}
+
+/* 深色指挥模式：侧栏激活项从实心亮绿改为暗玻璃 + 亮绿指示条，
+   避免整块高饱和绿在近黑底上过于刺眼，同时保留“当前位置”的强提示。 */
+html[data-theme='dark'] .sidebar-item.is-active,
+html.theme-dark .sidebar-item.is-active {
+  color: #eaf6ee !important;
+  background: rgb(82 240 138 / 12%) !important;
+  box-shadow: inset 0 0 0 1px rgb(82 240 138 / 18%);
+}
+
+html[data-theme='dark'] .sidebar-item.is-active .sidebar-item-indicator,
+html.theme-dark .sidebar-item.is-active .sidebar-item-indicator {
+  background: var(--color-bright);
+  box-shadow: 0 0 12px rgb(48 189 25 / 75%);
+}
+
+html[data-theme='dark'] .sidebar-item.is-active .sidebar-item-icon,
+html.theme-dark .sidebar-item.is-active .sidebar-item-icon {
+  color: var(--color-bright);
+}
+
+html[data-theme='dark'] .group-tab.is-active,
+html.theme-dark .group-tab.is-active {
+  color: #eaf6ee !important;
+}
+
+/* 主题切换按钮：与顶栏图标按钮同尺寸，激活态点出亮绿 */
+.theme-toggle[aria-pressed='true'] {
+  color: var(--color-on-bright) !important;
+  background: var(--color-bright) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 18px -2px rgb(48 189 25 / 65%);
+}
+
+/* 事件状态机：深色下节点标题用正文色，状态色留在图标/边框上 */
+html[data-theme='dark'] .node-label,
+html.theme-dark .node-label {
+  color: #eaf6ee !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3. 面板 / 卡片：玻璃分层 + 发丝边 + 分层阴影
+   ═══════════════════════════════════════════════════════════ */
+
+.panel,
+.ref-panel,
+.ref-rail,
+.stat-card,
+.kpi-card,
+.metric-card,
+.settings-body,
+.fip-card,
+.fip-kpi {
+  background: var(--tech-panel) !important;
+  border: 1px solid var(--tech-border) !important;
+  box-shadow: var(--tech-shadow) !important;
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+html[data-theme='dark'] .panel,
+html[data-theme='dark'] .ref-panel,
+html[data-theme='dark'] .ref-rail,
+html[data-theme='dark'] .stat-card,
+html[data-theme='dark'] .kpi-card,
+html[data-theme='dark'] .metric-card,
+html.theme-dark .panel,
+html.theme-dark .ref-panel,
+html.theme-dark .ref-rail,
+html.theme-dark .stat-card,
+html.theme-dark .kpi-card,
+html.theme-dark .metric-card {
+  background: linear-gradient(180deg, rgb(20 42 31 / 82%), rgb(11 26 19 / 86%)) !important;
+}
+
+.ref-rail {
+  background: linear-gradient(165deg, rgb(255 255 255 / 86%), rgb(236 246 238 / 70%)) !important;
+}
+
+html[data-theme='dark'] .ref-rail,
+html.theme-dark .ref-rail {
+  background: linear-gradient(180deg, rgb(22 46 34 / 90%), rgb(10 24 17 / 92%)) !important;
+}
+
+/* 可点击卡片：悬停只微抬 1px + 增强阴影，不做布局位移 */
+.panel:hover,
+.ref-panel:hover {
+  box-shadow: var(--tech-shadow-hover) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   4. 摘要条：科幻 HUD 语言（角标 + 扫描光 + 辉光）
+   ═══════════════════════════════════════════════════════════ */
+
+.ref-summary {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 200% at 88% -40%, rgb(82 240 138 / 26%), transparent 55%),
+    linear-gradient(110deg, #0c2318 0%, #1b412d 58%, #0e2a1b 100%) !important;
+  border: 1px solid rgb(82 240 138 / 24%) !important;
+  box-shadow:
+    0 0 0 1px rgb(82 240 138 / 8%),
+    0 24px 48px -20px rgb(6 32 18 / 45%),
+    0 0 44px -20px rgb(48 189 25 / 38%) !important;
+}
+
+.ref-summary::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background:
+    linear-gradient(90deg, rgb(82 240 138 / 55%), transparent 22%) top left / 72px 1px no-repeat,
+    linear-gradient(180deg, rgb(82 240 138 / 55%), transparent 22%) top left / 1px 44px no-repeat,
+    linear-gradient(270deg, rgb(82 240 138 / 45%), transparent 22%) bottom right / 72px 1px
+      no-repeat,
+    linear-gradient(0deg, rgb(82 240 138 / 45%), transparent 22%) bottom right / 1px 44px no-repeat;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.ref-summary::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 44%;
+  content: '';
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 7%), transparent);
+  transform: translateX(-120%);
+  animation: tech-scan 9s var(--ease-in-out) infinite;
+  pointer-events: none;
+}
+
+@keyframes tech-scan {
+  0%,
+  62% {
+    transform: translateX(-120%);
+  }
+
+  92%,
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.ref-cta {
+  box-shadow:
+    0 0 0 1px rgb(82 240 138 / 35%),
+    0 8px 26px -6px rgb(48 189 25 / 55%) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   5. 字段瓦片 / 列表行 / 分段控件：深色下的玻璃与发丝线
+   ═══════════════════════════════════════════════════════════ */
+
+.ref-tile {
+  background: linear-gradient(180deg, rgb(255 255 255 / 88%), rgb(243 249 245 / 72%)) !important;
+  border-color: var(--tech-hairline) !important;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 85%) inset,
+    0 10px 24px -18px rgb(16 64 40 / 35%);
+}
+
+.ref-tile--tint {
+  background: linear-gradient(180deg, rgb(221 231 223 / 88%), rgb(240 247 242 / 78%)) !important;
+  border-color: var(--color-border) !important;
+}
+
+html[data-theme='dark'] .ref-tile,
+html.theme-dark .ref-tile {
+  background: linear-gradient(180deg, rgb(23 47 35 / 88%), rgb(12 28 20 / 82%)) !important;
+  border-color: rgb(82 240 138 / 13%) !important;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 4%) inset,
+    0 10px 24px -18px #000;
+}
+
+html[data-theme='dark'] .ref-tile--tint,
+html.theme-dark .ref-tile--tint {
+  background: linear-gradient(180deg, rgb(29 66 43 / 88%), rgb(14 34 23 / 86%)) !important;
+  border-color: rgb(82 240 138 / 24%) !important;
+}
+
+.ref-tile__icon {
+  color: var(--color-primary) !important;
+  background: rgb(255 255 255 / 72%) !important;
+}
+
+html[data-theme='dark'] .ref-tile__icon,
+html.theme-dark .ref-tile__icon {
+  color: var(--color-bright) !important;
+  background: rgb(82 240 138 / 10%) !important;
+  box-shadow: 0 0 14px -6px rgb(48 189 25 / 60%);
+}
+
+.ref-row {
+  border-top-color: var(--tech-hairline) !important;
+}
+
+.ref-tabs {
+  background: rgb(231 240 233 / 82%) !important;
+  border: 1px solid var(--tech-hairline);
+}
+
+html[data-theme='dark'] .ref-tabs,
+html.theme-dark .ref-tabs {
+  background: rgb(8 20 14 / 88%) !important;
+  border-color: rgb(82 240 138 / 12%);
+}
+
+.ref-tab[aria-pressed='true'],
+.ref-tab[aria-selected='true'],
+.ref-tab.is-active {
+  background: var(--color-card) !important;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 90%) inset,
+    0 2px 8px rgb(16 64 40 / 10%) !important;
+}
+
+html[data-theme='dark'] .ref-tab[aria-pressed='true'],
+html[data-theme='dark'] .ref-tab[aria-selected='true'],
+html[data-theme='dark'] .ref-tab.is-active,
+html.theme-dark .ref-tab[aria-pressed='true'],
+html.theme-dark .ref-tab[aria-selected='true'],
+html.theme-dark .ref-tab.is-active {
+  color: var(--tech-number) !important;
+  background: rgb(82 240 138 / 14%) !important;
+  border-color: rgb(82 240 138 / 28%) !important;
+  box-shadow: 0 0 18px -6px rgb(48 189 25 / 55%) !important;
+}
+
+.ref-tab:hover {
+  color: var(--color-foreground);
+  background: rgb(255 255 255 / 58%);
+}
+
+html[data-theme='dark'] .ref-tab:hover,
+html.theme-dark .ref-tab:hover {
+  color: var(--tech-number);
+  background: rgb(82 240 138 / 8%);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   6. 数据文字：等宽数字 + 精密字距
+   ═══════════════════════════════════════════════════════════ */
+
+.ref-tile__value,
+.ref-tile__unit,
+.ref-summary__value,
+.ref-summary__unit,
+.ref-rail-stat__value,
+.ref-row__value,
+.stat-num,
+.kpi-value,
+.metric-value,
+.stat-value,
+.stat-card strong,
+.fip-kpi-value,
+.delivery__value,
+.risk__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* 重点瓦片：只让 1 个指标用品牌绿，形成一处读数落点（参考图的强调指标） */
+.ref-tile--tint .ref-tile__value {
+  color: var(--color-primary-active);
+}
+
+html[data-theme='dark'] .ref-tile--tint .ref-tile__value,
+html.theme-dark .ref-tile--tint .ref-tile__value {
+  color: var(--color-bright) !important;
+  text-shadow: 0 0 18px rgb(48 189 25 / 35%);
+}
+
+/* 深色摘要条读数：极淡的绿色辉光，像 HUD 读数 */
+html[data-theme='dark'] .ref-summary__value,
+html.theme-dark .ref-summary__value {
+  text-shadow: 0 0 22px rgb(82 240 138 / 28%);
+}
+
+/* 次级数据文字：旧页面把 --c-text-3（装饰色，白底仅 3.2:1）当正文用，
+   这里统一提到次级墨色，保证 AA。 */
+.stat-note,
+.stat-copy em,
+.stat-card em,
+.pagination-bar,
+.pager-info,
+.panel-footer .pager-info {
+  color: var(--color-muted-foreground) !important;
+}
+
+/* 顶栏：给渐变加一个同色 solid fallback（对比度检测器与不支持渐变的场景）
+   同时把一级导航激活文字改成浅色，亮绿只留给下划线。 */
+.top-toolbar {
+  background-color: var(--color-forest) !important;
+}
+
+.top-toolbar .group-tab.is-active,
+.top-toolbar .group-tab.is-active .group-tab-label {
+  color: var(--shell-text) !important;
+}
+
+.top-toolbar .group-tab.is-active::after {
+  background: var(--color-bright) !important;
+  box-shadow: 0 0 12px rgb(82 240 138 / 55%);
+}
+
+.ref-pagehead__title {
+  font-size: var(--text-3xl);
+  font-weight: var(--font-extrabold);
+  letter-spacing: -0.03em;
+}
+
+.ref-panel__title {
+  font-size: var(--text-xl);
+  font-weight: var(--font-bold);
+  letter-spacing: -0.01em;
+}
+
+.ref-rail-label,
+.ref-tile__label,
+.ref-summary__label,
+.ref-th,
+.data-table thead th {
+  letter-spacing: 0.06em;
+}
+
+/* 深色下数字提亮，形成科技 HUD 的读数感 */
+html[data-theme='dark'] .ref-tile__value,
+html[data-theme='dark'] .ref-summary__value,
+html[data-theme='dark'] .ref-rail-stat__value,
+html[data-theme='dark'] .ref-row__value,
+html[data-theme='dark'] .stat-num,
+html[data-theme='dark'] .kpi-value,
+html[data-theme='dark'] .stat-value,
+html.theme-dark .ref-tile__value,
+html.theme-dark .ref-summary__value,
+html.theme-dark .ref-rail-stat__value,
+html.theme-dark .ref-row__value,
+html.theme-dark .stat-num,
+html.theme-dark .kpi-value,
+html.theme-dark .stat-value {
+  color: var(--tech-number) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   7. 表格 / 表单：浅色玻璃、深色暗玻璃
+   ═══════════════════════════════════════════════════════════ */
+
+.data-table,
+.table {
+  overflow: hidden;
+  background: var(--tech-panel-strong);
+  border: 1px solid var(--tech-hairline);
+  border-radius: var(--radius-lg);
+}
+
+.data-table thead th,
+.table thead th {
+  color: var(--color-muted-foreground) !important;
+  background: rgb(231 240 233 / 88%) !important;
+  border-bottom-color: var(--tech-hairline) !important;
+}
+
+.data-table tbody tr:hover td,
+.table tbody tr:hover td {
+  background: rgb(48 189 25 / 5%) !important;
+}
+
+html[data-theme='dark'] .data-table,
+html[data-theme='dark'] .table,
+html.theme-dark .data-table,
+html.theme-dark .table {
+  background: var(--tech-panel-2);
+  border-color: rgb(82 240 138 / 12%);
+}
+
+html[data-theme='dark'] .data-table thead th,
+html[data-theme='dark'] .table thead th,
+html.theme-dark .data-table thead th,
+html.theme-dark .table thead th {
+  color: var(--tech-muted) !important;
+  background: rgb(12 28 20 / 92%) !important;
+  border-bottom-color: rgb(82 240 138 / 12%) !important;
+}
+
+html[data-theme='dark'] .data-table tbody td,
+html[data-theme='dark'] .table tbody td,
+html.theme-dark .data-table tbody td,
+html.theme-dark .table tbody td {
+  color: #cfe4d6;
+  border-bottom-color: rgb(82 240 138 / 8%);
+}
+
+html[data-theme='dark'] .data-table tbody tr:hover td,
+html.theme-dark .data-table tbody tr:hover td {
+  background: rgb(82 240 138 / 6%) !important;
+}
+
+.form-input,
+.settings-input,
+.fip-input,
+select,
+textarea {
+  color: var(--color-foreground) !important;
+  background: var(--tech-panel-strong) !important;
+  border-color: var(--tech-hairline) !important;
+}
+
+html[data-theme='dark'] .form-input,
+html[data-theme='dark'] .settings-input,
+html[data-theme='dark'] .fip-input,
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea,
+html.theme-dark .form-input,
+html.theme-dark .settings-input,
+html.theme-dark .fip-input,
+html.theme-dark select,
+html.theme-dark textarea {
+  color: #eaf6ee !important;
+  background: rgb(8 20 14 / 85%) !important;
+  border-color: rgb(82 240 138 / 14%) !important;
+}
+
+html[data-theme='dark'] option,
+html.theme-dark option {
+  color: #eaf6ee;
+  background: #0f2e1e;
+}
+
+/* 筛选条 / 工具条（注意：顶栏内的 .toolbar-search 有自己的深色外壳样式，不在此覆盖） */
+.filter-bar,
+.fip-toolbar {
+  background: var(--tech-panel-strong) !important;
+}
+
+html[data-theme='dark'] .filter-bar,
+html[data-theme='dark'] .fip-toolbar,
+html.theme-dark .filter-bar,
+html.theme-dark .fip-toolbar {
+  background: rgb(10 24 17 / 72%) !important;
+  border-color: rgb(82 240 138 / 10%) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   8. 弹层 / 抽屉 / 空态：深色下不再白屏
+   ═══════════════════════════════════════════════════════════ */
+
+.mask,
+.modal-mask,
+.drawer-mask,
+.close-dialog-mask {
+  background: rgb(4 14 9 / 62%) !important;
+  backdrop-filter: blur(6px);
+}
+
+.modal,
+.close-dialog,
+.form-modal,
+.drawer,
+.detail-drawer,
+.event-detail-drawer {
+  color: var(--color-foreground);
+  background: var(--tech-panel-strong) !important;
+  border: 1px solid var(--tech-border) !important;
+  box-shadow: var(--shadow-xl) !important;
+}
+
+html[data-theme='dark'] .modal,
+html[data-theme='dark'] .close-dialog,
+html[data-theme='dark'] .form-modal,
+html[data-theme='dark'] .drawer,
+html[data-theme='dark'] .detail-drawer,
+html.theme-dark .modal,
+html.theme-dark .close-dialog,
+html.theme-dark .form-modal,
+html.theme-dark .drawer,
+html.theme-dark .detail-drawer {
+  background: linear-gradient(180deg, #122a1e 0%, #0a1c12 100%) !important;
+  border-color: rgb(82 240 138 / 18%) !important;
+  box-shadow: 0 30px 80px -20px #000 !important;
+}
+
+html[data-theme='dark'] .modal h3,
+html[data-theme='dark'] .close-dialog strong,
+html.theme-dark .modal h3,
+html.theme-dark .close-dialog strong {
+  color: #eaf6ee;
+}
+
+html[data-theme='dark'] .form-input::placeholder,
+html[data-theme='dark'] textarea::placeholder,
+html.theme-dark .form-input::placeholder,
+html.theme-dark textarea::placeholder {
+  color: rgb(234 246 238 / 42%);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   9. 滚动条 / 焦点 / 低动态
+   ═══════════════════════════════════════════════════════════ */
+
+html[data-theme='dark'] *,
+html.theme-dark * {
+  scrollbar-color: rgb(82 240 138 / 26%) transparent;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ref-summary::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   10. 小屏：去掉重玻璃与扫描光，保证性能与可读性
+   ═══════════════════════════════════════════════════════════ */
+
+@media (width <= 900px) {
+  .panel,
+  .ref-panel,
+  .ref-rail,
+  .stat-card,
+  .kpi-card,
+  .metric-card {
+    backdrop-filter: none;
+  }
+
+  .ref-summary::after {
+    display: none;
+  }
+}

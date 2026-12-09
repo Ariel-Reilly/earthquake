@@ -6,6 +6,10 @@ import { initBackendMode } from './services/dashboardApi'
 import './styles.css'
 import '../design-system/disasterguard/tokens.css'
 import './styles/visual-refresh.css'
+// 参考版式层必须最后加载：同特异性覆盖旧视觉层，且消费 tokens.css 变量
+import './styles/reference-patterns.css'
+// 高级/科技感层（浅色玻璃 + 深色指挥模式），必须最后加载
+import './styles/premium-tech.css'
 import { reportError } from './utils/errorReporter.js'
 
 /**

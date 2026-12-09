@@ -87,7 +87,8 @@ class LstmForecaster:
 
     def _run_torch(self, history: List[float], horizon: int) -> Dict[str, Any]:
         import torch
-        arr = np.array(history[-self.input_size:], dtype=np.float32)
+        series = [float(v) for v in history]
+        arr = np.array(series[-self.input_size:], dtype=np.float32)
         # 使用训练时保存的归一化参数（更准确）；fallback 到运行时统计
         if self.norm_std > 1e-6:
             mean = self.norm_mean
@@ -96,48 +97,49 @@ class LstmForecaster:
             mean = float(np.mean(arr)) if len(arr) > 0 else 0.0
             std = float(np.std(arr)) if len(arr) > 1 else 1.0
             std = std if std > 1e-6 else 1.0
-        norm = (arr - mean) / std
 
-        x = torch.tensor(norm, dtype=torch.float32).unsqueeze(0).unsqueeze(-1)
-        with torch.no_grad():
-            raw = self.model(x)  # shape: (1, 7)
-
-        # 模型输出 7 步，直接使用（不再滚动）；超过 7 步时用启发式外推
-        raw_np = raw.cpu().numpy()[0]  # (7,)
-        # 反归一化
-        base_preds = [round(float(v) * std + mean, 4) for v in raw_np]
-
-        if horizon <= 7:
-            predictions = base_preds[:horizon]
-        else:
-            # horizon > 7 时，前 7 步用模型，后 N-7 步用趋势外推
-            last_val = base_preds[-1]
-            trend = (base_preds[-1] - base_preds[0]) / max(1, len(base_preds) - 1)
-            predictions = base_preds[:]
-            for i in range(horizon - 7):
-                val = last_val + trend * (i + 1)
-                predictions.append(round(float(val), 4))
+        # 自回归滚动：模型原生输出 7 步，超出部分把已预测值回填输入窗再推理。
+        # 旧实现用「前 7 步首尾差」做直线外推，导致 24/48/72 步只是同一条斜线被截到不同长度，
+        # 峰值随 horizon 线性增长、被前端当成风险信号，属于假预测。
+        predictions: List[float] = []
+        while len(predictions) < horizon:
+            window = np.array(series[-self.input_size:], dtype=np.float32)
+            norm = (window - mean) / std
+            x = torch.tensor(norm, dtype=torch.float32).unsqueeze(0).unsqueeze(-1)
+            with torch.no_grad():
+                raw = self.model(x)
+            step_preds = [round(float(v) * std + mean, 4) for v in raw.cpu().numpy()[0]]
+            take = step_preds[: horizon - len(predictions)]
+            predictions.extend(take)
+            series.extend(take)
 
         return {
-            "predictions": predictions,
+            "predictions": predictions[:horizon],
             "confidence": round(max(0.5, 1.0 - 0.05 * horizon), 4),
             "model": "lstm-displacement",
             "mock": False,
         }
 
     def _run_heuristic(self, history: List[float], horizon: int) -> Dict[str, Any]:
-        """启发式：移动平均 + 线性趋势外推 + 随机抖动。"""
+        """启发式：移动平均 + 阻尼趋势 + 随机抖动。
+
+        趋势增量逐期衰减并收敛，避免旧实现「线性趋势无限外推」让峰值随 horizon
+        线性膨胀；超长 horizon 的预测会趋于平台而非一条斜线。
+        """
         if not history:
             history = [0.0]
-        arr = np.array(history[-min(7, len(history)):])
+        arr = np.array(history[-min(self.input_size, len(history)):])
         if len(arr) >= 2:
             trend = (arr[-1] - arr[0]) / max(1, len(arr) - 1)
         else:
             trend = 0.0
         base = float(np.mean(arr[-3:]))
+        decay = 0.92
+        cumulative_trend = 0.0
         predictions: List[float] = []
         for i in range(horizon):
-            val = base + trend * (i + 1) + random.uniform(-0.1, 0.1)
+            cumulative_trend += trend * (decay ** i)
+            val = base + cumulative_trend + random.uniform(-0.1, 0.1)
             predictions.append(round(val, 4))
         return {
             "predictions": predictions,

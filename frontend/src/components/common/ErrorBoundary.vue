@@ -4,7 +4,7 @@ import { AlertTriangle, RefreshCw, Home, Bug } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
-  fallback: { type: String, default: '' }
+  fallback: { type: String, default: '' },
 })
 const emit = defineEmits(['error'])
 
@@ -49,15 +49,11 @@ function clearError() {
           <button class="eb-btn eb-btn-primary" @click="handleRefresh">
             <RefreshCw :size="16" /> 刷新页面
           </button>
-          <button class="eb-btn" @click="handleGoHome">
-            <Home :size="16" /> 返回首页
-          </button>
+          <button class="eb-btn" @click="handleGoHome"> <Home :size="16" /> 返回首页 </button>
         </div>
         <div class="error-detail" v-if="error?.stack">
           <details>
-            <summary>
-              <Bug :size="14" /> 查看错误详情
-            </summary>
+            <summary> <Bug :size="14" /> 查看错误详情 </summary>
             <pre>{{ error.stack }}</pre>
           </details>
         </div>
@@ -134,7 +130,7 @@ function clearError() {
   color: #64748b;
   font-size: 13px;
   margin: 0 0 32px;
-  font-family: "SF Mono", Monaco, "Cascadia Code", monospace;
+  font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
 }
 
 .error-actions {
@@ -215,7 +211,7 @@ function clearError() {
   border-radius: 6px;
   overflow-x: auto;
   max-height: 240px;
-  font-family: "SF Mono", Monaco, "Cascadia Code", monospace;
+  font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
 }
 
 .error-detail pre::-webkit-scrollbar {
@@ -234,5 +230,88 @@ function clearError() {
 
 .error-detail pre::-webkit-scrollbar-thumb:hover {
   background: rgb(255 255 255 / 20%);
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式覆盖（2026-12-05）
+   ─────────────────────────────────────────────────────────
+   本组件是全局兜底错误页，历史写法是一套写死的深蓝灰 + 青色按钮。
+   浅色主题保持原样（不回归）；深色主题改用 tokens.css 的森林绿语义令牌，
+   让兜底页与「深色指挥模式」同族，正文/按钮对比度均 ≥4.5:1。
+   ══════════════════════════════════════════════════════════ */
+html[data-theme='dark'] .error-boundary,
+html.theme-dark .error-boundary {
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgb(48 189 25 / 14%), transparent 62%),
+    linear-gradient(135deg, var(--color-background) 0%, var(--color-forest) 100%);
+}
+
+html[data-theme='dark'] .error-boundary-content,
+html.theme-dark .error-boundary-content {
+  background: color-mix(in srgb, var(--color-card) 62%, transparent);
+  border-color: color-mix(in srgb, var(--color-bright) 16%, transparent);
+}
+
+html[data-theme='dark'] .error-title,
+html.theme-dark .error-title {
+  color: var(--color-foreground);
+}
+
+html[data-theme='dark'] .error-message,
+html.theme-dark .error-message {
+  color: var(--color-muted-foreground);
+}
+
+html[data-theme='dark'] .error-info,
+html.theme-dark .error-info {
+  color: var(--color-tertiary);
+}
+
+html[data-theme='dark'] .eb-btn,
+html.theme-dark .eb-btn {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-card) 60%, transparent);
+  color: var(--color-foreground);
+}
+
+html[data-theme='dark'] .eb-btn:hover,
+html.theme-dark .eb-btn:hover {
+  border-color: var(--color-border-hover);
+  background: color-mix(in srgb, var(--color-card) 82%, transparent);
+}
+
+html[data-theme='dark'] .eb-btn-primary,
+html.theme-dark .eb-btn-primary {
+  background: var(--color-bright);
+  border-color: var(--color-bright);
+  color: var(--color-on-bright);
+}
+
+html[data-theme='dark'] .eb-btn-primary:hover,
+html.theme-dark .eb-btn-primary:hover {
+  background: var(--color-bright-hover);
+  border-color: var(--color-bright-hover);
+}
+
+html[data-theme='dark'] .error-detail,
+html.theme-dark .error-detail {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-background) 72%, transparent);
+}
+
+html[data-theme='dark'] .error-detail details summary,
+html.theme-dark .error-detail details summary {
+  color: var(--color-bright);
+}
+
+html[data-theme='dark'] .error-detail details summary:hover,
+html.theme-dark .error-detail details summary:hover {
+  color: var(--color-bright-hover);
+}
+
+html[data-theme='dark'] .error-detail pre,
+html.theme-dark .error-detail pre {
+  color: var(--color-muted-foreground);
+  background: var(--color-background);
 }
 </style>

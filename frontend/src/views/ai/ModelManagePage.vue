@@ -1125,7 +1125,7 @@ onMounted(async () => {
 
 .stat-icon--lime {
   background: var(--c-warning-bg);
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 /* 统计接口不可用时的诚实提示（不把 0 伪装成真实指标） */
@@ -1330,7 +1330,7 @@ code {
 
 .status-pending {
   background: var(--c-warning-bg);
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .status-failed {
@@ -1375,7 +1375,7 @@ code {
 }
 
 .icon-btn.yellow {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   border-color: var(--c-warning-bg);
 }
 
@@ -2135,7 +2135,7 @@ code {
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .recommendation-header h3 {

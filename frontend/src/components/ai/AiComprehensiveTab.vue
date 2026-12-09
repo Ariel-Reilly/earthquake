@@ -1330,7 +1330,7 @@ onBeforeUnmount(() => {
   background: var(--c-surface-2);
   border: 1px dashed var(--c-warning-strong);
   border-radius: var(--r-sm);
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   font-size: 12px;
   line-height: 1.5;
 }

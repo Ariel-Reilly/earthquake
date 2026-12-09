@@ -401,7 +401,7 @@ defineExpose({ reset })
 .modal-header h2 {
   margin: 0 0 4px;
   font-size: 18px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-weight: 700;
 }
 
@@ -423,7 +423,7 @@ defineExpose({ reset })
 }
 
 .close-btn:hover {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .step-indicator {
@@ -586,7 +586,7 @@ defineExpose({ reset })
 .tpl-list button strong {
   display: block;
   font-size: 13px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .tpl-list button small {
@@ -632,7 +632,7 @@ defineExpose({ reset })
   gap: 6px;
   align-items: center;
   font-size: 13px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .channel-pick small {
@@ -670,7 +670,7 @@ defineExpose({ reset })
 }
 
 .summary strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-weight: 600;
 }
 
@@ -684,7 +684,7 @@ defineExpose({ reset })
 .preview strong {
   display: block;
   font-size: 12px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   margin-bottom: 6px;
 }
 

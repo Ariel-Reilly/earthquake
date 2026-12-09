@@ -2,7 +2,7 @@
 
 ## 📋 概述
 
-本设计系统整合了 **UI/UX Pro Max** 的 B2B 最佳实践与 **莫兰迪绿品牌色板**，提供统一的视觉语言和组件规范。
+本设计系统整合了 **UI/UX Pro Max** 的 B2B 最佳实践与 **森林绿品牌色板**，提供统一的视觉语言和组件规范。
 
 **生成时间**: 2026-10-27  
 **核心原则**: 可访问性优先 | 品牌识别性 | B 端信息密度
@@ -11,23 +11,23 @@
 
 ## 🎨 核心设计原则
 
-### 1. **品牌色 - 莫兰迪绿**
-保留现有的 `#5F7A6B` 莫兰迪绿作为主色，传达**安全、镇静、专业**的品牌气质。
+### 1. **品牌色 - 森林绿**
+保留现有的 `#2C7A3F` 森林绿作为主色，传达**安全、镇静、专业**的品牌气质。
 
 ```css
 /* ✅ 推荐用法 */
 .primary-button {
-  background: var(--color-primary);      /* #5F7A6B */
+  background: var(--color-primary);      /* #2C7A3F */
   color: var(--color-on-primary);        /* #FFFFFF */
 }
 
 .primary-button:hover {
-  background: var(--color-primary-hover); /* #4A6154 */
+  background: var(--color-primary-hover); /* #236632 */
 }
 
 /* ❌ 避免 */
 .bad-button {
-  background: #5F7A6B;  /* 硬编码颜色，无法统一管理 */
+  background: #2C7A3F;  /* 硬编码颜色，无法统一管理 */
 }
 ```
 
@@ -37,7 +37,7 @@
 ```css
 /* ✅ 主文字对比度 11.2:1 */
 .main-text {
-  color: var(--color-foreground);  /* #2C3B34 on #F4F7F5 */
+  color: var(--color-foreground);  /* #16291F on #EFF6F0 */
 }
 
 /* ✅ 次级文字对比度 4.92:1 */

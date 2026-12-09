@@ -201,7 +201,11 @@ function navigateTo(path) {
 </template>
 
 <style scoped>
-/* ── 侧边栏容器 ── */
+/* stylelint-disable no-duplicate-selectors -- 文件末尾改版层有意复用选择器做后置覆盖 */
+
+/* ── 侧边栏容器：森林绿外壳（2026-12 改版）──
+   与顶栏同色系，形成截图里的「深色外壳 + 浅雾绿内容」层叠结构。
+   根元素重映射局部变量，菜单文字 / hover / 指示线自动跟随。 */
 .sidebar-nav {
   display: flex;
   flex-direction: column;
@@ -209,8 +213,25 @@ function navigateTo(path) {
   width: 100%;
   height: 100%;
   padding: var(--sp-12, 12px) var(--sp-8, 8px);
-  background: var(--bg-card, #fff);
+  background: var(--shell-bg, #1b412d);
   overflow: hidden auto;
+
+  /* 根元素自身也要浅色，避免未显式声明 color 的文本继承深墨绿 */
+  color: var(--shell-text, #f2f8f3);
+
+  --text-main: var(--shell-text);
+  --text-muted: var(--shell-text-2);
+  --border-color: var(--shell-border);
+  --bg-card: var(--shell-bg);
+  --bg-hover: var(--shell-hover);
+  --bg-active: var(--shell-active);
+  --bg-active-hover: rgb(48 189 25 / 28%);
+  --primary: var(--c-bright);
+  --primary-hover: var(--c-bright-hover);
+  --primary-on: var(--c-on-bright);
+  --c-text: var(--shell-text);
+  --c-brand-soft: rgb(48 189 25 / 18%);
+  --c-brand-deep: #b9e7c5;
 }
 
 /* ── 大类标题 ── */
@@ -220,15 +241,15 @@ function navigateTo(path) {
   gap: var(--sp-8, 8px);
   margin: 0;
   padding: var(--sp-4, 4px) var(--sp-12, 12px) var(--sp-8, 8px);
-  border-bottom: 1px solid var(--border-color, #d1dcd5);
-  color: var(--text-main, #2c3b34);
+  border-bottom: 1px solid var(--border-color, #c6dacb);
+  color: var(--text-main, #16291f);
   font-size: 14px;
   font-weight: 700;
 }
 
 .sidebar-title-icon {
   flex-shrink: 0;
-  color: var(--primary, #5f7a6b);
+  color: var(--primary, #2c7a3f);
 }
 
 .sidebar-list {
@@ -251,7 +272,7 @@ function navigateTo(path) {
   border: 0;
   border-radius: var(--r-md, 8px);
   background: transparent;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
@@ -269,7 +290,7 @@ function navigateTo(path) {
   transform: translateY(-50%) scaleY(0);
   width: 3px;
   height: 60%;
-  background: var(--primary, #5f7a6b);
+  background: var(--primary, #2c7a3f);
   border-radius: 0 2px 2px 0;
   transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -280,18 +301,18 @@ function navigateTo(path) {
 
 /* 文字用 --primary-hover 而非 --primary：主色在浅底上对比度仅 4.16，加深一档后约 5.9 */
 .sidebar-item:hover {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
-  color: var(--primary-hover, #4a6154);
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
+  color: var(--primary-hover, #236632);
 }
 
 .sidebar-item.is-active {
-  background: var(--bg-active, rgb(95 122 107 / 10%));
-  color: var(--primary-hover, #4a6154);
+  background: var(--bg-active, rgb(44 122 63 / 10%));
+  color: var(--primary-hover, #236632);
   font-weight: 650;
 }
 
 .sidebar-item.is-active:hover {
-  background: var(--bg-active-hover, rgb(95 122 107 / 14%));
+  background: var(--bg-active-hover, rgb(44 122 63 / 14%));
 }
 
 .sidebar-item-icon {
@@ -316,8 +337,8 @@ function navigateTo(path) {
   height: 20px;
   padding: 0 5px;
   border-radius: var(--r-pill, 9999px);
-  background: var(--c-brand-soft, rgb(95 122 107 / 12%));
-  color: var(--c-brand-deep, #385f49);
+  background: var(--c-brand-soft, rgb(44 122 63 / 12%));
+  color: var(--c-brand-deep, #1b412d);
 
   /* 10px 数字在 1x 屏几乎不可读，统一提到 12px 并同步放大胶囊 */
   font-size: 12px;
@@ -351,11 +372,11 @@ function navigateTo(path) {
 .sidebar-more {
   margin-top: 4px;
   padding-top: 5px;
-  border-top: 1px dashed var(--border-color, #d1dcd5);
+  border-top: 1px dashed var(--border-color, #c6dacb);
 }
 
 .sidebar-more-toggle {
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   font-size: 12.5px;
 }
 
@@ -365,8 +386,8 @@ function navigateTo(path) {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--r-pill, 9999px);
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
-  color: var(--text-muted, #6b7a73);
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
+  color: var(--text-muted, #4c6354);
   font-size: 11px;
   line-height: 18px;
   text-align: center;
@@ -388,7 +409,7 @@ function navigateTo(path) {
   margin: 4px 0 0;
   padding: 0 0 0 10px;
   list-style: none;
-  border-left: 1px solid var(--border-color, #d1dcd5);
+  border-left: 1px solid var(--border-color, #c6dacb);
 }
 
 .sidebar-subitem {
@@ -403,14 +424,14 @@ function navigateTo(path) {
 
 .sidebar-empty {
   margin: var(--sp-24, 24px) var(--sp-16, 16px);
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   font-size: 13px;
   text-align: center;
 }
 
 /* ── 键盘聚焦 ── */
 .sidebar-item:focus-visible {
-  outline: 2px solid var(--primary, #5f7a6b);
+  outline: 2px solid var(--primary, #2c7a3f);
   outline-offset: 2px;
 }
 
@@ -419,5 +440,51 @@ function navigateTo(path) {
   .sidebar-item-indicator {
     transition: none;
   }
+}
+
+/* ── 侧栏外壳补充（2026-12）：圆形玻璃图标 + 语义角标反色 ── */
+.sidebar-item-icon {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 8%);
+  color: var(--shell-text-2, #f2f8f3);
+}
+
+.sidebar-item.is-active .sidebar-item-icon {
+  background: rgb(48 189 25 / 22%);
+  border-color: rgb(48 189 25 / 38%);
+  color: #c9f2b9;
+}
+
+.sidebar-item-badge,
+.sidebar-item-badge.badge-neutral {
+  background: rgb(48 189 25 / 18%);
+  color: #c9f2b9;
+}
+
+.sidebar-item-badge.badge-danger {
+  background: rgb(210 154 154 / 22%);
+  color: #f3cccc;
+}
+
+.sidebar-item-badge.badge-warning {
+  background: rgb(224 196 154 / 22%);
+  color: #f3ddb4;
+}
+
+.sidebar-item-badge.badge-info {
+  background: rgb(163 187 216 / 22%);
+  color: #d3e3f6;
+}
+
+.sidebar-more-count {
+  background: rgb(255 255 255 / 10%);
+  color: var(--shell-text-2, #f2f8f3);
 }
 </style>

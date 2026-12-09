@@ -236,7 +236,7 @@ const layerMeta = [
   { key: "warning", label: "预警事件", color: "#c4a86e" },
   { key: "aiMonitor", label: "AI 实时监测", color: "#9b761e" },
   { key: "weather", label: "气象叠加", color: "#5d95c1" },
-  { key: "personnel", label: "值守人员", color: "#4a7a5e" },
+  { key: "personnel", label: "值守人员", color: "#2c7a3f" },
 ]
 
 // 设备轨迹回放 Tab 状态
@@ -378,7 +378,6 @@ watch([trackFrom, trackTo], () => {
   <div class="real-time-map-shell">
     <header class="page-header">
       <div class="header-left">
-        <h2 class="page-title">实时监测地图</h2>
         <!-- Tab 切换：地图 / 设备轨迹回放 -->
         <div class="inline-tabs">
           <button

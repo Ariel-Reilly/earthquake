@@ -384,6 +384,33 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="workbench-shell">
+    <!-- 参考版式摘要条：待确认 / 队列总数 / 一键处理 -->
+    <div class="ref-summary wb-summary">
+      <div class="ref-summary__stat">
+        <span class="ref-summary__label">待确认</span>
+        <span class="ref-summary__value">
+          {{ pendingCount }}<span class="ref-summary__unit">条</span>
+        </span>
+      </div>
+      <div class="ref-summary__divider" aria-hidden="true"></div>
+      <div class="ref-summary__stat">
+        <span class="ref-summary__label">队列总数</span>
+        <span class="ref-summary__value">
+          {{ queue.total ?? queue.items.length }}<span class="ref-summary__unit">条</span>
+        </span>
+      </div>
+      <div class="ref-summary__spacer" aria-hidden="true"></div>
+      <button
+        type="button"
+        class="ref-cta"
+        :disabled="!filteredItems.length"
+        @click="filteredItems[0] && selectItem(filteredItems[0])"
+      >
+        <ClipboardCheck :size="16" aria-hidden="true" />
+        处理首条待确认
+      </button>
+    </div>
+
     <!-- 待确认队列 -->
     <section class="panel queue-panel">
       <header class="panel-head">
@@ -406,11 +433,11 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="filter-row">
-        <select v-model="filterType">
+        <select v-model="filterType" aria-label="按灾害类型筛选">
           <option value="">全部类型</option>
           <option>滑坡</option><option>崩塌</option><option>泥石流</option><option>地裂缝</option><option>地面沉降</option>
         </select>
-        <select v-model="filterLevel">
+        <select v-model="filterLevel" aria-label="按风险等级筛选">
           <option value="">全部等级</option>
           <option>高风险</option><option>关注</option><option>正常</option>
         </select>
@@ -657,6 +684,17 @@ onBeforeUnmount(() => {
   gap: 20px;
 }
 
+/* 摘要条横跨队列 + 详情两栏 */
+.wb-summary {
+  grid-column: 1 / -1;
+}
+
+.wb-summary .ref-cta:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  box-shadow: none;
+}
+
 .panel {
   background: var(--c-surface);
   border-radius: var(--r-lg);
@@ -680,7 +718,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   font-size: 16px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-weight: 700;
 }
 
@@ -727,7 +765,7 @@ onBeforeUnmount(() => {
 .tab-btn.active {
   background: var(--c-scrim);
   color: var(--c-on-brand);
-  border-color: var(--c-scrim);
+  border-color: var(--c-ink-1);
 }
 
 .filter-row {
@@ -811,7 +849,7 @@ onBeforeUnmount(() => {
 
 .queue-row1 strong {
   font-size: 13px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   flex: 1;
 }
 
@@ -881,7 +919,7 @@ onBeforeUnmount(() => {
 }
 
 .queue-row3 .status-tag.pending {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   font-weight: 700;
 }
 
@@ -955,7 +993,7 @@ onBeforeUnmount(() => {
 }
 
 .info-row strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-weight: 600;
 }
 
@@ -1091,7 +1129,7 @@ onBeforeUnmount(() => {
 }
 
 .coord-card strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .action-col {
@@ -1225,7 +1263,7 @@ onBeforeUnmount(() => {
 
 .dialog h3 {
   margin: 0 0 12px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .dialog label {
@@ -1305,6 +1343,60 @@ onBeforeUnmount(() => {
     border-top: 1px dashed var(--c-separator);
     padding-top: 14px;
   }
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式：只覆盖深色下会穿帮的项，浅色保持原样
+   ══════════════════════════════════════════════════════════ */
+html[data-theme='dark'] .tab-btn.active,
+html.theme-dark .tab-btn.active {
+  /* --c-scrim 是遮罩色，深色下近黑；活动胶囊改用主色 */
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+html[data-theme='dark'] .level-tag.blue,
+html.theme-dark .level-tag.blue {
+  /* --sys-blue-deep 未随深色主题重映射，深底上仅 1.7:1 */
+  color: var(--color-info);
+}
+
+html[data-theme='dark'] .op-callout.warn,
+html.theme-dark .op-callout.warn {
+  border-color: color-mix(in srgb, var(--color-destructive) 45%, transparent);
+  color: var(--c-danger-ink);
+}
+
+html[data-theme='dark'] .op-callout.info,
+html.theme-dark .op-callout.info {
+  border-color: color-mix(in srgb, var(--color-info) 45%, transparent);
+  color: var(--color-info);
+}
+
+/* 证据缩略图：浅蓝渐变在深色下是整块亮斑，压回低透明度信息色 */
+html[data-theme='dark'] .ev-thumb:not(.empty),
+html.theme-dark .ev-thumb:not(.empty) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 20%, transparent),
+    color-mix(in srgb, var(--color-primary) 6%, transparent)
+  );
+}
+
+html[data-theme='dark'] .ev-thumb.chart:not(.empty),
+html.theme-dark .ev-thumb.chart:not(.empty) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-info) 34%, transparent),
+    color-mix(in srgb, var(--color-info) 16%, transparent)
+  );
+}
+
+html[data-theme='dark'] .op-btn.primary:hover,
+html.theme-dark .op-btn.primary:hover {
+  /* --sys-blue-deep 在深色下比按钮文字更暗，hover 反而掉对比度 */
+  background: var(--color-primary-hover);
 }
 </style>
 

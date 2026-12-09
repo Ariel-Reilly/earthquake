@@ -466,7 +466,7 @@ const healthStyle = (h) =>
 const statusStyle = (s) =>
   s === "success" ? { bg: "#dcfce7", color: "#166534" } :
   s === "demo" || s === "pending" || s === "unknown" ? { bg: "#f1efe8", color: "#6b6250" } :
-  s === "read" || s === "sending" ? { bg: "#e8eef0", color: "#4a6154" } :
+  s === "read" || s === "sending" ? { bg: "#e8eef0", color: "#236632" } :
   { bg: "#fee2e2", color: "#991b1b" };
 
 const channelIcon = (type) => {
@@ -962,7 +962,7 @@ const channelColor = (type) => {
 .card-name {
   font-size: 14px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   margin-bottom: 5px;
 }
 
@@ -1079,7 +1079,7 @@ const channelColor = (type) => {
 .stat-val {
   font-size: 14px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 /* 操作按钮 */
@@ -1243,7 +1243,7 @@ const channelColor = (type) => {
 .drawer-header h3 {
   font-size: 16px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   margin: 0;
 }
 

@@ -428,7 +428,7 @@ onMounted(runServiceCheck)
 }
 
 .user-name {
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
   font-size: 15px;
   font-weight: 600;
 }
@@ -474,7 +474,7 @@ onMounted(runServiceCheck)
 
 .nav-item:hover {
   background: var(--dashboard-muted-bg, var(--c-brand-mist));
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .nav-item.active {
@@ -543,7 +543,7 @@ onMounted(runServiceCheck)
   gap: 6px;
   margin: 0;
   font-size: 18px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .section-head p {
@@ -596,7 +596,7 @@ onMounted(runServiceCheck)
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
   font-size: 14px;
   padding-bottom: 8px;
   border-bottom: 1px dashed var(--dashboard-border, var(--c-separator));
@@ -628,7 +628,7 @@ onMounted(runServiceCheck)
   padding: 2px 8px;
   border-radius: var(--r-xs);
   font-size: 11px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
   border: 1px solid var(--dashboard-border, var(--c-separator));
 }
 
@@ -680,7 +680,7 @@ onMounted(runServiceCheck)
 
 .feedback-item code {
   font-size: 12px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 /* ========== 服务状态 ========== */
@@ -727,7 +727,7 @@ onMounted(runServiceCheck)
 
 .service-meta strong {
   font-size: 14px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .service-meta small {

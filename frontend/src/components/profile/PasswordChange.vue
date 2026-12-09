@@ -196,7 +196,7 @@ async function submit() {
 }
 
 .icon:hover {
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .strength {

@@ -514,7 +514,7 @@ const stateRows = [
   gap: 8px;
   font-size: 16px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   margin: 0 0 16px;
 }
 
@@ -561,7 +561,7 @@ const stateRows = [
 .manual-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   margin-bottom: 2px;
 }
 

@@ -426,10 +426,12 @@ function Invoke-Frontend {
   else { Write-Warn "后端 8080 未运行（需单独启动或用 -All）" }
 
   $env:VITE_USE_BACKEND  = "true"
-  $env:VITE_API_BASE_URL = "http://localhost:8080/api"
+  # 走 vite dev proxy 同源转发：浏览器请求 /api → 127.0.0.1:5173 → 后端 8080。
+  # 不再让浏览器直连 localhost:8080，从源头避免 CORS 预检（X-Request-Id 等自定义头）。
+  $env:VITE_API_BASE_URL = "/api"
   $env:VITE_AI_SERVICE_BASE = "http://localhost:8001/api/ai"
 
-  Write-Info "VITE_API_BASE_URL=http://localhost:8080/api"
+  Write-Info "VITE_API_BASE_URL=/api（vite 同源代理 → 8080）"
   Write-Info "前端: http://localhost:5173/`n"
 
   Push-Location "$PROJECT_ROOT\frontend"
@@ -605,7 +607,7 @@ Write-Output ('=== AI Service starting at ' + (Get-Date -Format 'HH:mm:ss') + ' 
 Set-Location '$PROJECT_ROOT\frontend'
 if (-not (Test-Path 'node_modules')) { npm install 2>&1 | Out-Null }
 `$env:VITE_USE_BACKEND='true'
-`$env:VITE_API_BASE_URL='http://localhost:8080/api'
+`$env:VITE_API_BASE_URL='/api'
 `$env:VITE_AI_SERVICE_BASE='http://localhost:8001/api/ai'
 Write-Output ('=== Frontend starting at ' + (Get-Date -Format 'HH:mm:ss') + ' ===') | Out-File '$feLog' -Append
 npm run dev -- --port 5173 --strictPort 2>&1 | Out-File '$feLog' -Append

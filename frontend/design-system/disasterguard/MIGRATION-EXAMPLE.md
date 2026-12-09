@@ -90,7 +90,7 @@
 
 .search-input:focus {
   outline: none;
-  border-color: var(--color-primary);          /* 莫兰迪绿聚焦 */
+  border-color: var(--color-primary);          /* 森林绿聚焦 */
   box-shadow: var(--shadow-focus);             /* ✨ 新增：焦点环（可访问性）*/
 }
 
@@ -98,7 +98,7 @@
    新建按钮 - 品牌主色 + 微交互
    ══════════════════════════════════════════════════════════ */
 .btn-create {
-  background: var(--color-primary);            /* 莫兰迪绿 #5F7A6B */
+  background: var(--color-primary);            /* 森林绿 #2C7A3F */
   color: var(--color-on-primary);              /* 白色文字 */
   padding: 12px 24px;                          /* 标准按钮内边距 */
   border-radius: var(--radius-md);             /* 8px */
@@ -111,13 +111,13 @@
 }
 
 .btn-create:hover {
-  background: var(--color-primary-hover);      /* 悬停深色 #4A6154 */
+  background: var(--color-primary-hover);      /* 悬停深绿 #236632 */
   box-shadow: var(--shadow-hover);             /* ✨ 新增：悬停提升 */
   transform: translateY(-1px);                 /* ✨ 新增：微提升动画 */
 }
 
 .btn-create:active {
-  background: var(--color-primary-active);     /* 按下态 #385F49 */
+  background: var(--color-primary-active);     /* 按下态 #1B412D */
   transform: translateY(0);                    /* 还原位移 */
 }
 

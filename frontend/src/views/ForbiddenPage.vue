@@ -130,15 +130,17 @@ function requestAccess() {
   background: linear-gradient(135deg, var(--c-brand, var(--c-brand)) 0%, var(--c-brand-hover) 100%);
 }
 
+/* 2026-12：主 CTA 统一亮绿 + 深墨绿字（scoped 规则优先于全局改版层） */
 .btn-primary {
-  background: var(--c-brand, var(--c-brand));
-  color: var(--c-on-brand);
+  background: var(--c-bright, #30bd19);
+  border-color: var(--c-bright, #30bd19);
+  color: var(--c-on-bright, #0f2a1b);
 }
 
 .btn-primary:hover {
-  background: var(--c-brand-hover, var(--c-brand-hover));
+  background: var(--c-bright-hover, #3ecf26);
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px -4px rgb(111 158 127 / 40%);
+  box-shadow: 0 6px 16px -4px rgb(48 189 25 / 40%);
 }
 
 .btn-secondary {
@@ -148,7 +150,7 @@ function requestAccess() {
 }
 
 .btn-secondary:hover {
-  background: var(--c-brand-light, rgb(111 158 127 / 8%));
+  background: var(--c-brand-light, rgb(46 139 74 / 8%));
   border-color: var(--c-brand, var(--c-brand));
 }
 

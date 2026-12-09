@@ -247,7 +247,7 @@ onMounted(() => {
               <span>12 个月完成情况</span>
             </div>
             <div class="line-rail">
-              <div v-for="(value, index) in monthlyBars" :key="index" class="line-node" :style="{ left: `${(index / Math.max(monthlyBars.length - 1, 1)) * 100}%`, bottom: `${value}%` }">
+              <div v-for="(value, index) in monthlyBars" :key="index" class="line-node" :style="{ left: `calc(12px + (100% - 24px) * ${index / Math.max(monthlyBars.length - 1, 1)})`, bottom: `${value}%` }">
                 <b></b>
                 <em>{{ value }}</em>
               </div>
@@ -792,7 +792,7 @@ onMounted(() => {
   height: 8px;
   border-radius: 50%;
   background: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(111 158 127 / 15%);
+  box-shadow: 0 0 0 3px rgb(46 139 74 / 15%);
 }
 
 /* 堆叠柱图占位 */

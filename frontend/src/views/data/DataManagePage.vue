@@ -85,7 +85,7 @@ function onNotify(msg) {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .dm-title p {
@@ -124,7 +124,7 @@ function onNotify(msg) {
 
 .dm-tab-btn:hover {
   background: var(--c-surface-2);
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .dm-tab-btn.active {

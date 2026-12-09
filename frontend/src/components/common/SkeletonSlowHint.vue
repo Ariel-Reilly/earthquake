@@ -60,7 +60,7 @@ onBeforeUnmount(() => {
 
 .sk-slow-hint :deep(svg) {
   flex-shrink: 0;
-  color: var(--c-brand, #5f7a6b);
+  color: var(--c-brand, #2c7a3f);
 }
 
 .sk-slow-hint-enter-active,

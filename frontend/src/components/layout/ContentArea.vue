@@ -23,6 +23,11 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  /** 所属一级大类（页头小字，如「系统管理」） */
+  pageGroup: {
+    type: String,
+    default: '',
+  },
   /** 是否显示搜索框 */
   showSearch: {
     type: Boolean,
@@ -92,6 +97,14 @@ function handleCreate() {
 
 <template>
   <div class="content-area">
+    <!-- 全局页面头：由 MainLayout 按当前路由菜单名传入；带自有 h1 的详情页可隐藏 -->
+    <header v-if="title" class="content-page-head">
+      <div class="content-page-copy">
+        <p v-if="pageGroup" class="content-page-crumb">{{ pageGroup }}</p>
+        <h1 class="content-page-title">{{ title }}</h1>
+      </div>
+    </header>
+
     <!-- 【维度二】顶部工具栏：只在需要时渲染 -->
     <header v-if="showToolbar" class="content-toolbar">
       <!-- 左侧：搜索框 -->
@@ -152,16 +165,79 @@ function handleCreate() {
 </template>
 
 <style scoped>
-/* ── 内容区容器 ── */
+/* ── 内容区容器：浅雾绿渐层（2026-12 改版）──
+   半透明渐层覆盖在 body 的雾绿网格之上，形成「深绿外壳 → 浅雾绿内容 → 白卡片」
+   三层深度；不用纯色底，避免把 body 的柔和绿光完全遮住。 */
 .content-area {
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 62%),
+    rgb(239 246 240 / 58%) 260px
+  );
+}
 
-  /* 内容页使用纯色底：大面积网格 + 低信息密度会放大“空白/未完成”观感，
-     总览大屏仍保留品牌网格，不再让所有业务页都铺网格。 */
-  background: var(--c-bg);
+/* ── 全局页面头：统一全站“我在哪 / 这是什么页” ──
+   22px 标题 + 24px 左对齐；内容区底部仍有 24px 内边距，页面自带标题的详情页通过
+   route.meta.hidePageTitle 隐藏本头，避免双标题。 */
+.content-page-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 20px var(--sp-24, 24px) 0;
+}
+
+.content-page-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.content-page-crumb {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.12em;
+  color: var(--color-muted-foreground);
+}
+
+.content-page-title {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--font-extrabold);
+  letter-spacing: -0.03em;
+  color: var(--color-foreground);
+}
+
+/* ── 深色主题：内容区不再铺浅色渐变，改由 body 的深绿底 + 极淡高光承担 ──
+   之前这里写死 rgb(255 255 255 / 62%)，深色下把内容区冲成灰白，
+   页面标题/返回链接对比度掉到 2:1 左右（P2-7）。 */
+:global(html[data-theme='dark']) .content-area,
+:global(html.theme-dark) .content-area {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 4%),
+    transparent 260px
+  );
+}
+
+:global(html[data-theme='dark']) .content-toolbar,
+:global(html.theme-dark) .content-toolbar {
+  background: rgb(255 255 255 / 4%);
+}
+
+:global(html[data-theme='dark']) .search-input,
+:global(html.theme-dark) .search-input {
+  background: var(--color-surface-1);
+}
+
+:global(html[data-theme='dark']) .toolbar-btn-secondary,
+:global(html.theme-dark) .toolbar-btn-secondary {
+  background: var(--color-surface-1);
 }
 
 /* ── 【维度二】顶部工具栏：64px 高度 ── */
@@ -171,10 +247,10 @@ function handleCreate() {
   justify-content: space-between;
   height: 64px;
   padding: 0 var(--sp-24, 24px);
-  background: var(--bg-card, #fff);
+  background: rgb(255 255 255 / 55%);
 
-  /* 底部分割线 */
-  border-bottom: 1px solid var(--border-color, #d1dcd5);
+  /* 雾绿分割线 */
+  border-bottom: 1px solid var(--border-color, #c6dacb);
   flex-shrink: 0;
 }
 
@@ -205,7 +281,7 @@ function handleCreate() {
 .search-icon {
   position: absolute;
   left: var(--sp-12, 12px);
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   pointer-events: none;
 }
 
@@ -213,10 +289,10 @@ function handleCreate() {
   width: 100%;
   height: 38px;
   padding: 0 var(--sp-12, 12px) 0 calc(var(--sp-12, 12px) + 16px + var(--sp-8, 8px));
-  border: 1px solid var(--border-color, #d1dcd5);
+  border: 1px solid var(--border-color, #c6dacb);
   border-radius: var(--r-lg, 12px);
-  background: var(--bg-page, #f4f7f5);
-  color: var(--text-main, #2c3b34);
+  background: var(--bg-page, #eff6f0);
+  color: var(--text-main, #16291f);
   font-size: 13px;
   transition:
     border-color 0.2s cubic-bezier(0.32, 0.72, 0, 1),
@@ -225,15 +301,15 @@ function handleCreate() {
 }
 
 .search-input::placeholder {
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   opacity: 0.6;
 }
 
 .search-input:focus {
   outline: none;
-  border-color: var(--primary, #5f7a6b);
+  border-color: var(--primary, #2c7a3f);
   background: var(--bg-card, #fff);
-  box-shadow: var(--focus-ring, 0 0 0 3px rgb(95 122 107 / 16%));
+  box-shadow: var(--focus-ring, 0 0 0 3px rgb(44 122 63 / 16%));
 }
 
 /* ── 工具栏按钮 ── */
@@ -261,27 +337,27 @@ function handleCreate() {
 
 /* 次按钮 */
 .toolbar-btn-secondary {
-  background: var(--bg-page, #f4f7f5);
-  color: var(--text-main, #2c3b34);
-  border: 1px solid var(--border-color, #d1dcd5);
+  background: var(--bg-page, #eff6f0);
+  color: var(--text-main, #16291f);
+  border: 1px solid var(--border-color, #c6dacb);
 }
 
 .toolbar-btn-secondary:hover {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
-  border-color: var(--border-hover, #b8c7be);
-  color: var(--primary, #5f7a6b);
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
+  border-color: var(--border-hover, #a9c7b2);
+  color: var(--primary, #2c7a3f);
 }
 
-/* 主按钮 */
+/* 主按钮：亮绿底 + 深墨绿字（白字在亮绿上仅 2.5:1，不达 AA） */
 .toolbar-btn-primary {
-  background: var(--primary, #5f7a6b);
-  color: var(--primary-on, #fff);
-  box-shadow: var(--shadow-card, 0 2px 8px rgb(44 59 52 / 4%));
+  background: var(--c-bright, #30bd19);
+  color: var(--c-on-bright, #0f2a1b);
+  box-shadow: 0 4px 14px rgb(48 189 25 / 20%);
 }
 
 .toolbar-btn-primary:hover {
-  background: var(--primary-hover, #4a6154);
-  box-shadow: var(--shadow-hover, 0 4px 16px rgb(44 59 52 / 8%));
+  background: var(--c-bright-hover, #3ecf26);
+  box-shadow: 0 6px 18px rgb(48 189 25 / 28%);
 }
 
 /* ── 【维度二·维度四】数据列表区：padding: 24px ── */
@@ -310,17 +386,17 @@ function handleCreate() {
   height: 96px;
   margin-bottom: var(--sp-24, 24px);
   border-radius: var(--r-2xl, 24px);
-  background: var(--bg-page, #f4f7f5);
+  background: var(--bg-page, #eff6f0);
 }
 
 .empty-icon {
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   opacity: 0.4;
 }
 
 .empty-title {
   margin: 0 0 var(--sp-12, 12px) 0;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   font-size: 18px;
   font-weight: 700;
   line-height: 1.4;
@@ -328,7 +404,7 @@ function handleCreate() {
 
 .empty-description {
   margin: 0;
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
   font-size: 14px;
   line-height: 1.6;
   max-width: 400px;
@@ -350,7 +426,7 @@ function handleCreate() {
   gap: 0;
   background: var(--bg-card, #fff);
   border-radius: var(--r-lg, 12px);
-  box-shadow: var(--shadow-card, 0 2px 8px rgb(44 59 52 / 4%));
+  box-shadow: var(--shadow-card, 0 2px 8px rgb(27 65 45 / 4%));
   overflow: hidden;
 }
 
@@ -360,7 +436,7 @@ function handleCreate() {
   gap: var(--sp-16, 16px);
   min-height: 50px;
   padding: var(--sp-12, 12px) var(--sp-16, 16px);
-  border-bottom: 1px solid var(--border-color, #d1dcd5);
+  border-bottom: 1px solid var(--border-color, #c6dacb);
   transition: background 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -369,7 +445,7 @@ function handleCreate() {
 }
 
 :deep(.data-list-item:hover) {
-  background: var(--bg-hover, rgb(95 122 107 / 4%));
+  background: var(--bg-hover, rgb(44 122 63 / 4%));
 }
 
 /* ── 响应式 ── */

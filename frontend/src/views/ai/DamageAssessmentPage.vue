@@ -142,7 +142,7 @@ const RISK_LABEL = {
   CRITICAL: '极高风险 · 异常严重',
 }
 const CONCERN_COLOR = {
-  '稳定': '#276749',
+  '稳定': '#1f6b37',
   '关注': '#6f9e7f',
   '预警': '#c05621',
   '异常严重': '#c53030',
@@ -349,7 +349,7 @@ onMounted(async () => {
                   dominant-baseline="middle"
                   class="dap-radar-label"
                 >
-                  <tspan font-size="11" fill="#4a7a5e" font-weight="600">{{ l.label }}</tspan>
+                  <tspan font-size="11" fill="#2c7a3f" font-weight="600">{{ l.label }}</tspan>
                   <tspan x="0" dy="13" font-size="10" fill="#9aab9f">{{ (DIM_SCORE[i]?.score ?? 0).toFixed(0) }}</tspan>
                 </text>
               </svg>
@@ -1304,7 +1304,7 @@ onMounted(async () => {
 }
 
 .dap-nkpi-val--warn {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .dap-nkpi-val--brand {

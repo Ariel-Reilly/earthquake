@@ -77,12 +77,10 @@ function loadSettings() {
   } catch {
     // 忽略损坏的本地设置
   }
-  /* 主题以 useTheme 的键为准：本页只保存过默认值时，
-     回填用户实际生效的主题，避免"打开设置页就把主题重置成跟随系统"。 */
-  if (!window.localStorage.getItem('disasterguard_settings')) {
-    const current = theme.value
-    settings.theme = current === 'system' ? 'auto' : current
-  }
+  /* 主题以 useTheme 的键为准（顶栏也有主题切换）：
+     localStorage_settings 里的旧值不再覆盖当前全局主题，否则从顶栏切到深色后再进设置页会被重置。 */
+  const current = theme.value
+  settings.theme = current === 'system' ? 'auto' : current
 }
 
 function saveSettings() {
@@ -424,28 +422,44 @@ onMounted(() => {
       </div>
 
       <div class="settings-body">
+        <div class="settings-subhead"><strong>基础信息</strong></div>
+
         <label class="settings-row">
-          <span class="settings-label"><strong>平台名称</strong></span>
+          <span class="settings-label">
+            <strong>平台名称</strong>
+            <small>显示在顶栏与浏览器标签，不超过 20 个字符</small>
+          </span>
           <input v-model="settings.platformName" class="settings-input" maxlength="20" />
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>系统时区</strong></span>
+          <span class="settings-label">
+            <strong>系统时区</strong>
+            <small>预警时间与巡检记录统一使用该时区</small>
+          </span>
           <select v-model="settings.timezone" class="settings-input" title="预警时间与巡检记录统一使用该时区">
             <option v-for="item in timezoneOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
 
+        <div class="settings-subhead"><strong>运行参数</strong></div>
+
         <label class="settings-row">
-          <span class="settings-label"><strong>数据刷新间隔</strong></span>
+          <span class="settings-label">
+            <strong>数据刷新间隔</strong>
+            <small>态势总览与设备状态的自动刷新频率</small>
+          </span>
           <select v-model="settings.refreshInterval" class="settings-input" title="态势总览与设备状态自动刷新的频率">
             <option v-for="item in intervalOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
 
         <label class="settings-row">
-          <span class="settings-label"><strong>地图底图</strong></span>
-          <select v-model="settings.mapProvider" class="settings-input">
+          <span class="settings-label">
+            <strong>地图底图</strong>
+            <small>自动模式会按当前主题选择浅色或深色地形</small>
+          </span>
+          <select v-model="settings.mapProvider" class="settings-input" title="地图默认底图样式">
             <option value="auto">自动（推荐）</option>
             <option value="dark">深色地形</option>
             <option value="light">浅色地形</option>

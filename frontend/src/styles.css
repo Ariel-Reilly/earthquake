@@ -59,40 +59,40 @@
    ═══════════════════════════════════════════════════════════ */
 :root[data-theme='dark'],
 :root.theme-dark {
-  --primary: #8eb1a0;
-  --primary-hover: #a5c4b5;
-  --primary-deep: #6f9180;
-  --primary-on: #1f2b25;
-  --alert-on: #1f2b25;
-  --bg-page: #151c18;
-  --bg-card: #1e2822;
-  --bg-hover: rgb(142 177 160 / 12%);
-  --bg-active: rgb(142 177 160 / 16%);
-  --bg-active-hover: rgb(142 177 160 / 22%);
-  --text-main: #e6eee9;
-  --text-muted: #a3b5ab;
-  --text-tertiary: #7e9188;
-  --border-color: #2f3c35;
-  --border-hover: #43544a;
-  --grid-line: rgb(142 177 160 / 7%);
-  --c-ink-2: #b7c6bd;
-  --c-surface-2: #232f28;
-  --c-surface-3: #2a372f;
-  --c-border-2: #2a372f;
-  --c-brand-soft: rgb(142 177 160 / 16%);
-  --c-brand-mist: rgb(142 177 160 / 8%);
-  --c-brand-muted: rgb(142 177 160 / 16%);
-  --c-brand-light: rgb(142 177 160 / 18%);
-  --c-brand-tint: #3a5045;
-  --c-brand-ink: #a5c4b5;
-  --glass-thin: rgb(30 40 34 / 60%);
-  --glass-regular: rgb(30 40 34 / 80%);
-  --glass-thick: rgb(30 40 34 / 92%);
+  --primary: #6fd48a;
+  --primary-hover: #8ae0a0;
+  --primary-deep: #4fb86a;
+  --primary-on: #0f2a1b;
+  --alert-on: #0f2a1b;
+  --bg-page: #101a14;
+  --bg-card: #1a2a20;
+  --bg-hover: rgb(111 212 138 / 12%);
+  --bg-active: rgb(111 212 138 / 16%);
+  --bg-active-hover: rgb(111 212 138 / 22%);
+  --text-main: #e7f1e9;
+  --text-muted: #a8beaf;
+  --text-tertiary: #8aa395;
+  --border-color: #2e4436;
+  --border-hover: #3c5a47;
+  --grid-line: rgb(111 212 138 / 6%);
+  --c-ink-2: #c3d6c8;
+  --c-surface-2: #1f3126;
+  --c-surface-3: #263b2e;
+  --c-border-2: #2e4436;
+  --c-brand-soft: rgb(111 212 138 / 16%);
+  --c-brand-mist: rgb(111 212 138 / 8%);
+  --c-brand-muted: rgb(111 212 138 / 16%);
+  --c-brand-light: rgb(111 212 138 / 18%);
+  --c-brand-tint: #2c4a35;
+  --c-brand-ink: #b9e7c5;
+  --glass-thin: rgb(26 42 32 / 60%);
+  --glass-regular: rgb(26 42 32 / 80%);
+  --glass-thick: rgb(26 42 32 / 92%);
   --shadow-card: 0 2px 8px rgb(0 0 0 / 28%);
   --shadow-hover: 0 4px 16px rgb(0 0 0 / 36%);
   --shadow-lg: 0 8px 24px rgb(0 0 0 / 45%);
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
-  --focus-ring: 0 0 0 3px rgb(142 177 160 / 28%);
+  --focus-ring: 0 0 0 3px rgb(79 212 47 / 28%);
 
   color-scheme: dark;
 }
@@ -966,7 +966,7 @@ h4 {
 
 .login-input:focus-within {
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(111 158 127 / 12%);
+  box-shadow: 0 0 0 3px rgb(46 139 74 / 12%);
 }
 
 .login-input input,
@@ -1120,7 +1120,7 @@ h4 {
   border-color: var(--c-brand);
   color: var(--c-brand);
   background: var(--c-brand-mist);
-  box-shadow: inset 0 0 0 1px rgb(111 158 127 / 25%);
+  box-shadow: inset 0 0 0 1px rgb(46 139 74 / 25%);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1880,7 +1880,7 @@ h4 {
   margin: 0 0 4px;
   font-size: 22px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   letter-spacing: -0.01em;
 }
 
@@ -2121,7 +2121,7 @@ p {
   color: var(--c-on-brand);
   border: 1px solid var(--c-brand-deep);
   background: var(--c-brand);
-  box-shadow: 0 6px 14px rgb(111 158 127 / 17%);
+  box-shadow: 0 6px 14px rgb(46 139 74 / 17%);
 }
 
 .secondary-btn {
@@ -2146,7 +2146,7 @@ p {
 
 .stat-card,
 .panel {
-  border: 1px solid #e3ebe7;
+  border: 1px solid #dde7df;
   background: var(--c-surface);
   border-radius: var(--r-lg);
   box-shadow: 0 5px 18px rgb(44 61 51 / 2.5%);
@@ -2191,7 +2191,7 @@ p {
 }
 
 .stat-icon.orange {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--c-warning-bg);
 }
 
@@ -2233,7 +2233,7 @@ p {
 
 .stat-copy em i {
   margin-left: 3px;
-  color: #a2b1ae;
+  color: var(--c-text-3-ink);
   font-size: 12px;
   font-style: normal;
 }
@@ -2360,7 +2360,7 @@ p {
   color: var(--c-brand-hover);
   border-color: var(--c-separator);
   background: var(--c-brand-mist);
-  box-shadow: 0 1px 4px rgb(111 158 127 / 12%);
+  box-shadow: 0 1px 4px rgb(46 139 74 / 12%);
 }
 
 /* 精度档位视觉态：>2km 用红色警告（多半是 WiFi/IP 兜底），0.5–2km 用琥珀色（粗略） */
@@ -2546,7 +2546,7 @@ p {
 .map-search-input:focus-within {
   border-color: var(--c-brand);
   background: var(--c-surface);
-  box-shadow: 0 0 0 3px rgb(111 158 127 / 8%);
+  box-shadow: 0 0 0 3px rgb(46 139 74 / 8%);
 }
 
 .map-search.is-loading .map-search-input {
@@ -2717,7 +2717,7 @@ p {
   padding: 10px 14px;
   border: 1px solid #d3e8e4;
   border-radius: var(--r-md);
-  background: linear-gradient(95deg, rgb(111 158 127 / 7%), rgb(91 180 134 / 5%));
+  background: linear-gradient(95deg, rgb(46 139 74 / 7%), rgb(91 180 134 / 5%));
   font-size: 12px;
   color: var(--c-brand-deeper);
 }
@@ -2758,7 +2758,7 @@ p {
 .source-badge.source-ai {
   color: var(--c-brand-hover);
   background: linear-gradient(90deg, var(--c-brand-mist), #cfe5d8);
-  border: 1px solid rgb(111 158 127 / 35%);
+  border: 1px solid rgb(46 139 74 / 35%);
 }
 
 .source-dot {
@@ -2906,7 +2906,7 @@ p {
 }
 
 .map-marker.high {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .map-marker.high span {
@@ -3014,7 +3014,7 @@ p {
 }
 
 .point-popover p span {
-  color: #a4b3b0;
+  color: var(--c-text-2);
   font-size: 12px;
 }
 
@@ -3079,7 +3079,7 @@ p {
 }
 
 .warning-symbol.orange {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--c-warning-bg);
 }
 
@@ -3117,7 +3117,7 @@ p {
 }
 
 .warning-title span.orange {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .warning-title span.yellow {
@@ -3166,7 +3166,7 @@ p {
 }
 
 .ai-tag-low {
-  background: rgb(111 158 127 / 10%);
+  background: rgb(46 139 74 / 10%);
   color: var(--c-brand-hover);
   padding: 2px 8px;
   border-radius: var(--r-sm);
@@ -3230,9 +3230,9 @@ p {
 }
 
 .concern-badge.level-teal {
-  background: rgb(111 158 127 / 12%);
+  background: rgb(46 139 74 / 12%);
   color: var(--c-brand-hover);
-  border: 1px solid rgb(111 158 127 / 32%);
+  border: 1px solid rgb(46 139 74 / 32%);
 }
 
 .disaster-type-badge {
@@ -3277,9 +3277,9 @@ p {
 }
 
 .disaster-type-badge.type-teal {
-  background: rgb(111 158 127 / 12%);
+  background: rgb(46 139 74 / 12%);
   color: var(--c-brand-hover);
-  border: 1px solid rgb(111 158 127 / 32%);
+  border: 1px solid rgb(46 139 74 / 32%);
 }
 
 .disaster-type-badge.type-gray {
@@ -3915,7 +3915,7 @@ p {
 
 .forecast small {
   display: block;
-  color: #a6b5b2;
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -3954,7 +3954,7 @@ p {
 .progress-ring span {
   position: relative;
   z-index: 1;
-  color: #367b72;
+  color: var(--c-text-3-ink);
   font-size: 21px;
   font-weight: 700;
 }
@@ -3974,18 +3974,18 @@ p {
 }
 
 .task-overview strong {
-  color: #275055;
+  color: var(--c-ink-1);
   font-size: 22px;
 }
 
 .task-overview strong small {
-  color: #a4b3b0;
+  color: var(--c-text-2);
   font-size: 12px;
 }
 
 .task-overview span {
   margin-top: 2px;
-  color: #98a59d;
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -4133,7 +4133,7 @@ textarea {
   color: var(--c-brand);
   border-color: var(--c-brand);
   background: var(--c-brand-mist);
-  box-shadow: 0 3px 10px rgb(111 158 127 / 14%);
+  box-shadow: 0 3px 10px rgb(46 139 74 / 14%);
   font-weight: 600;
 }
 
@@ -4222,7 +4222,7 @@ textarea {
 
 .settings-input:focus {
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(111 158 127 / 10%);
+  box-shadow: 0 0 0 3px rgb(46 139 74 / 10%);
 }
 
 .settings-input.narrow {
@@ -4254,7 +4254,7 @@ textarea {
 }
 
 .strength.s2 {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--c-warning-bg);
 }
 
@@ -4394,7 +4394,7 @@ textarea {
 .theme-card.active {
   border-color: var(--c-brand);
   background: #eaf3f1;
-  box-shadow: 0 4px 12px rgb(111 158 127 / 16%);
+  box-shadow: 0 4px 12px rgb(46 139 74 / 16%);
 }
 
 .theme-card strong {
@@ -4573,7 +4573,7 @@ textarea {
 }
 
 .service-state.checking {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--c-warning-bg);
 }
 
@@ -4619,7 +4619,7 @@ textarea {
 }
 
 .avatars b {
-  color: #3f7a5c;
+  color: var(--c-text-3-ink);
   background: var(--c-brand-soft);
   font-weight: 600;
 }
@@ -4635,7 +4635,7 @@ textarea {
 }
 
 .people-main > div:nth-child(2) strong small {
-  color: #98a59d;
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -5296,7 +5296,7 @@ textarea {
   display: block;
   border-radius: 50%;
   background: var(--c-brand);
-  box-shadow: 0 0 0 4px rgb(111 158 127 / 12%);
+  box-shadow: 0 0 0 4px rgb(46 139 74 / 12%);
 }
 
 .line-node em {
@@ -5317,7 +5317,7 @@ textarea {
 
 .pie-item span {
   width: 86px;
-  color: #54706f;
+  color: var(--c-text-3-ink);
   font-size: 11px;
 }
 
@@ -5412,14 +5412,14 @@ textarea {
 
 .heatmap-card strong {
   display: block;
-  color: #25484b;
+  color: var(--c-ink-1);
   font-size: 13px;
 }
 
 .heatmap-card span {
   display: block;
   margin-top: 6px;
-  color: #8fa09c;
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -5440,15 +5440,27 @@ textarea {
 }
 
 .heatmap-card.heat-高 {
-  background: linear-gradient(180deg, #fff6f2, var(--c-surface));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-warning) 10%, var(--c-surface)),
+    var(--c-surface)
+  );
 }
 
 .heatmap-card.heat-中 {
-  background: linear-gradient(180deg, #fbf8ef, var(--c-surface));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-warning) 6%, var(--c-surface)),
+    var(--c-surface)
+  );
 }
 
 .heatmap-card.heat-低 {
-  background: linear-gradient(180deg, #f2fbf5, var(--c-surface));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-success) 6%, var(--c-surface)),
+    var(--c-surface)
+  );
 }
 
 .risk-map {
@@ -5456,7 +5468,7 @@ textarea {
   padding: 16px;
   border: 1px solid var(--c-separator);
   border-radius: var(--r-lg);
-  background: linear-gradient(180deg, var(--c-surface-3), #eef4f1);
+  background: linear-gradient(180deg, var(--c-surface-3), var(--c-surface-2));
 }
 
 .risk-map-grid {
@@ -5510,7 +5522,7 @@ textarea {
 
 .risk-zone span {
   margin-top: 4px;
-  color: #67827f;
+  color: var(--c-text-3-ink);
   font-size: 12px;
 }
 
@@ -5681,7 +5693,7 @@ textarea {
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 10px;
-  color: var(--c-text-3-ink, #6b7a73);
+  color: var(--c-text-3-ink, #4c6354);
   font-size: 12px;
 }
 
@@ -6536,7 +6548,7 @@ textarea {
   color: var(--c-brand-hover);
   background: var(--c-brand-mist);
   border-color: var(--c-separator);
-  box-shadow: 0 1px 4px rgb(111 158 127 / 12%);
+  box-shadow: 0 1px 4px rgb(46 139 74 / 12%);
 }
 
 /* v1.7.2：图层管理下拉弹窗 */
@@ -7091,7 +7103,7 @@ html.theme-dark .ol-scale-step-marker {
 
 .close-dialog-field em {
   font-style: normal;
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   margin-left: 3px;
 }
 
@@ -7113,7 +7125,7 @@ html.theme-dark .ol-scale-step-marker {
 
 .close-dialog-field textarea:focus {
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(111 158 127 / 16%);
+  box-shadow: 0 0 0 3px rgb(46 139 74 / 16%);
 }
 
 .close-dialog-error {
@@ -7831,7 +7843,7 @@ html.theme-dark .ol-scale-step-marker {
 }
 
 .notice-item.has-count {
-  background: rgb(111 158 127 / 4%);
+  background: rgb(46 139 74 / 4%);
 }
 
 .notice-item-left {
@@ -8065,7 +8077,7 @@ html.theme-dark .ol-scale-step-marker {
 }
 
 .stat-icon.orange {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--c-warning-bg);
 }
 
@@ -8163,12 +8175,12 @@ html.theme-dark .ol-scale-step-marker {
   color: var(--c-on-brand);
   border: 1px solid transparent;
   background: var(--c-brand);
-  box-shadow: 0 2px 8px rgb(111 158 127 / 22%);
+  box-shadow: 0 2px 8px rgb(46 139 74 / 22%);
 }
 
 .primary-btn:hover {
   background: var(--c-brand-hover);
-  box-shadow: 0 4px 14px rgb(111 158 127 / 28%);
+  box-shadow: 0 4px 14px rgb(46 139 74 / 28%);
 }
 
 .primary-btn:active {
@@ -9610,7 +9622,7 @@ select:focus {
    ─────────────────────────────────────────────────────────
    设计目标：
    1. 极简 Mac 风格 —— 宽 8px，轨道透明，不占视觉空间
-   2. 莫兰迪绿滑块 —— rgba(95, 122, 107, 0.3)，与品牌色保持一致
+   2. 莫兰迪绿滑块 —— rgba(44, 122, 63, 0.3)，与品牌色保持一致
    3. 悬浮响应 —— 悬浮时滑块加深至 0.6 透明度
    4. 平滑圆角 —— 4px 圆角，符合整体设计语言
    
@@ -9652,7 +9664,7 @@ select:focus {
 .modal-body::-webkit-scrollbar-thumb,
 .drawer-body::-webkit-scrollbar-thumb,
 [data-scrollable]::-webkit-scrollbar-thumb {
-  background: rgb(95 122 107 / 30%);
+  background: rgb(44 122 63 / 30%);
   border-radius: 4px;
   border: 2px solid transparent; /* 给滑块留出内边距，避免紧贴边缘 */
   background-clip: content-box; /* 背景不延伸到 border 区域 */
@@ -9665,7 +9677,7 @@ select:focus {
 .modal-body::-webkit-scrollbar-thumb:hover,
 .drawer-body::-webkit-scrollbar-thumb:hover,
 [data-scrollable]::-webkit-scrollbar-thumb:hover {
-  background: rgb(95 122 107 / 60%);
+  background: rgb(44 122 63 / 60%);
   background-clip: content-box;
 }
 
@@ -9676,7 +9688,7 @@ select:focus {
 .modal-body::-webkit-scrollbar-thumb:active,
 .drawer-body::-webkit-scrollbar-thumb:active,
 [data-scrollable]::-webkit-scrollbar-thumb:active {
-  background: rgb(95 122 107 / 80%);
+  background: rgb(44 122 63 / 80%);
   background-clip: content-box;
 }
 

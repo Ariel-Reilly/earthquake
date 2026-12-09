@@ -286,7 +286,7 @@ onMounted(loadApplications)
       </table>
 
       <footer v-if="page.pages > 1" class="panel-foot">
-        <span>第 {{ page.current }} / {{ page.pages }} 页 · 共 {{ page.total }} 条</span>
+        <span>共 {{ page.total }} 条 · 第 {{ page.current }}/{{ page.pages }} 页</span>
         <div class="pager">
           <button class="op-btn" :disabled="page.current <= 1" @click="goPage(page.current - 1)">
             上一页
@@ -351,7 +351,7 @@ onMounted(loadApplications)
   align-items: center;
   gap: 7px;
   margin: 0;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 16px;
 }
 
@@ -486,9 +486,9 @@ onMounted(loadApplications)
 }
 
 .status-chip.approved {
-  background: rgb(111 158 127 / 12%);
+  background: rgb(46 139 74 / 12%);
   color: var(--c-brand-hover);
-  border: 1px solid rgb(111 158 127 / 32%);
+  border: 1px solid rgb(46 139 74 / 32%);
 }
 
 .status-chip.rejected {
@@ -521,13 +521,13 @@ onMounted(loadApplications)
 }
 
 .mini-btn.approve {
-  border: 1px solid rgb(111 158 127 / 40%);
-  background: rgb(111 158 127 / 10%);
+  border: 1px solid rgb(46 139 74 / 40%);
+  background: rgb(46 139 74 / 10%);
   color: var(--c-brand-hover);
 }
 
 .mini-btn.approve:hover:not(:disabled) {
-  background: rgb(111 158 127 / 20%);
+  background: rgb(46 139 74 / 20%);
 }
 
 .mini-btn.reject {
@@ -619,5 +619,47 @@ textarea.form-input {
   .result-count {
     margin-left: 0;
   }
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式：只覆盖深色下会穿帮的项，浅色保持原样
+   状态标签原本是按浅色底调的色值（#3d7ca8 / #b34a30），
+   深底上只有 3.0～3.4:1，这里换成语义色的深色 ink 版。
+   ══════════════════════════════════════════════════════════ */
+html[data-theme='dark'] .status-chip.pending,
+html.theme-dark .status-chip.pending {
+  color: var(--color-info);
+  border-color: color-mix(in srgb, var(--color-info) 45%, transparent);
+}
+
+html[data-theme='dark'] .status-chip.rejected,
+html[data-theme='dark'] .mini-btn.reject,
+html.theme-dark .status-chip.rejected,
+html.theme-dark .mini-btn.reject {
+  color: var(--c-danger-ink);
+}
+
+html[data-theme='dark'] .status-chip.rejected,
+html.theme-dark .status-chip.rejected {
+  border-color: color-mix(in srgb, var(--color-destructive) 45%, transparent);
+}
+
+html[data-theme='dark'] .mini-btn.reject,
+html.theme-dark .mini-btn.reject {
+  border-color: color-mix(in srgb, var(--color-destructive) 45%, transparent);
+}
+
+/* 三级文字 --c-text-4 在深底约 4.0:1，列表辅助文案改用次级文字色 */
+html[data-theme='dark'] .result-count,
+html[data-theme='dark'] .cell-sub,
+html[data-theme='dark'] .panel-foot,
+html[data-theme='dark'] .modal-counter,
+html[data-theme='dark'] .empty-state,
+html.theme-dark .result-count,
+html.theme-dark .cell-sub,
+html.theme-dark .panel-foot,
+html.theme-dark .modal-counter,
+html.theme-dark .empty-state {
+  color: var(--color-muted-foreground);
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   Check, Grid2x2, Key, Pencil, Search, Trash2, UserPlus, Users, X,
 } from 'lucide-vue-next'
@@ -30,7 +30,7 @@ const roleColor = {
   admin: '#c7553b',
   attendant: '#6f9e7f',
   expert: '#9b761e',
-  maintenance: '#4a7a5e',
+  maintenance: '#2c7a3f',
 }
 
 // ── 权限矩阵数据 ──
@@ -42,7 +42,7 @@ const ROLES_ORDER = [
   { value: 'attendant', label: '值守人员', color: '#6f9e7f' },
   { value: 'expert', label: '专家', color: '#9b761e' },
   { value: 'ai_engineer', label: 'AI 工程师', color: '#0891b2' },
-  { value: 'maintenance', label: '设备运维', color: '#4a7a5e' },
+  { value: 'maintenance', label: '设备运维', color: '#2c7a3f' },
 ]
 
 /**
@@ -140,7 +140,7 @@ async function loadPermissionMatrix() {
 const cellStyle = (val) =>
   val === '●'
     ? { background: '#dcfce7', color: '#166534', textAlign: 'center' }
-    : { background: '#f1f6f2', color: '#c8d8ce', textAlign: 'center' }
+    : { background: '#f1f6f2', color: '#bfe0c6', textAlign: 'center' }
 
 const filteredUsers = computed(() => {
   let list = users.value.items ?? []
@@ -288,7 +288,17 @@ function roleLabel(code) {
   return ROLE_OPTIONS.find((r) => r.value === code)?.label ?? code
 }
 
-watch(filter, loadUsers, { deep: true })
+// 筛选变更走后端查询，加 250ms 防抖避免每次击键都发请求
+let filterTimer = null
+watch(
+  filter,
+  () => {
+    clearTimeout(filterTimer)
+    filterTimer = setTimeout(loadUsers, 250)
+  },
+  { deep: true },
+)
+onUnmounted(() => clearTimeout(filterTimer))
 
 onMounted(async () => {
   await Promise.all([loadUsers(), loadRoles(), loadPermissionMatrix()])
@@ -313,7 +323,7 @@ onMounted(async () => {
           <tbody>
             <tr v-for="r in roles" :key="r.code">
               <td>
-                <em class="role-chip" :style="{ background: roleColor[r.code] + '22', color: roleColor[r.code] }">
+                <em class="role-chip" :style="{ background: roleColor[r.code] + '22' }">
                   {{ r.label }}
                 </em>
               </td>
@@ -350,7 +360,7 @@ onMounted(async () => {
           <Search :size="14" />
           <input v-model="filter.keyword" placeholder="搜索账号 / 姓名 / 部门" />
         </div>
-        <select v-model="filter.role">
+        <select v-model="filter.role" aria-label="按角色筛选用户">
           <option value="">全部角色</option>
           <option v-for="r in ROLE_OPTIONS" :key="r.value" :value="r.value">{{ r.label }}</option>
         </select>
@@ -377,7 +387,7 @@ onMounted(async () => {
             <td><code>{{ u.username }}</code></td>
             <td><strong>{{ u.name }}</strong></td>
             <td>
-              <em class="role-chip" :style="{ background: roleColor[u.role] + '22', color: roleColor[u.role] }">
+              <em class="role-chip" :style="{ background: roleColor[u.role] + '22' }">
                 {{ roleLabel(u.role) }}
               </em>
             </td>
@@ -641,6 +651,7 @@ onMounted(async () => {
   border-radius: var(--r-pill);
   font-weight: 700;
   letter-spacing: 0.03em;
+  color: var(--c-ink-1);
 }
 
 .state-chip {
@@ -789,7 +800,7 @@ onMounted(async () => {
 
 .dialog h3 {
   margin: 0 0 14px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .form-grid {
@@ -924,7 +935,7 @@ onMounted(async () => {
   gap: 8px;
   font-size: 14px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   margin-bottom: 6px;
 }
 

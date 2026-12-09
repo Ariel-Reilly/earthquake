@@ -192,6 +192,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* stylelint-disable no-duplicate-selectors -- 文件末尾改版层有意复用选择器做后置覆盖 */
+
 /* ── 用户菜单容器 ── */
 .user-profile-menu {
   position: relative;
@@ -207,7 +209,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: var(--r-lg, 12px);
   background: transparent;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -217,7 +219,7 @@ onBeforeUnmount(() => {
 }
 
 .user-profile-trigger:hover {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
 }
 
 .user-profile-trigger:active {
@@ -225,7 +227,7 @@ onBeforeUnmount(() => {
 }
 
 .user-profile-trigger.is-active {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
 }
 
 /* ── 圆形头像 ── */
@@ -233,12 +235,12 @@ onBeforeUnmount(() => {
   width: 32px;
   height: 32px;
   border-radius: var(--r-pill, 9999px);
-  background: var(--primary, #5f7a6b);
+  background: var(--primary, #2c7a3f);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: var(--shadow-card, 0 2px 8px rgb(44 59 52 / 4%));
+  box-shadow: var(--shadow-card, 0 2px 8px rgb(27 65 45 / 4%));
 }
 
 .user-initial {
@@ -261,7 +263,7 @@ onBeforeUnmount(() => {
 .chevron-icon {
   flex-shrink: 0;
   transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
-  color: var(--text-muted, #6b7a73);
+  color: var(--text-muted, #4c6354);
 }
 
 .chevron-icon.is-rotated {
@@ -278,8 +280,8 @@ onBeforeUnmount(() => {
   padding: var(--sp-8, 8px);
   border-radius: var(--r-lg, 12px);
   background: var(--bg-card, #fff);
-  border: 1px solid var(--border-color, #d1dcd5);
-  box-shadow: var(--shadow-hover, 0 4px 16px rgb(44 59 52 / 8%));
+  border: 1px solid var(--border-color, #c6dacb);
+  box-shadow: var(--shadow-hover, 0 4px 16px rgb(27 65 45 / 8%));
   overflow: hidden;
 }
 
@@ -293,7 +295,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: var(--r-md, 8px);
   background: transparent;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
@@ -304,8 +306,8 @@ onBeforeUnmount(() => {
 }
 
 .dropdown-item:hover {
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
-  color: var(--primary, #5f7a6b);
+  background: var(--bg-hover, rgb(44 122 63 / 8%));
+  color: var(--primary, #2c7a3f);
 }
 
 .dropdown-item svg {
@@ -332,7 +334,7 @@ onBeforeUnmount(() => {
 .dropdown-divider {
   height: 1px;
   margin: var(--sp-8, 8px) 0;
-  background: var(--border-color, #d1dcd5);
+  background: var(--border-color, #c6dacb);
 }
 
 /* ── 下拉淡入动画 ── */
@@ -362,5 +364,21 @@ onBeforeUnmount(() => {
   .user-profile-dropdown {
     right: -8px;
   }
+}
+
+/* ── 深绿顶栏内的下拉（2026-12）──
+   触发器继承顶栏的浅色前景；下拉卡片必须重置回浅色主题，
+   否则「白卡片 + 浅色文字」会不可读。引用 --color-* 以兼容深色主题。 */
+.user-profile-dropdown {
+  --text-main: var(--color-foreground);
+  --text-muted: var(--color-muted-foreground);
+  --border-color: var(--color-border);
+  --bg-card: var(--color-card);
+  --bg-hover: var(--color-primary-soft);
+  --primary: var(--color-primary);
+  --c-text: var(--color-foreground);
+  --shadow-hover: var(--shadow-lg);
+
+  background: var(--color-card);
 }
 </style>

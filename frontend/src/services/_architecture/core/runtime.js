@@ -18,7 +18,7 @@
 
 import { createApiError } from './errors.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 const HEALTH_PATH = '/system/health'
 const REPROBE_INTERVAL_MS = 30_000

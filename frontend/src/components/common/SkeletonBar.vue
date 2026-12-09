@@ -31,7 +31,7 @@ defineProps({
 
   position: relative;
   overflow: hidden;
-  background: var(--c-surface-2, #eef3f0);
+  background: var(--c-surface-2, #e7f0e9);
 }
 
 /* 整条选择器链放进 :global，确保 scoped 编译器不会丢掉末尾的 .skeleton-bar */

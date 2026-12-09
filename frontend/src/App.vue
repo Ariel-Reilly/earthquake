@@ -85,9 +85,9 @@ onMounted(async () => {
 }
 
 .mode-backend {
-  background: rgb(111 158 127 / 14%);
-  color: #1e7a4e;
-  border: 1px solid rgb(111 158 127 / 28%);
+  background: rgb(46 139 74 / 14%);
+  color: #1f6b37;
+  border: 1px solid rgb(46 139 74 / 28%);
 }
 
 .mode-backend .mode-dot {
@@ -116,7 +116,7 @@ onMounted(async () => {
 
 /* 深色模式：底部运行模式徽标使用浅色前景，避免深绿字压在深底上 */
 html.theme-dark .mode-backend {
-  background: rgb(142 177 160 / 20%);
+  background: rgb(111 212 138 / 20%);
   color: var(--c-brand-ink);
 }
 

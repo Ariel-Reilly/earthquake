@@ -133,7 +133,7 @@ function isActive(value) {
 /* 悬停状态 */
 .segment-btn:hover:not(.disabled, .active) {
   color: var(--c-text);
-  background: rgb(95 122 107 / 4%);
+  background: rgb(44 122 63 / 4%);
 }
 
 .segment-btn:hover.active {

@@ -240,7 +240,7 @@ loadFromApi()
   border-radius: var(--r-sm);
   cursor: pointer;
   font-size: 13px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .upload-btn:hover {
@@ -284,7 +284,7 @@ loadFromApi()
   border-radius: var(--r-sm);
   font-size: 14px;
   background: var(--dashboard-input-bg, var(--c-surface));
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .field input:disabled {

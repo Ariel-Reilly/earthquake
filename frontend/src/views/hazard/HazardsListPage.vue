@@ -532,7 +532,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="heading-actions">
               <PermissionButton v-if="userRole !== 'maintenance'" permission="hazards:create" :icon="PencilLine" @click="({ allowed, reason }) => allowed ? emit('notify', '新增灾害点表单已打开') : emit('notify', reason)">新增</PermissionButton>
-              <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已同步灾害点数据') : emit('notify', reason)">导出</PermissionButton>
+              <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已同步灾害点数据') : emit('notify', reason)">同步数据</PermissionButton>
             </div>
           </div>
           <div v-if="loading" class="loading-container">
@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
               <template v-else>当前条件下没有匹配的灾害点</template>
             </div>
             <div class="panel-footer pagination-bar">
-              <span>共 {{ paging.total }} 条，{{ paging.page }}/{{ paging.pages || 1 }} 页</span>
+              <span>共 {{ paging.total }} 条 · 第 {{ paging.page }}/{{ paging.pages || 1 }} 页</span>
               <div class="detail-utility">
                 <button class="secondary-btn" :disabled="paging.page <= 1" @click="changePage(-1)">上一页</button>
                 <button class="secondary-btn" :disabled="paging.page >= (paging.pages || 1)" @click="changePage(1)">下一页</button>
@@ -646,7 +646,7 @@ onBeforeUnmount(() => {
               </button>
               <button class="secondary-btn" @click="createTaskForSelected">创建任务</button>
               <PermissionButton permission="hazards:delete" :icon="Trash2" @click="({ allowed, reason }) => allowed ? emit('notify', `已删除 ${selected?.name}`) : emit('notify', reason)">删除</PermissionButton>
-              <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已生成灾害点巡检记录') : emit('notify', reason)">导出</PermissionButton>
+              <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已生成灾害点巡检记录') : emit('notify', reason)">生成巡检记录</PermissionButton>
               <button class="primary-btn" @click="openRouteDetail">查看完整档案</button>
             </div>
           </template>
@@ -1029,7 +1029,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   font-size: 16px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-weight: 700;
 }
 
@@ -1159,7 +1159,7 @@ onBeforeUnmount(() => {
 
 .ai-monitor-text strong {
   font-weight: 700;
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .warning-list {
@@ -1222,7 +1222,7 @@ onBeforeUnmount(() => {
 
 .warning-title strong {
   font-size: 13px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .warning-title span {
@@ -1396,7 +1396,7 @@ onBeforeUnmount(() => {
 }
 
 .system-list strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .task-summary {
@@ -1434,7 +1434,7 @@ onBeforeUnmount(() => {
 .task-overview strong {
   display: block;
   font-size: 14px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .task-overview span {
@@ -1496,7 +1496,7 @@ onBeforeUnmount(() => {
 .modal-head h2 {
   margin: 0;
   font-size: 16px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .modal label {
@@ -1605,7 +1605,7 @@ onBeforeUnmount(() => {
 .tab-btn.active {
   background: var(--c-scrim);
   color: var(--c-on-brand);
-  border-color: var(--c-scrim);
+  border-color: var(--c-ink-1);
 }
 
 .filter-row {
@@ -1683,7 +1683,7 @@ onBeforeUnmount(() => {
 
 .queue-row1 strong {
   font-size: 13px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   flex: 1;
 }
 
@@ -1753,7 +1753,7 @@ onBeforeUnmount(() => {
 }
 
 .queue-row3 .status-tag.pending {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   font-weight: 700;
 }
 
@@ -1806,7 +1806,7 @@ onBeforeUnmount(() => {
 }
 
 .info-row strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-weight: 600;
 }
 
@@ -1930,7 +1930,7 @@ onBeforeUnmount(() => {
 }
 
 .coord-card strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .action-col {
@@ -2077,7 +2077,7 @@ onBeforeUnmount(() => {
 
 .dialog h3 {
   margin: 0 0 12px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .dialog label {
@@ -2170,5 +2170,72 @@ onBeforeUnmount(() => {
     border-top: 1px dashed var(--c-separator);
     padding-top: 14px;
   }
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式：只覆盖深色下会穿帮的项，浅色保持原样
+   （触发钩子由 useTheme 统一写 html.theme-dark / data-theme="dark"）
+   ══════════════════════════════════════════════════════════ */
+html[data-theme='dark'] .tab-btn.active,
+html.theme-dark .tab-btn.active {
+  /* --c-scrim 是遮罩色，深色下近黑；活动胶囊改用主色 */
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+html[data-theme='dark'] .level-tag.blue,
+html.theme-dark .level-tag.blue {
+  /* --sys-blue-deep 未随深色主题重映射，深底上仅 1.7:1 */
+  color: var(--color-info);
+}
+
+html[data-theme='dark'] .op-callout.warn,
+html.theme-dark .op-callout.warn {
+  border-color: color-mix(in srgb, var(--color-destructive) 45%, transparent);
+  color: var(--c-danger-ink);
+}
+
+html[data-theme='dark'] .op-callout.info,
+html.theme-dark .op-callout.info {
+  border-color: color-mix(in srgb, var(--color-info) 45%, transparent);
+  color: var(--color-info);
+}
+
+/* 证据缩略图：浅蓝渐变在深色下是整块亮斑，压回低透明度信息色 */
+html[data-theme='dark'] .ev-thumb:not(.empty),
+html.theme-dark .ev-thumb:not(.empty) {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 20%, transparent),
+    color-mix(in srgb, var(--color-primary) 6%, transparent)
+  );
+}
+
+html[data-theme='dark'] .ev-thumb.chart:not(.empty),
+html.theme-dark .ev-thumb.chart:not(.empty) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-info) 34%, transparent),
+    color-mix(in srgb, var(--color-info) 16%, transparent)
+  );
+}
+
+/* 空态文案颜色写在模板行内（#76847a），深色下需 !important 覆盖 */
+html[data-theme='dark'] .panel-empty,
+html.theme-dark .panel-empty {
+  color: var(--color-muted-foreground) !important;
+}
+
+/* 进度环读数：全局 #367b72 在深底约 2.3:1 */
+html[data-theme='dark'] .progress-ring span,
+html.theme-dark .progress-ring span {
+  color: var(--color-foreground);
+}
+
+/* hover 用 --sys-blue-deep 会压暗背景、丢掉与浅色字的对比 */
+html[data-theme='dark'] .op-btn.primary:hover,
+html.theme-dark .op-btn.primary:hover {
+  background: var(--color-primary-hover);
 }
 </style>

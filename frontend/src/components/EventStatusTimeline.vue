@@ -164,7 +164,10 @@ function formatTime(t) {
             completed: isStepCompleted(idx),
           }"
         >
-          <div class="step-icon" :style="{ background: isStepActive(idx) ? step.color : (isStepCompleted(idx) ? '#dde8e0' : '#f1f6f2'), color: isStepActive(idx) ? '#fff' : (isStepCompleted(idx) ? '#16a34a' : '#8a9c90') }">
+          <div
+            class="step-icon"
+            :style="isStepActive(idx) ? { background: step.color, color: '#fff' } : undefined"
+          >
             <CheckCircle2 v-if="isStepCompleted(idx)" :size="14" />
             <CircleDot v-else-if="isStepActive(idx)" :size="14" />
             <CircleSlash v-else :size="14" />
@@ -272,7 +275,7 @@ function formatTime(t) {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .timeline-header h3 small {
@@ -354,7 +357,14 @@ function formatTime(t) {
   height: 28px;
   border-radius: 50%;
   flex-shrink: 0;
+  color: var(--c-text-3-ink);
+  background: var(--c-surface-2);
   transition: all 0.2s;
+}
+
+.step.completed .step-icon {
+  color: var(--c-success-strong);
+  background: color-mix(in srgb, var(--c-success) 18%, var(--c-surface));
 }
 
 .step.active .step-icon {
@@ -373,7 +383,7 @@ function formatTime(t) {
 }
 
 .step.active .step-label {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-weight: 700;
 }
 
@@ -387,7 +397,7 @@ function formatTime(t) {
 .step-count {
   font-size: 18px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -493,7 +503,7 @@ function formatTime(t) {
 
 .rel-empty {
   font-size: 12px;
-  color: var(--c-brand-tint);
+  color: var(--c-text-2);
   text-align: center;
   margin: 6px 0;
 }

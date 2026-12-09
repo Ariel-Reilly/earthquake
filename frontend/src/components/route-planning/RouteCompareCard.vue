@@ -110,7 +110,7 @@ header {
 
 header strong {
   font-size: 14px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .risk {
@@ -149,7 +149,7 @@ dt {
 
 dd {
   margin: 0;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
   font-weight: 500;
 }
 

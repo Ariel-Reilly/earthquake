@@ -5,7 +5,7 @@
  * 查看 AI 模型推理出的疑似灾害结果，按置信度排序后可一键推送至人工确认或归档为误报。
  */
 import { computed, onMounted, reactive, ref, watch } from "vue"
-import { BarChart3, Bot, Cpu, Eye, Filter, Send, TrendingUp, X } from "lucide-vue-next"
+import { BarChart3, Cpu, Eye, Filter, Send, TrendingUp, X } from "lucide-vue-next"
 import { dashboardApi } from "../../services/dashboardApi"
 import AiHealthBadge from "../../components/AiHealthBadge.vue"
 import AiResultsSkeleton from "../../components/common/AiResultsSkeleton.vue"
@@ -180,9 +180,7 @@ onMounted(() => loadResults())
 <template>
   <div class="ai-results-shell">
     <header class="page-header">
-      <div>
-        <h2><Bot :size="18" />AI 推理结果</h2>
-      </div>
+      <div></div>
       <div class="actions">
         <AiHealthBadge />
         <button class="op-btn" @click="loadResults">

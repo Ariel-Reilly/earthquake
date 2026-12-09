@@ -83,6 +83,28 @@ function resolveGroupId(path) {
 }
 
 /**
+ * 当前页标题：同样按最长前缀匹配菜单名，供 ContentArea 的全局页头使用。
+ * 详情页/工作台自带 h1 时通过 route.meta.hidePageTitle 隐藏，避免双标题。
+ */
+function resolvePageTitle(path) {
+  let bestLen = 0
+  let bestLabel = ''
+  for (const group of groups.value) {
+    for (const item of group.items) {
+      if (matchPath(item.path, path) && item.path.length > bestLen) {
+        bestLen = item.path.length
+        bestLabel = item.label
+      }
+    }
+  }
+  return bestLabel
+}
+
+const pageTitle = computed(() =>
+  route.meta?.hidePageTitle ? '' : resolvePageTitle(route.path),
+)
+
+/**
  * 当前激活的大类 ID。
  * 用 ref + watch 而非 computed：403、404 等兜底页不属于任何大类，
  * 此时应保持用户上一次所在的大类，避免顶栏和侧栏突然跳回第一个大类。
@@ -381,6 +403,8 @@ onBeforeUnmount(() => {
           <span></span>
         </div>
         <ContentArea
+          :title="pageTitle"
+          :page-group="activeGroup?.label || ''"
           :show-search="false"
           :show-filter="false"
           :show-create="false"
@@ -431,7 +455,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100vh;
   background: transparent;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
   overflow: hidden;
 }
 
@@ -443,12 +467,12 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* ── 左侧固定导航：260px ── */
+/* ── 左侧固定导航：260px，森林绿外壳（与顶栏连成一体）── */
 .main-layout-sidebar {
   width: 260px;
   flex-shrink: 0;
-  background: var(--bg-card, #fff);
-  border-right: 1px solid var(--border-color, #d1dcd5);
+  background: var(--shell-bg, #1b412d);
+  border-right: 1px solid var(--shell-border, rgb(255 255 255 / 12%));
   overflow: hidden;
 }
 
@@ -473,14 +497,14 @@ onBeforeUnmount(() => {
   height: 2px;
   overflow: hidden;
   pointer-events: none;
-  background: rgb(111 158 127 / 16%);
+  background: rgb(48 189 25 / 16%);
 }
 
 .route-loading-bar > span {
   display: block;
   width: 36%;
   height: 100%;
-  background: var(--c-brand);
+  background: var(--c-bright, #30bd19);
   animation: route-loading-slide 1.1s ease-in-out infinite;
 }
 
@@ -558,16 +582,16 @@ onBeforeUnmount(() => {
     justify-content: center;
     width: 32px;
     height: 32px;
-    border: 1px solid var(--border-color, #d1dcd5);
+    border: 1px solid var(--shell-border, rgb(255 255 255 / 14%));
     border-radius: var(--r-sm, 6px);
-    background: var(--bg-card, #fff);
-    color: var(--text-muted, #6b7a73);
+    background: rgb(255 255 255 / 10%);
+    color: var(--shell-text, #f2f8f3);
     cursor: pointer;
   }
 
   .sidebar-close-btn:hover {
-    color: var(--text-main, #2c3b34);
-    background: var(--bg-hover, rgb(95 122 107 / 8%));
+    color: var(--shell-text, #f2f8f3);
+    background: var(--shell-hover, rgb(255 255 255 / 10%));
   }
 
   .main-layout-content {

@@ -271,7 +271,7 @@ const router = createRouter({
               name: 'hazard-detail',
               component: HazardDetailPage,
               props: true,
-              meta: { showAiAssistant: true }, // AI 助手在灾害点详情页显示
+              meta: { showAiAssistant: true, hidePageTitle: true }, // AI 助手在灾害点详情页显示
             },
           ],
         },
@@ -306,7 +306,7 @@ const router = createRouter({
               name: 'warning-detail',
               component: WarningDetailPage,
               props: true,
-              meta: { showAiAssistant: true }, // AI 助手在预警详情页显示
+              meta: { showAiAssistant: true, hidePageTitle: true }, // AI 助手在预警详情页显示
             },
           ],
         },
@@ -371,6 +371,7 @@ const router = createRouter({
           path: 'workbench',
           name: 'workbench',
           component: WorkbenchPage,
+          meta: { hidePageTitle: true }, // 工作台自带 h1
         },
         {
           path: 'message-center',

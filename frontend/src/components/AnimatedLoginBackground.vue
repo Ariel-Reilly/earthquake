@@ -237,8 +237,8 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgb(111 158 127 / 5.5%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(111 158 127 / 5.5%) 1px, transparent 1px);
+    linear-gradient(rgb(46 139 74 / 5.5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(46 139 74 / 5.5%) 1px, transparent 1px);
   background-size: 46px 46px;
   mask-image: radial-gradient(circle at 50% 42%, var(--c-overlay-ink) 28%, transparent 76%);
 }

@@ -83,7 +83,7 @@ const OBSTACLE_LEVEL_COLORS = {
   red: '#dc2626',
   orange: '#ea580c',
   yellow: '#ca8a04',
-  blue: '#4a7a5e',
+  blue: '#2c7a3f',
 }
 
 function levelColor(level) {
@@ -222,7 +222,7 @@ input {
   padding: 7px 10px;
   font-size: 13px;
   background: var(--dashboard-input-bg, var(--c-surface));
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 input:focus {
@@ -341,7 +341,7 @@ input:focus {
 
 .modes strong {
   font-size: 13px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .modes small {

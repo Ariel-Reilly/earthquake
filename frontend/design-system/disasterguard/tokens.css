@@ -1,88 +1,112 @@
 /* ═══════════════════════════════════════════════════════════
    DISASTERGUARD DESIGN SYSTEM - CSS Variables
    ─────────────────────────────────────────────────────────
-   生成时间: 2026-10-27
-   基于: UI/UX Pro Max + 莫兰迪绿品牌色板
-   
-   整合策略:
-   - 保留莫兰迪绿 #5F7A6B 作为品牌主色（安全、镇静）
-   - 补充系统性圆角、阴影、间距、字体规范
-   - 使用 Plus Jakarta Sans 提升 B2B 专业感
-   - 确保 WCAG AA 级对比度（文字 4.5:1+）
-   ═══════════════════════════════════════════════════════════ */
+   生成时间: 2026-10-27  |  改版: 2026-12-02「雾绿 / 森林绿 / 亮绿」
+   基于: UI/UX Pro Max + 参考配色的三色层次 + 柔和玻璃卡片质感
 
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+   参考色板（2026-12 全站改版）：
+   · 雾绿   MIST GREEN   #DDE7DF —— 分组底、表头、标签、卡片层
+   · 森林绿 FOREST GREEN #1B412D —— 顶栏/侧栏外壳、主文字、深色胶囊
+   · 亮绿   BRIGHT GREEN #30BD19 —— 主 CTA、活动指示、渐变高光
+
+   设计原则：
+   - 深绿外壳 + 浅雾绿内容 + 亮绿点缀，形成明确的三层深度；
+   - 亮绿只用于小面积强调（CTA / 指示线 / 进度），避免大面积刺眼；
+   - 亮绿底上必须用深墨绿文字（白字仅 2.5:1，不达 AA）；
+   - 预警语义色（红/橙/蓝）保持独立，不被品牌绿吞掉；
+   - 所有旧 --c-* / --primary / --bg-* 别名继续保留，业务页零改动跟随。
+   ═══════════════════════════════════════════════════════════ */
 
 :root {
   /* ══════════════════════════════════════════════════════════
-     1. 品牌色板 - Morandi Green Core
-     基于莫兰迪绿的低饱和度色彩系统
+     0. 参考三色 + 外壳（Shell）令牌
      ══════════════════════════════════════════════════════════ */
-  
-  /* 主色 - Primary */
-  --color-primary: #5F7A6B;           /* 莫兰迪绿·主色 */
-  --color-primary-hover: #4A6154;     /* 悬停态 */
-  --color-primary-active: #385F49;    /* 按下态 */
-  --color-primary-soft: rgba(95, 122, 107, 0.12);  /* 浅底 */
-  --color-primary-mist: rgba(95, 122, 107, 0.06);  /* 极浅底 */
-  --color-on-primary: #FFFFFF;        /* 主色上的文字（对比度 4.68:1）*/
-  
-  /* 次要色 - Secondary（用于导航栏、深色区域）*/
-  --color-secondary: #385F49;         /* 深绿 */
-  --color-secondary-hover: #2F5141;   
-  --color-on-secondary: #F4F7F4;      /* 次要色上的文字 */
-  
-  /* 强调色 - Accent/CTA（信息蓝，用于次要按钮、链接）*/
-  --color-accent: #3E6F94;            /* 莫兰迪蓝·强调色（对比度 5.2:1）*/
-  --color-accent-hover: #2F5878;
-  --color-accent-soft: rgba(62, 111, 148, 0.12);
-  --color-on-accent: #FFFFFF;
+
+  --color-mist: #DDE7DF;          /* 雾绿 */
+  --color-forest: #1B412D;        /* 森林绿 */
+  --color-bright: #30BD19;        /* 亮绿 */
+  --color-bright-hover: #3ECF26;
+  --color-on-bright: #0F2A1B;     /* 亮绿底上的深墨绿文字，对比度 5.9:1 */
+
+  /* 深绿外壳（顶栏 / 侧栏），与浅色内容区形成截图式的层叠深度 */
+  --shell-bg: #1B412D;
+  --shell-bg-grad: linear-gradient(100deg, #2E8B3E 0%, #1B412D 62%);
+  --shell-text: #F2F8F3;
+  --shell-text-2: rgba(242, 248, 243, 0.78);
+  --shell-text-3: rgba(242, 248, 243, 0.56);
+  --shell-border: rgba(255, 255, 255, 0.14);
+  --shell-hover: rgba(255, 255, 255, 0.10);
+  --shell-active: rgba(48, 189, 25, 0.20);
+  --shell-glass: rgba(27, 65, 45, 0.88);
 
   /* ══════════════════════════════════════════════════════════
-     2. 中性色板 - Neutrals
+     1. 品牌色板 - Forest Green Core
      ══════════════════════════════════════════════════════════ */
-  
-  --color-background: #F4F7F5;        /* 页面背景·极浅灰绿 */
-  --color-foreground: #2C3B34;        /* 主文字·深灰绿（对比度 11.2:1）*/
-  
+
+  /* 主色 - Primary：森林绿的中亮调，白字 5.3:1 */
+  --color-primary: #2C7A3F;
+  --color-primary-hover: #236632;
+  --color-primary-active: #1B412D;
+  --color-primary-soft: rgba(44, 122, 63, 0.12);
+  --color-primary-mist: rgba(44, 122, 63, 0.06);
+  --color-on-primary: #FFFFFF;
+
+  /* 次要色 - Secondary：森林绿本身，用于深色区域 */
+  --color-secondary: #1B412D;
+  --color-secondary-hover: #142F20;
+  --color-on-secondary: #F2F8F3;
+
+  /* 强调色 - Accent/CTA：亮绿，只做小面积强调 */
+  --color-accent: #30BD19;
+  --color-accent-hover: #3ECF26;
+  --color-accent-soft: rgba(48, 189, 25, 0.12);
+  --color-on-accent: #0F2A1B;
+
+  /* ══════════════════════════════════════════════════════════
+     2. 中性色板 - Neutrals（雾绿系）
+     ══════════════════════════════════════════════════════════ */
+
+  --color-background: #EFF6F0;        /* 页面背景·雾绿淡化 */
+  --color-foreground: #16291F;        /* 主文字·深墨绿（白底 15:1）*/
+
   --color-card: #FFFFFF;              /* 卡片背景 */
-  --color-card-foreground: #2C3B34;   /* 卡片文字 */
-  
-  --color-muted: #EEF3F0;             /* 静音背景 */
-  --color-muted-foreground: #5F6F68;  /* 次级文字（对比度 4.92:1）*/
-  
-  --color-tertiary: #8FA49A;          /* 三级文字/禁用态 */
-  
-  --color-border: #D1DCD5;            /* 边框·分割线 */
-  --color-border-hover: #B8C7BE;      /* 悬停边框 */
-  
-  --color-surface-1: #F8FAF9;         /* 表面层级 1 */
-  --color-surface-2: #EEF3F0;         /* 表面层级 2 */
+  --color-card-foreground: #16291F;
+
+  --color-muted: #DDE7DF;             /* 静音背景·雾绿原色 */
+  --color-muted-foreground: #4C6354;  /* 次级文字（白底 6.6:1）*/
+
+  --color-tertiary: #7C9384;          /* 三级文字/禁用态（仅装饰） */
+
+  --color-border: #C6DACB;            /* 边框·雾绿深一档 */
+  --color-border-hover: #A9C7B2;
+
+  --color-surface-1: #F6FAF7;         /* 表面层级 1 */
+  --color-surface-2: #E7F0E9;         /* 表面层级 2 */
 
   /* ══════════════════════════════════════════════════════════
      3. 语义色板 - Semantic Colors
-     保留莫兰迪风格的低饱和预警色
+     预警等级色保持独立辨识度，不与品牌绿混淆
      ══════════════════════════════════════════════════════════ */
-  
+
   /* 危险·高危预警 */
-  --color-destructive: #C48B8B;       /* 莫兰迪红 */
+  --color-destructive: #C48B8B;
   --color-destructive-bg: rgba(196, 139, 139, 0.12);
-  --color-destructive-strong: #B76565; /* 深色用 */
-  --color-on-destructive: #1F2B25;    /* 危险色上的文字（对比度 5.18:1）*/
-  
+  --color-destructive-strong: #B76565;
+  --color-on-destructive: #1F2B25;
+
   /* 警告·中危预警 */
-  --color-warning: #D4B48B;           /* 莫兰迪橙 */
+  --color-warning: #D4B48B;
   --color-warning-bg: rgba(212, 180, 139, 0.12);
   --color-warning-strong: #C9A157;
-  --color-warning-ink: #9B761E;       /* 警告色上的深色文字 */
-  
-  /* 成功 */
-  --color-success: #6F9E7F;           /* 莫兰迪绿（偏亮）*/
-  --color-success-bg: rgba(111, 158, 127, 0.14);
-  --color-success-strong: #4A8A5F;
-  
+  --color-warning-ink: #876415;   /* 由 #9B761E 加深：白底 4.2:1 → 5.4:1；14% 琥珀底上 4.65:1，警告 tag 达标 */
+
+  /* 成功：与新绿同族，但比 CTA 收敛 */
+  --color-success: #2E8B4A;
+  --color-success-bg: rgba(46, 139, 74, 0.14);
+  --color-success-strong: #1F6B37;
+
   /* 信息 */
-  --color-info: #8BA3C4;              /* 莫兰迪蓝 */
+  --color-info: #8BA3C4;
   --color-info-bg: rgba(139, 163, 196, 0.14);
 
   /* ══════════════════════════════════════════════════════════
@@ -120,12 +144,12 @@
      5. 圆角系统 - Border Radius
      ══════════════════════════════════════════════════════════ */
   
-  --radius-xs: 4px;     /* 细节元素 */
-  --radius-sm: 6px;     /* 徽章、标签 */
-  --radius-md: 8px;     /* 按钮、输入框 */
-  --radius-lg: 12px;    /* 卡片 */
-  --radius-xl: 16px;    /* 大卡片、模态框 */
-  --radius-2xl: 24px;   /* 特大容器 */
+  --radius-xs: 4px;      /* 细节元素 */
+  --radius-sm: 6px;      /* 徽章、标签 */
+  --radius-md: 10px;     /* 按钮、输入框 */
+  --radius-lg: 16px;     /* 卡片（截图式大圆角）*/
+  --radius-xl: 20px;     /* 大卡片、模态框 */
+  --radius-2xl: 28px;    /* 特大容器 */
   --radius-full: 9999px; /* 圆形/胶囊 */
 
   /* 旧变量兼容映射 */
@@ -143,30 +167,34 @@
      适度克制，避免过度立体感
      ══════════════════════════════════════════════════════════ */
   
-  --shadow-xs: 0 1px 2px rgba(44, 59, 52, 0.06);   /* 微提升 */
-  --shadow-sm: 0 1px 2px rgba(44, 59, 52, 0.05);   /* 细微边界 */
-  --shadow-md: 0 4px 6px rgba(44, 59, 52, 0.08);   /* 卡片、按钮 */
-  --shadow-lg: 0 10px 15px rgba(44, 59, 52, 0.1);  /* 模态框、下拉菜单 */
-  --shadow-xl: 0 20px 25px rgba(44, 59, 52, 0.12); /* 英雄图、大卡片 */
+  /* 森林绿调极淡阴影：只给「层次」，不给「厚度」 */
+  --shadow-xs: 0 1px 2px rgba(27, 65, 45, 0.05);
+  --shadow-sm: 0 1px 3px rgba(27, 65, 45, 0.06);
+  --shadow-md: 0 4px 10px rgba(27, 65, 45, 0.08);
+  --shadow-lg: 0 10px 26px rgba(27, 65, 45, 0.12);
+  --shadow-xl: 0 22px 48px rgba(27, 65, 45, 0.16);
 
   /* 特殊阴影 */
-  --shadow-hover: 0 6px 16px rgba(44, 59, 52, 0.10); /* 悬停提升 */
-  --shadow-card: var(--shadow-md);                   /* 卡片默认阴影 */
+  --shadow-hover: 0 8px 22px rgba(27, 65, 45, 0.12);
+  --shadow-card: 0 1px 2px rgba(27, 65, 45, 0.04), 0 8px 24px rgba(27, 65, 45, 0.05);
+  /* 柔和玻璃：细描边高光 + 极淡内发光，用于主卡片的悬浮层
+     （--shadow-glass 在兼容层保留「浮层阴影」语义，这里另给独立名字） */
+  --shadow-soft-glass: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 10px 30px rgba(27, 65, 45, 0.08);
 
   /* 焦点环（可访问性必需）*/
-  --shadow-focus: 0 0 0 3px rgba(95, 122, 107, 0.16);
+  --shadow-focus: 0 0 0 3px rgba(48, 189, 25, 0.22);
   --focus-ring: var(--shadow-focus);
   --color-ring: var(--color-primary);
 
   /* ══════════════════════════════════════════════════════════
      7. 字体系统 - Typography
-     Plus Jakarta Sans: 现代 B2B 专业感，支持可变字重
-     回退至系统字体栈
+     系统字体栈优先：境外 Google Fonts 在境内不可达且被 CSP 拦截，
+     首屏不再发起无效请求；中英文分别回退到 PingFang SC / Segoe UI。
      ══════════════════════════════════════════════════════════ */
   
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, 
-               "SF Pro Text", "Helvetica Neue", "PingFang SC", 
-               "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+               "Helvetica Neue", Arial, sans-serif;
   
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Roboto Mono", 
                Menlo, Consolas, "Courier New", monospace;
@@ -236,15 +264,15 @@
      10. 导航专用变量（保留原设计）
      ══════════════════════════════════════════════════════════ */
   
-  --nav-bg: linear-gradient(180deg, #4A7A5E 0%, #385F49 100%);
-  --nav-bg-flat: #41694F;
-  --nav-text: #F4F7F4;
-  --nav-text-2: rgba(244, 247, 244, 0.76);
-  --nav-text-3: rgba(244, 247, 244, 0.52);
-  --nav-separator: rgba(255, 255, 255, 0.13);
+  --nav-bg: linear-gradient(100deg, #2E8B3E 0%, #1B412D 62%);
+  --nav-bg-flat: #1B412D;
+  --nav-text: #F2F8F3;
+  --nav-text-2: rgba(242, 248, 243, 0.78);
+  --nav-text-3: rgba(242, 248, 243, 0.56);
+  --nav-separator: rgba(255, 255, 255, 0.14);
   --nav-hover: rgba(255, 255, 255, 0.10);
-  --nav-active: rgba(255, 255, 255, 0.18);
-  --nav-glass: rgba(65, 105, 79, 0.84);
+  --nav-active: rgba(48, 189, 25, 0.22);
+  --nav-glass: rgba(27, 65, 45, 0.86);
 
   /* ══════════════════════════════════════════════════════════
      11. 旧变量兼容层（防止未迁移页面崩溃）
@@ -262,8 +290,14 @@
   --c-brand-light: var(--color-primary-soft);
   --c-brand-muted: var(--color-primary-soft);
   --c-brand-press: var(--color-primary-active);
-  --c-brand-tint: #C8D8CE;
-  --c-brand-ink: #276749;
+  --c-brand-tint: #BFE0C6;
+  --c-brand-ink: #1B412D;
+  /* 亮绿 CTA 别名：主按钮、活动指示、进度环统一取这里 */
+  --c-bright: var(--color-bright);
+  --c-bright-hover: var(--color-bright-hover);
+  --c-on-bright: var(--color-on-bright);
+  --c-forest: var(--color-forest);
+  --c-mist: var(--color-mist);
 
   /* 文字色兼容 */
   --c-text: var(--color-foreground);
@@ -272,14 +306,14 @@
   --c-text-3: var(--color-tertiary);
   --c-text-4: var(--color-tertiary);
   /* 三级文字的「正文/标签」场景专用色：
-     --c-text-3(#8FA49A) 白底对比度仅 2.6:1，当文字用不达标；
-     ink 版取次级文字色（白底 5.3:1、浅灰绿底 4.7:1）。底色/边框场景继续用 --c-text-3。 */
+     --c-text-3(#7C9384) 白底对比度仅 3.1:1，当文字用不达标；
+     ink 版取次级文字色（白底 6.6:1、雾绿底 5.4:1）。底色/边框场景继续用 --c-text-3。 */
   --c-text-3-ink: var(--color-muted-foreground);
   /* --c-text-4 同样映射到 tertiary（浅色），当文字用一样不达标，配套 ink 版 */
   --c-text-4-ink: var(--color-muted-foreground);
   --c-text-inv: #FFFFFF;
   --c-ink-1: var(--color-foreground);
-  --c-ink-2: #55655D;
+  --c-ink-2: #3B5545;
   --c-on-brand: var(--color-on-primary);
 
   /* 背景色兼容 */
@@ -289,13 +323,13 @@
   --c-surface-3: var(--color-surface-2);
   --bg-page: var(--color-background);
   --bg-card: var(--color-card);
-  --bg-hover: rgba(95, 122, 107, 0.08);
-  --bg-active: rgba(95, 122, 107, 0.10);
-  --bg-active-hover: rgba(95, 122, 107, 0.14);
+  --bg-hover: rgba(44, 122, 63, 0.08);
+  --bg-active: rgba(44, 122, 63, 0.11);
+  --bg-active-hover: rgba(44, 122, 63, 0.16);
 
   /* 边框色兼容 */
   --c-border: var(--color-border);
-  --c-border-2: #E3EBE6;
+  --c-border-2: #DDE7DF;   /* 雾绿：卡片内分组线 */
   --c-separator: var(--color-border);
   --border-color: var(--color-border);
   --border-hover: var(--color-border-hover);
@@ -320,16 +354,15 @@
      notification/** 等处以 background: var(--c-*-light) 做状态徽章 / 行底色，
      此前五个变量都没定义 → 整条 background 失效，徽章变透明、只剩文字浮在页面上。 */
   --c-warning-light: rgba(212, 180, 139, 0.16);
-  --c-success-light: rgba(111, 158, 127, 0.16);
+  --c-success-light: rgba(46, 139, 74, 0.16);
   --c-danger-light: rgba(196, 139, 139, 0.16);
-  --c-success-mist: rgba(111, 158, 127, 0.08);
+  --c-success-mist: rgba(46, 139, 74, 0.08);
 
   /* 语义色「文字场景」ink 版本（2026-11）：
-     浅底/白底上达到 AA 4.5:1。原 --c-warning-ink(#9B761E) 仅 4.2:1、
-     --c-warning(#D4B48B) 仅 2.0:1、--c-danger(#C48B8B) 仅 2.4:1，
-     直接当文字用不达标；底色/边框场景继续用原语义色。 */
+     浅底/白底上达到 AA 4.5:1。原语义色当文字用不达标；
+     底色/边框场景继续用原语义色。 */
   --c-warning-ink-deep: #7A5C10;
-  --c-success-ink: #2F6B45;
+  --c-success-ink: #1F6B37;
   --c-danger-ink: #8E4444;
 
   /* 预警色兼容 */
@@ -342,8 +375,8 @@
   --alert-on: var(--color-on-destructive);
 
   /* 其他兼容 */
-  --c-scrim: #1F2B25;
-  --c-overlay: rgba(20, 30, 25, 0.5);
+  --c-scrim: #10281B;
+  --c-overlay: rgba(16, 40, 27, 0.5);
   --c-overlay-ink: #000000;
   --c-morandi-clay: #E9E2D8;
   --ios-red: var(--color-destructive-strong);
@@ -355,24 +388,26 @@
   --glass-thick: rgba(255, 255, 255, 0.92);
   --glass-blur-regular: blur(20px) saturate(160%);
   --shadow-glass: var(--shadow-lg);
+  --shadow-soft-glass: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 10px 30px rgba(27, 65, 45, 0.08);
   --brand-grad-deep: linear-gradient(135deg, var(--color-primary-active), var(--color-primary));
+  --brand-grad-bright: linear-gradient(100deg, var(--color-bright), var(--color-primary-active));
 
   /* 系统色兼容 */
   --sys-blue: #3E6F94;
-  --sys-blue-soft: var(--color-accent-soft);
+  --sys-blue-soft: rgba(62, 111, 148, 0.12);
   --sys-blue-deep: #2F5878;
   --sys-indigo: #5A5FB0;
   --sys-indigo-soft: rgba(90, 95, 176, 0.12);
   --sys-indigo-deep: #3F4491;
   --sys-cyan: #2A8A98;
-  --sys-mint-soft: rgba(95, 160, 130, 0.14);
+  --sys-mint-soft: rgba(48, 189, 25, 0.10);
   --sys-purple: #7A5FA8;
   --sys-purple-soft: rgba(122, 95, 168, 0.12);
-  --sys-green: #4E8F68;
+  --sys-green: #2C7A3F;
   --sys-gray: #8A9690;
 
-  /* 网格系统 */
-  --grid-line: rgba(184, 199, 190, 0.35);
+  /* 网格系统：雾绿网格，比原来更淡，避免与卡片描边打架 */
+  --grid-line: rgba(44, 122, 63, 0.035);
   --grid-size: 32px;
 
   /* 主文字颜色 */
@@ -436,32 +471,60 @@
 
 html[data-theme='dark'],
 html.theme-dark {
-  /* ── 中性色 ── */
-  --color-background: #151C18;
-  --color-foreground: #E6EEE9;
-  --color-card: #1E2822;
-  --color-card-foreground: #E6EEE9;
-  --color-muted: #232F28;
-  --color-muted-foreground: #A3B5AB;   /* 次级文字：深底 7.1:1 */
-  --color-tertiary: #8B9D93;           /* 三级文字：深底 5.3:1 */
-  --color-border: #2F3C35;
-  --color-border-hover: #43544A;
-  --color-surface-1: #232F28;
-  --color-surface-2: #2A372F;
+  /* ── 中性色：深森林绿，而非中性灰 ── */
+  --color-background: #101A14;
+  --color-foreground: #E7F1E9;
+  --color-card: #1A2A20;
+  --color-card-foreground: #E7F1E9;
+  --color-muted: #22352A;
+  --color-muted-foreground: #A8BEAF;   /* 次级文字：深底 7.3:1 */
+  --color-tertiary: #A8BEAF;           /* 三级文字：深底 7.3:1（深色下不再用低对比灰） */
+  --color-border: #2E4436;
+  --color-border-hover: #3C5A47;
+  --color-surface-1: #1F3126;
+  --color-surface-2: #263B2E;
 
-  /* ── 品牌色：深色下主色提亮，其上文字转深墨（与 styles.css 深色层一致）── */
-  --color-primary: #8EB1A0;
-  --color-primary-hover: #A5C4B5;
-  --color-primary-active: #86a997;
-  --color-on-primary: #1F2B25;
-  --color-primary-soft: rgba(142, 177, 160, 0.16);
-  --color-primary-mist: rgba(142, 177, 160, 0.08);
+  /* ── 系统语义色：深色下统一提亮，避免 3:1 左右的蓝/靛小字 ── */
+  --sys-blue: #8BB4DF;
+  --sys-blue-soft: rgba(139, 180, 223, 0.14);
+  --sys-blue-deep: #A9CBEF;
+  --sys-indigo: #A8ADEB;
+  --sys-indigo-soft: rgba(168, 173, 235, 0.14);
+  --sys-teal: #7ED9C6;
+  --sys-teal-soft: rgba(126, 217, 198, 0.14);
+  --sys-amber: #E6C27A;
+  --sys-amber-soft: rgba(230, 194, 122, 0.14);
+
+  /* ── 参考三色在深色下：雾绿降为深雾、森林绿更深、亮绿提亮 ── */
+  --color-mist: #22352A;
+  --color-forest: #12261A;
+  --color-bright: #4FD42F;
+  --color-bright-hover: #62E244;
+  --color-on-bright: #0F2A1B;
+
+  /* ── 外壳：深色主题下压暗一档，仍保持绿调 ── */
+  --shell-bg: #12261A;
+  --shell-bg-grad: linear-gradient(100deg, #1E5A2C 0%, #12261A 62%);
+  --shell-text: #EAF4EC;
+  --shell-text-2: rgba(234, 244, 236, 0.78);
+  --shell-text-3: rgba(234, 244, 236, 0.56);
+  --shell-border: rgba(255, 255, 255, 0.12);
+  --shell-active: rgba(79, 212, 47, 0.22);
+  --shell-glass: rgba(18, 38, 26, 0.88);
+
+  /* ── 品牌色：深色下提亮，其上文字转深墨 ── */
+  --color-primary: #6FD48A;
+  --color-primary-hover: #8AE0A0;
+  --color-primary-active: #4FB86A;
+  --color-on-primary: #0F2A1B;
+  --color-primary-soft: rgba(111, 212, 138, 0.16);
+  --color-primary-mist: rgba(111, 212, 138, 0.08);
 
   /* ── 强调/语义：提亮一档，保证深底上可读 ── */
-  --color-accent: #9DB8D2;
-  --color-accent-hover: #B4CBE0;
-  --color-accent-soft: rgba(157, 184, 210, 0.16);
-  --color-on-accent: #1F2B25;
+  --color-accent: #4FD42F;
+  --color-accent-hover: #62E244;
+  --color-accent-soft: rgba(79, 212, 47, 0.16);
+  --color-on-accent: #0F2A1B;
 
   --color-destructive: #D29A9A;
   --color-destructive-bg: rgba(210, 154, 154, 0.16);
@@ -473,16 +536,29 @@ html.theme-dark {
   --color-warning-strong: #EBCF9E;
   --color-warning-ink: #E8CE9E;        /* 深色下「警告文字」必须是浅色 */
 
-  --color-success: #8FBE9E;
-  --color-success-bg: rgba(143, 190, 158, 0.16);
-  --color-success-strong: #A8D2B4;
+  --color-success: #7FCB92;
+  --color-success-bg: rgba(127, 203, 146, 0.16);
+  --color-success-strong: #9CDDAC;
 
   --color-info: #A3BBD8;
   --color-info-bg: rgba(163, 187, 216, 0.16);
 
+  /* 兼容层：深色下同样跟随新绿 */
+  --c-brand-tint: #2C4A35;
+  --c-brand-ink: #B9E7C5;
+  --c-ink-2: #C3D6C8;
+  --c-border-2: #2E4436;
+  --c-scrim: #0B1810;
+  --c-overlay: rgba(11, 24, 16, 0.6);
+  --bg-hover: rgba(111, 212, 138, 0.10);
+  --bg-active: rgba(111, 212, 138, 0.14);
+  --bg-active-hover: rgba(111, 212, 138, 0.20);
+  --grid-line: rgba(111, 212, 138, 0.035);
+  --shadow-focus: 0 0 0 3px rgba(79, 212, 47, 0.26);
+
   /* 文字在浅色 tint 上的 ink 版：深色下反转为浅色 */
   --c-warning-ink-deep: #E8CE9E;
-  --c-success-ink: #A8D2B4;
+  --c-success-ink: #9CDDAC;
   --c-danger-ink: #E2B0B0;
 
   color-scheme: dark;

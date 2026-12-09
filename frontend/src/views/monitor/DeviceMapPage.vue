@@ -841,7 +841,7 @@ onBeforeUnmount(() => {
   border-radius: var(--r-lg);
   border: 1px solid var(--c-separator);
   background: var(--c-surface);
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -875,7 +875,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .dm-title h1 {
@@ -897,7 +897,7 @@ onBeforeUnmount(() => {
   border-radius: var(--r-sm);
   border: 1px solid var(--c-separator);
   background: var(--c-surface);
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 12px;
   cursor: pointer;
   transition: all 0.15s;
@@ -986,7 +986,7 @@ onBeforeUnmount(() => {
 .dm-stat-value {
   font-size: 18px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 /* ===== Main 3-column ===== */
@@ -1029,7 +1029,7 @@ onBeforeUnmount(() => {
 .dm-list-header h2 {
   font-size: 13px;
   font-weight: 600;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1146,7 +1146,7 @@ onBeforeUnmount(() => {
 .dm-device-name {
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1163,7 +1163,7 @@ onBeforeUnmount(() => {
 
 .dm-device-meta code {
   background: var(--c-brand-soft);
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   padding: 1px 4px;
   border-radius: 3px;
   font-size: 10px;
@@ -1217,7 +1217,7 @@ onBeforeUnmount(() => {
   padding: 8px 12px;
   border-radius: var(--r-sm);
   font-size: 11px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -1254,7 +1254,7 @@ onBeforeUnmount(() => {
   padding: 6px 10px;
   border-radius: var(--r-sm);
   font-size: 11px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1292,7 +1292,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   margin-bottom: 10px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .dm-card-header h3 {
@@ -1327,7 +1327,7 @@ onBeforeUnmount(() => {
 }
 
 .dm-detail-grid > div strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 12px;
   display: inline-flex;
   align-items: center;
@@ -1436,7 +1436,7 @@ onBeforeUnmount(() => {
 }
 
 .dm-current-grid > div strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 11px;
 }
 

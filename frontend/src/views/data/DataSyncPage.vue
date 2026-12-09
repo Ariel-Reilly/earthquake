@@ -497,7 +497,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .ds-stat-card.ds-paused .stat-icon {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .ds-stat-card.ds-failed .stat-icon {
@@ -519,7 +519,7 @@ async function toggleTask(taskId, currentStatus) {
 .stat-num {
   font-size: 24px;
   font-weight: 700;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   line-height: 1;
 }
 
@@ -554,7 +554,7 @@ async function toggleTask(taskId, currentStatus) {
   background: transparent;
   flex: 1;
   font-size: 14px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .ds-input::placeholder {
@@ -567,7 +567,7 @@ async function toggleTask(taskId, currentStatus) {
   border-radius: var(--r-sm);
   background: var(--c-surface);
   font-size: 14px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   cursor: pointer;
 }
 
@@ -676,7 +676,7 @@ async function toggleTask(taskId, currentStatus) {
 
 .task-name {
   font-weight: 500;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .td-source,
@@ -702,7 +702,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .delay-warn {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   font-weight: 600;
 }
 
@@ -791,7 +791,7 @@ async function toggleTask(taskId, currentStatus) {
   border-bottom: 1px solid var(--c-brand-soft);
   font-size: 15px;
   font-weight: 600;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   flex-shrink: 0;
 }
 
@@ -836,7 +836,7 @@ async function toggleTask(taskId, currentStatus) {
 }
 
 .detail-row span:last-child {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .no-data {

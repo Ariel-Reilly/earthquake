@@ -841,7 +841,7 @@ watch(
 }
 
 .trend-up {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   font-size: 11px;
 }
 
@@ -948,7 +948,7 @@ watch(
 }
 
 .hazard-level.orange {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--c-warning-bg);
 }
 
@@ -1031,7 +1031,7 @@ watch(
 }
 
 .status-badge.orange {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--c-warning-bg);
 }
 
@@ -1122,7 +1122,7 @@ watch(
   border-radius: var(--r-pill);
   font-size: 10px;
   background: var(--c-warning-bg);
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .warning-title span.blue {

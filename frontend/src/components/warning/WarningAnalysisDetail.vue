@@ -733,7 +733,7 @@ watch(() => props.warningId, load)
   line-height: 1.5;
   color: var(--c-text-3);
   text-align: center;
-  background: #f4f7f5;
+  background: #eff6f0;
 }
 
 .image-item figcaption {

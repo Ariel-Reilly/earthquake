@@ -1,7 +1,7 @@
 # DisasterGuard 设计系统
 
 > **B 端灾害预警管理系统的完整视觉规范**  
-> 基于 UI/UX Pro Max 最佳实践 + 莫兰迪绿品牌识别
+> 基于 UI/UX Pro Max 最佳实践 + 森林绿品牌识别
 
 ---
 
@@ -52,8 +52,8 @@ npm run check:a11y
 
 ## 🎨 设计原则
 
-### 品牌色 - 莫兰迪绿
-- **主色**: `#5F7A6B` - 传达安全、镇静、专业
+### 品牌色 - 森林绿
+- **主色**: `#2C7A3F` - 传达安全、镇静、专业
 - **应用**: 主按钮、导航栏、品牌强调
 - **对比度**: 白字对比度 4.68:1（WCAG AA 级）
 
@@ -100,11 +100,11 @@ npm run check:a11y
 
 ### 颜色
 ```css
---color-primary           /* #5F7A6B 莫兰迪绿 */
---color-foreground        /* #2C3B34 主文字 */
---color-background        /* #F4F7F5 页面背景 */
+--color-primary           /* #2C7A3F 森林绿 */
+--color-foreground        /* #16291F 主文字 */
+--color-background        /* #EFF6F0 页面背景 */
 --color-card              /* #FFFFFF 卡片背景 */
---color-border            /* #D1DCD5 边框 */
+--color-border            /* #C6DACB 边框 */
 --color-destructive       /* #C48B8B 危险/高危 */
 --color-accent            /* #3E6F94 强调蓝 */
 ```
@@ -192,4 +192,4 @@ npm run check:a11y
 
 **生成时间**: 2026-10-27  
 **版本**: v1.0  
-**基于**: UI/UX Pro Max + 莫兰迪绿品牌色板
+**基于**: UI/UX Pro Max + 森林绿品牌色板

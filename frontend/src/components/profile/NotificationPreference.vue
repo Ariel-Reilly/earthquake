@@ -22,7 +22,7 @@ const LEVELS = [
   { value: 'red',    label: '红色预警', color: '#dc2626' },
   { value: 'orange', label: '橙色预警', color: '#ea580c' },
   { value: 'yellow', label: '黄色预警', color: '#ca8a04' },
-  { value: 'blue',   label: '蓝色提醒', color: '#4a7a5e' },
+  { value: 'blue',   label: '蓝色提醒', color: '#2c7a3f' },
 ]
 
 const pref = reactive({
@@ -209,7 +209,7 @@ load()
   gap: 4px;
   margin: 0;
   font-size: 14px;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .desc {
@@ -276,7 +276,7 @@ load()
 .level-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--level-color, var(--c-scrim));
+  color: var(--level-color, var(--c-ink-1));
 }
 
 .level-channels {

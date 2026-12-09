@@ -262,7 +262,8 @@ frontend() {
   fi
 
   export VITE_USE_BACKEND=true
-  export VITE_API_BASE_URL=http://localhost:8080/api
+  # 同源代理：浏览器请求 /api → vite(5173) → 后端(8080)，避免 CORS 预检问题
+  export VITE_API_BASE_URL=/api
   export VITE_AI_SERVICE_BASE=http://localhost:8001/api/ai
 
   cd "$PROJECT_ROOT/frontend"
@@ -389,7 +390,8 @@ all_stack() {
     cd "$PROJECT_ROOT/frontend"
     [[ ! -d "node_modules" ]] && npm install >/dev/null 2>&1 || true
     export VITE_USE_BACKEND=true
-    export VITE_API_BASE_URL=http://localhost:8080/api
+    # 同源代理：浏览器请求 /api → vite(5173) → 后端(8080)，避免 CORS 预检问题
+  export VITE_API_BASE_URL=/api
     export VITE_AI_SERVICE_BASE=http://localhost:8001/api/ai
     npm run dev > "$(service_log frontend)" 2>&1
   ) &

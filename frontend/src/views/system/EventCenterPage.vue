@@ -77,7 +77,7 @@ const SOURCE_LABEL = {
 const SOURCE_COLOR = {
   AI_AUTO: "#638fc2",
   RULE_ENGINE: "#9b761e",
-  MANUAL: "#4a7a5e",
+  MANUAL: "#2c7a3f",
 };
 
 const loading = ref(false);
@@ -313,38 +313,37 @@ function stateMeta(id) {
       </div>
     </section>
 
-    <!-- 状态机图 + 列表 -->
+    <!-- 状态机图（全宽横向流程，避免窄侧栏裁切） -->
+    <section class="ec-state-machine">
+      <StateMachineDiagram
+        :states="graph.states"
+        :transitions="graph.transitions"
+        :active-state="filter.state"
+        :counts="stats"
+        :highlighted-states="highlightedStates"
+        @select-state="onStateClick"
+      />
+      <!-- 当前过滤状态提示 -->
+      <div v-if="filterActive" class="active-filter">
+        <Filter :size="13" />
+        <span>
+          <template v-if="filter.state">状态: {{ stateMeta(filter.state).label }}</template>
+          <template v-if="filter.source"> · 来源: {{ SOURCE_LABEL[filter.source] }}</template>
+          <template v-if="filter.keyword"> · 关键字: "{{ filter.keyword }}"</template>
+        </span>
+        <button class="clear-filter" @click="clearFilter">
+          <X :size="12" /> 清除
+        </button>
+      </div>
+    </section>
+
+    <!-- 列表 -->
     <div class="ec-grid">
-      <!-- 左侧：状态机可视化 -->
-      <aside class="ec-aside">
-        <StateMachineDiagram
-          :states="graph.states"
-          :transitions="graph.transitions"
-          :active-state="filter.state"
-          :counts="stats"
-          :highlighted-states="highlightedStates"
-          @select-state="onStateClick"
-        />
-
-        <!-- 当前过滤状态提示 -->
-        <div v-if="filterActive" class="active-filter">
-          <Filter :size="13" />
-          <span>
-            <template v-if="filter.state">状态: {{ stateMeta(filter.state).label }}</template>
-            <template v-if="filter.source"> · 来源: {{ SOURCE_LABEL[filter.source] }}</template>
-            <template v-if="filter.keyword"> · 关键字: "{{ filter.keyword }}"</template>
-          </span>
-          <button class="clear-filter" @click="clearFilter">
-            <X :size="12" /> 清除
-          </button>
-        </div>
-      </aside>
-
-      <!-- 右侧：过滤 + 列表 -->
+      <!-- 过滤 + 列表 -->
       <section class="ec-list">
         <header class="list-toolbar">
           <div class="filter-group">
-            <select v-model="filter.source">
+            <select v-model="filter.source" aria-label="按事件来源筛选">
               <option v-for="opt in SOURCE_OPTIONS" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
               </option>
@@ -497,7 +496,7 @@ function stateMeta(id) {
 .kpi-card.active {
   border-color: var(--tone-color, var(--c-brand));
   background: var(--c-surface);
-  box-shadow: 0 6px 16px rgb(111 158 127 / 15%);
+  box-shadow: 0 6px 16px rgb(46 139 74 / 15%);
 }
 
 .kpi-card.active::before {
@@ -549,19 +548,18 @@ function stateMeta(id) {
 }
 
 /* 双栏布局 */
-.ec-grid {
-  display: grid;
-  grid-template-columns: minmax(340px, 28%) 1fr;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.ec-aside {
+.ec-state-machine {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  position: sticky;
-  top: 12px;
+  margin-bottom: 16px;
+}
+
+.ec-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: flex-start;
 }
 
 .active-filter {
@@ -647,7 +645,7 @@ function stateMeta(id) {
 
 .search-input:focus-within {
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(111 158 127 / 8%);
+  box-shadow: 0 0 0 3px rgb(46 139 74 / 8%);
 }
 
 .search-input input {
@@ -764,7 +762,7 @@ function stateMeta(id) {
 .event-card:hover {
   border-color: var(--c-brand);
   transform: translateY(-2px);
-  box-shadow: 0 6px 14px rgb(111 158 127 / 12%);
+  box-shadow: 0 6px 14px rgb(46 139 74 / 12%);
 }
 
 .ec-head {
@@ -909,14 +907,6 @@ function stateMeta(id) {
 @media (width <= 1280px) {
   .kpi-row {
     grid-template-columns: repeat(4, 1fr);
-  }
-
-  .ec-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ec-aside {
-    position: static;
   }
 }
 </style>

@@ -986,7 +986,7 @@ function selectTask(task) {{
   if (currentTask === 'image-batch') {{
     ext.innerHTML = '<span style="color:var(--muted);font-size:12px">支持同时拖拽多张图片</span>';
   }} else if (currentTask === 'forecast') {{
-    ext.innerHTML = '<label style="display:inline">预测步数 <input type="number" id="opt-horizon" value="7" min="1" max="30" style="width:60px;display:inline-block;margin-left:6px"></label>';
+    ext.innerHTML = '<label style="display:inline">预测步数 <input type="number" id="opt-horizon" value="7" min="1" max="72" style="width:60px;display:inline-block;margin-left:6px"></label>';
     extraOptions.horizon = 7;
     document.getElementById('opt-horizon').oninput = e => extraOptions.horizon = parseInt(e.target.value, 10) || 7;
   }} else if (currentTask === 'comprehensive') {{
@@ -1640,8 +1640,8 @@ async def infer_forecast(payload: Dict[str, Any]) -> JSONResponse:
     horizon = int(payload.get("horizon", 5))
     if not isinstance(history, list) or len(history) < 3:
         raise HTTPException(400, "history 必须是非空数组，长度≥3")
-    if not (1 <= horizon <= 20):
-        raise HTTPException(400, "horizon 必须在 1-20")
+    if not (1 <= horizon <= 72):
+        raise HTTPException(400, "horizon 必须在 1-72")
 
     t0 = time.time()
     try:

@@ -22,7 +22,7 @@
  */
 import { withQuery } from '../../../utils/query.js'
 
-const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 // 演示数据兜底必须显式开启；默认关闭，避免真实接口故障时静默展示假设备。
 const ALLOW_DEMO_FALLBACK = import.meta.env.VITE_DEVICE_MAP_DEMO_FALLBACK === '1'

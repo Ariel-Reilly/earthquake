@@ -1277,7 +1277,7 @@ function relativeTime(isoStr) {
 }
 
 .w-icon {
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   flex-shrink: 0;
 }
 
@@ -1385,7 +1385,7 @@ function relativeTime(isoStr) {
 
 .warn-high {
   border-color: var(--cs-warning-a30);
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
 }
 
 .warn-online {
@@ -1427,7 +1427,7 @@ function relativeTime(isoStr) {
   padding: 6px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--c-warning-strong);
+  color: var(--c-warning-ink);
   background: var(--cs-warning-a10);
   border-bottom: 1px solid var(--c-warning-bg);
 }

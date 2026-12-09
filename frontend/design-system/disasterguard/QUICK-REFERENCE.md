@@ -1,31 +1,52 @@
 # DisasterGuard 设计令牌快速参考
 
 > **一页纸速查**：复制即用的 CSS 变量与常用模式
+> **2026-12 改版**：全站切换为「雾绿 / 森林绿 / 亮绿」三色层次，实际值以 `tokens.css` 为准。
 
 ---
 
 ## 🎨 颜色速查
 
+### 参考三色（2026-12）
+```css
+var(--color-mist)      /* #DDE7DF 雾绿：分组底、表头、标签 */
+var(--color-forest)    /* #1B412D 森林绿：顶栏/侧栏外壳、主文字 */
+var(--color-bright)    /* #30BD19 亮绿：主 CTA、活动指示、进度 */
+var(--color-on-bright) /* #0F2A1B 亮绿底上的深墨绿文字（5.9:1）*/
+```
+
 ### 品牌色
 ```css
-var(--color-primary)          /* #5F7A6B 莫兰迪绿 */
-var(--color-primary-hover)    /* #4A6154 悬停态 */
-var(--color-primary-active)   /* #385F49 按下态 */
+var(--color-primary)          /* #2C7A3F 森林绿中调（白字 5.3:1）*/
+var(--color-primary-hover)    /* #236632 悬停态 */
+var(--color-primary-active)   /* #1B412D 按下态 */
 var(--color-on-primary)       /* #FFFFFF 主色上的文字 */
+var(--color-accent)           /* #30BD19 亮绿强调/CTA */
+var(--c-bright)               /* 同 --color-accent，旧别名可直接用 */
+```
+
+### 深绿外壳（顶栏 / 侧栏）
+```css
+var(--shell-bg)        /* #1B412D */
+var(--shell-bg-grad)   /* linear-gradient(100deg, #2E8B3E 0%, #1B412D 62%) */
+var(--shell-text)      /* #F2F8F3 */
+var(--shell-border)    /* rgba(255,255,255,.14) */
+var(--shell-active)    /* rgba(48,189,25,.20) */
 ```
 
 ### 文字色
 ```css
-var(--color-foreground)         /* #2C3B34 主文字（对比度 11.2:1）*/
-var(--color-muted-foreground)   /* #5F6F68 次级文字（对比度 4.92:1）*/
-var(--color-tertiary)           /* #8FA49A 禁用/三级文字 */
+var(--color-foreground)         /* #16291F 主文字（白底 15:1）*/
+var(--color-muted-foreground)   /* #4C6354 次级文字（白底 6.6:1）*/
+var(--color-tertiary)           /* #7C9384 禁用/三级文字（仅装饰）*/
 ```
 
 ### 背景色
 ```css
-var(--color-background)   /* #F4F7F5 页面背景 */
+var(--color-background)   /* #EFF6F0 页面背景·雾绿淡化 */
 var(--color-card)         /* #FFFFFF 卡片背景 */
-var(--color-muted)        /* #EEF3F0 静音背景 */
+var(--color-muted)        /* #DDE7DF 静音背景·雾绿 */
+var(--color-border)       /* #C6DACB 边框·雾绿深一档 */
 ```
 
 ### 语义色
@@ -33,8 +54,8 @@ var(--color-muted)        /* #EEF3F0 静音背景 */
 var(--color-destructive)        /* #C48B8B 危险/高危预警 */
 var(--color-destructive-bg)     /* rgba(..., 0.12) 浅底 */
 var(--color-warning)            /* #D4B48B 警告/中危 */
-var(--color-success)            /* #6F9E7F 成功 */
-var(--color-accent)             /* #3E6F94 强调/链接蓝 */
+var(--color-success)            /* #2E8B4A 成功 */
+var(--color-info)               /* #8BA3C4 信息蓝（预警等级保持独立）*/
 ```
 
 ---
@@ -60,10 +81,10 @@ var(--space-3xl)   /* 64px  大区块间距 */
 ```css
 var(--radius-xs)     /*   4px  细节元素 */
 var(--radius-sm)     /*   6px  徽章、标签 */
-var(--radius-md)     /*   8px  按钮、输入框 */
-var(--radius-lg)     /*  12px  卡片 */
-var(--radius-xl)     /*  16px  大卡片、模态框 */
-var(--radius-2xl)    /*  24px  特大容器 */
+var(--radius-md)     /*  10px  按钮、输入框 */
+var(--radius-lg)     /*  16px  卡片（截图式大圆角）*/
+var(--radius-xl)     /*  20px  大卡片、模态框 */
+var(--radius-2xl)    /*  28px  特大容器 */
 var(--radius-full)   /* 9999px 圆形/胶囊 */
 ```
 

@@ -13,6 +13,8 @@ const props = defineProps({
   variant: { type: String, default: 'secondary' }, // primary | secondary | destructive | ghost | tinted
   icon: { type: [Object, Function, String], default: null },
   size: { type: String, default: 'md' },
+  /** 业务态禁用（如提交中）：与权限禁用合并，避免调用方透传的 disabled 覆盖权限判断 */
+  disabled: { type: Boolean, default: false },
   disabledReason: { type: String, default: '当前角色无此权限' },
 })
 
@@ -21,6 +23,10 @@ const role = computed(getAuthRole)
 const allowed = computed(() => hasPermission(role.value, props.permission))
 
 function handleClick(event) {
+  if (props.disabled) {
+    event.preventDefault()
+    return
+  }
   if (!allowed.value) {
     event.preventDefault()
     emit('click', { allowed: false, reason: props.disabledReason })
@@ -33,8 +39,8 @@ function handleClick(event) {
 <template>
   <button
     :class="['ios-btn', variant, { 'is-denied': !allowed }]"
-    :disabled="!allowed"
-    :aria-disabled="!allowed"
+    :disabled="disabled || !allowed"
+    :aria-disabled="disabled || !allowed"
     :title="!allowed ? disabledReason : undefined"
     :size="size"
     @click="handleClick"
@@ -67,7 +73,7 @@ function handleClick(event) {
 }
 
 .ios-btn.secondary.is-denied {
-  background: rgb(111 158 127 / 14%);
+  background: rgb(46 139 74 / 14%);
   color: var(--c-brand);
 }
 

@@ -304,7 +304,7 @@ onMounted(load)
     </div>
 
     <section class="filter-bar">
-      <Filter :size="14" color="#4a7a5e" />
+      <Filter :size="14" color="#2c7a3f" />
       <select v-model="filter.hazardType">
         <option value="">全部灾种</option>
         <option v-for="t in hazardOptions" :key="t.value" :value="t.value">{{ t.label }}</option>

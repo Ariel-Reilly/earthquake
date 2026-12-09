@@ -1,28 +1,32 @@
 <script setup>
 /**
- * 我的工作台。
+ * 我的工作台（参考版式）
  *
- * 数据来源（全部为真实接口，失败时显示"—"并明确提示，不写死示例数据）：
+ * 版式来自 REFERENCE-PATTERN.md：左侧身份栏承担「我是谁 / 我的计数 / 快捷入口」，
+ * 右侧依次是深绿摘要条、今日/本周概况（字段瓦片）、待我处理（列表行）、今日任务。
+ * 本页只做视觉与信息组织，数据口径不变：
  *   - /api/tasks            → 今日任务 / 已完成 / 本周任务
  *   - /api/todo/summary     → 待确认、待审批、待处理预警、进行中应急
  *
- * 快捷入口用于交付演示时直达指挥大屏与移动指挥端（这两个路由是 public 的独立页面），
- * 其余入口跳到系统内对应模块。
+ * 不写死任何示例数据：未加载成功时统一显示 “—”，避免把 0 当成真实业务结果。
  */
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   AlertCircle,
   ArrowRight,
-  Bell,
   Bot,
   CheckCircle2,
   Clock,
+  Gauge,
   Monitor,
+  RefreshCw,
+  ShieldCheck,
   Smartphone,
   Siren,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import { getAuthRole, getAuthUser, getRoleLabel } from '../../stores/auth'
 
 const router = useRouter()
 const emit = defineEmits(['notify'])
@@ -38,6 +42,16 @@ const todo = ref({
   pendingWarnings: 0,
   openEmergency: 0,
 })
+/** 统计范围：今日 / 本周，切换的是同一批任务的两个真实口径 */
+const range = ref('today')
+/** 最近一次成功刷新时间（HH:mm），未成功加载时为空 */
+const lastUpdated = ref('')
+
+const operatorName = computed(() => {
+  const user = getAuthUser()
+  return user?.name || user?.username || '当前账号'
+})
+const operatorRole = computed(() => getRoleLabel(getAuthRole()))
 
 /** 解析任务时间（兼容 ISO 与后端格式化字符串），失败返回 null。 */
 function toTime(value) {
@@ -76,8 +90,8 @@ function isThisWeek(value) {
 const todayTasks = computed(() =>
   tasks.value.filter((task) => isToday(task.startTime) || isToday(task.dueTime)),
 )
-const completedToday = computed(() =>
-  todayTasks.value.filter((task) => task.status === '已完成').length,
+const completedToday = computed(
+  () => todayTasks.value.filter((task) => task.status === '已完成').length,
 )
 const weekTasks = computed(() =>
   tasks.value.filter((task) => isThisWeek(task.startTime) || isThisWeek(task.dueTime)),
@@ -86,40 +100,70 @@ const doneWeek = computed(
   () => weekTasks.value.filter((task) => task.status === '已完成').length,
 )
 
-/** 顶部三张统计卡：数据未加载成功时显示"—"，避免把 0 当成真实业务结果。 */
-const stats = computed(() => [
-  {
-    key: 'today',
-    label: '今日任务',
-    value: dataLoaded.value ? String(todayTasks.value.length) : '—',
-    note: dataLoaded.value ? `本周 ${weekTasks.value.length} 项` : '数据加载中或不可用',
-    icon: Clock,
-    tone: 'primary',
-  },
-  {
-    key: 'done',
-    label: '今日已完成',
-    value: dataLoaded.value ? String(completedToday.value) : '—',
-    note: dataLoaded.value ? `本周已完成 ${doneWeek.value} 项` : '数据加载中或不可用',
-    icon: CheckCircle2,
-    tone: 'success',
-  },
-  {
-    key: 'pending',
-    label: '待我处理',
-    value: dataLoaded.value
-      ? String(
-          todo.value.confirmation +
-            todo.value.approval +
-            todo.value.pendingWarnings +
-            todo.value.openEmergency,
-        )
-      : '—',
-    note: dataLoaded.value ? '确认 / 审批 / 预警 / 应急' : '数据加载中或不可用',
-    icon: AlertCircle,
-    tone: 'warning',
-  },
-])
+/** 待办总数：四个分类之和，摘要条与左栏共用同一口径。 */
+const pendingTotal = computed(
+  () =>
+    todo.value.confirmation +
+    todo.value.approval +
+    todo.value.pendingWarnings +
+    todo.value.openEmergency,
+)
+
+/** 当前范围的任务集合与完成率；无任务时完成率为 null（显示 “—”，不显示 0%）。 */
+const rangeTasks = computed(() => (range.value === 'today' ? todayTasks.value : weekTasks.value))
+const rangeDone = computed(() => (range.value === 'today' ? completedToday.value : doneWeek.value))
+const rangeRate = computed(() => {
+  if (!dataLoaded.value || rangeTasks.value.length === 0) {
+    return null
+  }
+  return Math.round((rangeDone.value / rangeTasks.value.length) * 100)
+})
+
+/** 字段瓦片：今日/本周两套真实口径，缺失数据统一 “—”。 */
+const overviewTiles = computed(() => {
+  const loaded = dataLoaded.value
+  const isTodayRange = range.value === 'today'
+  const total = rangeTasks.value.length
+  const done = rangeDone.value
+  return [
+    {
+      key: 'total',
+      label: isTodayRange ? '今日任务' : '本周任务',
+      value: loaded ? String(total) : '—',
+      unit: loaded ? '项' : '',
+      note: loaded ? (isTodayRange ? `本周 ${weekTasks.value.length} 项` : `今日 ${todayTasks.value.length} 项`) : '',
+      icon: Clock,
+      tint: false,
+    },
+    {
+      key: 'done',
+      label: isTodayRange ? '今日已完成' : '本周已完成',
+      value: loaded ? String(done) : '—',
+      unit: loaded ? '项' : '',
+      note: loaded ? (isTodayRange ? `本周完成 ${doneWeek.value} 项` : `今日完成 ${completedToday.value} 项`) : '',
+      icon: CheckCircle2,
+      tint: false,
+    },
+    {
+      key: 'rate',
+      label: '完成率',
+      value: rangeRate.value === null ? '—' : String(rangeRate.value),
+      unit: rangeRate.value === null ? '' : '%',
+      note: loaded && total > 0 ? `${done} / ${total}` : '',
+      icon: Gauge,
+      tint: true,
+    },
+    {
+      key: 'pending',
+      label: '待我处理',
+      value: loaded ? String(pendingTotal.value) : '—',
+      unit: loaded ? '项' : '',
+      note: '确认 / 审批 / 预警 / 应急',
+      icon: AlertCircle,
+      tint: false,
+    },
+  ]
+})
 
 /** 待办四分类：点击直达对应处理页（无待办时仍可进入队列页）。 */
 const todoItems = computed(() => [
@@ -154,34 +198,30 @@ const quickLinks = [
   {
     key: 'screen',
     label: '指挥大屏',
-    desc: '全屏态势指挥（新窗口）',
     icon: Monitor,
     open: () => window.open('/screen', '_blank', 'noopener'),
   },
   {
     key: 'mobile',
     label: '移动指挥端',
-    desc: '手机端指挥界面（新窗口）',
     icon: Smartphone,
     open: () => window.open('/mobile', '_blank', 'noopener'),
   },
   {
     key: 'warnings',
     label: '预警中心',
-    desc: '确认 / 派发 / 关闭预警',
     icon: Siren,
     open: () => router.push('/dashboard/warnings'),
   },
   {
     key: 'tasks',
     label: 'AI 巡检任务',
-    desc: '任务列表与执行反馈',
     icon: Bot,
     open: () => router.push('/dashboard/ai-tasks'),
   },
 ]
 
-/** 拉取工作台数据：任务与待办汇总并行；任一失败都降级为"—"并提示。 */
+/** 拉取工作台数据：任务与待办汇总并行；任一失败都降级为 “—” 并提示。 */
 async function loadData() {
   loading.value = true
   loadError.value = ''
@@ -202,6 +242,12 @@ async function loadData() {
     dataLoaded.value = Boolean(taskData) || Boolean(todoData)
     if (!taskData && !todoData) {
       loadError.value = '工作台数据加载失败：后端服务不可用或当前账号无权限'
+    } else {
+      lastUpdated.value = new Date().toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
     }
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '工作台数据加载失败'
@@ -224,368 +270,202 @@ onMounted(loadData)
 </script>
 
 <template>
-  <div class="workbench-page">
-    <header class="workbench-header">
-      <div class="workbench-title">
-        <h2>我的工作台</h2>
+  <div class="ref-workspace">
+    <header class="ref-pagehead">
+      <h1 class="ref-pagehead__title">我的工作台</h1>
+      <div class="ref-pagehead__tools">
+        <button type="button" class="ref-link" :disabled="loading" @click="loadData">
+          <RefreshCw :size="13" aria-hidden="true" />
+          {{ loading ? '刷新中' : '刷新' }}
+        </button>
       </div>
-      <button type="button" class="refresh-btn" :disabled="loading" @click="loadData">
-        {{ loading ? '加载中…' : '刷新' }}
-      </button>
     </header>
-
-    <p v-if="loadError" class="load-error">{{ loadError }}</p>
-
-    <!-- 统计卡片 -->
-    <div class="workbench-stats">
-      <div v-for="stat in stats" :key="stat.key" class="stat-card">
-        <div class="stat-icon" :class="stat.tone">
-          <component :is="stat.icon" :size="20" />
-        </div>
-        <div class="stat-info">
-          <div class="stat-value">{{ stat.value }}</div>
-          <div class="stat-label">{{ stat.label }}</div>
-          <div class="stat-note">{{ stat.note }}</div>
+    <!-- ═══ 左：身份栏（我是谁 / 我的计数 / 快捷入口）═══ -->
+    <aside class="ref-rail" aria-label="值守身份与快捷入口">
+      <div class="ref-identity">
+        <span class="ref-avatar"><ShieldCheck :size="22" aria-hidden="true" /></span>
+        <div class="ref-identity__copy">
+          <div class="ref-identity__name">{{ operatorName }}</div>
+          <div class="ref-identity__role">{{ operatorRole }}</div>
         </div>
       </div>
-    </div>
 
-    <!-- 待办分类 -->
-    <section class="panel-block">
-      <div class="block-header">
-        <h3>待我处理</h3>
-      </div>
-      <div class="todo-grid">
-        <button
-          v-for="item in todoItems"
-          :key="item.key"
-          type="button"
-          class="todo-card"
-          @click="openTodo(item)"
-        >
-          <span class="todo-value">{{ dataLoaded ? item.value : '—' }}</span>
-          <span class="todo-label">{{ item.label }}</span>
-          <ArrowRight :size="15" aria-hidden="true" />
-        </button>
-      </div>
-    </section>
+      <div class="ref-rule"></div>
 
-    <!-- 快捷入口 -->
-    <section class="panel-block">
-      <div class="block-header">
-        <h3>快捷入口</h3>
+      <div class="ref-rail-block">
+        <span class="ref-rail-label">待我处理</span>
+        <div class="ref-rail-pair">
+          <div v-for="item in todoItems" :key="item.key" class="ref-rail-stat">
+            <span class="ref-rail-stat__value">{{ dataLoaded ? item.value : '—' }}</span>
+            <span class="ref-rail-stat__label">{{ item.label }}</span>
+          </div>
+        </div>
       </div>
-      <div class="quick-grid">
-        <button
-          v-for="link in quickLinks"
-          :key="link.key"
-          type="button"
-          class="quick-card"
-          @click="link.open"
-        >
-          <span class="quick-icon"><component :is="link.icon" :size="18" /></span>
-          <span class="quick-copy">
-            <strong>{{ link.label }}</strong>
-            <span>{{ link.desc }}</span>
+
+      <div class="ref-rail-block">
+        <span class="ref-rail-label">快捷入口</span>
+        <div class="ref-pills">
+          <button
+            v-for="link in quickLinks"
+            :key="link.key"
+            type="button"
+            class="ref-pill"
+            @click="link.open"
+          >
+            <component :is="link.icon" :size="13" aria-hidden="true" />
+            {{ link.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="ref-rail-foot">
+        <span class="ref-row__meta">{{ lastUpdated ? `更新于 ${lastUpdated}` : '尚未更新' }}</span>
+      </div>
+    </aside>
+
+    <!-- ═══ 右：摘要条 + 数据面板 ═══ -->
+    <div class="ref-workspace__main">
+      <p v-if="loadError" class="ref-alert" role="alert">
+        <AlertCircle :size="16" aria-hidden="true" />
+        <span>{{ loadError }}</span>
+      </p>
+
+      <div class="ref-summary">
+        <div class="ref-summary__stat">
+          <span class="ref-summary__label">待我处理</span>
+          <span class="ref-summary__value">
+            {{ dataLoaded ? pendingTotal : '—' }}
+            <span v-if="dataLoaded" class="ref-summary__unit">项</span>
           </span>
+        </div>
+        <div class="ref-summary__divider" aria-hidden="true"></div>
+        <div class="ref-summary__stat">
+          <span class="ref-summary__label">今日已完成</span>
+          <span class="ref-summary__value">
+            {{ dataLoaded ? completedToday : '—' }}
+            <span class="ref-summary__unit">{{ dataLoaded ? `/ ${todayTasks.length}` : '' }}</span>
+          </span>
+        </div>
+        <div class="ref-summary__spacer" aria-hidden="true"></div>
+        <button type="button" class="ref-cta" @click="router.push('/dashboard/warnings')">
+          进入预警中心
+          <ArrowRight :size="16" aria-hidden="true" />
         </button>
       </div>
-    </section>
 
-    <!-- 通知中心提示 -->
-    <div class="tip-card">
-      <div class="tip-icon"><Bell :size="20" /></div>
-      <div class="tip-content">
-        <h3>通知中心</h3>
-      </div>
+      <section class="ref-panel">
+        <div class="ref-panel__head">
+          <h2 class="ref-panel__title">{{ range === 'today' ? '今日概况' : '本周概况' }}</h2>
+        </div>
+        <div class="ref-tabs" role="group" aria-label="统计范围">
+          <button
+            type="button"
+            class="ref-tab"
+            :aria-pressed="range === 'today'"
+            :class="{ 'is-active': range === 'today' }"
+            @click="range = 'today'"
+          >
+            今日
+          </button>
+          <button
+            type="button"
+            class="ref-tab"
+            :aria-pressed="range === 'week'"
+            :class="{ 'is-active': range === 'week' }"
+            @click="range = 'week'"
+          >
+            本周
+          </button>
+        </div>
+
+        <div class="ref-tiles">
+          <div
+            v-for="tile in overviewTiles"
+            :key="tile.key"
+            class="ref-tile"
+            :class="{ 'ref-tile--tint': tile.tint }"
+          >
+            <div class="ref-tile__head">
+              <span class="ref-tile__icon"><component :is="tile.icon" :size="13" aria-hidden="true" /></span>
+              <span class="ref-tile__label">{{ tile.label }}</span>
+            </div>
+            <div class="ref-tile__figure">
+              <span class="ref-tile__value">
+                {{ tile.value }}<span v-if="tile.unit" class="ref-tile__unit">{{ tile.unit }}</span>
+              </span>
+              <span v-if="tile.note" class="ref-tile__note">{{ tile.note }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ref-panel">
+        <div class="ref-panel__head">
+          <h2 class="ref-panel__title">待我处理</h2>
+          <span class="ref-count">{{ dataLoaded ? `${pendingTotal} 项` : '—' }}</span>
+        </div>
+        <div class="ref-rows">
+          <button
+            v-for="item in todoItems"
+            :key="item.key"
+            type="button"
+            class="ref-row ref-row--link"
+            @click="openTodo(item)"
+          >
+            <span class="ref-row__main">
+              <span class="ref-row__title">{{ item.label }}</span>
+            </span>
+            <span class="ref-row__value">{{ dataLoaded ? item.value : '—' }}</span>
+            <ArrowRight class="ref-row__arrow" :size="16" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
+      <section class="ref-panel">
+        <div class="ref-panel__head">
+          <h2 class="ref-panel__title">{{ range === 'today' ? '今日任务' : '本周任务' }}</h2>
+          <RouterLink class="ref-link" to="/dashboard/ai-tasks">
+            全部任务
+            <ArrowRight :size="13" aria-hidden="true" />
+          </RouterLink>
+        </div>
+
+        <div v-if="rangeTasks.length" class="ref-rows">
+          <div v-for="task in rangeTasks" :key="task.id" class="ref-row">
+            <span class="ref-row__main">
+              <span class="ref-row__title">{{ task.name || task.title || '未命名任务' }}</span>
+              <span class="ref-row__meta">
+                {{ [task.type, task.owner].filter(Boolean).join(' · ') || '—' }}
+              </span>
+            </span>
+            <span class="ref-tag" :class="{ 'ref-tag--outline': task.status !== '已完成' }">
+              {{ task.status || '—' }}
+            </span>
+            <span class="ref-row__meta">{{ task.due || '—' }}</span>
+          </div>
+        </div>
+        <div v-else class="ref-empty">
+          <Clock :size="22" aria-hidden="true" />
+          {{ loading ? '加载中' : dataLoaded ? '暂无任务' : '数据不可用' }}
+        </div>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.workbench-page {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px;
-  background: var(--c-bg);
+/* 本页只保留无法用全局参考版式层表达的局部微调；圆角/阴影/间距一律走 ref-* 类。 */
+.ref-workspace {
+  min-height: 100%;
 }
 
-.workbench-header {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
+.ref-row__meta {
+  font-variant-numeric: tabular-nums;
 }
 
-.workbench-title h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-.workbench-title p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--c-text-2);
-}
-
-.refresh-btn {
-  padding: 6px 14px;
-  font-size: 13px;
-  color: var(--c-text);
-  cursor: pointer;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-}
-
-.refresh-btn:hover {
-  border-color: var(--c-brand);
-}
-
-.refresh-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.load-error {
-  padding: 10px 14px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--c-danger-ink, #8c3b3b);
-  background: var(--c-danger-light, #fdf3f2);
-  border: 1px solid var(--c-danger, #c48b8b);
-  border-radius: 8px;
-}
-
-.workbench-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-}
-
-.stat-card {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 16px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.stat-card:hover {
-  border-color: var(--c-brand);
-  box-shadow: 0 2px 10px rgb(0 0 0 / 6%);
-}
-
-.stat-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  color: var(--c-brand);
-  background: var(--c-brand-light);
-  border-radius: 8px;
-}
-
-.stat-icon.success {
-  color: var(--c-success-ink, #3c6b4b);
-  background: var(--c-success-light);
-}
-
-.stat-icon.warning {
-  color: var(--c-warning-ink-deep, #8a4a05);
-  background: var(--c-warning-light);
-}
-
-.stat-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--c-text);
-}
-
-.stat-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.stat-note {
-  font-size: 12px;
-  color: var(--c-text-3-ink, #6b7a73);
-}
-
-.panel-block {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-}
-
-.block-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.block-header h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--c-text);
-}
-
-.todo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-}
-
-.todo-card {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 12px 14px;
-  font-family: inherit;
-  color: var(--c-text);
-  text-align: left;
-  cursor: pointer;
-  background: var(--c-surface-2);
-  border: 1px solid transparent;
-  border-radius: 8px;
-}
-
-.todo-card:hover {
-  border-color: var(--c-brand);
-}
-
-.todo-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--c-brand-deep, #245b5d);
-}
-
-.todo-label {
-  flex: 1;
-  font-size: 13px;
-}
-
-.quick-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 12px;
-}
-
-.quick-card {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 12px 14px;
-  font-family: inherit;
-  color: var(--c-text);
-  text-align: left;
-  cursor: pointer;
-  background: var(--c-surface-2);
-  border: 1px solid transparent;
-  border-radius: 8px;
-}
-
-.quick-card:hover {
-  border-color: var(--c-brand);
-}
-
-.quick-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  color: var(--c-brand);
-  background: var(--c-brand-light);
-  border-radius: 8px;
-}
-
-.quick-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.quick-copy strong {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.quick-copy span {
-  font-size: 12px;
-  color: var(--c-text-3-ink, #6b7a73);
-}
-
-.tip-card {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-}
-
-.tip-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: flex-start;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding-top: 4px;
-  color: var(--c-brand);
-  background: var(--c-brand-light);
-  border-radius: 8px;
-}
-
-.tip-content h3 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.tip-content p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--c-text-2);
-}
-
-@media (width <= 768px) {
-  .workbench-page {
-    padding: 16px;
-  }
-
-  .workbench-stats,
-  .todo-grid,
-  .quick-grid {
-    grid-template-columns: 1fr;
+@media (width <= 640px) {
+  .ref-summary__value {
+    font-size: var(--text-2xl);
   }
 }
 </style>

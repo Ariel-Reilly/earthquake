@@ -19,13 +19,13 @@ export default defineConfig({
     // ── DEV PROXY ──
     // 把 /api 转发到后端，使浏览器侧请求与页面同源：
     //   · 预览面板走 http://127.0.0.1:5173
-    //   · 后端 CorsConfig 白名单只含 http://localhost:5173
+    //   · 后端 CorsConfig 白名单含 http://localhost:5173 与 http://127.0.0.1:5173
+    //   · 开发脚本注入 VITE_API_BASE_URL=/api，浏览器侧不存在跨域
     //
-    // ⚠ 关键：changeOrigin 只改写 Host，不改写 Origin。
-    //   vite 代理默认会把浏览器的 Origin（http://127.0.0.1:5173）原样透传给后端，
-    //   后端 CORS 校验发现该源不在白名单 → 直接返回 403 Forbidden。
-    //   实测：同一请求 带 Origin → 403，不带 Origin → 正常。
-    //   因此必须用 configure 钩子把 Origin 改写成白名单内的地址。
+    // ⚠ changeOrigin 只改写 Host，不改写 Origin。
+    //   历史上后端白名单只含 localhost:5173，从 127.0.0.1:5173 访问时
+    //   代理透传的 Origin 会被 CORS 拒绝（403），因此这里统一改写为 localhost:5173。
+    //   现在两端白名单都已覆盖，改写仍保留以兼容只配单一来源的部署。
     proxy: {
       // ── HTTP API ──
       '/api': {

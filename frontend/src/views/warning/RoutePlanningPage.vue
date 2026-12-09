@@ -267,7 +267,7 @@ onMounted(async () => {
             <g>
               <g v-for="r in resources" :key="r.id">
                 <circle :cx="project(r.lng, r.lat)[0]" :cy="project(r.lng, r.lat)[1]" r="6" fill="#8a9c90" stroke="#fff" stroke-width="1.5" />
-                <text :x="project(r.lng, r.lat)[0] + 9" :y="project(r.lng, r.lat)[1] + 4" fill="#c8d8ce" font-size="11">{{ r.name }}</text>
+                <text :x="project(r.lng, r.lat)[0] + 9" :y="project(r.lng, r.lat)[1] + 4" fill="#bfe0c6" font-size="11">{{ r.name }}</text>
               </g>
             </g>
 
@@ -317,7 +317,7 @@ onMounted(async () => {
               <rect x="-8" y="-22" width="290" height="46" rx="6" fill="rgba(15,23,42,0.65)" stroke="rgba(148,163,184,0.3)" />
               <g v-for="(mode, key) in styleByMode" :key="key" :transform="`translate(${[0, 90, 180][Object.keys(styleByMode).indexOf(key)]}, 0)`">
                 <line x1="0" y1="0" x2="22" y2="0" :stroke="mode.color" :stroke-dasharray="mode.dash" stroke-width="3" />
-                <text x="28" y="4" fill="#c8d8ce" font-size="12">{{ mode.label }}</text>
+                <text x="28" y="4" fill="#bfe0c6" font-size="12">{{ mode.label }}</text>
               </g>
             </g>
           </svg>

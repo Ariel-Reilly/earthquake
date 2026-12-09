@@ -5,7 +5,7 @@
  * 角色：AI 工程师 / 值班员
  * 编排 AI 自动巡查节奏 —— 周期调度 / 事件触发；启动后将持续 7x24h 无人值守。
  */
-import { computed, onMounted, reactive, ref, watch } from "vue"
+import { computed, onMounted, reactive, ref } from "vue"
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import SkeletonList from '../../components/common/SkeletonList.vue'
 import { useRouter } from "vue-router"
@@ -53,13 +53,13 @@ const newTask = reactive({
 })
 
 const triggerOptions = [
-  { id: "cron", label: "周期调度", icon: CalendarDays, color: "#6f9e7f",
+  { id: "cron", label: "周期调度", icon: CalendarDays, color: "#6f9e7f", ink: "var(--c-brand-ink)",
     desc: "按 cron 表达式自动执行（如每小时、每天凌晨、每周一）" },
-  { id: "event-earthquake", label: "地震触发", icon: Zap, color: "#c7553b",
+  { id: "event-earthquake", label: "地震触发", icon: Zap, color: "#c7553b", ink: "var(--c-danger-ink)",
     desc: "USGS / 中国地震台网发布 M≥3.0 地震后立即启动" },
-  { id: "event-rain", label: "暴雨触发", icon: Cpu, color: "#6f9e7f",
+  { id: "event-rain", label: "暴雨触发", icon: Cpu, color: "#6f9e7f", ink: "var(--c-brand-ink)",
     desc: "区域内 24h 累计降水 ≥ 50mm 后立即启动" },
-  { id: "event-device", label: "设备告警", icon: Radio, color: "#9b761e",
+  { id: "event-device", label: "设备告警", icon: Radio, color: "#9b761e", ink: "var(--c-warning-ink)",
     desc: "监测设备离线 / 数据异常时触发紧急巡查" },
 ]
 
@@ -186,18 +186,22 @@ function triggerColor(t) {
   return item ? item.color : "#6f9e7f"
 }
 
+// tag 文字用语义 ink 色（双主题达标），装饰色仍走 triggerColor
+function triggerInk(t) {
+  const item = triggerOptions.find((o) => o.id === (t.trigger ?? "cron"))
+  return item ? item.ink : "var(--c-brand-ink)"
+}
+
 function statusColor(s) {
   return ({
     "运行中": "#6f9e7f",
     "已暂停": "#9aab9f",
     "已停止": "#76847a",
     "执行失败": "#c7553b",
-  })[s] ?? "#4a7a5e"
+  })[s] ?? "#2c7a3f"
 }
 
 const has = (perm) => hasPermission(operator.role, perm)
-
-watch(filter, () => {}, { deep: true })
 
 onMounted(() => loadTasks())
 </script>
@@ -233,11 +237,11 @@ onMounted(() => loadTasks())
     <section class="filter-bar">
       <div class="filter-row">
         <input v-model="filter.keyword" placeholder="搜索任务名 / 范围" class="filter-input" />
-        <select v-model="filter.trigger">
+        <select v-model="filter.trigger" aria-label="按触发方式筛选">
           <option value="">全部触发方式</option>
           <option v-for="opt in triggerOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
         </select>
-        <select v-model="filter.status">
+        <select v-model="filter.status" aria-label="按任务状态筛选">
           <option value="">全部状态</option>
           <option value="运行中">运行中</option>
           <option value="已暂停">已暂停</option>
@@ -271,7 +275,7 @@ onMounted(() => loadTasks())
             <small v-if="t.description">{{ t.description }}</small>
           </td>
           <td>
-            <span class="tag" :style="{ background: triggerColor(t) + '22', color: triggerColor(t) }">
+            <span class="tag" :style="{ background: triggerColor(t) + '22', color: triggerInk(t) }">
               {{ triggerLabel(t) }}
             </span>
           </td>

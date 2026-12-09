@@ -182,12 +182,12 @@ const levelColor = {
           </div>
         </div>
         <div class="kpi-card">
-          <DatabaseIcon :size="18" color="#4a7a5e" />
+          <DatabaseIcon :size="18" color="#2c7a3f" />
           <strong v-if="storageAvailable && data.storage.td">{{ data.storage.td.used }} / {{ data.storage.td.total }} GB</strong>
           <strong v-else>—</strong>
           <span>TDengine 存储</span>
           <div v-if="storageAvailable && data.storage.td" class="progress">
-            <div class="fill" :style="{ width: (data.storage.td.used / data.storage.td.total) * 100 + '%', background: '#4a7a5e' }"></div>
+            <div class="fill" :style="{ width: (data.storage.td.used / data.storage.td.total) * 100 + '%', background: '#2c7a3f' }"></div>
           </div>
         </div>
         <div class="kpi-card">
@@ -235,7 +235,7 @@ const levelColor = {
             <span>{{ data.memoryUsage != null ? data.memoryUsage.toFixed(1) + '%' : '—' }}</span>
           </header>
           <svg v-if="trendsAvailable" viewBox="0 0 100 40" preserveAspectRatio="none" class="trend-svg">
-            <path :d="trendPath(data.trends.mem)" stroke="#4a7a5e" stroke-width="1.5" fill="none" />
+            <path :d="trendPath(data.trends.mem)" stroke="#2c7a3f" stroke-width="1.5" fill="none" />
           </svg>
           <div v-else class="trend-empty">
             <span class="trend-now">{{ data.memoryUsage != null ? data.memoryUsage.toFixed(1) + '%' : '—' }}</span>

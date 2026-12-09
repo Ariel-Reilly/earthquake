@@ -828,7 +828,7 @@ onMounted(async () => {
   border: 0;
   background: var(--c-brand);
   color: var(--c-on-brand);
-  box-shadow: 0 4px 10px rgb(111 158 127 / 18%);
+  box-shadow: 0 4px 10px rgb(46 139 74 / 18%);
 }
 
 .primary-btn:hover {

@@ -178,7 +178,7 @@ function exportRouteGPX() {
 const typeMeta = {
   team:    { label: "救援队伍", icon: Users,    color: "#6f9e7f" },
   material:{ label: "应急物资",  icon: Package,  color: "#9b761e" },
-  shelter: { label: "避难场所", icon: MapPin,   color: "#4a7a5e" },
+  shelter: { label: "避难场所", icon: MapPin,   color: "#2c7a3f" },
 }
 
 const filteredResources = computed(() => {
@@ -282,7 +282,7 @@ onMounted(() => loadResources())
           <strong>{{ stats.material }}</strong><span>应急物资</span>
         </div>
         <div class="stat-card">
-          <MapPin :size="18" color="#4a7a5e" />
+          <MapPin :size="18" color="#2c7a3f" />
           <strong>{{ stats.shelter }}</strong><span>避难场所</span>
         </div>
         <div class="stat-card">
@@ -323,7 +323,7 @@ onMounted(() => loadResources())
             <li><span>规模</span>{{ r.count ?? "—" }}</li>
             <li>
               <span>状态</span>
-              <strong :style="{ color: r.status === '已派出' ? '#c7553b' : (r.status === '可用' || r.status === '在岗') ? '#4a7a5e' : '#9aab9f' }">{{ r.status }}</strong>
+              <strong :style="{ color: r.status === '已派出' ? '#c7553b' : (r.status === '可用' || r.status === '在岗') ? '#2c7a3f' : '#9aab9f' }">{{ r.status }}</strong>
             </li>
           </ul>
           <div class="card-actions">

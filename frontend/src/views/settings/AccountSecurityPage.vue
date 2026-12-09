@@ -287,14 +287,14 @@ const AUDIT_TYPE_OPTIONS = [
 const auditTypeColor = {
   // 中文键：后端 payload.action 即中文，枚举键已不再使用（保留仅为兼容旧缓存数据）
   修改密码: '#9b761e',
-  启用两步验证: '#4a7a5e',
+  启用两步验证: '#2c7a3f',
   关闭两步验证: '#c7553b',
   登录: '#6f9e7f',
   退出登录: '#76847a',
   修改手机号: '#5d95c1',
   撤销会话: '#a07ec1',
   PASSWORD_CHANGE: '#9b761e',
-  TWOFA_ENABLE: '#4a7a5e',
+  TWOFA_ENABLE: '#2c7a3f',
   TWOFA_DISABLE: '#c7553b',
   LOGIN: '#6f9e7f',
   LOGOUT: '#76847a',
@@ -385,7 +385,7 @@ function relativeText(iso) {
 }
 
 function statusColor(s) {
-  if (s === 'SUCCESS') return '#4a7a5e'
+  if (s === 'SUCCESS') return '#2c7a3f'
   if (s === 'FAILED') return '#c7553b'
   return '#76847a'
 }
@@ -407,7 +407,7 @@ function auditStatusLabel(s) {
 }
 
 function auditStatusColor(s) {
-  if (s === 'SUCCESS' || s === 'OK') return '#4a7a5e'
+  if (s === 'SUCCESS' || s === 'OK') return '#2c7a3f'
   if (s === 'FAILED' || s === 'FAIL') return '#c7553b'
   return '#76847a'
 }
@@ -905,7 +905,7 @@ onMounted(() => {
 }
 
 .profile-meta .name {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 17px;
 }
 
@@ -947,7 +947,7 @@ onMounted(() => {
 }
 
 .info-cell strong {
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 14px;
 }
 
@@ -1021,7 +1021,7 @@ onMounted(() => {
 .settings-tab.is-active {
   background: var(--c-scrim);
   color: var(--c-on-brand);
-  border-color: var(--c-scrim);
+  border-color: var(--c-ink-1);
   box-shadow: 0 4px 10px rgb(31 62 62 / 18%);
 }
 
@@ -1058,7 +1058,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 14px;
   padding-bottom: 6px;
   border-bottom: 1px dashed var(--c-separator);
@@ -1153,7 +1153,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1282,7 +1282,7 @@ onMounted(() => {
   background: var(--c-brand-mist);
   border-radius: var(--r-xs);
   word-break: break-all;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .qr-info code.qr-secret {
@@ -1342,7 +1342,7 @@ onMounted(() => {
   font-family: "JetBrains Mono", monospace;
   font-size: 12px;
   letter-spacing: 0.05em;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
 }
 
 .backup-foot {
@@ -1383,7 +1383,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 13px;
   margin-bottom: 6px;
 }

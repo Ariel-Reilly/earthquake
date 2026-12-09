@@ -10,7 +10,7 @@
  *
  * 也支持多设备对比（展示最近 N 个设备的预测曲线）。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   AlertTriangle,
   BarChart3,
@@ -51,6 +51,18 @@ const selectedMetric = ref('displacement_rate')
 const selectedHorizon = ref(24)
 const forecastResult = ref(null)
 const deviceDropdownOpen = ref(false)
+// 记录上一次实际发起预测时的参数，用于在参数变更后提示「待应用」。
+const appliedParams = ref(null)
+
+// 图表容器实测宽度：让 viewBox 与渲染宽度一致，避免 preserveAspectRatio=none
+// 把 600x200 横向拉伸到 1000+px 时曲线、圆点与坐标文字一起被压扁。
+const chartWrap = ref(null)
+const chartWidth = ref(760)
+let chartObserver = null
+
+const currentMetricLabel = computed(
+  () => METRIC_OPTIONS.find((opt) => opt.value === selectedMetric.value)?.label ?? selectedMetric.value,
+)
 
 async function loadDevices() {
   try {
@@ -66,25 +78,33 @@ async function loadDevices() {
   }
 }
 
+// 快速连续切换设备/指标/预测范围时，只接受最后一次请求的结果，避免旧响应覆盖新结果。
+let forecastSeq = 0
+
 async function runForecast() {
   if (!selectedDeviceCode.value) {
     errorMsg.value = '请先选择一个设备'
     return
   }
+  const seq = ++forecastSeq
+  const params = {
+    deviceCode: selectedDeviceCode.value,
+    metric: selectedMetric.value,
+    horizon: selectedHorizon.value,
+  }
   loading.value = true
   errorMsg.value = ''
   forecastResult.value = null
   try {
-    forecastResult.value = await dashboardApi.getDisasterForecast({
-      deviceCode: selectedDeviceCode.value,
-      metric: selectedMetric.value,
-      horizon: selectedHorizon.value,
-      historyLimit: 30,
-    })
+    const result = await dashboardApi.getDisasterForecast({ ...params, historyLimit: 30 })
+    if (seq !== forecastSeq) return
+    forecastResult.value = result
+    appliedParams.value = params
   } catch (e) {
+    if (seq !== forecastSeq) return
     errorMsg.value = '预测失败：' + (e?.message || '请检查后端 AI 服务')
   } finally {
-    loading.value = false
+    if (seq === forecastSeq) loading.value = false
   }
 }
 
@@ -109,6 +129,29 @@ const predictionStats = computed(() => {
   return { min, max, range, paddedMin, paddedMax, paddedRange, peak: max }
 })
 
+/**
+ * Catmull-Rom → 三次贝塞尔：让折线点位串成平滑曲线。
+ * 每段控制点由相邻四点推算，曲线严格穿过所有真实数据点（不伪造中间值），
+ * 仅改变点之间的连线方式，避免折线在数据点处出现生硬尖角。
+ */
+function smoothPath(points) {
+  if (points.length < 2) return ''
+  const fmt = (v) => Number(v.toFixed(2))
+  let d = `M ${fmt(points[0].x)},${fmt(points[0].y)}`
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i]
+    const p1 = points[i]
+    const p2 = points[i + 1]
+    const p3 = points[i + 2] ?? p2
+    const c1x = p1.x + (p2.x - p0.x) / 6
+    const c1y = p1.y + (p2.y - p0.y) / 6
+    const c2x = p2.x - (p3.x - p1.x) / 6
+    const c2y = p2.y - (p3.y - p1.y) / 6
+    d += ` C ${fmt(c1x)},${fmt(c1y)} ${fmt(c2x)},${fmt(c2y)} ${fmt(p2.x)},${fmt(p2.y)}`
+  }
+  return d
+}
+
 // 预测序列含置信区间的 SVG 路径
 const chartPaths = computed(() => {
   const stats = predictionStats.value
@@ -116,9 +159,9 @@ const chartPaths = computed(() => {
   const preds = forecastResult.value.predictions
   const n = preds.length
 
-  const W = 600
-  const H = 200
-  const PAD = { top: 16, right: 16, bottom: 32, left: 48 }
+  const W = chartWidth.value
+  const H = 240
+  const PAD = { top: 18, right: 20, bottom: 34, left: 52 }
   const cw = W - PAD.left - PAD.right
   const ch = H - PAD.top - PAD.bottom
 
@@ -127,16 +170,23 @@ const chartPaths = computed(() => {
   const toX = (i) => PAD.left + (i / (n - 1)) * cw
   const toY = (v) => PAD.top + ch - ((v - paddedMin) / paddedRange) * ch
 
-  // 主预测线
-  const pts = preds.map((v, i) => `${toX(i)},${toY(v)}`)
-  const linePath = `M ${pts.join(' L ')}`
+  // 主预测线：平滑曲线而非折线，消除数据点处的尖角
+  const linePoints = preds.map((v, i) => ({ x: toX(i), y: toY(v) }))
+  const linePath = smoothPath(linePoints)
 
-  // 置信带（±10% 范围，简化用固定 ±8 单位或按 confidence 推算）
+  // 置信带（按 confidence 推算上下界），上下边界同样平滑，
+  // 首尾用直线闭合，保证带宽在数据端点处仍准确。
   const conf = forecastResult.value?.confidence ?? 0.75
-  const bandHalf = paddedRange * (1 - conf) * 0.6
-  const upper = preds.map((v, i) => `${toX(i)},${toY(v + bandHalf)}`)
-  const lower = preds.map((v, i) => `${toX(i)},${toY(v - bandHalf)}`)
-  const bandPath = `M ${upper.join(' L ')} L ${[...lower].reverse().join(' L ')} Z`
+  // 仅用于视觉映射：置信度越低带子越宽。系数 0.38 避免 50% 置信度时
+  // 带宽吞掉六成图高、把主曲线压得看不清；数据点本身不做任何修改。
+  const bandHalf = paddedRange * (1 - conf) * 0.38
+  const upper = preds.map((v, i) => ({ x: toX(i), y: toY(v + bandHalf) }))
+  const lower = preds.map((v, i) => ({ x: toX(i), y: toY(v - bandHalf) }))
+  const bandPath = `${smoothPath(upper)} L ${lower[lower.length - 1].x},${lower[lower.length - 1].y} ${smoothPath([...lower].reverse()).replace(/^M[^C]*/, '')} Z`
+
+  // 数据点：点距过密会连成一条"压缩"的锯齿带，这里按宽度抽稀，只画 8~14 个锚点
+  const dotStride = Math.max(1, Math.ceil(n / (W > 700 ? 12 : 8)))
+  const dots = linePoints.filter((_, i) => i % dotStride === 0 || i === n - 1)
 
   // R7：原「历史趋势」曲线是拿预测值前 1/4 重复画一遍，图例却标成「历史」——
   // 属于伪造观测数据。后端 ForecastResult 目前只下发 predictions[]，没有真实历史序列，
@@ -146,23 +196,44 @@ const chartPaths = computed(() => {
     const v = paddedMin + (i / (yTicks - 1)) * paddedRange
     return { y: toY(v), label: v.toFixed(1) }
   })
-  const xLabels = Array.from({ length: Math.min(n, 6) }, (_, i) => {
-    const idx = Math.round((i / 5) * (n - 1))
-    return { x: toX(idx), label: `+${idx}h` }
+  // 末尾刻度固定落在最后一步，其余按等分取整，避免出现 +9h / +14h 这类跳号
+  const tickCount = Math.min(n, 6)
+  const xLabels = Array.from({ length: tickCount }, (_, i) => {
+    const idx = i === tickCount - 1 ? n - 1 : Math.round((i / (tickCount - 1)) * (n - 1))
+    return { x: toX(idx), label: `+${idx + 1}h` }
   })
 
   return {
     W, H, PAD, cw, ch,
-    linePath, bandPath,
+    linePath, bandPath, dots,
     yTicks, yLabels, xLabels,
     bandHalf,
     conf,
   }
 })
 
+// 风险判定固定看未来 24 步，不随所选 horizon 变化：
+// 否则用户把范围从 24 拉到 72，峰值只是"外推得更远"，风险等级会被人为抬高。
+const RISK_WINDOW_STEPS = 24
+
+const riskWindowStats = computed(() => {
+  const preds = forecastResult.value?.predictions
+  if (!Array.isArray(preds) || preds.length === 0) return null
+  let max = preds[0]
+  const limit = Math.min(preds.length, RISK_WINDOW_STEPS)
+  for (let i = 1; i < limit; i++) {
+    if (preds[i] > max) max = preds[i]
+  }
+  return { peak: max, steps: limit }
+})
+
 const riskLevel = computed(() => {
-  if (!predictionStats.value) return null
-  const maxPred = predictionStats.value.peak
+  if (!riskWindowStats.value) return null
+  // 合成历史 / 降级结果不参与风险定级，避免把 mock 数据当成真实预警。
+  if (forecastResult.value?.degraded) {
+    return { level: 'UNKNOWN', label: '数据不足', color: '#9aa4a0', icon: '⚪' }
+  }
+  const maxPred = riskWindowStats.value.peak
   // 简单阈值（按 metric 分类）
   const thresholds = {
     displacement: { high: 15, medium: 8 },
@@ -177,12 +248,12 @@ const riskLevel = computed(() => {
   return { level: 'LOW', label: '低风险', color: '#6f9e7f', icon: '🟢' }
 })
 
-// 表格行高亮阈值：使用峰值百分比，避免在 v-for 行内重复 Math.max(...predictions)
+// 表格行高亮阈值：基于固定风险窗口的峰值，避免在 v-for 行内重复 Math.max(...predictions)
 const riskHighThreshold = computed(() =>
-  predictionStats.value ? predictionStats.value.peak * 0.9 : Infinity,
+  riskWindowStats.value ? riskWindowStats.value.peak * 0.9 : Infinity,
 )
 const riskMidThreshold = computed(() =>
-  predictionStats.value ? predictionStats.value.peak * 0.75 : Infinity,
+  riskWindowStats.value ? riskWindowStats.value.peak * 0.75 : Infinity,
 )
 
 const selectedDeviceName = computed(() => {
@@ -197,9 +268,39 @@ function selectDevice(code) {
   runForecast()
 }
 
+// 预测范围只做选中，不自动发请求；由「开始预测」统一触发，避免参数还在改就发请求。
+function setHorizon(value) {
+  selectedHorizon.value = value
+}
+
+const paramsDirty = computed(() => {
+  const applied = appliedParams.value
+  if (!applied) return false
+  return applied.deviceCode !== selectedDeviceCode.value
+    || applied.metric !== selectedMetric.value
+    || applied.horizon !== selectedHorizon.value
+})
+
 onMounted(async () => {
   await loadDevices()
   if (selectedDeviceCode.value) await runForecast()
+})
+
+// 图表区随容器宽度变化重算 viewBox（侧栏折叠、窗口缩放都会触发）
+watch(forecastResult, async () => {
+  await nextTick()
+  if (!chartWrap.value) return
+  chartObserver?.disconnect()
+  chartObserver = new ResizeObserver((entries) => {
+    const width = Math.round(entries[0]?.contentRect?.width ?? 0)
+    if (width > 0) chartWidth.value = Math.max(560, width)
+  })
+  chartObserver.observe(chartWrap.value)
+})
+
+onBeforeUnmount(() => {
+  chartObserver?.disconnect()
+  chartObserver = null
 })
 </script>
 
@@ -258,7 +359,7 @@ onMounted(async () => {
             :key="opt.value"
             class="dfp-h-btn"
             :class="{ active: selectedHorizon === opt.value }"
-            @click="selectedHorizon = opt.value"
+            @click="setHorizon(opt.value)"
           >
             {{ opt.label }}
           </button>
@@ -271,6 +372,7 @@ onMounted(async () => {
         <Zap v-else :size="15" />
         {{ loading ? '预测中…' : '开始预测' }}
       </button>
+      <span v-if="paramsDirty" class="dfp-dirty-hint">参数已变更，点击「开始预测」应用</span>
     </div>
 
     <!-- Error -->
@@ -279,15 +381,20 @@ onMounted(async () => {
       {{ errorMsg }}
     </div>
 
+    <div v-if="forecastResult?.degraded" class="dfp-degraded-notice">
+      <AlertTriangle :size="14" />
+      当前设备无真实历史数据，预测基于合成序列；结果仅供演示，不参与风险定级。
+    </div>
+
     <!-- Results -->
     <div v-if="forecastResult" class="dfp-results">
       <!-- KPI Row -->
       <div class="dfp-kpi-row">
         <div class="dfp-kpi-card">
           <div class="dfp-kpi-label">模型</div>
-          <div class="dfp-kpi-value">
+          <div class="dfp-kpi-value dfp-kpi-value--model" :title="forecastResult.model || ''">
             <Bot :size="16" class="dfp-icon-brand" />
-            {{ forecastResult.model || '—' }}
+            <span>{{ forecastResult.model || '—' }}</span>
           </div>
           <div v-if="forecastResult.degraded" class="dfp-kpi-badge warn">
             <WifiOff :size="11" /> 降级运行
@@ -307,26 +414,27 @@ onMounted(async () => {
         <div class="dfp-kpi-card">
           <div class="dfp-kpi-label">预测步数</div>
           <div class="dfp-kpi-value">{{ forecastResult.horizon }} 步</div>
-          <div class="dfp-kpi-sub">{{ selectedMetric }} 时序预测</div>
+          <div class="dfp-kpi-sub">{{ currentMetricLabel }} · 时序预测</div>
         </div>
 
-        <div class="dfp-kpi-card" :style="{ borderLeft: `3px solid ${riskLevel?.color ?? '#ccc'}` }">
+        <div class="dfp-kpi-card dfp-kpi-card--risk" :style="{ '--kpi-accent': riskLevel?.color ?? '#ccc' }">
           <div class="dfp-kpi-label">综合风险</div>
-          <div class="dfp-kpi-value" :style="{ color: riskLevel?.color }">
+          <div class="dfp-kpi-value dfp-kpi-value--risk">
             {{ riskLevel?.icon }} {{ riskLevel?.label }}
           </div>
-          <div class="dfp-kpi-sub">
-            预测峰值：
-            {{ predictionStats ? predictionStats.peak.toFixed(2) : '—' }}
+          <div v-if="forecastResult.degraded" class="dfp-kpi-sub">合成数据 · 风险仅供参考</div>
+          <div v-else class="dfp-kpi-sub">
+            未来 {{ riskWindowStats?.steps ?? RISK_WINDOW_STEPS }} 步峰值：
+            {{ riskWindowStats ? riskWindowStats.peak.toFixed(2) : '—' }}
           </div>
         </div>
 
         <div class="dfp-kpi-card">
           <div class="dfp-kpi-label">设备编号</div>
-          <div class="dfp-kpi-value" style="font-size:13px;word-break:break-all">
+          <div class="dfp-kpi-value dfp-kpi-value--code" :title="selectedDeviceCode">
             {{ selectedDeviceCode }}
           </div>
-          <div class="dfp-kpi-sub">{{ selectedMetric }}</div>
+          <div class="dfp-kpi-sub" :title="selectedDeviceName">设备：{{ selectedDeviceName }}</div>
         </div>
       </div>
 
@@ -339,21 +447,21 @@ onMounted(async () => {
             <span class="dfp-legend-dot dfp-legend-dot--band"></span> 置信区间
           </span>
         </div>
-        <div v-if="chartPaths" class="dfp-svg-wrap">
+        <div v-if="chartPaths" ref="chartWrap" class="dfp-svg-wrap">
           <svg
             :viewBox="`0 0 ${chartPaths.W} ${chartPaths.H}`"
-            preserveAspectRatio="none"
+            preserveAspectRatio="xMidYMid meet"
             class="dfp-svg"
           >
             <g class="dfp-grid">
               <line
-                v-for="tick in chartPaths.yTicks"
-                :key="tick.y"
+                v-for="tick in chartPaths.yLabels"
+                :key="tick.label"
                 :x1="chartPaths.PAD.left"
                 :x2="chartPaths.W - chartPaths.PAD.right"
                 :y1="tick.y"
                 :y2="tick.y"
-                stroke="rgba(111,158,127,.12)"
+                stroke="rgba(111,158,127,.16)"
                 stroke-width="1"
               />
             </g>
@@ -367,9 +475,11 @@ onMounted(async () => {
             <path
               :d="chartPaths.linePath"
               fill="none"
-              stroke="#6f9e7f"
+              stroke="#5c9e70"
               stroke-width="2.5"
+              stroke-linecap="round"
               stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
             />
 
             <!-- Y 轴刻度 -->
@@ -396,15 +506,17 @@ onMounted(async () => {
               >{{ tick.label }}</text>
             </g>
 
-            <!-- 数据点（每隔几格显示一个圆点） -->
+            <!-- 数据点：抽稀后的锚点，描白边保证在置信带上依然清晰 -->
             <circle
-              v-for="(v, i) in forecastResult.predictions"
+              v-for="(dot, i) in chartPaths.dots"
               :key="i"
-              :cx="chartPaths.PAD.left + (i / (forecastResult.predictions.length - 1)) * (chartPaths.W - chartPaths.PAD.left - chartPaths.PAD.right)"
-              :cy="chartPaths.PAD.top + chartPaths.ch - ((v - predictionStats.paddedMin) / predictionStats.paddedRange) * chartPaths.ch"
-              r="3"
-              fill="#6f9e7f"
-              opacity="0.7"
+              :cx="dot.x"
+              :cy="dot.y"
+              r="3.4"
+              fill="#4f9065"
+              stroke="#fff"
+              stroke-width="1.4"
+              vector-effect="non-scaling-stroke"
             />
           </svg>
         </div>
@@ -431,21 +543,29 @@ onMounted(async () => {
               <tr
                 v-for="(v, i) in (forecastResult.predictions ?? []).slice(0, 48)"
                 :key="i"
-                :class="{ 'dfp-row-high': riskLevel?.level === 'HIGH' && v >= riskHighThreshold, 'dfp-row-mid': riskLevel?.level === 'MEDIUM' && v >= riskMidThreshold }"
+                :class="{
+                  'dfp-row-high': !forecastResult.degraded && riskLevel?.level === 'HIGH' && v >= riskHighThreshold,
+                  'dfp-row-mid': !forecastResult.degraded && riskLevel?.level === 'MEDIUM' && v >= riskMidThreshold,
+                }"
               >
                 <td class="dfp-step">+{{ i + 1 }}h</td>
                 <td class="dfp-time">{{ new Date(Date.now() + (i + 1) * 3600000).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }}</td>
                 <td class="dfp-val">{{ v.toFixed(3) }}</td>
                 <td>
-                  <span
-                    v-if="v >= riskHighThreshold"
-                    class="dfp-risk-tag high"
-                  >高</span>
-                  <span
-                    v-else-if="v >= riskMidThreshold"
-                    class="dfp-risk-tag mid"
-                  >中</span>
-                  <span v-else class="dfp-risk-tag low">低</span>
+                  <template v-if="forecastResult.degraded">
+                    <span class="dfp-risk-tag unknown">—</span>
+                  </template>
+                  <template v-else>
+                    <span
+                      v-if="v >= riskHighThreshold"
+                      class="dfp-risk-tag high"
+                    >高</span>
+                    <span
+                      v-else-if="v >= riskMidThreshold"
+                      class="dfp-risk-tag mid"
+                    >中</span>
+                    <span v-else class="dfp-risk-tag low">低</span>
+                  </template>
                 </td>
               </tr>
             </tbody>
@@ -483,24 +603,24 @@ onMounted(async () => {
   margin: 0;
 }
 
-/* Controls */
+/* Controls：四列铺满整行，避免三组控件挤在左侧、开始预测按钮与它们之间留下大空洞 */
 .dfp-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(170px, 1.1fr) minmax(170px, 1.1fr) minmax(300px, 1.5fr) auto;
+  gap: 16px;
+  align-items: end;
   background: var(--c-surface);
   border: 1px solid var(--c-brand-soft);
   border-radius: var(--r-lg);
-  padding: 16px;
+  padding: 16px 18px;
   margin-bottom: 16px;
 }
 
 .dfp-control-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 120px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .dfp-label {
@@ -513,6 +633,9 @@ onMounted(async () => {
 
 .dfp-select,
 .dfp-select-btn {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
   padding: 7px 12px;
   border: 1px solid var(--c-brand-tint);
   border-radius: var(--r-sm);
@@ -520,8 +643,8 @@ onMounted(async () => {
   font-size: 13px;
   color: var(--c-ink-1);
   cursor: pointer;
-  min-width: 140px;
   text-align: left;
+  box-sizing: border-box;
 }
 
 .dfp-select:focus {
@@ -597,51 +720,64 @@ onMounted(async () => {
   text-align: center;
 }
 
+/* 预测范围：分段控件包成一体，均匀占满该列，避免散落的零散按钮 */
 .dfp-horizon-btns {
   display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: 0;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--c-brand-tint);
+  border-radius: var(--r-sm);
+  background: var(--c-brand-mist);
+  box-sizing: border-box;
 }
 
 .dfp-h-btn {
-  padding: 6px 10px;
-  border: 1px solid var(--c-brand-tint);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: calc(var(--r-sm) - 2px);
+  background: transparent;
   font-size: 12px;
-  color: var(--c-ink-1);
+  color: var(--c-text-2);
   cursor: pointer;
   white-space: nowrap;
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
-.dfp-h-btn:hover {
-  border-color: var(--c-brand);
+.dfp-h-btn:hover:not(.active) {
+  color: var(--c-ink-1);
+  background: rgb(255 255 255 / 55%);
 }
 
 .dfp-h-btn.active {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
+  background: var(--c-bright);
+  color: #0F2A1B;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(27 65 45 / 18%);
 }
 
 .dfp-run-btn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 8px 20px;
-  background: var(--c-brand);
-  color: var(--c-on-brand);
+  height: 36px;
+  padding: 0 20px;
+  background: var(--c-bright);
+  color: #0F2A1B;
   border: none;
   border-radius: var(--r-sm);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  margin-left: auto;
+  box-shadow: 0 2px 6px rgb(27 65 45 / 14%);
 }
 
 .dfp-run-btn:hover:not(:disabled) {
-  background: var(--sys-blue-deep);
+  background: var(--c-bright-hover);
 }
 
 .dfp-run-btn:disabled {
@@ -673,20 +809,58 @@ onMounted(async () => {
   margin-bottom: 16px;
 }
 
-/* KPI Row */
+.dfp-degraded-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--c-warn-bg, rgb(203 170 118 / 12%));
+  border: 1px solid var(--c-warn-soft, rgb(203 170 118 / 35%));
+  border-radius: var(--r-sm);
+  color: var(--c-warn-strong, var(--c-text-2));
+  font-size: 13px;
+}
+
+.dfp-dirty-hint {
+  align-self: center;
+  font-size: 12px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+/* KPI Row：五张卡片等宽铺满，统一结构（标签 / 数值 / 描述），避免内容密度参差 */
 .dfp-kpi-row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
   margin-bottom: 16px;
 }
 
 .dfp-kpi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 108px;
+  padding: 15px 16px 13px;
   background: var(--c-surface);
   border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  padding: 14px 16px;
-  border-left: 3px solid var(--c-brand);
+  border-radius: var(--r-lg);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.dfp-kpi-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--c-brand);
+}
+
+.dfp-kpi-card--risk::before {
+  background: var(--kpi-accent, var(--c-danger, #c48b8b));
 }
 
 .dfp-kpi-label {
@@ -701,25 +875,58 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 16px;
+  min-width: 0;
+  font-size: 17px;
   font-weight: 700;
   color: var(--c-text);
 }
 
+.dfp-kpi-value--model {
+  font-size: 15px;
+}
+
+.dfp-kpi-value--model svg {
+  flex: none;
+}
+
+.dfp-kpi-value--model span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dfp-kpi-value--code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dfp-kpi-value--risk {
+  color: var(--kpi-accent, var(--c-danger, #c48b8b));
+}
+
 .dfp-kpi-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   color: var(--c-text-2);
   margin-top: 2px;
 }
 
 .dfp-kpi-badge {
+  position: absolute;
+  top: 13px;
+  right: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--r-xl);
   font-size: 11px;
-  margin-top: 6px;
+  line-height: 1.5;
 }
 
 .dfp-kpi-badge.ok {
@@ -774,7 +981,7 @@ onMounted(async () => {
 
 .dfp-svg-wrap {
   width: 100%;
-  height: 220px;
+  height: 240px;
 }
 
 .dfp-svg {
@@ -921,6 +1128,11 @@ onMounted(async () => {
   color: var(--c-brand-ink);
 }
 
+.dfp-risk-tag.unknown {
+  background: var(--c-surface-2, rgb(154 164 160 / 12%));
+  color: var(--c-text-2);
+}
+
 /* Empty */
 .dfp-empty {
   display: flex;
@@ -940,19 +1152,27 @@ onMounted(async () => {
 }
 
 
+@media (width <= 1180px) {
+  .dfp-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dfp-run-btn {
+    width: 100%;
+  }
+
+  .dfp-kpi-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (width <= 720px) {
   .dfp-root {
     padding: 12px;
   }
 
   .dfp-controls {
-    flex-direction: column;
-  }
-
-  .dfp-run-btn {
-    margin-left: 0;
-    width: 100%;
-    justify-content: center;
+    grid-template-columns: 1fr;
   }
 
   .dfp-kpi-row {

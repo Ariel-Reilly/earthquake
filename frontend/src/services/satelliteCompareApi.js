@@ -17,7 +17,7 @@ export {
   describeJob,
 } from './satelliteCompareUtils.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 const SENTINEL_BASE = `${API_BASE.replace(/\/$/, '')}/ai/sentinel`
 
 /** 带 JWT 的统一请求；401 跳登录，其余错误抛出可读中文 message。 */

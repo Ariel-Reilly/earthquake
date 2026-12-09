@@ -238,7 +238,7 @@ const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.
   padding: 12px 14px;
   cursor: pointer;
   text-align: left;
-  color: var(--dashboard-text, var(--c-scrim));
+  color: var(--dashboard-text, var(--c-ink-1));
 }
 
 .card.active {

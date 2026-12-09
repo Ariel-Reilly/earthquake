@@ -16,11 +16,16 @@ from app.models.lstm_model import get_forecaster
 
 router = APIRouter(prefix="/api/ai", tags=["forecast"])
 
+# 前端「灾害预测」页提供 6/12/24/48/72 步选项；模型前 7 步走 LSTM，其余走趋势外推。
+MAX_FORECAST_HORIZON = 72
+
 
 class ForecastRequest(BaseModel):
     device_code: str = Field(min_length=1, description="设备编码")
     metric: str = Field(default="displacement", description="指标：displacement/rainfall/...")
-    horizon: int = Field(default=7, ge=1, le=30, description="预测步数")
+    horizon: int = Field(
+        default=7, ge=1, le=MAX_FORECAST_HORIZON, description="预测步数（>7 为趋势外推）"
+    )
     history: List[float] = Field(min_length=2, description="历史观测序列，建议 >= 30 效果最佳")
 
     @field_validator("history")
@@ -62,7 +67,7 @@ def forecast(req: ForecastRequest):
 class BatchForecastItem(BaseModel):
     device_code: str = Field(min_length=1)
     metric: str = Field(default="displacement")
-    horizon: int = Field(default=7, ge=1, le=30)
+    horizon: int = Field(default=7, ge=1, le=MAX_FORECAST_HORIZON)
     history: List[float] = Field(min_length=2)
 
     @field_validator("history")

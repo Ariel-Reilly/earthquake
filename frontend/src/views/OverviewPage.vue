@@ -2690,7 +2690,7 @@ function toggleCompareLegend(which) {
 .overview-load-error-desc {
   margin: 0;
   font-size: 13px;
-  color: var(--text-main, #2c3b34);
+  color: var(--text-main, #16291f);
 }
 
 @container (max-width: 980px) {
@@ -2775,7 +2775,7 @@ function toggleCompareLegend(which) {
 .compare-input:focus {
   outline: none;
   border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgb(111 158 127 / 15%);
+  box-shadow: 0 0 0 3px rgb(46 139 74 / 15%);
 }
 
 .compare-input-sep {
@@ -3179,5 +3179,48 @@ function toggleCompareLegend(which) {
   border-radius: 3px;
   overflow: hidden;
   position: relative;
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式：本页样式基本已令牌化，这里只补仍然写死、
+   在深色下掉到 AA 以下的几处文字色（浅色保持原样）。
+   类选择器对应全局 styles.css 的天气/点位弹层/预警行。
+   ══════════════════════════════════════════════════════════ */
+html[data-theme='dark'] .weather-main strong,
+html.theme-dark .weather-main strong {
+  /* 全局写死 #244b50（深青），深底约 1.7:1 */
+  color: var(--color-foreground);
+}
+
+html[data-theme='dark'] .weather-detail p,
+html.theme-dark .weather-detail p {
+  color: var(--color-muted-foreground);
+}
+
+html[data-theme='dark'] .forecast strong,
+html.theme-dark .forecast strong {
+  color: var(--color-muted-foreground);
+}
+
+/* 点位弹层：标题/正文/「打开 3D 详情」均为写死的深青绿 */
+html[data-theme='dark'] .point-popover h3,
+html.theme-dark .point-popover h3 {
+  color: var(--color-foreground);
+}
+
+html[data-theme='dark'] .point-popover p,
+html.theme-dark .point-popover p {
+  color: var(--color-muted-foreground);
+}
+
+html[data-theme='dark'] .point-popover > button:last-child,
+html.theme-dark .point-popover > button:last-child {
+  color: var(--color-primary);
+}
+
+/* 预警等级蓝标：--sys-blue 未随深色重映射 */
+html[data-theme='dark'] .warning-title span.blue,
+html.theme-dark .warning-title span.blue {
+  color: var(--color-info);
 }
 </style>

@@ -77,11 +77,14 @@ function formatBadge(n) {
         v-if="groupBadges[group.id] > 0"
         class="group-tab-badge"
         :class="`tone-${group.badgeTone || 'neutral'}`"
-      >{{ formatBadge(groupBadges[group.id]) }}</span>
+        >{{ formatBadge(groupBadges[group.id]) }}</span
+      >
     </button>
   </nav>
 </template>
 <style scoped>
+/* stylelint-disable no-duplicate-selectors -- 文件末尾改版层有意复用选择器做后置覆盖 */
+
 /* ── 一级导航：嵌在 Header 中部，高度由 Header 的 flex 拉伸决定 ── */
 .group-tabs {
   display: flex;
@@ -119,7 +122,9 @@ function formatBadge(n) {
   padding: 0 var(--sp-16, 16px);
   border: 0;
   background: transparent;
-  color: var(--text-muted, #6b7a73);
+
+  /* 一级导航恒在深绿顶栏外壳内，回退值取外壳令牌而非浅色正文色 */
+  color: var(--text-muted, var(--shell-text-2));
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
@@ -131,26 +136,26 @@ function formatBadge(n) {
 
 /* 底部 3px 指示线：贴着 Header 底边，用 scaleX 做出现动画，不触发布局 */
 .group-tab::after {
-  content: "";
+  content: '';
   position: absolute;
   left: var(--sp-8, 8px);
   right: var(--sp-8, 8px);
   bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
-  background: var(--primary, #5f7a6b);
+  background: var(--primary, var(--c-bright));
   transform: scaleX(0);
   transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .group-tab:hover {
-  color: var(--text-main, #2c3b34);
-  background: var(--bg-hover, rgb(95 122 107 / 8%));
+  color: var(--text-main, var(--shell-text));
+  background: var(--bg-hover, var(--shell-hover));
 }
 
 /* 文字用 --primary-hover 而非 --primary：主色在白底上对比度仅 4.16，加深一档后约 5.9 */
 .group-tab.is-active {
-  color: var(--primary-hover, #4a6154);
+  color: var(--primary-hover, var(--c-bright-hover));
   font-weight: 700;
 }
 
@@ -171,8 +176,8 @@ function formatBadge(n) {
   height: 20px;
   padding: 0 5px;
   border-radius: var(--r-pill, 9999px);
-  background: var(--c-brand-soft, rgb(95 122 107 / 12%));
-  color: var(--c-brand-deep, #385f49);
+  background: var(--c-brand-soft, rgb(44 122 63 / 12%));
+  color: var(--c-brand-deep, #1b412d);
 
   /* 10px 数字在 1x 屏几乎不可读，统一提到 12px 并同步放大胶囊 */
   font-size: 12px;
@@ -204,7 +209,7 @@ function formatBadge(n) {
 }
 
 .group-tab:focus-visible {
-  outline: 2px solid var(--primary, #5f7a6b);
+  outline: 2px solid var(--primary, var(--c-bright));
   outline-offset: -2px;
 }
 
@@ -213,5 +218,36 @@ function formatBadge(n) {
   .group-tab::after {
     transition: none;
   }
+}
+
+/* ── 深绿顶栏内的一级导航角标（2026-12）──
+   外壳是森林绿，原「浅底深字」的徽章会糊成一片，改为半透明浅色底 + 浅字。
+   2026-12-05 深色指挥模式补充：不再写死 #f3cccc 等浅色十六进制，改用
+   color-mix(语义色, 外壳文字色) —— 浅色下与旧值几乎一致，深色下外壳更深、
+   语义色提亮（tokens.css 深色层），角标自动跟着变亮，不会出现浅色块。 */
+.group-tab-badge {
+  background: color-mix(in srgb, var(--shell-text) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--shell-text) 12%, transparent);
+  color: var(--shell-text);
+}
+
+.group-tab-badge.tone-danger {
+  background: color-mix(in srgb, var(--color-destructive) 26%, transparent);
+  color: color-mix(in srgb, var(--color-destructive) 38%, var(--shell-text));
+}
+
+.group-tab-badge.tone-warning {
+  background: color-mix(in srgb, var(--color-warning) 26%, transparent);
+  color: color-mix(in srgb, var(--color-warning) 55%, var(--shell-text));
+}
+
+.group-tab-badge.tone-info {
+  background: color-mix(in srgb, var(--color-info) 26%, transparent);
+  color: color-mix(in srgb, var(--color-info) 38%, var(--shell-text));
+}
+
+.group-tab-badge.tone-neutral {
+  background: color-mix(in srgb, var(--color-bright) 22%, transparent);
+  color: color-mix(in srgb, var(--color-bright) 26%, var(--shell-text));
 }
 </style>

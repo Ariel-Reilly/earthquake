@@ -832,9 +832,9 @@ onBeforeUnmount(stopCountdown)
 }
 
 .banner.success {
-  background: rgb(111 158 127 / 12%);
+  background: rgb(46 139 74 / 12%);
   color: var(--c-brand-hover);
-  border: 1px solid rgb(111 158 127 / 32%);
+  border: 1px solid rgb(46 139 74 / 32%);
 }
 
 /* ── 表单 ── */
@@ -852,7 +852,7 @@ onBeforeUnmount(stopCountdown)
 
 .form-intro h1 {
   margin: 0 0 6px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 20px;
   font-weight: 600;
 }
@@ -1106,7 +1106,7 @@ textarea.form-input {
 }
 
 .status-icon.ok {
-  background: rgb(111 158 127 / 14%);
+  background: rgb(46 139 74 / 14%);
   color: var(--c-brand-hover);
 }
 
@@ -1117,7 +1117,7 @@ textarea.form-input {
 
 .status-panel h1 {
   margin: 0 0 8px;
-  color: var(--c-scrim);
+  color: var(--c-ink-1);
   font-size: 20px;
   font-weight: 600;
 }

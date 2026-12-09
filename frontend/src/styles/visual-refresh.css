@@ -1,5 +1,9 @@
+/* stylelint-disable no-duplicate-selectors */
+
 /**
- * 全站视觉收敛层（2026-11-18）。
+ * 全站视觉收敛层（2026-11-18 / 2026-12 三色改版）。
+ * 文件末尾的「2026-12 全站风格改版层」有意复用选择器做同优先级后置覆盖，
+ * 与 styles.css 末尾的 SKELETON IOS-IFICATION 层同理，合并会改变层叠顺序。
  *
  * 目标：不改变信息架构和业务布局，只收敛重复的视觉语言：
  * - 卡片：统一圆角、边框强度、悬停阴影，去掉“每个卡片都在动”的噪声；
@@ -37,9 +41,9 @@ button {
 .fip-card,
 .fip-kpi,
 .fip-task-card {
-  border-color: var(--c-separator, #d1dcd5);
+  border-color: var(--c-separator, #c6dacb);
   border-radius: var(--r-lg, 12px);
-  box-shadow: var(--shadow-xs, 0 1px 2px rgb(44 59 52 / 3.5%));
+  box-shadow: var(--shadow-xs, 0 1px 2px rgb(27 65 45 / 3.5%));
 }
 
 .panel {
@@ -49,8 +53,8 @@ button {
 }
 
 .panel:hover {
-  border-color: var(--c-border-hover, var(--c-separator, #b8c7be));
-  box-shadow: var(--shadow-hover, 0 6px 18px rgb(44 59 52 / 6%));
+  border-color: var(--c-border-hover, var(--c-separator, #a9c7b2));
+  box-shadow: var(--shadow-hover, 0 6px 18px rgb(27 65 45 / 6%));
   transform: none;
 }
 
@@ -119,12 +123,12 @@ textarea {
     background-color 0.18s ease;
 }
 
-/* ── 表格：表头轻底色、行悬停统一 ── */
+/* ── 表格：雾绿表头、行悬停统一 ── */
 .table thead th,
 .data-table thead th,
 table thead th {
-  background: var(--c-surface-2, #eef3f0);
-  color: var(--c-text-2, #5f6f68);
+  background: var(--c-mist, #dde7df);
+  color: var(--c-text-2, #4c6354);
   font-weight: 600;
 }
 
@@ -135,27 +139,28 @@ table thead th {
 
 .table tbody tr:hover,
 .data-table tbody tr:hover {
-  background: rgb(95 122 107 / 4.5%);
+  background: rgb(44 122 63 / 4.5%);
 }
 
-/* ── 空态：统一字号与行高，避免“空得刺眼” ── */
+/* ── 空态：统一字号与行高，避免“空得刺眼” ──
+   2026-12：三级文字在白底只有约 3:1，空态说明改用次级文字色（6.6:1）。 */
 .empty-state,
 .panel-empty,
 .fip-empty,
 .empty-row {
   line-height: 1.7;
-  color: var(--c-text-3, #6b7a73);
+  color: var(--c-text-2, #4c6354);
 }
 
 .empty-state p,
 .panel-empty p,
 .fip-empty p {
-  color: var(--c-text-4, #8a9a90);
+  color: var(--c-text-2, #4c6354);
 }
 
 /* ── 键盘焦点：保留可见但不过度抢眼 ── */
 :where(button, a, input, select, textarea):focus-visible {
-  outline: 2px solid var(--c-brand, #5f7a6b);
+  outline: 2px solid var(--c-brand, #2c7a3f);
   outline-offset: 2px;
 }
 
@@ -169,4 +174,169 @@ table thead th {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   2026-12 全站风格改版层：雾绿 / 森林绿 / 亮绿
+   ─────────────────────────────────────────────────────────
+   参考三色 + 截图 2 的柔和玻璃卡片质感：
+   · 外壳（顶栏/侧栏）由各自 scoped 组件改为深森林绿；
+   · 本层只负责全局可见元素：页面底、卡片、主 CTA、表头、标签；
+   · 亮绿底一律配深墨绿文字（白字对比度仅 2.5:1，不达 AA）；
+   · 语义预警色（红/橙/蓝）不在此层改写，保持等级辨识度。
+   本文件在入口最后加载，同特异性下覆盖旧规则。
+   ═══════════════════════════════════════════════════════════ */
+
+/* 页面底：雾绿 + 两道极淡绿光，复刻截图的柔和渐层 */
+body {
+  background-image:
+    radial-gradient(1100px 560px at 8% -10%, rgb(48 189 25 / 7%), transparent 62%),
+    radial-gradient(900px 520px at 96% 0%, rgb(27 65 45 / 6%), transparent 58%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    var(--grid-size) var(--grid-size),
+    var(--grid-size) var(--grid-size);
+}
+
+/* 卡片：细雾绿描边 + 玻璃内高光，替代「灰硬边框 + 重投影」 */
+.panel,
+.stat-card,
+.kpi-card,
+.metric-card,
+.fip-card,
+.fip-kpi,
+.system-panel,
+.warning-panel,
+.chart-card,
+.heatmap-card,
+.card {
+  border-color: var(--c-border-2, #dde7df);
+  background: var(--c-surface, #fff);
+  box-shadow: var(
+    --shadow-soft-glass,
+    0 1px 0 rgb(255 255 255 / 70%) inset,
+    0 10px 30px rgb(27 65 45 / 8%)
+  );
+}
+
+.panel:hover,
+.stat-card:hover {
+  border-color: var(--c-brand-tint, #bfe0c6);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 70%) inset,
+    0 14px 34px rgb(27 65 45 / 12%);
+}
+
+/* 面板标题：正文墨色（深色主题下由 --c-ink-1 自动切浅，不能用 forest 当文字色） */
+.panel-header h2,
+.card-header h2 {
+  color: var(--c-ink-1, #1b412d);
+}
+
+/* 主 CTA：亮绿底 + 深墨绿字（截图里的 Send an Offer） */
+.btn-primary,
+.primary-btn,
+.toolbar-btn-primary,
+.topbar-action.primary-btn,
+.fip-fill-btn {
+  background: var(--c-bright, #30bd19);
+  border-color: var(--c-bright, #30bd19);
+  color: var(--c-on-bright, #0f2a1b);
+  box-shadow: 0 4px 14px rgb(48 189 25 / 20%);
+}
+
+.btn-primary:hover:not(:disabled),
+.primary-btn:hover:not(:disabled),
+.toolbar-btn-primary:hover,
+.topbar-action.primary-btn:hover,
+.fip-fill-btn:hover {
+  background: var(--c-bright-hover, #3ecf26);
+  border-color: var(--c-bright-hover, #3ecf26);
+  color: var(--c-on-bright, #0f2a1b);
+  box-shadow: 0 6px 18px rgb(48 189 25 / 28%);
+}
+
+/* 次级按钮 / 筛选：雾绿描边，悬停转品牌绿 */
+.btn-secondary,
+.secondary-btn,
+.filter-btn,
+.square-btn,
+.toolbar-btn-secondary {
+  border-color: var(--c-separator, #c6dacb);
+  color: var(--c-ink-1, #1b412d);
+}
+
+.btn-secondary:hover:not(:disabled),
+.secondary-btn:hover,
+.filter-btn:hover,
+.square-btn:hover,
+.toolbar-btn-secondary:hover {
+  border-color: var(--c-brand, #2c7a3f);
+  color: var(--c-brand, #2c7a3f);
+  background: var(--c-brand-mist, rgb(44 122 63 / 6%));
+}
+
+/* 输入框：雾绿描边 + 聚焦亮绿环 */
+.form-input,
+.settings-input,
+.toolbar-search .search-input,
+.fip-input,
+select,
+textarea {
+  border-color: var(--c-separator, #c6dacb);
+  background: var(--c-surface, #fff);
+}
+
+.form-input:focus,
+.settings-input:focus,
+.toolbar-search .search-input:focus,
+.fip-input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--c-bright, #30bd19);
+  box-shadow: 0 0 0 3px rgb(48 189 25 / 18%);
+}
+
+/* 标签 / 胶囊：统一雾绿细描边 */
+.chip,
+.pill,
+.badge,
+.tag,
+.segment-item {
+  border-color: var(--c-border-2, #dde7df);
+}
+
+/* 表格行悬停：低饱和绿，不抢数据 */
+.table tbody tr:hover,
+.data-table tbody tr:hover {
+  background: rgb(44 122 63 / 5%);
+}
+
+/* 焦点环：亮绿但不过曝 */
+:where(button, a, input, select, textarea):focus-visible {
+  outline-color: var(--c-bright, #30bd19);
+}
+
+/* 深色主题：卡片内高光反转，次级按钮文字回到浅色 */
+html.theme-dark .panel,
+html.theme-dark .stat-card,
+html.theme-dark .card,
+html[data-theme='dark'] .panel,
+html[data-theme='dark'] .stat-card,
+html[data-theme='dark'] .card {
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 5%) inset,
+    0 10px 30px rgb(0 0 0 / 32%);
+}
+
+html.theme-dark .btn-secondary,
+html.theme-dark .secondary-btn,
+html.theme-dark .filter-btn,
+html[data-theme='dark'] .btn-secondary,
+html[data-theme='dark'] .secondary-btn,
+html[data-theme='dark'] .filter-btn {
+  color: var(--c-text, #e7f1e9);
 }

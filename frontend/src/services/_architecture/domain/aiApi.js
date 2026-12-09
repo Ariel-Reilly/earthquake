@@ -5,7 +5,7 @@
  */
 import { getAuthToken, redirectToLogin } from '../../../stores/auth.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 /**
  * 统一的 fetch 包装（P2-4）：AI 页面此前 13 处裸 fetch 各自处理错误，

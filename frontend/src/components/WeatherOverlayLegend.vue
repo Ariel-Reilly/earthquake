@@ -350,9 +350,9 @@ defineExpose({
 
 .wx-overlay-icon.is-on {
   border-color: var(--c-brand);
-  background: rgb(111 158 127 / 8%);
+  background: rgb(46 139 74 / 8%);
   color: var(--c-brand-hover);
-  box-shadow: inset 0 0 0 1px rgb(111 158 127 / 32%);
+  box-shadow: inset 0 0 0 1px rgb(46 139 74 / 32%);
 }
 
 .wx-overlay-icon .spin {
@@ -524,7 +524,7 @@ defineExpose({
 .wx-refresh-all:hover:not(:disabled) {
   border-color: var(--c-brand);
   color: var(--c-brand);
-  background: rgb(111 158 127 / 8%);
+  background: rgb(46 139 74 / 8%);
 }
 
 .wx-refresh-all:disabled {

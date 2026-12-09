@@ -24,10 +24,7 @@ import { useRouter } from 'vue-router'
 import { AlertTriangle, BellRing, Clock3, MapPin } from 'lucide-vue-next'
 import { useAlarmSound } from '../../composables/useAlarmSound'
 import { useWarningAlarm } from '../../composables/useWarningAlarm'
-import {
-  ALARM_SEVERITY,
-  severityLabelOf,
-} from '../../utils/alarmWarning'
+import { ALARM_SEVERITY, severityLabelOf } from '../../utils/alarmWarning'
 import { formatWarningTime } from '../../utils/warningTime'
 
 /** 普通弹窗（橙/黄/蓝）停留时长：到期自动跳转详情页（需求指定 3 秒）。 */
@@ -92,18 +89,16 @@ const activeWarning = computed(() => {
 })
 
 /** 普通弹窗当前颜色档位：warning（橙）/ caution（黄）/ info（蓝） */
-const popupSeverity = computed(
-  () => activeWarning.value?.severity || ALARM_SEVERITY.WARNING
-)
+const popupSeverity = computed(() => activeWarning.value?.severity || ALARM_SEVERITY.WARNING)
 /** 弹窗徽标文案（按档位而非原始等级，确保颜色与文案一致） */
 const severityText = computed(() =>
-  severityLabelOf(mode.value === ALARM_SEVERITY.CRITICAL ? ALARM_SEVERITY.CRITICAL : popupSeverity.value)
+  severityLabelOf(
+    mode.value === ALARM_SEVERITY.CRITICAL ? ALARM_SEVERITY.CRITICAL : popupSeverity.value
+  )
 )
 
 const pendingCount = computed(() =>
-  mode.value === ALARM_SEVERITY.CRITICAL
-    ? criticalQueue.value.length
-    : popupQueue.value.length
+  mode.value === ALARM_SEVERITY.CRITICAL ? criticalQueue.value.length : popupQueue.value.length
 )
 const levelText = computed(() => activeWarning.value?.level || '')
 const titleText = computed(
@@ -154,9 +149,7 @@ function handleAlarmBatch(batch) {
     return
   }
   const critical = batch.filter((item) => item.severity === ALARM_SEVERITY.CRITICAL)
-  const popup = batch.filter(
-    (item) => item.severity && item.severity !== ALARM_SEVERITY.CRITICAL
-  )
+  const popup = batch.filter((item) => item.severity && item.severity !== ALARM_SEVERITY.CRITICAL)
   if (critical.length === 0 && popup.length === 0) {
     return
   }
@@ -417,7 +410,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: 24px;
   background: rgb(255 0 0 / 85%);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   backdrop-filter: blur(2px);
   animation:
     alarm-overlay-in 0.18s ease-out both,
@@ -623,8 +616,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgb(15 23 20 / 45%);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  /* 遮罩走主题令牌：浅色近墨绿 50%，深色指挥模式更暗一档 */
+  background: var(--c-overlay, rgb(16 40 27 / 50%));
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   backdrop-filter: blur(2px);
   animation: alarm-overlay-in 0.18s ease-out both;
 }
@@ -640,8 +635,10 @@ onBeforeUnmount(() => {
 
   width: min(430px, 100%);
   padding: 22px 24px 20px;
-  color: #2c3b34;
-  background: #fff;
+
+  /* 卡片底色/正文走语义令牌：浅色=白卡深字，深色=暗森林绿卡浅字（tokens.css 深色层自动切换） */
+  color: var(--color-foreground);
+  background: var(--color-card);
   border-top: 4px solid var(--warn-accent);
   border-radius: 16px;
   box-shadow: 0 18px 46px rgb(0 0 0 / 30%);
@@ -699,8 +696,8 @@ onBeforeUnmount(() => {
   padding: 3px 10px;
   font-size: 12px;
   font-weight: 600;
-  color: #5f6b64;
-  background: #f2f5f3;
+  color: var(--color-muted-foreground);
+  background: var(--color-surface-2);
   border-radius: 999px;
 }
 
@@ -709,7 +706,7 @@ onBeforeUnmount(() => {
   font-size: 18px;
   font-weight: 800;
   line-height: 1.4;
-  color: #22302a;
+  color: var(--color-foreground);
   overflow-wrap: anywhere;
 }
 
@@ -717,7 +714,7 @@ onBeforeUnmount(() => {
   margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.65;
-  color: #5a6a62;
+  color: var(--color-muted-foreground);
   overflow-wrap: anywhere;
 }
 
@@ -729,7 +726,7 @@ onBeforeUnmount(() => {
   padding: 0;
   margin: 12px 0 0;
   font-size: 12px;
-  color: #71807a;
+  color: var(--color-muted-foreground);
   list-style: none;
 }
 
@@ -797,15 +794,52 @@ onBeforeUnmount(() => {
 }
 
 .warn-btn-primary {
+  /* 白字压在档位深色上（橙 #A85A06 / 黄 #8A6D00 / 蓝 #2F5F80 ≥4.5:1），两种主题一致 */
   color: #fff;
   background: var(--warn-accent-strong);
   border: 1px solid var(--warn-accent-strong);
 }
 
 .warn-btn-ghost {
-  color: #4a5a52;
-  background: #fff;
-  border: 1px solid #cfdad4;
+  color: var(--color-foreground);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+}
+
+/* ══════════════════════════════════════════════════════════
+   深色指挥模式：普通弹窗改用暗面语义色
+   ─────────────────────────────────────────────────────────
+   · 卡片/正文/次级文字由 --color-* 令牌自动切换，这里只补
+     「档位色」在深底上的浅色墨水与进度条轨道，避免深色卡片上
+     出现浅色底/深色字的旧配色；
+   · 主按钮保持档位深色 + 白字（各档位均 ≥4.5:1），不随主题反转。
+   ══════════════════════════════════════════════════════════ */
+html[data-theme='dark'] .warn-card,
+html.theme-dark .warn-card {
+  --warn-tint: color-mix(in srgb, var(--warn-accent) 18%, var(--color-card));
+  --warn-tint-ink: #f2c08c;
+  --warn-hint-ink: #efb97a;
+  --warn-progress-track: var(--color-muted);
+
+  box-shadow: 0 22px 54px rgb(0 0 0 / 55%);
+}
+
+html[data-theme='dark'] .warn-card.severity-caution,
+html.theme-dark .warn-card.severity-caution {
+  --warn-tint-ink: #f0dc9c;
+  --warn-hint-ink: #e8d283;
+}
+
+html[data-theme='dark'] .warn-card.severity-info,
+html.theme-dark .warn-card.severity-info {
+  --warn-tint-ink: #bcd9f0;
+  --warn-hint-ink: #a9cce6;
+}
+
+/* 幽灵按钮在深色卡上需要一层比卡片稍亮的底，否则只剩 1px 边框可辨 */
+html[data-theme='dark'] .warn-btn-ghost,
+html.theme-dark .warn-btn-ghost {
+  background: var(--color-surface-1);
 }
 
 /* ══════════════════════════════════════════════════════════
