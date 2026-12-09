@@ -22,6 +22,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../../services/dashboardApi'
 import { createVisibilityAwareInterval } from '../../../utils/visibilityPolling'
+import { formatClockText } from '../../../utils/dateText'
 
 const props = defineProps({
   compact: { type: Boolean, default: false },
@@ -202,7 +203,7 @@ onBeforeUnmount(() => {
         <div class="msg-body">
           <div class="msg-title">{{ msg.title }}</div>
           <div class="msg-snippet">{{ msg.content?.substring(0, 40) || '—' }}</div>
-          <div class="msg-meta">{{ new Date(msg.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }}</div>
+          <div class="msg-meta">{{ formatClockText(msg.createdAt ?? msg.time) }}</div>
         </div>
         <button
           v-if="msg.unread"

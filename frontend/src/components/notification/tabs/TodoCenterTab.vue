@@ -20,6 +20,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../../services/dashboardApi'
 import { createVisibilityAwareInterval } from '../../../utils/visibilityPolling'
+import { formatDateText } from '../../../utils/dateText'
 import { normalizeList } from '../../../api/client'
 
 const props = defineProps({
@@ -181,10 +182,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="todo-meta">
           <span v-if="todo.dueDate" class="due-date">
-            {{ new Date(todo.dueDate).toLocaleDateString('zh-CN', {
-              month: 'short',
-              day: 'numeric',
-            }) }}
+            {{ formatDateText(todo.dueDate, { month: 'short', day: 'numeric' }) }}
           </span>
           <span v-if="todo.status" class="status-badge">{{ todo.status }}</span>
         </div>

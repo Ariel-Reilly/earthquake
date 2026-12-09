@@ -19,6 +19,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../../services/dashboardApi'
 import { createVisibilityAwareInterval } from '../../../utils/visibilityPolling'
+import { formatDateText } from '../../../utils/dateText'
 
 const props = defineProps({
   compact: { type: Boolean, default: false },
@@ -194,7 +195,7 @@ onBeforeUnmount(() => {
         <div class="approval-meta">
           <span>{{ approval.applicant || '—' }}</span>
           <span class="dot">•</span>
-          <span>{{ new Date(approval.createdAt).toLocaleDateString('zh-CN') }}</span>
+          <span>{{ formatDateText(approval.submittedAt ?? approval.createdAt) }}</span>
         </div>
         <div v-if="approval.status === 'pending'" class="approval-actions">
           <button class="action-btn approve" title="通过该审批申请" aria-label="通过该审批申请" @click="approve(approval.id, $event)">
