@@ -3,7 +3,10 @@ import vue from '@vitejs/plugin-vue'
 import cesium from 'vite-plugin-cesium'
 
 export default defineConfig({
-  plugins: [vue(), cesium()],
+  // rebuildCesium:true 让 Cesium 进入 ES module chunk，只在 mapService 的
+  // await import('cesium') 触发时才下载。默认(false)会在 index.html 同步注入
+  // 5.97 MB 的 Cesium.js，未打开 3D 页的用户也要全量下载解析。
+  plugins: [vue(), cesium({ rebuildCesium: true })],
   server: {
     // 显式监听 IPv4 双栈：默认只绑 [::1] 会导致 127.0.0.1 无法访问，
     // 内置预览面板与部分抓包工具走 IPv4，会表现为“打不开”。
@@ -59,7 +62,8 @@ export default defineConfig({
     },
   },
   build: {
-    chunkSizeWarningLimit: 1024,
+    // rebuildCesium 模式下插件会注入 chunkSizeWarningLimit=5000（容忍 Cesium
+    // 大 chunk），不再写一个会被覆盖的显式值。
     rollupOptions: {
       output: {
         manualChunks: {

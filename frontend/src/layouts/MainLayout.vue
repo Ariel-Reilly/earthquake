@@ -410,8 +410,13 @@ onBeforeUnmount(() => {
           :show-create="false"
         >
           <!-- @notify 是全站操作反馈的唯一出口：所有子页面的 emit('notify', msg)
-               都必须在这里被接住，否则子页面里的操作提示会静默丢失 -->
-          <router-view @notify="notify" />
+               都必须在这里被接住，否则子页面里的操作提示会静默丢失。
+               v-slot + Transition 只做进入淡入；不写离场动画，切页不会多等一倍时间。 -->
+          <router-view v-slot="{ Component }">
+            <Transition name="page">
+              <component :is="Component" @notify="notify" />
+            </Transition>
+          </router-view>
         </ContentArea>
       </main>
     </div>
@@ -518,6 +523,20 @@ onBeforeUnmount(() => {
   }
 }
 
+/* ── 路由页面切换：只定义进入动画 ──
+   旧页立即移除，新页 150ms 淡入并轻微上移。刻意不写 leave：
+   若离场也等 150ms，一次切页要等两段动画，观感反而更慢。 */
+.page-enter-active {
+  transition:
+    opacity 0.15s ease-out,
+    transform 0.15s ease-out;
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
 /* ── 全局轻提示 ──
    基础外观复用 styles.css 的全局 .toast，这里只做两件布局层的事：
    1) 抬高 z-index，确保盖住顶栏与侧栏（全局 .toast 是 30，低于布局层）；
@@ -602,6 +621,15 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .main-layout-sidebar {
     transition: none;
+  }
+
+  .page-enter-active {
+    transition: none;
+  }
+
+  .page-enter-from {
+    opacity: 1;
+    transform: none;
   }
 }
 </style>
