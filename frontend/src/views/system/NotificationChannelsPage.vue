@@ -42,6 +42,7 @@ import {
 import { USE_BACKEND } from "../../services/dashboardApi";
 import { hasPermission, getAuthUser } from "../../stores/auth";
 import ConfirmDialog from "../../components/common/ConfirmDialog.vue";
+import { formatClockText } from "../../utils/dateText";
 
 const emit = defineEmits(["notify"]);
 
@@ -315,7 +316,7 @@ async function loadLogs() {
       recipient: r.createdBy ?? "—",
       template: r.title ?? "—",
       status: STATUS_LABEL[r.status] ?? "unknown",
-      sentAt: r.createdAt ? new Date(r.createdAt).toLocaleTimeString("zh-CN", { hour12: false }) : "—",
+      sentAt: formatClockText(r.createdAt, { second: '2-digit' }),
       errorMsg: statusNote(r.status),
     }));
   } catch {

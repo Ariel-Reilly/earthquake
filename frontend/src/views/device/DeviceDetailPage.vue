@@ -7,6 +7,7 @@ import DeviceDetailSkeleton from '../../components/common/DeviceDetailSkeleton.v
 import { waitForSkeleton } from '../../utils/uiTiming'
 import { dashboardApi } from '../../services/dashboardApi'
 import { useAiContext } from '../../composables/useAiContext'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const route = useRoute()
 const router = useRouter()
@@ -194,7 +195,7 @@ onBeforeUnmount(() => {
                 </strong>
                 <strong v-else style="color: var(--c-text-2)">AI 待评分</strong>
               </div>
-              <span v-if="aiHealth?.analyzedAt" class="ai-card-time">{{ new Date(aiHealth.analyzedAt).toLocaleString('zh-CN', { hour12: false }) }}</span>
+              <span v-if="aiHealth?.analyzedAt" class="ai-card-time">{{ formatDateTimeText(aiHealth.analyzedAt) }}</span>
             </div>
             <div v-if="aiHealth" class="ai-health-meters">
               <div class="ai-meter">
@@ -257,7 +258,7 @@ onBeforeUnmount(() => {
               <polyline :points="sparkline(m.series)" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke" />
             </svg>
             <div v-else class="metric-spark-empty"></div>
-            <time v-if="m.recordedAt">{{ new Date(m.recordedAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
+            <time v-if="m.recordedAt">{{ formatDateTimeText(m.recordedAt) }}</time>
           </article>
         </div>
         <div v-else class="metric-empty">

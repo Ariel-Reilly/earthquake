@@ -33,6 +33,7 @@ import { normalizeList } from "../../api/client.js";
 import { computed, onMounted, ref } from "vue";
 import DataSyncSkeleton from "../../components/common/DataSyncSkeleton.vue";
 import { waitForSkeleton } from "../../utils/uiTiming.js";
+import { formatClockText, formatDateTimeText } from "../../utils/dateText";
 
 const props = defineProps({
   searchTerm: { type: String, default: "" },
@@ -189,10 +190,7 @@ function fmtRecords(n) {
 }
 
 function fmtTime(isoStr) {
-  if (!isoStr) return "—";
-  try {
-    return new Date(isoStr).toLocaleTimeString("zh-CN", { hour12: false });
-  } catch { return "—"; }
+  return formatClockText(isoStr, { second: '2-digit' });
 }
 
 // ─── 操作 ───────────────────────────────────────
@@ -408,7 +406,7 @@ async function toggleTask(taskId, currentStatus) {
               <div class="detail-row"><span class="detail-key">目标库</span><span>{{ selectedTask.target || "—" }}</span></div>
               <div class="detail-row"><span class="detail-key">记录数</span><span>{{ fmtRecords(selectedTask.recordCount) }}</span></div>
               <div class="detail-row"><span class="detail-key">延迟</span><span>{{ fmtDelay(selectedTask.delaySeconds) }}</span></div>
-              <div class="detail-row"><span class="detail-key">最后同步</span><span>{{ selectedTask.lastSyncAt ? new Date(selectedTask.lastSyncAt).toLocaleString("zh-CN") : "—" }}</span></div>
+              <div class="detail-row"><span class="detail-key">最后同步</span><span>{{ formatDateTimeText(selectedTask.lastSyncAt) }}</span></div>
               <div class="detail-row"><span class="detail-key">同步周期</span><span>{{ selectedTask.interval || "实时" }}</span></div>
             </div>
           </div>

@@ -29,6 +29,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import { getAuthUser, getRoleLabel, hasPermission } from '../../stores/auth'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const props = defineProps({
   searchTerm: { type: String, default: '' },
@@ -362,12 +363,7 @@ async function refreshAll() {
 
 // 显示辅助
 function timeText(iso) {
-  if (!iso) return '—'
-  try {
-    return new Date(iso).toLocaleString('zh-CN', { hour12: false })
-  } catch {
-    return iso
-  }
+  return formatDateTimeText(iso)
 }
 
 function relativeText(iso) {

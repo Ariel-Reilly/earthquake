@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Download, Search } from 'lucide-vue-next'
 import { dashboardApi, USE_BACKEND } from '../../services/dashboardApi'
 import { hasPermission, getAuthUser } from '../../stores/auth'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const emit = defineEmits(['notify'])
 defineProps({ searchTerm: { type: String, default: '' }, userRole: { type: String, default: 'admin' } })
@@ -119,8 +120,7 @@ function actionBadge(action) {
 }
 
 function timeText(iso) {
-  if (!iso) return ''
-  return new Date(iso).toLocaleString('zh-CN', { hour12: false })
+  return formatDateTimeText(iso, undefined, '')
 }
 
 watch(

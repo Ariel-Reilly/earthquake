@@ -12,6 +12,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Brain, Camera, Gauge, Loader2, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const props = defineProps({
   warningId: { type: [String, Number], required: true },
@@ -195,10 +196,8 @@ function formatRatio(ratio) {
 }
 
 function formatTime(raw) {
-  if (!raw) return '—'
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) return String(raw)
-  return date.toLocaleString('zh-CN', { hour12: false })
+  // 解析不了就把原值交给用户看，别显示 Invalid Date
+  return formatDateTimeText(raw, undefined, raw ? String(raw) : '—')
 }
 
 function markBroken(index) {

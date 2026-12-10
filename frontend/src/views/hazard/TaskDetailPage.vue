@@ -12,6 +12,7 @@ import TaskDetailSkeleton from '../../components/common/TaskDetailSkeleton.vue'
 import { waitForSkeleton } from '../../utils/uiTiming'
 import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
 import { dashboardApi } from '../../services/dashboardApi'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const emit = defineEmits(['notify'])
 const route = useRoute()
@@ -100,9 +101,7 @@ function colorForUsage(value) {
 }
 
 function formatDate(iso) {
-  if (!iso) return '—'
-  try { return new Date(iso).toLocaleString('zh-CN', { hour12: false }) }
-  catch (_) { return '—' }
+  return formatDateTimeText(iso)
 }
 
 function formatDuration(seconds) {

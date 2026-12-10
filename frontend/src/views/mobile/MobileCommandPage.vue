@@ -45,6 +45,7 @@ import { useRouter } from "vue-router";
 import { dashboardApi } from "../../services/dashboardApi";
 import { formatWarningTime } from "../../utils/warningTime";
 import { normalizeWarningLevel, warningLevelLabel } from "../../utils/warningLevel";
+import { formatClockText } from "../../utils/dateText";
 
 defineProps({ searchTerm: { type: String, default: "" }, userRole: { type: String, default: "admin" } });
 const emit = defineEmits(["notify"]);
@@ -367,7 +368,7 @@ function goVideo() {
     <main v-else class="mobile-main">
       <div class="update-time" v-if="lastUpdated">
         <Clock :size="11" />
-        更新于 {{ lastUpdated.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) }}
+        更新于 {{ formatClockText(lastUpdated) }}
       </div>
 
       <!-- KPI 看板 -->

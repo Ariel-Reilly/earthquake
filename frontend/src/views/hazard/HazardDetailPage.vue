@@ -31,6 +31,7 @@ import { aiApi } from "../../services/aiApi";
 import { getAuthUser } from "../../stores/auth";
 import { safeMax } from "../../utils/safeMinMax";
 import { useAiContext } from "../../composables/useAiContext";
+import { formatDateTimeText } from "../../utils/dateText";
 
 const emit = defineEmits(['notify'])
 const confirmDialogRef = ref(null)
@@ -212,11 +213,7 @@ const eventStateLabel = (s) => EVENT_STATE_LABELS[s] || '—';
  * 不读取、不推导任何新的业务口径，缺失一律回落 “—”。
  */
 function formatDateTime(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString("zh-CN", { hour12: false });
+  return formatDateTimeText(value);
 }
 
 function formatCoord(p) {
@@ -872,7 +869,7 @@ onBeforeUnmount(() => {
           <h2 class="ref-panel__title">AI 综合研判</h2>
           <div class="ref-panel__tools">
             <span v-if="aiComprehensive?.analyzedAt" class="ref-count">
-              {{ new Date(aiComprehensive.analyzedAt).toLocaleString('zh-CN', { hour12: false }) }}
+              {{ formatDateTimeText(aiComprehensive.analyzedAt) }}
             </span>
             <PermissionButton
               permission="ai:insight:refresh"

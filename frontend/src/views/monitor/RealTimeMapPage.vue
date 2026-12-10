@@ -34,6 +34,7 @@ import { dashboardApi } from "../../services/dashboardApi"
 import { onRealtimeUpdate, startRealtimeSync, stopRealtimeSync } from "../../services/realtimeService"
 import RealTimeMapSkeleton from "../../components/common/RealTimeMapSkeleton.vue"
 import { waitForSkeleton } from "../../utils/uiTiming"
+import { formatDateTimeText } from "../../utils/dateText"
 
 defineProps({
   currentTime: { type: String, default: "" },
@@ -536,9 +537,9 @@ watch([trackFrom, trackTo], () => {
           <!-- 轨迹进度时间轴 -->
           <div v-if="trackPoints.length > 1" class="track-timeline">
             <div class="track-timeline-labels">
-              <span>{{ trackFrom ? new Date(trackFrom).toLocaleString('zh-CN', { hour12: false }) : '--' }}</span>
+              <span>{{ formatDateTimeText(trackFrom, undefined, '--') }}</span>
               <span class="track-progress-text">当前: {{ Math.round(trackProgress / 100 * (trackPoints.length - 1)) + 1 }} / {{ trackPoints.length }}</span>
-              <span>{{ trackTo ? new Date(trackTo).toLocaleString('zh-CN', { hour12: false }) : '--' }}</span>
+              <span>{{ formatDateTimeText(trackTo, undefined, '--') }}</span>
             </div>
             <input
               type="range"

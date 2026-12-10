@@ -4,12 +4,13 @@
  */
 import { computed } from 'vue'
 import { CheckCircle2, Clock, Loader2, UserPlus, X } from 'lucide-vue-next'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const props = defineProps({
   sign: { type: Object, required: true },
 })
 
-const fmt = (iso) => iso ? new Date(iso).toLocaleString('zh-CN', { hour12: false }) : ''
+const fmt = (iso) => formatDateTimeText(iso, undefined, '')
 
 const items = computed(() => {
   const s = props.sign ?? {}

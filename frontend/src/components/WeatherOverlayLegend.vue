@@ -26,6 +26,7 @@ import {
   CheckCircle2,
 } from 'lucide-vue-next'
 import { WEATHER_LEGENDS } from '../services/_architecture/domain/weatherService'
+import { formatDateTimeText } from '../utils/dateText'
 
 const props = defineProps({
   /** 与父组件共享的状态：kind -> { enabled, ok, loading, url, timestamp, error } */
@@ -96,9 +97,7 @@ function formatTimestamp(ts) {
   if (!ts) return '尚未拉取'
   // 兼容后端 "2026-09-07 14:30" 与前端 payload.time（已是 ISO 字符串）
   if (typeof ts === 'string' && ts.includes('T')) {
-    const d = new Date(ts)
-    if (Number.isNaN(d.getTime())) return ts
-    return d.toLocaleString('zh-CN', { hour12: false })
+    return formatDateTimeText(ts, undefined, ts)
   }
   return ts
 }

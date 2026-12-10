@@ -28,6 +28,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../services/dashboardApi.js'
 import { formatWarningTime } from '../utils/warningTime'
+import { formatDateTimeText } from '../utils/dateText'
 
 const props = defineProps({
   hazardId: { type: [String, Number], required: true },
@@ -125,12 +126,7 @@ function goToInspection() {
 }
 
 function formatTime(t) {
-  if (!t) return '—'
-  try {
-    const d = new Date(t)
-    if (Number.isNaN(d.getTime())) {return '—'}
-    return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-  } catch { return '—' }
+  return formatDateTimeText(t, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 </script>
 

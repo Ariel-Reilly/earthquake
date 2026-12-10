@@ -29,9 +29,10 @@ import WeatherOverlayLegend from "../components/WeatherOverlayLegend.vue";
 import OverviewSkeleton from "../components/common/OverviewSkeleton.vue";
 import { formatWarningTime } from "../utils/warningTime";
 import { waitForSkeleton } from "../utils/uiTiming";
+import { formatDateTimeText, formatClockText } from "../utils/dateText";
 
 const props = defineProps({
-  currentTime: { type: String, default: () => new Date().toLocaleString('zh-CN') },
+  currentTime: { type: String, default: () => formatDateTimeText(new Date()) },
   userRole: { type: String, default: "admin" },
 });
 
@@ -2021,14 +2022,7 @@ function toggleCompareLegend(which) {
               >
               <span
                 ><small>更新时间</small
-                ><strong>{{
-                  weather?.updatedAt
-                    ? new Date(weather.updatedAt).toLocaleTimeString("zh-CN", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "--"
-                }}</strong></span
+                ><strong>{{ formatClockText(weather?.updatedAt, undefined, "--") }}</strong></span
               >
               <span
                 ><small>站点</small

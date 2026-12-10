@@ -5,6 +5,7 @@
  * - P0 阶段新增：用户偏好/会签/路径避障/区域专项大屏
  */
 import { SEED_BASE } from './seed'
+import { formatDateTimeText } from '../../utils/dateText'
 
 // 设备轨迹：从 seed 设备的 lon/lat 中心派生 20 个稳定点
 
@@ -224,7 +225,7 @@ export function previewWarningResolveMock(warning) {
   const reason = warning?.closeReason ?? '现场核查位移速率恢复正常，风险已消除'
   return {
     title: `【解除预警】${warning?.title ?? '灾害预警'} 已解除`,
-    content: `${RESOLVE_TEMPLATES[0]}\n解除时间：${new Date().toLocaleString('zh-CN', { hour12: false })}\n解除原因：${reason}\n解除范围：${warning?.scope ?? '全部'}\n请相关人员知悉。`,
+    content: `${RESOLVE_TEMPLATES[0]}\n解除时间：${formatDateTimeText(new Date())}\n解除原因：${reason}\n解除范围：${warning?.scope ?? '全部'}\n请相关人员知悉。`,
     channels: ['SMS', 'APP', 'SCREEN'],
     templates: RESOLVE_TEMPLATES,
   }

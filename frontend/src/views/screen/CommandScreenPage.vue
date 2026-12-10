@@ -31,6 +31,7 @@ import {
 } from "../../services/_architecture/core/realtimeService.js";
 import { getAllWeatherProductsLatest } from "../../services/_architecture/domain/weatherService.js";
 import { createOpenLayersController } from "../../services/_architecture/core/mapService.js";
+import { formatClockText, formatDateText, formatDateTimeText } from "../../utils/dateText";
 
 // ─────────────────────────────────────────────
 // 1. 生命周期
@@ -106,11 +107,10 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(clockTimer));
 
 const clockStr = computed(() => {
-  return now.value.toLocaleString("zh-CN", {
+  return formatDateTimeText(now.value, {
     year: "numeric", month: "2-digit", day: "2-digit",
     weekday: "long", hour: "2-digit", minute: "2-digit", second: "2-digit",
-    hour12: false,
-  });
+  }, "");
 });
 
 // ─────────────────────────────────────────────
@@ -410,13 +410,13 @@ const weatherData = ref(null);
 function fmtTime(isoStr) {
   if (!isoStr) return "";
   try {
-    return new Date(isoStr).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    return formatClockText(isoStr, { second: "2-digit" }, "");
   } catch { return ""; }
 }
 function fmtDate(isoStr) {
   if (!isoStr) return "";
   try {
-    return new Date(isoStr).toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
+    return formatDateText(isoStr, { month: "short", day: "numeric" }, "");
   } catch { return ""; }
 }
 function relativeTime(isoStr) {

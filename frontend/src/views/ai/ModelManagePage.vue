@@ -16,6 +16,7 @@ import {
   getDriftLevelInfo,
   normalizeDriftLevel,
 } from '../../services/_architecture/domain/driftMonitorService'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const emit = defineEmits(['notify'])
 
@@ -316,8 +317,7 @@ function buildFeatureBars(features) {
 }
 
 function formatDate(iso) {
-  if (!iso) return '—'
-  try { return new Date(iso).toLocaleString('zh-CN', { hour12: false }) } catch (_) { return '—' }
+  return formatDateTimeText(iso)
 }
 
 function fmtNum(n) {

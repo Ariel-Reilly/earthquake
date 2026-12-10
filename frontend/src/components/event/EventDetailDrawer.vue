@@ -32,6 +32,7 @@ import {
 import { useRouter } from 'vue-router'
 import { dashboardApi } from '../../services/dashboardApi'
 import { useEscapeClose } from '../../composables/useEscapeClose'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const props = defineProps({
   event: { type: Object, default: null },
@@ -127,10 +128,7 @@ const dwellMinutes = computed(() => {
   return `${Math.floor(ms / 86_400_000)} 天`
 })
 
-const formatTime = (iso) => {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('zh-CN', { hour12: false })
-}
+const formatTime = (iso) => formatDateTimeText(iso)
 
 const availableTriggers = computed(() => {
   if (!props.event?.state) return []

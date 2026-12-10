@@ -29,6 +29,7 @@ import SkeletonBar from '../../components/common/SkeletonBar.vue'
 import SkeletonSlowHint from '../../components/common/SkeletonSlowHint.vue'
 import { waitForSkeleton } from '../../utils/uiTiming'
 import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const emit = defineEmits(['notify'])
 defineProps({ searchTerm: { type: String, default: '' }, userRole: { type: String, default: 'admin' } })
@@ -271,7 +272,7 @@ async function submitTransfer() {
   }
 }
 
-const fmt = (iso) => iso ? new Date(iso).toLocaleString('zh-CN', { hour12: false }) : ''
+const fmt = (iso) => formatDateTimeText(iso, undefined, '')
 
 onMounted(async () => {
   await Promise.all([reloadAll(), loadExperts()])

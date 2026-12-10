@@ -30,6 +30,7 @@ import { dashboardApi } from "../services/dashboardApi";
 import { normalizeList } from "../api/client";
 import { formatWarningTime } from "../utils/warningTime";
 import { warningLevelTone } from "../utils/warningLevel";
+import { formatDateTimeText } from "../utils/dateText";
 
 const props = defineProps({
   warningId: { type: String, required: true },
@@ -174,11 +175,9 @@ const triggerTimeText = computed(() => {
   if (item.triggeredAt) return formatWarningTime(item);
   const ts = item.updatedAt;
   if (!ts) return item.time ?? "—";
-  try {
-    return new Date(ts).toLocaleString("zh-CN", { hour12: false });
-  } catch (_) {
-    return ts;
-  }
+  // 无效时间原样回退为字段本身；原实现的 try/catch 抓不到问题——
+  // new Date 解析失败不抛错，只会在 toLocaleString 时得到 "Invalid Date"。
+  return formatDateTimeText(ts, undefined, ts);
 });
 
 const triggerPointText = computed(

@@ -40,6 +40,7 @@ import {
 } from '../../services/_architecture/domain/weatherService'
 import { createOpenLayersController } from '../../services/mapService'
 import SkeletonBar from '../../components/common/SkeletonBar.vue'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const props = defineProps({
   currentTime: { type: String, default: '' },
@@ -208,9 +209,7 @@ async function refreshAll() {
 function formatTimestamp(ts) {
   if (!ts) return '尚未拉取'
   if (typeof ts === 'string' && ts.includes('T')) {
-    const d = new Date(ts)
-    if (Number.isNaN(d.getTime())) return ts
-    return d.toLocaleString('zh-CN', { hour12: false })
+    return formatDateTimeText(ts, undefined, ts)
   }
   return ts
 }
@@ -244,7 +243,7 @@ onBeforeUnmount(() => {
       <div class="wp-head-right">
         <div class="wp-fetched">
           <small>最新拉取</small>
-          <strong>{{ fetchedAt ? new Date(fetchedAt).toLocaleString('zh-CN', { hour12: false }) : '—' }}</strong>
+          <strong>{{ formatDateTimeText(fetchedAt) }}</strong>
         </div>
         <button class="wp-refresh" :disabled="refreshingAll" @click="refreshAll">
           <Loader2 v-if="refreshingAll" :size="14" class="spin" />

@@ -32,6 +32,7 @@ import {
   TrendingUp,
   XCircle,
 } from 'lucide-vue-next'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const props = defineProps({
   selectedHazardCode: { type: String, required: true },
@@ -236,17 +237,7 @@ function fmtPct(value) {
 }
 
 function fmtTime(iso) {
-  if (!iso) return '--'
-  try {
-    return new Date(iso).toLocaleString('zh-CN', {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  } catch {
-    return '--'
-  }
+  return formatDateTimeText(iso, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }, '--')
 }
 
 async function loadReport() {

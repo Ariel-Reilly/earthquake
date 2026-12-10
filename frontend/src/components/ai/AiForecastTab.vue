@@ -19,6 +19,7 @@ import {
   Radio,
   TrendingUp,
 } from 'lucide-vue-next'
+import { formatClockText } from '../../utils/dateText'
 
 const props = defineProps({
   selectedHazardCode: { type: String, required: true },
@@ -144,12 +145,9 @@ const selectedDeviceName = computed(() =>
 const forecastPoints = computed(() => {
   if (!forecastData.value?.points) return []
   return forecastData.value.points.map(p => ({
-    timestamp: new Date(p.timestamp).toLocaleTimeString('zh-CN', {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
+    // 原实现用 toLocaleTimeString 却传了 month/day：时间 API 会忽略日期部分，
+    // 实际一直只显示时刻。这里保持既有口径（改动会影响 X 轴标签密度）。
+    timestamp: formatClockText(p.timestamp, { hour: '2-digit', minute: '2-digit' }, ''),
     value: p.value,
     confidence: p.confidence,
     unit: p.unit || 'mm',

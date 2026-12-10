@@ -5,6 +5,7 @@ import { AlertTriangle, Gauge, Layers3, MapPin, MessageSquareText, Radio, Cpu, S
 import PermissionButton from '../../components/PermissionButton.vue'
 import SkeletonTable from '../../components/common/SkeletonTable.vue'
 import { dashboardApi } from '../../services/dashboardApi'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const emit = defineEmits(['notify'])
 const router = useRouter()
@@ -243,7 +244,7 @@ onMounted(loadData)
                 </strong>
                 <strong v-else style="color: var(--c-text-2)" aria-label="AI 暂未评分" title="AI 暂未评分">—</strong>
               </div>
-              <span v-if="selectedDevice.aiAnalyzedAt" class="ai-card-time">{{ new Date(selectedDevice.aiAnalyzedAt).toLocaleString('zh-CN', { hour12: false }) }}</span>
+              <span v-if="selectedDevice.aiAnalyzedAt" class="ai-card-time">{{ formatDateTimeText(selectedDevice.aiAnalyzedAt) }}</span>
             </div>
             <div v-if="selectedDevice.aiAnomalyScore != null" class="ai-health-meters">
               <div class="ai-meter">

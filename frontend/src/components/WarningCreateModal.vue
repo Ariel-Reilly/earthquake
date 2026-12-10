@@ -24,6 +24,7 @@ import {
   hazardTypeLabel as hazardTypeLabelOf,
   normalizeHazardType,
 } from "../utils/hazardTypes"
+import { formatDateTimeText } from "../utils/dateText"
 
 const emit = defineEmits(["success", "close"])
 
@@ -116,7 +117,7 @@ function applyTemplate(tplId) {
 }
 
 function renderContent(tpl) {
-  const time = new Date().toLocaleString("zh-CN", { hour12: false })
+  const time = formatDateTimeText(new Date())
   return tpl
     .replace("{region}", form.region || "____")
     .replace("{hazardName}", form.hazardName || "____")

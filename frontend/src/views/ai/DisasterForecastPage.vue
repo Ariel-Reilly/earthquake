@@ -24,6 +24,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import AiHealthBadge from '../../components/AiHealthBadge.vue'
+import { formatClockText } from '../../utils/dateText'
 
 const METRIC_OPTIONS = [
   { value: 'displacement_rate', label: '位移速率 (mm/d)' },
@@ -549,7 +550,7 @@ onBeforeUnmount(() => {
                 }"
               >
                 <td class="dfp-step">+{{ i + 1 }}h</td>
-                <td class="dfp-time">{{ new Date(Date.now() + (i + 1) * 3600000).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }}</td>
+                <td class="dfp-time">{{ formatClockText(new Date(Date.now() + (i + 1) * 3600000), undefined, '') }}</td>
                 <td class="dfp-val">{{ v.toFixed(3) }}</td>
                 <td>
                   <template v-if="forecastResult.degraded">

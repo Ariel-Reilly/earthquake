@@ -24,6 +24,7 @@ import { dashboardApi } from "../../services/dashboardApi"
 import SystemMonitorSkeleton from "../../components/common/SystemMonitorSkeleton.vue"
 import { waitForSkeleton } from "../../utils/uiTiming"
 import { createVisibilityAwareInterval } from "../../utils/visibilityPolling"
+import { formatClockText } from "../../utils/dateText"
 
 const props = defineProps({
   searchTerm: { type: String, default: "" },
@@ -38,11 +39,7 @@ let timer = null
 
 /** 只显示时分秒：错误列表的日期用今天默认更省视觉噪音。 */
 function shortTime(iso) {
-  if (!iso) return "—"
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? "—"
-    : d.toLocaleTimeString("zh-CN", { hour12: false })
+  return formatClockText(iso, { second: "2-digit" }, "—")
 }
 /** 前端错误聚合：只在有数据时渲染，没有就不占位。 */
 const clientErrors = ref({ items: [], distinct: 0, events: 0 })

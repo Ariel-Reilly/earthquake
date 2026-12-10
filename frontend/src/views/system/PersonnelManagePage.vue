@@ -121,7 +121,7 @@ async function loadPersonnel(silent = false) {
       const fenceViolation = false
       return { ...p, offline, fenceViolation }
     })
-    lastUpdate.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+    lastUpdate.value = formatClockText(new Date(), { second: '2-digit' })
     // 自动选中第一人
     if (!selectedPerson.value && personnelList.value.length > 0) {
       selectedPerson.value = personnelList.value[0].id
@@ -394,7 +394,7 @@ onBeforeUnmount(() => stopAutoRefresh())
             <CheckCircle2 :size="14" />
             <span>
               已上报（Redis: <b>{{ reportResult.cached ? '✓' : '✗' }}</b>）
-              · {{ reportResult.recordedAt ? new Date(reportResult.recordedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '—' }}
+              · {{ formatClockText(reportResult.recordedAt, { second: '2-digit' }) }}
             </span>
           </div>
         </div>
@@ -451,6 +451,7 @@ onBeforeUnmount(() => stopAutoRefresh())
 
 <script>
 import { ClipboardCheck as ClipboardCheckIcon } from 'lucide-vue-next'
+import { formatClockText } from '../../utils/dateText'
 export default { components: { ClipboardCheckIcon } }
 </script>
 

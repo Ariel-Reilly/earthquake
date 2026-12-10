@@ -48,6 +48,7 @@ function response(data) {
 
 import * as mock from './mock'
 import { normalizePage } from '../api/client.js'
+import { formatDateTimeText } from '../utils/dateText'
 
 /**
  * 分页归一化统一委托 api/client.normalizePage（records / items / list）。
@@ -413,7 +414,7 @@ export const dashboardApi = {
       step: e.stepName,
       warningId: e.warningCode,
       hazardCode: e.hazardCode,
-      time: e.startedAt ? new Date(e.startedAt).toLocaleString('zh-CN', { hour12: false }) : '',
+      time: e.startedAt ? formatDateTimeText(e.startedAt, undefined, '') : '',
       resultSummary: e.resultSummary,
     }))
     return { incidents }

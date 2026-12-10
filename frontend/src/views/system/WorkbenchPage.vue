@@ -27,6 +27,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import { getAuthRole, getAuthUser, getRoleLabel } from '../../stores/auth'
+import { formatClockText } from '../../utils/dateText'
 
 const router = useRouter()
 const emit = defineEmits(['notify'])
@@ -243,11 +244,7 @@ async function loadData() {
     if (!taskData && !todoData) {
       loadError.value = '工作台数据加载失败：后端服务不可用或当前账号无权限'
     } else {
-      lastUpdated.value = new Date().toLocaleTimeString('zh-CN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      })
+      lastUpdated.value = formatClockText(new Date())
     }
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '工作台数据加载失败'

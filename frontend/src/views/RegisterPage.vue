@@ -33,6 +33,7 @@ import {
   User,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../services/dashboardApi'
+import { formatDateTimeText } from '../utils/dateText'
 
 const router = useRouter()
 
@@ -367,9 +368,7 @@ function restart() {
 }
 
 function timeText(iso) {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('zh-CN', { hour12: false })
+  return formatDateTimeText(iso)
 }
 
 onMounted(loadCaptcha)

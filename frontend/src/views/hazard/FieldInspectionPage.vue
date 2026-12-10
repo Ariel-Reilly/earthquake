@@ -44,6 +44,7 @@ import { dashboardApi } from '../../services/dashboardApi'
 import { safeMin, safeMax } from '../../utils/safeMinMax'
 import InspectionSkeleton from '../../components/common/InspectionSkeleton.vue'
 import { waitForSkeleton } from '../../utils/uiTiming'
+import { formatDateTimeText, formatClockText } from '../../utils/dateText'
 
 // Tab
 const activeTab = ref('tasks') // tasks | fence | record | example
@@ -421,7 +422,7 @@ onMounted(async () => {
           </div>
           <div class="fip-task-time">
             <Clock :size="11" />
-            {{ t.scheduledAt ? new Date(t.scheduledAt).toLocaleString('zh-CN', { hour12: false }).slice(0, 16) : t.dueDate ?? '未排期' }}
+            {{ t.scheduledAt ? formatDateTimeText(t.scheduledAt).slice(0, 16) : t.dueDate ?? '未排期' }}
           </div>
           <button class="fip-task-go" @click.stop="() => { activeTab = 'fence'; fillFenceFromTask() }">
             <Gauge :size="12" /> 去定位
@@ -440,7 +441,7 @@ onMounted(async () => {
           <div class="fip-task-detail-meta">
             <span><MapPin :size="12" />{{ selectedTask.hazardCode ?? selectedTask.relatedHazardCode ?? '—' }}</span>
             <span><HardHat :size="12" />{{ selectedTask.executor ?? selectedTask.inspector ?? '未分配' }}</span>
-            <span><Clock :size="12" />{{ selectedTask.scheduledAt ? new Date(selectedTask.scheduledAt).toLocaleString('zh-CN', { hour12: false }).slice(0, 16) : selectedTask.dueDate ?? '未排期' }}</span>
+            <span><Clock :size="12" />{{ selectedTask.scheduledAt ? formatDateTimeText(selectedTask.scheduledAt).slice(0, 16) : selectedTask.dueDate ?? '未排期' }}</span>
           </div>
         </div>
         <div class="fip-task-detail-actions">
@@ -524,7 +525,7 @@ onMounted(async () => {
               <div class="fip-kv"><span>灾害点</span><b>{{ fenceResult.hazardCode }}</b></div>
               <div class="fip-kv"><span>签到经度</span><b>{{ fenceResult.lon }}</b></div>
               <div class="fip-kv"><span>签到纬度</span><b>{{ fenceResult.lat }}</b></div>
-              <div class="fip-kv"><span>校验时间</span><b>{{ fenceResult.checkedAt ? new Date(fenceResult.checkedAt).toLocaleTimeString('zh-CN') : '—' }}</b></div>
+              <div class="fip-kv"><span>校验时间</span><b>{{ formatClockText(fenceResult.checkedAt, { second: '2-digit' }) }}</b></div>
             </div>
           </div>
           <div v-else class="fip-empty">
@@ -657,7 +658,7 @@ onMounted(async () => {
                 <div><span>距离灾害点</span><b>{{ r.distanceM ? `${Number(r.distanceM).toFixed(1)} m` : '—' }}</b></div>
                 <div><span>签到经度</span><b>{{ r.signInLon ?? '—' }}</b></div>
                 <div><span>签到纬度</span><b>{{ r.signInLat ?? '—' }}</b></div>
-                <div class="fip-record-full"><span>上报时间</span><b>{{ r.inspectAt ? new Date(r.inspectAt).toLocaleString('zh-CN', { hour12: false }) : '—' }}</b></div>
+                <div class="fip-record-full"><span>上报时间</span><b>{{ formatDateTimeText(r.inspectAt) }}</b></div>
                 <div v-if="r.note" class="fip-record-full"><span>备注</span><b>{{ r.note }}</b></div>
                 <div v-if="r.formData && Object.keys(r.formData).length" class="fip-record-full">
                   <span>观测数据</span>

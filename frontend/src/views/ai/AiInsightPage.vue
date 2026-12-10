@@ -30,6 +30,7 @@ import {
 } from 'lucide-vue-next'
 import { aiApi } from '../../services/aiApi'
 import { dashboardApi } from '../../services/dashboardApi'
+import { formatDateTimeText } from '../../utils/dateText'
 
 const props = defineProps({
   currentTime: { type: String, default: '' },
@@ -138,17 +139,7 @@ function handleNotify(message) {
 }
 
 function fmtTime(iso) {
-  if (!iso) return '--'
-  try {
-    return new Date(iso).toLocaleString('zh-CN', {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  } catch {
-    return '--'
-  }
+  return formatDateTimeText(iso, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }, '--')
 }
 </script>
 
