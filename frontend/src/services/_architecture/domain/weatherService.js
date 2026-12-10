@@ -64,6 +64,22 @@ const CORS_PROXIES = [
 
 const _cache = new Map()
 
+/**
+ * NMC 产品探测的"轮次上限 + 负缓存 + 并发去重"（2026-12-10 ORB 事故修复，T-N）。
+ *
+ * 背景：旧实现每个 kind 最多向后探测 96 个 6 分钟档，每档用一个 `new Image()` 试；
+ * image.nmc.cn 对这些档位返回 404 的 HTML 错误页（实测 openresty 404 页，
+ * Content-Type: text/html），`<img>` 的 no-cors 请求会被 Chrome ORB 全部拦掉
+ * （net::ERR_BLOCKED_BY_ORB）。4 个 NMC kind × 96 档 = 单次调用最多 384 次 ORB；
+ * 且失败结果不缓存，Dashboard / 指挥大屏多次调用会一轮轮重复。
+ */
+const NMC_PROBE_MAX_SLOTS = 12
+const NMC_MISS_TTL_MS = 10 * 60 * 1000
+/** kind -> 负缓存截止时间（此期间不再发任何探测图片请求） */
+const _nmcMissUntil = new Map()
+/** kind -> 进行中的探测 Promise（并发调用共享一次探测） */
+const _nmcInFlight = new Map()
+
 function cacheGet(key) {
   const entry = _cache.get(key)
   if (!entry) {
@@ -143,8 +159,12 @@ async function fetchNsmcLatest(manifestPath) {
 }
 
 /**
- * NMC 静态产品图：探测"近 6 小时"可访问的最新一帧 PNG/JPG。
- * 不同 kind 对应中央气象台不同的预渲染产品，URL 模式已知。
+ * NMC 静态产品图：探测最近可访问的一帧（NMC 每 6 分钟发布一次）。
+ *
+ * ORB 修复（T-N）：
+ *   1) 探测窗口 96 → 12 档（≈72 分钟，已远大于 NMC 发布间隔）；
+ *   2) 整轮失败写 10 分钟负缓存：期间直接抛错，一个图片请求都不发；
+ *   3) 同 kind 并发去重：多个页面同时调用只探测一次。
  */
 async function fetchNmcProductLatest(kind) {
   const cacheKey = `nmc:product:${kind}`
@@ -152,8 +172,25 @@ async function fetchNmcProductLatest(kind) {
   if (cached) {
     return cached
   }
+  const missUntil = _nmcMissUntil.get(kind) ?? 0
+  if (Date.now() < missUntil) {
+    throw new Error(`NMC product ${kind}: 探测冷却中（上次全部时次不可用）`)
+  }
+  const inFlight = _nmcInFlight.get(kind)
+  if (inFlight) {
+    return inFlight
+  }
+  const task = probeNmcProductLatest(kind).finally(() => {
+    _nmcInFlight.delete(kind)
+  })
+  _nmcInFlight.set(kind, task)
+  return task
+}
+
+async function probeNmcProductLatest(kind) {
+  const cacheKey = `nmc:product:${kind}`
   const now = new Date()
-  for (let i = 0; i < 96; i++) {
+  for (let i = 0; i < NMC_PROBE_MAX_SLOTS; i++) {
     const t = new Date(now.getTime() - i * 6 * 60 * 1000)
     const yy = String(t.getFullYear())
     const mo = String(t.getMonth() + 1).padStart(2, '0')
@@ -195,7 +232,9 @@ async function fetchNmcProductLatest(kind) {
       // continue
     }
   }
-  throw new Error(`NMC product ${kind}: no available slot in 6h`)
+  // 整轮失败 → 10 分钟内不再探测（否则每个页面每次进入都会重发 12×4 个 ORB 请求）
+  _nmcMissUntil.set(kind, Date.now() + NMC_MISS_TTL_MS)
+  throw new Error(`NMC product ${kind}: 最近 ${NMC_PROBE_MAX_SLOTS} 个时次均不可用`)
 }
 
 function buildNmcProductUrl(kind, yy, mm, dd, hh, mn) {
@@ -274,8 +313,21 @@ export async function getDroughtLatest() {
 /**
  * 一次性拉取五项最新可用信息，便于在地图初始化时一次性 overlay。
  * 任一项失败不抛错，返回的字段会标记 ok=false。
+ *
+ * ORB 修复（T-N）：后端模式优先走 `/api/weather/products`（后端在服务端用 HEAD/Range
+ * 探测，浏览器不产生任何图片请求）；旧实现无论什么模式都直连 NSMC/NMC，
+ * NMC 404 时每次调用最多 384 次 ERR_BLOCKED_BY_ORB，Dashboard 与指挥大屏各调一次即上千次。
+ * 仅当后端不可用时才回退到前端直连（直连已做窗口收紧 + 负缓存，最多 12 次/kind/10min）。
  */
 export async function getAllWeatherProductsLatest() {
+  if (USE_BACKEND) {
+    try {
+      const backend = await readBackendProducts()
+      return { ...backend.products, fetchedAt: backend.fetchedAt }
+    } catch (e) {
+      console.warn('[weather] backend products failed, fallback to direct:', e?.message)
+    }
+  }
   const [satellite, satelliteDisk, radar, precip24h, snow24h, drought] = await Promise.allSettled([
     getSatelliteCloudLatest(),
     getSatelliteCloudDiskLatest(),

@@ -10,11 +10,7 @@ import {
 } from "../services/_architecture/domain/weatherApi";
 import {
   getAllWeatherProductsLatest,
-  getSatelliteCloudLatest,
-  getRadarLatest,
-  getPrecipitation24hLatest,
-  getSnow24hLatest,
-  getDroughtLatest,
+  getProductLatest,
 } from "../services/_architecture/domain/weatherService";
 import { createOpenLayersController, gradeAccuracy } from "../services/mapService";
 import {
@@ -252,11 +248,14 @@ const weatherOverlayLabels = {
   drought: "干旱监测",
 };
 const weatherOverlayLoaders = {
-  satellite: getSatelliteCloudLatest,
-  radar: getRadarLatest,
-  precip24h: getPrecipitation24hLatest,
-  snow24h: getSnow24hLatest,
-  drought: getDroughtLatest,
+  // T-N ORB 修复：后端模式下走 /api/weather/products/latest（服务端探测，浏览器零图片请求）。
+  // 旧实现直连 NMC：image.nmc.cn 返回 404 HTML 时，每个 overlay 切换会产生最多 96 次
+  // net::ERR_BLOCKED_BY_ORB。仅当后端不可用时 getProductLatest 才回退到前端直连（已限流）。
+  satellite: () => getProductLatest("satellite"),
+  radar: () => getProductLatest("radar"),
+  precip24h: () => getProductLatest("precip24h"),
+  snow24h: () => getProductLatest("snow24h"),
+  drought: () => getProductLatest("drought"),
 };
 const weatherOverlays = reactive(
   weatherOverlayKinds.reduce((acc, kind) => {

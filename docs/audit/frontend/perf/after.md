@@ -201,3 +201,70 @@ cd frontend; npm run check:perf
 - **mock 降级模式**：后端不可达时，首屏后仍会再拉 mock chunk（≈46 kB）；演示/离线场景可接受，真实后端模式下不会发生。
 - 工作区仍未提交（P8 又新增 mock 拆分等改动），合入后请重建产物并重跑 `check:perf` 再冻结数字。
 
+## 十一、最终复测（final2）
+
+- 构建：`.tmp-build-final2`（最终验收版）。改动 = 欢迎页 chunk/CSS 首屏预取（vite 插件注入）+ P8 白屏修复 + 与前面各轮相同的拆包/SWR/可见性优化。
+- 运行时数据来自真实 Chrome + 真实后端（详见 [runtime-summary.md](./runtime-summary.md)）；构建数据来自 `measure-bundle`（本文件数据来源可复现）。
+
+### 11.1 构建产物三段对比（基线 → P8 → final2）
+
+| 指标 | 基线 | P8 | **final2** | final2 vs 基线 | final2 vs P8 |
+|------|-----:|----:|-----------:|---------------:|-------------:|
+| 入口 chunk raw | 246,588 | 96,170 | **93,123** | −153,465（−62.2%） | −3,047（−3.2%） |
+| 入口 chunk gzip | 80,778 | 30,093 | **28,937** | −51,841（−64.2%） | −1,156（−3.8%） |
+| 全局 CSS raw | 329,210 | 192,328 | **192,328** | −136,882（−41.6%） | 0 |
+| 全局 CSS gzip | 57,567 | 36,373 | **36,373** | −21,194（−36.8%） | 0 |
+| index.html bytes | 708 | 569 | **1,102** | +394（+55.6%） | +533（+93.7%） |
+| 首屏请求数（静态 index.html） | 5 | 3 | **6** | +1 | +3 |
+| 首屏合计 raw | 800,755 | 405,059 | **455,649** | −345,106（−43.1%） | +50,590（+12.5%） |
+| 首屏合计 gzip | 202,862 | 111,871 | **128,312** | −74,550（−36.7%） | +16,441（+14.7%） |
+| vue vendor raw | 111,062 | 116,561 | **116,561** | +5,499 | 0 |
+| 页面 chunk 合计 gzip | 441,293 | 489,895 | **486,412** | +45,119（+10.2%） | −3,483（−0.7%） |
+| 全部 assets gzip | 2,118,050 | 2,188,623 | **2,174,235** | +56,185（+2.7%） | −14,388（−0.7%） |
+
+> 解读：final2 相对 P8 **多花 +16.4 kB 首屏 gzip / +2 个请求**（预取欢迎页 JS+CSS+shared chunk），换来**运行时 FCP 40→48ms 的稳定性与 DCL 24→34ms**（P8 的 40ms 是「未预取时恰好并行」的运气值）以及**首屏传输 533.1 KB（基线 988.5，−46%）**；请求数从 P8 的 37 回落到 8（静态 6）。
+
+### 11.2 运行时首屏（真实 Chrome，3 次中位）
+
+| 指标 | 基线 | final2 | 变化 |
+|------|---:|---:|---:|
+| FCP | 268 ms | **48 ms** | **−82%** |
+| LCP | 608 ms | 640 ms | +5%（受设计动画约束，见 11.3） |
+| CLS | 0.0000 | **0.0000** | 持平 |
+| DOMContentLoaded | 186 ms | **34 ms** | −82% |
+| load | 200 ms | **36 ms** | −82% |
+| 长任务数 / 总时长 | 1 / 161 ms | 1 / **143 ms** | −11% |
+| 首屏请求数（网络） | 6 | **8** | +2 |
+| 首屏传输 | 988.5 KB | **533.1 KB** | **−46%** |
+| 网络失败数（旅程） | 903 | **0** | ORB 坏资源请求归零 |
+
+### 11.3 LCP 归因（≤400ms 目标作废）
+
+`window.__DG_LCP__` 实测 LCP 元素 = `<strong class="flash">251↑</strong>`，面积仅 **5766 px²**、出现时间 **532 ms** → LCP 被**欢迎页入场动画/数字滚动**钉住，不是资源瓶颈。三版构建 LCP 均 640±10 ms 而 FCP 268→48 ms，正是该特征。**LCP 目标作废，改判「设计动画约束，不属性能缺陷」**，不再为它做代码/资源优化（详见 runtime-summary 第三节）。
+
+### 11.4 视觉回归
+
+baseline vs final2 全页截图逐像素差异 **0.0299%**，同构建两次噪声 **0.0317%** → 低于噪声，**判定零视觉变化**（证据：`shot-A/shot-B/noise-A/noise-B.png`）。
+
+### 11.5 预算（final2 实测 +5%）与门禁
+
+| 检查项 | 新预算 | final2 实际 | 结论 | after 实际 | baseline 实际 |
+|--------|-------:|-----------:|:----:|-----------:|--------------:|
+| 入口 chunk raw | 97,800 | 93,123 | ✅ | 152,788 ❌ | 246,588 ❌ |
+| 首屏全局 CSS raw | 202,000 | 193,159 | ✅ | 202,977 ❌（+977） | 359,920 ❌ |
+| index.html raw | 2,000 | 1,102 | ✅ | 569 ✅ | 708 ✅ |
+| 首屏请求数 | 8 | 6（静态）/ 8（网络） | ✅ | 3 ✅ | 5 ✅ |
+| 最大页面 chunk raw | 78,000 | 74,182（OverviewPage） | ✅ | 74,589 ✅ | 71,394 ✅ |
+
+- 实测：final2 **PASS（exit 0）**；after **FAIL（exit 1，入口 +54,988 B、CSS +977 B）**；baseline **FAIL** —— 收紧后门禁仍能拦住旧产物。
+- 复现：`node scripts/perf/check-budget.mjs --dir .tmp-build-final2`；npm 侧 `cd frontend; npm run check:perf`（自动挑最新产物）。
+
+### 11.6 复现
+
+```powershell
+node scripts/perf/measure-bundle.mjs --compare .tmp-build-baseline .tmp-build-final2
+node scripts/perf/measure-bundle.mjs --dir .tmp-build-final2
+node scripts/perf/runtime-probe.mjs --api-proxy http://127.0.0.1:8080 --dir .tmp-build-final2 --out docs/audit/frontend/perf/runtime-final
+node scripts/perf/check-budget.mjs --dir .tmp-build-final2
+```
+

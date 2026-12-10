@@ -2,20 +2,23 @@
 /**
  * scripts/perf/check-budget.mjs — 前端性能预算门禁（可接 CI / npm run check:perf）
  *
- * 预算来源（第三轮收紧，2026-12）：P8 实测 + 5% 余量。P8 实测 = 入口 96,170 B / 首屏 CSS 192,328 B /
- * 首屏请求 3 / 最大页面 chunk 74,624 B。
- *   · 入口 chunk raw            ≤ 101,000 B
- *   · 首屏全局 CSS raw          ≤ 202,000 B（index.html 里所有 stylesheet 之和）
- *   · 首屏请求数               ≤ 3（index.html 的 script + modulepreload + stylesheet 去重数；
- *                                  `/` 与 `/dashboard` 直链共用同一份 index.html，实测均为该值）
- *   · 任一路由页面 chunk raw     ≤ 80,000 B（*Page 命名；Cesium/map 等共享 chunk 不计）
+ * 预算来源（第四轮收紧，2026-12，最终构建 `.tmp-build-final2` 实测 + 5% 余量）。
+ * final2 实测 = 入口 93,123 B / 首屏 CSS 193,159 B（index.css 192,328 + welcome-shared.css 831）/
+ * index.html 1,102 B / 首屏静态请求 6 个（运行时网络 8 个）/ 最大页面 chunk 74,182 B（OverviewPage）。
+ *   · 入口 chunk raw            ≤ 97,800 B
+ *   · 首屏全局 CSS raw          ≤ 202,000 B（index.html 里所有 stylesheet 之和，保持不变）
+ *   · index.html raw            ≤ 2,000 B（首屏预取注释/链接增长后仍要精简）
+ *   · 首屏请求数               ≤ 8（index.html 静态 6 个；运行时含路由 chunk 共 8 个网络请求；
+ *                                  `/` 与 `/dashboard` 直链共用同一份 index.html）
+ *   · 任一路由页面 chunk raw     ≤ 78,000 B（*Page 命名；Cesium/map 等共享 chunk 不计）
  *
- * 历史：第一轮（after 达标时）预算为 161,000 / 214,000 / 5 / 260,000，P8 之后已同步收紧。
+ * 历史：第一轮（after）161,000 / 214,000 / 5 / 260,000；第三轮（P8）101,000 / 202,000 / 3 / 80,000；
+ * 最终轮因首屏改为预取欢迎页 chunk + CSS（请求数 3→6），请求数预算按运行时口径放宽到 8。
  *
  * 用法：
  *   node scripts/perf/check-budget.mjs                       # 自动选最新产物目录
- *   node scripts/perf/check-budget.mjs --dir .tmp-build-p8
- *   node scripts/perf/check-budget.mjs --entry-max 101000 --css-max 202000 --requests-max 3 --page-max 80000
+ *   node scripts/perf/check-budget.mjs --dir .tmp-build-final2
+ *   node scripts/perf/check-budget.mjs --entry-max 97800 --css-max 202000 --html-max 2000 --requests-max 8 --page-max 78000
  *
  * 退出码：0 = 全部达标；1 = 有超预算项（打印 实际值 / 预算值 / 超出字节）。
  * 只读：不构建、不改产物。
@@ -30,10 +33,11 @@ const REPO_ROOT = path.resolve(SCRIPT_DIR, '../..')
 const HASHED_ASSET_RE = /^(.+)-([A-Za-z0-9_-]{8})\.(js|css)$/
 
 const BUDGET = {
-  entryRawMax: 101_000,
+  entryRawMax: 97_800,
   firstScreenCssRawMax: 202_000,
-  firstScreenRequestsMax: 3,
-  pageChunkRawMax: 80_000,
+  firstScreenRequestsMax: 8,
+  pageChunkRawMax: 78_000,
+  indexHtmlRawMax: 2_000,
 }
 
 function parseArgs(argv) {
@@ -46,6 +50,7 @@ function parseArgs(argv) {
     else if (a === '--css-max') opts.firstScreenCssRawMax = Number(rest[++i])
     else if (a === '--requests-max') opts.firstScreenRequestsMax = Number(rest[++i])
     else if (a === '--page-max') opts.pageChunkRawMax = Number(rest[++i])
+    else if (a === '--html-max') opts.indexHtmlRawMax = Number(rest[++i])
     else if (a === '--help' || a === '-h') {
       console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0])
       process.exit(0)
@@ -181,6 +186,9 @@ function main() {
   const overview = findPair('OverviewPage')
   const slashRequests = requestCount + welcome.files
   const dashboardRequests = requestCount + layout.files + overview.files
+  // index.html 自身大小：最终构建通过 vite 插件注入首屏预取，HTML 从 569 B 涨到 1,102 B，
+  // 需要单独设上限防止注释/预取链继续膨胀。
+  const indexHtmlRaw = fs.statSync(path.join(buildDir, 'index.html')).size
 
   const checks = [
     {
@@ -196,10 +204,16 @@ function main() {
       detail: `${sheets.length} 个 stylesheet（gzip ${fmt(cssGzip)}）`,
     },
     {
+      name: 'index.html raw',
+      actual: indexHtmlRaw,
+      budget: opts.indexHtmlRawMax,
+      detail: '首屏预取链接/注释的增长上限',
+    },
+    {
       name: '首屏请求数',
       actual: requestCount,
       budget: opts.firstScreenRequestsMax,
-      detail: `index.html：${htmlInfo.scripts.length} script + ${htmlInfo.modulepreloads.length} modulepreload + ${htmlInfo.stylesheets.length} stylesheet`,
+      detail: `index.html：${htmlInfo.scripts.length} script + ${htmlInfo.modulepreloads.length} modulepreload + ${htmlInfo.stylesheets.length} stylesheet（运行时含路由 chunk 共 +2）`,
     },
     {
       name: '最大路由页面 chunk raw',
@@ -233,7 +247,7 @@ function main() {
   lines.push('# 前端性能预算门禁（check:perf）')
   lines.push('')
   lines.push(`- 构建目录：\`${rel}\`（${how}）`)
-  lines.push(`- 预算口径：P8 实测 + 5% 余量（第三轮收紧）；页面 chunk 按 \`*Page\` 命名识别，Cesium/map 共享 chunk 不计。`)
+  lines.push(`- 预算口径：最终构建（final2）实测 + 5% 余量（第四轮收紧）；页面 chunk 按 \`*Page\` 命名识别，Cesium/map 共享 chunk 不计。`)
   lines.push('')
   lines.push('| 检查项 | 实际 | 预算 | 结论 | 说明 |')
   lines.push('|--------|-----:|-----:|:----:|------|')

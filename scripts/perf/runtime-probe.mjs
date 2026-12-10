@@ -36,6 +36,7 @@
  *   --debug-port <n>       Chrome 远程调试端口，默认随机空闲端口
  *   --keep-temp            保留临时 profile（排障）
  *   --timeout <ms>         单步超时，默认 20000
+ *   --settle-timeout <ms>  切页「路由就绪」主口径超时，默认 5000（超时标 timedOut，不再静默 20s）
  *   --check                只做环境 + 静态服务器 + 反代自检（不启动 Chrome，可反复跑）
  *   --help
  *
@@ -68,6 +69,7 @@ function parseArgs(argv) {
     debugPort: 0,
     keepTemp: false,
     timeout: 20000,
+    settleTimeout: 5000,
     check: false,
   }
   const rest = argv.slice(2)
@@ -84,6 +86,7 @@ function parseArgs(argv) {
     else if (a === '--debug-port') opts.debugPort = Number(rest[++i]) || 0
     else if (a === '--keep-temp') opts.keepTemp = true
     else if (a === '--timeout') opts.timeout = Number(rest[++i]) || 20000
+    else if (a === '--settle-timeout') opts.settleTimeout = Number(rest[++i]) || 5000
     else if (a === '--check') opts.check = true
     else if (a === '--help' || a === '-h') {
       console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0])
@@ -626,56 +629,132 @@ function buildProbeSource() {
     return null;
   };
 
+  // 切页主口径（task-15 修正）：不再等 DOM 静默（仪表盘有轮询/动画，永远静默不了，
+  // 旧实现必然吃满超时上限）。新口径 = URL 变化 + 目标路由首屏内容出现
+  // （新页根节点有内容 / 骨架消失）+ 至少两帧绘制 → routeReady。
+  // MutationObserver 只记录「首次 DOM 变化」作辅证，不参与判定、不阻塞。
+  window.__probeFindContentRoot = () => {
+    try {
+      return (
+        document.querySelector('.content-area, .main-content, main, [class*="page-root"], [class*="page-container"]') ||
+        document.getElementById('app') ||
+        document.body
+      );
+    } catch (e) {
+      return document.body;
+    }
+  };
+  window.__probeSkeletonCount = () => {
+    try {
+      return Array.from(document.querySelectorAll('[class*="skeleton" i]')).filter((el) => el.offsetParent !== null).length;
+    } catch (e) {
+      return 0;
+    }
+  };
+
   window.__probeClickAndMeasure = (href, timeoutMs) => new Promise((resolve) => {
-    const limit = timeoutMs || 8000;
+    const limit = timeoutMs || 5000; // 主口径 5s；超时标 timedOut，不再静默 20s
     const t0 = performance.now();
-    const before = location.pathname + location.search;
-    const marks = { click: t0, firstFrame: null, pathChange: null, firstMutation: null, settled: null, href: href, path: location.pathname };
-    let pathChangedAt = null, firstMut = null, done = false, settleTimer = null;
+    const startPath = location.pathname + location.search;
+    let targetFull = null;
+    try { targetFull = href ? new URL(href, location.origin).pathname + (new URL(href, location.origin).search || '') : startPath; } catch (e) { targetFull = startPath; }
+    const rootBefore = window.__probeFindContentRoot();
+    const textBefore = rootBefore ? String(rootBefore.innerText || '').trim().length : 0;
+    const marks = {
+      click: t0,
+      firstFrame: null,
+      pathChange: null,
+      firstMutation: null,
+      routeReady: null,
+      settled: null, // 兼容旧字段：= routeReady
+      contentReady: null,
+      timedOut: false,
+      timeout: false,
+      href: href || '',
+      targetPath: targetFull,
+      path: location.pathname,
+      textBefore: textBefore,
+      textAfter: 0,
+      skeletonSeen: false,
+      skeletonCount: null,
+      contentVia: null,
+      alreadyThere: false,
+    };
+    let pathChangedAt = null;
+    let contentReadyAt = null;
+    let firstMut = null;
+    let done = false;
+    let rafId = null;
     const mo = new MutationObserver(() => {
       if (firstMut == null) firstMut = performance.now() - t0;
-      if (pathChangedAt != null) scheduleSettle();
     });
     try { mo.observe(document.getElementById('app') || document.body, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) {}
-    const scheduleSettle = () => {
-      clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => {
-        if (done) return;
-        done = true;
-        try { mo.disconnect(); } catch (e) {}
-        marks.pathChange = pathChangedAt;
-        marks.firstMutation = firstMut;
-        marks.settled = performance.now() - t0;
-        marks.path = location.pathname;
-        marks.inp = { max: window.__probe.inp.max, count: window.__probe.inp.count };
-        marks.longTasks = { count: window.__probe.longTasks.count, duration: window.__probe.longTasks.duration };
-        resolve(marks);
-      }, 250);
-    };
-    const poll = setInterval(() => {
-      if (pathChangedAt == null && (location.pathname + location.search) !== before) pathChangedAt = performance.now() - t0;
-      if (pathChangedAt != null) scheduleSettle();
-    }, 16);
-    try {
-      let el = null;
-      if (href) el = Array.from(document.querySelectorAll('a[href]')).find((a) => a.getAttribute('href') === href);
-      if (el) el.click();
-      else if (href) { history.pushState({}, '', href); window.dispatchEvent(new PopStateEvent('popstate')); }
-      else { clearInterval(poll); done = true; marks.error = 'no-nav-link'; resolve(marks); return; }
-    } catch (e) { marks.error = String(e); }
-    requestAnimationFrame(() => { marks.firstFrame = performance.now() - t0; });
-    setTimeout(() => {
+
+    const finish = (timedOut) => {
       if (done) return;
       done = true;
-      clearInterval(poll);
+      if (rafId) { try { cancelAnimationFrame(rafId); } catch (e) {} }
       try { mo.disconnect(); } catch (e) {}
       marks.pathChange = pathChangedAt;
       marks.firstMutation = firstMut;
-      marks.settled = performance.now() - t0;
+      marks.contentReady = contentReadyAt;
+      marks.routeReady = contentReadyAt == null ? null : contentReadyAt;
+      marks.settled = marks.routeReady;
+      marks.timedOut = Boolean(timedOut);
+      marks.timeout = Boolean(timedOut);
       marks.path = location.pathname;
-      marks.timeout = true;
+      marks.textAfter = String((window.__probeFindContentRoot() || document.body).innerText || '').trim().length;
+      marks.skeletonCount = window.__probeSkeletonCount();
+      marks.inp = { max: window.__probe.inp.max, count: window.__probe.inp.count };
+      marks.longTasks = { count: window.__probe.longTasks.count, duration: window.__probe.longTasks.duration };
       resolve(marks);
-    }, limit);
+    };
+
+    // 重试场景：evalPage 在整页导航后重放本函数时，目标路由可能已经在了——直接进入内容判定
+    if (href && startPath === targetFull) {
+      marks.alreadyThere = true;
+      pathChangedAt = 0;
+    } else {
+      try {
+        let el = null;
+        if (href) el = Array.from(document.querySelectorAll('a[href]')).find((a) => a.getAttribute('href') === href);
+        if (el) el.click();
+        else if (href) { history.pushState({}, '', href); window.dispatchEvent(new PopStateEvent('popstate')); }
+        else { try { mo.disconnect(); } catch (e) {} marks.error = 'no-nav-link'; resolve(marks); return; }
+      } catch (e) { marks.error = String(e); }
+    }
+
+    requestAnimationFrame(() => { marks.firstFrame = performance.now() - t0; });
+
+    const tick = () => {
+      if (done) return;
+      if (pathChangedAt == null && (location.pathname + location.search) !== startPath) {
+        pathChangedAt = performance.now() - t0;
+      }
+      if (pathChangedAt != null && contentReadyAt == null) {
+        const root = window.__probeFindContentRoot();
+        const textLen = root ? String(root.innerText || '').trim().length : 0;
+        const sk = window.__probeSkeletonCount();
+        if (sk > 0) marks.skeletonSeen = true;
+        const contentAppeared = textLen >= 40 || textLen - textBefore >= 20;
+        const skeletonGone = sk === 0 && textLen >= 10;
+        if (contentAppeared || skeletonGone) {
+          marks.contentVia = contentAppeared ? 'content' : 'skeleton-gone';
+          contentReadyAt = performance.now() - t0;
+          // 再等两帧：确保内容真的画到了屏幕上
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (done) return;
+            marks.routeReady = performance.now() - t0;
+            finish(false);
+          }));
+        }
+      }
+      if (performance.now() - t0 >= limit) { finish(true); return; }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    // 兜底：rAF 被长时间节流时也能在 limit+50ms 收口
+    setTimeout(() => { if (!done) finish(true); }, limit + 50);
   });
 
   window.__probeInteraction = (timeoutMs) => new Promise((resolve) => {
@@ -915,6 +994,7 @@ async function run() {
     nodeGlobalWebSocket: typeof WebSocket !== 'undefined',
     apiProxy: opts.apiProxy,
     loginUser: opts.user,
+    settleTimeoutMs: opts.settleTimeout,
     viewport: '1280x800 (Emulation.setDeviceMetricsOverride, deviceScaleFactor=1，两次产物同口径)',
     originRewrite: 'Origin/Referer → http://localhost:5173（与 vite.config dev proxy 一致，绕过后端 CORS 白名单）',
     bridge: 'CDP (Node 24 global WebSocket)',
@@ -1030,6 +1110,7 @@ async function run() {
           hasClickMeasure: src.includes('__probeClickAndMeasure'),
           hasDetailPicker: src.includes('__probePickDetailLink'),
           hasInteraction: src.includes('__probeInteraction'),
+          hasRouteReady: src.includes('routeReady') && src.includes('timedOut'),
         }
       } catch (err) {
         probeMeta = { ok: false, error: err.message }
@@ -1287,7 +1368,7 @@ async function run() {
           const marks = await evalPage(
             cdp,
             sessionId,
-            `window.__probeClickAndMeasure(${JSON.stringify(href)}, ${opts.timeout})`,
+            `window.__probeClickAndMeasure(${JSON.stringify(href)}, ${opts.settleTimeout})`,
           )
           if (!marks || marks.error) return { href, skipped: `导航链接点击失败：${marks?.error || 'no marks'}` }
           await sleep(600)
@@ -1304,7 +1385,7 @@ async function run() {
             await evalPage(
               cdp,
               sessionId,
-              `window.__probeClickAndMeasure(${JSON.stringify(hazardsHref)}, ${opts.timeout})`,
+              `window.__probeClickAndMeasure(${JSON.stringify(hazardsHref)}, ${opts.settleTimeout})`,
             )
             await sleep(1200)
             detailHref = await evalPage(cdp, sessionId, `window.__probePickDetailLink()`)
@@ -1315,7 +1396,7 @@ async function run() {
           const marks = await evalPage(
             cdp,
             sessionId,
-            `window.__probeClickAndMeasure(${JSON.stringify(detailHref)}, ${opts.timeout})`,
+            `window.__probeClickAndMeasure(${JSON.stringify(detailHref)}, ${opts.settleTimeout})`,
           )
           await sleep(600)
           return { href: detailHref, marks, state: await pageState(cdp, sessionId) }
@@ -1417,7 +1498,11 @@ function stepTableRows(runs) {
         landing: s.landing || '',
         durationMs: duration,
         pathChangeMs: marks.pathChange,
+        routeReadyMs: marks.routeReady ?? marks.settled,
         firstFrameMs: marks.firstFrame ?? s.interaction?.firstFrameMs,
+        timedOut: Boolean(marks.timedOut),
+        contentVia: marks.contentVia || '',
+        alreadyThere: Boolean(marks.alreadyThere),
         path: s.state?.path || marks.path,
         isEmpty: s.state?.isEmpty,
         hasErrorText: s.state?.hasErrorText,
@@ -1449,12 +1534,19 @@ function writeOutputs({ outMd, outJson, state, opts, backend }) {
         loginMs: pick((r) => r.login?.ms),
         dashboardNavigateMs: pick((r) => (r.steps || []).find((x) => x.name === 'dashboard-overview')?.navigateMs),
         switchPathChangeMs: pick((r) => (r.steps || []).find((x) => x.name === 'switch-nav')?.marks?.pathChange),
+        // routeReady（旧字段名 settled 保留兼容）：URL 变化 + 首屏内容出现 + 两帧绘制
         switchSettledMs: pick((r) => (r.steps || []).find((x) => x.name === 'switch-nav')?.marks?.settled),
+        switchRouteReadyMs: pick((r) => (r.steps || []).find((x) => x.name === 'switch-nav')?.marks?.routeReady),
         detailPathChangeMs: pick((r) => (r.steps || []).find((x) => x.name === 'switch-detail')?.marks?.pathChange),
         detailSettledMs: pick((r) => (r.steps || []).find((x) => x.name === 'switch-detail')?.marks?.settled),
+        detailRouteReadyMs: pick((r) => (r.steps || []).find((x) => x.name === 'switch-detail')?.marks?.routeReady),
         interactionFirstFrameMs: pick((r) => (r.steps || []).find((x) => x.name === 'interaction')?.interaction?.firstFrameMs),
         inpMax: pick((r) => (r.steps || []).find((x) => x.name === 'interaction')?.interaction?.inpAfter?.max ?? (r.steps || []).find((x) => x.name === 'interaction')?.interaction?.inpMax),
       },
+      // 超时次数（主口径 5s 收口，超时不再当成耗时数字）
+      switchTimedOut: okRuns.filter((r) => (r.steps || []).find((x) => x.name === 'switch-nav')?.marks?.timedOut).length,
+      detailTimedOut: okRuns.filter((r) => (r.steps || []).find((x) => x.name === 'switch-detail')?.marks?.timedOut).length,
+      settleTimeoutMs: opts.settleTimeout,
     }
   }
   fs.writeFileSync(outJson, JSON.stringify(json, null, 2), 'utf8')
@@ -1518,26 +1610,34 @@ function writeOutputs({ outMd, outJson, state, opts, backend }) {
     const runs = j.runs
     const okRuns = runs.filter((r) => r && !r.error)
     if (okRuns.length) {
-      L.push('| 运行 | 步骤 | 目标 | 落点 | 耗时 ms | 点击→下一帧 ms | 路径 | 白屏 | 错误态 | 备注 |')
-      L.push('|------|------|------|------|--------:|---------------:|------|:----:|:------:|------|')
+      L.push('| 运行 | 步骤 | 目标 | 落点 | 耗时 ms | 点击→下一帧 ms | 点击→路由就绪 ms | 路径 | 白屏 | 错误态 | 备注 |')
+      L.push('|------|------|------|------|--------:|---------------:|-----------------:|------|:----:|:------:|------|')
       for (const row of stepTableRows(runs)) {
-        const note = row.skipped
+        let note = row.skipped
           ? `跳过：${row.skipped}`
           : row.failed
             ? `失败：${row.failedReason || '—'}`
             : ''
+        if (row.timedOut) note = (note ? note + '；' : '') + `⏱ 路由就绪超时（>${fmt(j.summary.settleTimeoutMs)}ms）`
+        else if (row.contentVia) note = (note ? note + '；' : '') + `内容出现=${row.contentVia}`
+        if (row.alreadyThere) note = (note ? note + '；' : '') + '已到位（导航后重放）'
         const landing = row.landing ? '`' + row.landing + '`' : '—'
         L.push(
-          `| #${row.run} | ${row.step} | ${row.href ? '`' + row.href + '`' : '—'} | ${landing} | ${fmt(row.durationMs)} | ${fmt(row.firstFrameMs)} | ${row.path || '—'} | ${row.whiteScreen ? '⚠' : row.whiteScreen === false ? '—' : '-'} | ${row.hasErrorText ? '⚠' : '—'} | ${note} |`,
+          `| #${row.run} | ${row.step} | ${row.href ? '`' + row.href + '`' : '—'} | ${landing} | ${fmt(row.durationMs)} | ${fmt(row.firstFrameMs)} | ${fmt(row.routeReadyMs)} | ${row.path || '—'} | ${row.whiteScreen ? '⚠' : row.whiteScreen === false ? '—' : '-'} | ${row.hasErrorText ? '⚠' : '—'} | ${note} |`,
         )
       }
       const m = j.summary.median
       L.push('')
       L.push(
-        `- 登录耗时中位 **${fmt(m.loginMs)} ms**；dashboard/overview 首屏导航中位 **${fmt(m.dashboardNavigateMs)} ms**；` +
-          `侧栏切页：路径变化 **${fmt(m.switchPathChangeMs)} ms** / 路由稳定 **${fmt(m.switchSettledMs)} ms**；` +
-          `详情页：路径变化 **${fmt(m.detailPathChangeMs)} ms** / 路由稳定 **${fmt(m.detailSettledMs)} ms**；` +
+        `- 登录耗时中位 **${fmt(m.loginMs)} ms**；dashboard/overview 首屏导航中位 **${fmt(m.dashboardNavigateMs)} ms**。`,
+      )
+      L.push(
+        `- 侧栏切页：路径变化 **${fmt(m.switchPathChangeMs)} ms** / **路由就绪（URL 变化+首屏内容出现+两帧绘制）${fmt(m.switchRouteReadyMs ?? m.switchSettledMs)} ms**；` +
+          `详情页：路径变化 **${fmt(m.detailPathChangeMs)} ms** / 路由就绪 **${fmt(m.detailRouteReadyMs ?? m.detailSettledMs)} ms**；` +
           `交互 INP 中位 **${fmt(m.inpMax)} ms**。`,
+      )
+      L.push(
+        `- 路由就绪超时：侧栏切页 **${j.summary.switchTimedOut ?? 0}/${okRuns.length}**、详情页 **${j.summary.detailTimedOut ?? 0}/${okRuns.length}**（主口径上限 ${fmt(j.summary.settleTimeoutMs)} ms，超时记为「超时」而非耗时）。`,
       )
       // 登录后实际落点（task-12 要求写进报告）
       L.push('')
@@ -1635,7 +1735,7 @@ function writeOutputs({ outMd, outJson, state, opts, backend }) {
   L.push('## 四、口径与注意事项')
   L.push('')
   L.push('- FCP/LCP/CLS 取 PerformanceObserver 原始值；LCP 在 load 后额外等 900ms 收敛。')
-  L.push('- 「侧栏切页」两维度：`点击→下一帧`（响应性）与 `点击→路由稳定`（新页 DOM 首次变化后静默 250ms）；INP 取 event timing 的 interactionId 条目最大值。')
+  L.push('- 「侧栏切页」两维度：`点击→下一帧`（响应性）与 **`点击→路由就绪`**（URL 变化 + 目标路由首屏内容出现 + 两帧绘制，上限 5s，超时标 `timedOut`；DOM 静默只作辅证、不阻塞）；INP 取 event timing 的 interactionId 条目最大值。')
   L.push('- 页面内探针自动统计：白屏（正文 <40 字且无布局）、错误态（正文命中 加载失败/403/500 等关键字）。')
   L.push('- 浏览器禁缓存 + 静态服务器 no-store：每次 run 都是真实网络请求。真实后端下 API 走反代透传（含 Authorization）。')
   L.push('- 假 JWT 只在真实登录失败时兜底：此时路由可渲染但接口全部 4xx，切页/加载数字仅供参考，报告已在「降级与诊断」标注。')

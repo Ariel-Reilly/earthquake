@@ -1,0 +1,660 @@
+{
+  "meta": {
+    "startedAt": "2026-12-10T10:33:33.363Z",
+    "buildDir": ".tmp-build-final2",
+    "buildHow": "--dir 指定",
+    "runsPerScenario": 3,
+    "chromeExe": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "chromeSource": "常见安装路径",
+    "node": "v24.19.0",
+    "nodeGlobalWebSocket": true,
+    "apiProxy": "http://127.0.0.1:8080",
+    "loginUser": "admin",
+    "settleTimeoutMs": 5000,
+    "viewport": "1280x800 (Emulation.setDeviceMetricsOverride, deviceScaleFactor=1，两次产物同口径)",
+    "originRewrite": "Origin/Referer → http://localhost:5173（与 vite.config dev proxy 一致，绕过后端 CORS 白名单）",
+    "bridge": "CDP (Node 24 global WebSocket)",
+    "backend": {
+      "up": true,
+      "status": 200,
+      "sample": "{\"code\":0,\"message\":\"ok\",\"data\":{\"status\":\"UP\",\"service\":\"disasterguard-backend\",\"details\":{\"postgresql\":\"OK\"},\"timestamp\":\"2026-12-10T18:33:33.374088500+08:00\""
+    },
+    "server": "http://127.0.0.1:51755",
+    "chromeVersion": "Chrome/157.0.8103.79",
+    "finishedAt": "2026-12-10T10:33:54.472Z",
+    "proxyStats": {
+      "apiRequests": 126,
+      "apiFailures": 0,
+      "apiStatus": {
+        "200": 121
+      },
+      "staticRequests": 472,
+      "proxyTarget": "http://127.0.0.1:8080",
+      "errorSamples": [],
+      "statusByPath": {
+        "200": {
+          "POST /api/auth/login": 3,
+          "GET /api/auth/ws-ticket": 13,
+          "GET /api/warnings/preview": 13,
+          "GET /api/messages/stats": 5,
+          "GET /api/dashboard/overview": 5,
+          "GET /api/personnel/positions": 13,
+          "GET /api/devices": 5,
+          "GET /api/tasks": 5,
+          "GET /api/hazards": 8,
+          "GET /api/warnings": 8,
+          "GET /api/warnings/stats": 5,
+          "GET /api/confirmation/stats": 5,
+          "GET /api/approvals/stats": 5,
+          "GET /api/todo/summary": 5,
+          "GET /api/ai/comprehensive-analysis/all": 5,
+          "GET /api/hazards/viewport": 5,
+          "GET /api/devices/viewport": 5,
+          "GET /api/warnings/viewport": 5,
+          "GET /api/users": 3
+        }
+      },
+      "originRewrites": 126
+    },
+    "chromeLog": null
+  },
+  "scenarios": {
+    "publicLoad": {
+      "label": "公开页 / 首屏",
+      "runs": [
+        {
+          "fcp": 68,
+          "lcp": 644,
+          "lcpTs": 646.0999999996275,
+          "cls": 0.000036652923305846615,
+          "longTasks": {
+            "count": 1,
+            "duration": 143,
+            "max": 143
+          },
+          "inp": {
+            "max": 0,
+            "count": 0
+          },
+          "errors": [],
+          "resources": {
+            "count": 9,
+            "transfer": 546487
+          },
+          "domNodes": 650,
+          "dcl": 51.80000000074506,
+          "load": 64,
+          "path": "/",
+          "readyState": "complete",
+          "state": {
+            "href": "http://127.0.0.1:51755/",
+            "path": "/",
+            "readyState": "complete",
+            "bodyLen": 1614,
+            "sample": "御灾智巡 YUZAIGUARD 核心能力 工作流程 系统架构 角色方案 常见问题 进入系统 智能感知 · 精准预警 · 高效应急 立即进入系统 了解平台功能 disasterguard · 实时监测总览 LIVE 灾害点 设备 预警 统计 落地页示意数据 · 非实时业务指标 监测",
+            "hasLayout": true,
+            "hasErrorText": false,
+            "isEmpty": false
+          }
+        },
+        {
+          "fcp": 48,
+          "lcp": 640,
+          "lcpTs": 640.2999999988824,
+          "cls": 0.000034874294748589493,
+          "longTasks": {
+            "count": 1,
+            "duration": 137,
+            "max": 137
+          },
+          "inp": {
+            "max": 0,
+            "count": 0
+          },
+          "errors": [],
+          "resources": {
+            "count": 8,
+            "transfer": 545907
+          },
+          "domNodes": 650,
+          "dcl": 34.09999999962747,
+          "load": 35.79999999888241,
+          "path": "/",
+          "readyState": "complete",
+          "state": {
+            "href": "http://127.0.0.1:51755/",
+            "path": "/",
+            "readyState": "complete",
+            "bodyLen": 1614,
+            "sample": "御灾智巡 YUZAIGUARD 核心能力 工作流程 系统架构 角色方案 常见问题 进入系统 智能感知 · 精准预警 · 高效应急 立即进入系统 了解平台功能 disasterguard · 实时监测总览 LIVE 灾害点 设备 预警 统计 落地页示意数据 · 非实时业务指标 监测",
+            "hasLayout": true,
+            "hasErrorText": false,
+            "isEmpty": false
+          }
+        },
+        {
+          "fcp": 40,
+          "lcp": 580,
+          "lcpTs": 583,
+          "cls": 0.000032186589373178747,
+          "longTasks": {
+            "count": 1,
+            "duration": 148,
+            "max": 148
+          },
+          "inp": {
+            "max": 0,
+            "count": 0
+          },
+          "errors": [],
+          "resources": {
+            "count": 8,
+            "transfer": 545907
+          },
+          "domNodes": 650,
+          "dcl": 23.200000001117587,
+          "load": 23.90000000037253,
+          "path": "/",
+          "readyState": "complete",
+          "state": {
+            "href": "http://127.0.0.1:51755/",
+            "path": "/",
+            "readyState": "complete",
+            "bodyLen": 1614,
+            "sample": "御灾智巡 YUZAIGUARD 核心能力 工作流程 系统架构 角色方案 常见问题 进入系统 智能感知 · 精准预警 · 高效应急 立即进入系统 了解平台功能 disasterguard · 实时监测总览 LIVE 灾害点 设备 预警 统计 落地页示意数据 · 非实时业务指标 监测",
+            "hasLayout": true,
+            "hasErrorText": false,
+            "isEmpty": false
+          }
+        }
+      ],
+      "summary": {
+        "okRuns": 3,
+        "errorRuns": 0,
+        "median": {
+          "fcp": 48,
+          "lcp": 640,
+          "cls": 0.000034874294748589493,
+          "dcl": 34.09999999962747,
+          "load": 35.79999999888241,
+          "longTaskCount": 1,
+          "longTaskMs": 143,
+          "longTaskMax": 143,
+          "requests": 8,
+          "transferBytes": 545907,
+          "domNodes": 650
+        }
+      }
+    },
+    "journey": {
+      "label": "用户旅程（登录→dashboard→切页→详情→交互）",
+      "runs": [
+        {
+          "steps": [
+            {
+              "name": "welcome",
+              "navigateMs": 189,
+              "href": "http://127.0.0.1:51755/",
+              "state": {
+                "href": "http://127.0.0.1:51755/",
+                "path": "/",
+                "readyState": "complete",
+                "bodyLen": 1614,
+                "sample": "御灾智巡 YUZAIGUARD 核心能力 工作流程 系统架构 角色方案 常见问题 进入系统 智能感知 · 精准预警 · 高效应急 立即进入系统 了解平台功能 disasterguard · 实时监测总览 LIVE 灾害点 设备 预警 统计 落地页示意数据 · 非实时业务指标 监测",
+                "hasLayout": true,
+                "hasErrorText": false,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "login",
+              "login": {
+                "ok": true,
+                "status": 200,
+                "role": "admin",
+                "ms": 88.5
+              }
+            },
+            {
+              "name": "dashboard-overview",
+              "navigateMs": 111,
+              "metrics": {
+                "fcp": 188,
+                "lcp": 188,
+                "lcpTs": 191.60000000149012,
+                "cls": 0.0008532012939453125,
+                "longTasks": {
+                  "count": 1,
+                  "duration": 52,
+                  "max": 52
+                },
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "errors": [],
+                "resources": {
+                  "count": 114,
+                  "transfer": 2182839
+                },
+                "domNodes": 723,
+                "dcl": 20.90000000037253,
+                "load": 48.80000000074506,
+                "path": "/dashboard",
+                "readyState": "complete"
+              },
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard",
+                "path": "/dashboard",
+                "readyState": "complete",
+                "bodyLen": 878,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              },
+              "landing": "http://127.0.0.1:51755/dashboard"
+            },
+            {
+              "name": "switch-nav",
+              "href": "/dashboard/warnings",
+              "marks": {
+                "click": 1428.6000000014901,
+                "firstFrame": 22.09999999962747,
+                "pathChange": 22.299999998882413,
+                "firstMutation": 1,
+                "routeReady": 22.59999999962747,
+                "settled": 22.59999999962747,
+                "contentReady": 22.59999999962747,
+                "timedOut": false,
+                "timeout": false,
+                "href": "/dashboard/warnings",
+                "targetPath": "/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "textBefore": 768,
+                "textAfter": 748,
+                "skeletonSeen": true,
+                "skeletonCount": 57,
+                "contentVia": "content",
+                "alreadyThere": false,
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "longTasks": {
+                  "count": 1,
+                  "duration": 52
+                }
+              },
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "readyState": "complete",
+                "bodyLen": 660,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警与处置 预警中心 未闭环预警 5 起 需快速处置 已确认预警 0 起 闭环处理中 消",
+                "hasLayout": true,
+                "hasErrorText": false,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "switch-detail",
+              "skipped": "当前页与 hazards 列表都没找到详情链接（可能数据为空或无权限）"
+            },
+            {
+              "name": "interaction",
+              "interaction": {
+                "clicked": true,
+                "label": "全部灾害",
+                "firstFrameMs": 0.2999999988824129,
+                "inpMax": 0,
+                "inpCountDelta": 0,
+                "longTaskCountDelta": 0,
+                "longTaskMsDelta": 0,
+                "elapsedMs": 501,
+                "limit": 20000,
+                "inpAfter": {
+                  "max": 0,
+                  "count": 0
+                }
+              }
+            }
+          ],
+          "login": {
+            "ok": true,
+            "status": 200,
+            "role": "admin",
+            "ms": 88.5
+          },
+          "landing": "http://127.0.0.1:51755/dashboard",
+          "consoleErrors": [],
+          "exceptions": [],
+          "networkFailures": [],
+          "navs": [
+            "http://127.0.0.1:51755/",
+            "http://127.0.0.1:51755/dashboard/overview"
+          ],
+          "ctxDestroyed": 0,
+          "recoveredPages": 0
+        },
+        {
+          "steps": [
+            {
+              "name": "welcome",
+              "navigateMs": 167,
+              "href": "http://127.0.0.1:51755/dashboard",
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard",
+                "path": "/dashboard",
+                "readyState": "complete",
+                "bodyLen": 878,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "login",
+              "login": {
+                "ok": true,
+                "status": 200,
+                "role": "admin",
+                "ms": 81
+              }
+            },
+            {
+              "name": "dashboard-overview",
+              "navigateMs": 171,
+              "metrics": {
+                "fcp": 40,
+                "lcp": 92,
+                "lcpTs": 104.80000000074506,
+                "cls": 0.0008532012939453125,
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0,
+                  "max": 0
+                },
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "errors": [],
+                "resources": {
+                  "count": 114,
+                  "transfer": 2182839
+                },
+                "domNodes": 723,
+                "dcl": 19.5,
+                "load": 43.90000000037253,
+                "path": "/dashboard",
+                "readyState": "complete"
+              },
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard",
+                "path": "/dashboard",
+                "readyState": "complete",
+                "bodyLen": 878,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              },
+              "landing": "http://127.0.0.1:51755/dashboard"
+            },
+            {
+              "name": "switch-nav",
+              "href": "/dashboard/warnings",
+              "marks": {
+                "click": 1485,
+                "firstFrame": 2.199999999254942,
+                "pathChange": 2.199999999254942,
+                "firstMutation": 1.199999999254942,
+                "routeReady": 2.900000000372529,
+                "settled": 2.900000000372529,
+                "contentReady": 2.900000000372529,
+                "timedOut": false,
+                "timeout": false,
+                "href": "/dashboard/warnings",
+                "targetPath": "/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "textBefore": 768,
+                "textAfter": 748,
+                "skeletonSeen": false,
+                "skeletonCount": 57,
+                "contentVia": "content",
+                "alreadyThere": false,
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0
+                }
+              },
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "readyState": "complete",
+                "bodyLen": 660,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警与处置 预警中心 未闭环预警 5 起 需快速处置 已确认预警 0 起 闭环处理中 消",
+                "hasLayout": true,
+                "hasErrorText": false,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "switch-detail",
+              "skipped": "当前页与 hazards 列表都没找到详情链接（可能数据为空或无权限）"
+            },
+            {
+              "name": "interaction",
+              "interaction": {
+                "clicked": true,
+                "label": "全部灾害",
+                "firstFrameMs": 12.400000000372529,
+                "inpMax": 0,
+                "inpCountDelta": 0,
+                "longTaskCountDelta": 0,
+                "longTaskMsDelta": 0,
+                "elapsedMs": 516.4000000003725,
+                "limit": 20000,
+                "inpAfter": {
+                  "max": 0,
+                  "count": 0
+                }
+              }
+            }
+          ],
+          "login": {
+            "ok": true,
+            "status": 200,
+            "role": "admin",
+            "ms": 81
+          },
+          "landing": "http://127.0.0.1:51755/dashboard",
+          "consoleErrors": [],
+          "exceptions": [],
+          "networkFailures": [],
+          "navs": [
+            "http://127.0.0.1:51755/",
+            "http://127.0.0.1:51755/dashboard/overview"
+          ],
+          "ctxDestroyed": 0,
+          "recoveredPages": 0
+        },
+        {
+          "steps": [
+            {
+              "name": "welcome",
+              "navigateMs": 179,
+              "href": "http://127.0.0.1:51755/dashboard",
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard",
+                "path": "/dashboard",
+                "readyState": "complete",
+                "bodyLen": 878,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "login",
+              "login": {
+                "ok": true,
+                "status": 200,
+                "role": "admin",
+                "ms": 81.40000000037253
+              }
+            },
+            {
+              "name": "dashboard-overview",
+              "navigateMs": 170,
+              "metrics": {
+                "fcp": 40,
+                "lcp": 96,
+                "lcpTs": 106.20000000111759,
+                "cls": 0.0008532012939453125,
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0,
+                  "max": 0
+                },
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "errors": [],
+                "resources": {
+                  "count": 114,
+                  "transfer": 2182839
+                },
+                "domNodes": 723,
+                "dcl": 24.200000001117587,
+                "load": 49.30000000074506,
+                "path": "/dashboard",
+                "readyState": "complete"
+              },
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard",
+                "path": "/dashboard",
+                "readyState": "complete",
+                "bodyLen": 878,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              },
+              "landing": "http://127.0.0.1:51755/dashboard"
+            },
+            {
+              "name": "switch-nav",
+              "href": "/dashboard/warnings",
+              "marks": {
+                "click": 1483.5,
+                "firstFrame": 19.600000001490116,
+                "pathChange": 19.700000001117587,
+                "firstMutation": 1.1000000014901161,
+                "routeReady": 20.100000001490116,
+                "settled": 20.100000001490116,
+                "contentReady": 20.100000001490116,
+                "timedOut": false,
+                "timeout": false,
+                "href": "/dashboard/warnings",
+                "targetPath": "/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "textBefore": 768,
+                "textAfter": 748,
+                "skeletonSeen": true,
+                "skeletonCount": 57,
+                "contentVia": "content",
+                "alreadyThere": false,
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0
+                }
+              },
+              "state": {
+                "href": "http://127.0.0.1:51755/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "readyState": "complete",
+                "bodyLen": 660,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警与处置 预警中心 未闭环预警 5 起 需快速处置 已确认预警 0 起 闭环处理中 消",
+                "hasLayout": true,
+                "hasErrorText": false,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "switch-detail",
+              "skipped": "当前页与 hazards 列表都没找到详情链接（可能数据为空或无权限）"
+            },
+            {
+              "name": "interaction",
+              "interaction": {
+                "clicked": true,
+                "label": "全部灾害",
+                "firstFrameMs": 5.200000001117587,
+                "inpMax": 0,
+                "inpCountDelta": 0,
+                "longTaskCountDelta": 0,
+                "longTaskMsDelta": 0,
+                "elapsedMs": 506.40000000037253,
+                "limit": 20000,
+                "inpAfter": {
+                  "max": 0,
+                  "count": 0
+                }
+              }
+            }
+          ],
+          "login": {
+            "ok": true,
+            "status": 200,
+            "role": "admin",
+            "ms": 81.40000000037253
+          },
+          "landing": "http://127.0.0.1:51755/dashboard",
+          "consoleErrors": [],
+          "exceptions": [],
+          "networkFailures": [],
+          "navs": [
+            "http://127.0.0.1:51755/",
+            "http://127.0.0.1:51755/dashboard/overview"
+          ],
+          "ctxDestroyed": 0,
+          "recoveredPages": 0
+        }
+      ],
+      "summary": {
+        "okRuns": 3,
+        "errorRuns": 0,
+        "median": {
+          "loginMs": 81.40000000037253,
+          "dashboardNavigateMs": 170,
+          "switchPathChangeMs": 19.700000001117587,
+          "switchSettledMs": 20.100000001490116,
+          "switchRouteReadyMs": 20.100000001490116,
+          "detailPathChangeMs": null,
+          "detailSettledMs": null,
+          "detailRouteReadyMs": null,
+          "interactionFirstFrameMs": 5.200000001117587,
+          "inpMax": 0
+        },
+        "switchTimedOut": 0,
+        "detailTimedOut": 0,
+        "settleTimeoutMs": 5000
+      }
+    }
+  },
+  "notes": [],
+  "partial": false
+}
