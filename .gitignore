@@ -151,6 +151,8 @@ Desktop.ini
 .trae-html-share-packages/
 
 # ===== 临时验证 / 调试目录（不入库）=====
+# 一次性审计/冒烟工作区（探针脚本、截图、临时报告），带时间戳随用随建，不入库
+.tmp-*/
 .tmp-verify/
 .tmp-verify*/
 .tmpdel/
