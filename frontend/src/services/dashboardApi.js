@@ -32,6 +32,10 @@ export {
 export let USE_BACKEND = getUseBackend()
 subscribeRuntime(({ useBackend }) => {
   USE_BACKEND = useBackend
+  // 运行期降级/启动即 mock：提前把 mock 数据层拉起来（随后首次 API 调用会 await 同一个 Promise）。
+  if (!useBackend) {
+    void ensureMockLayer().catch(() => {})
+  }
 })
 
 const _latency = 240
@@ -46,7 +50,55 @@ function response(data) {
   })
 }
 
-import * as mock from './mock'
+/**
+ * mock 数据层按需加载（P8-2 首屏瘦身）。
+ *
+ * `./mock` 合计 ≈76 kB 源码（编译后 ≈40 kB），原先静态 import 让 backend 部署的
+ * 首屏也要下载/解析整份 mock 数据集。改为动态 import 后：
+ *   - backend 模式：mock chunk 永不加载，入口 chunk 不含任何 mock 代码；
+ *   - mock 模式（VITE_USE_BACKEND=false 或探测降级）：第一次真正走 mock 分支前
+ *     await 一次 mock chunk，之后的调用同步命中缓存，语义与原先一致。
+ *
+ * 保持同步命名空间形态（下面的 `mock` Proxy），120+ 处 `mock.xxx` 调用点零改动；
+ * 唯一约束是「mock 未就绪时不能同步访问」，由文件末尾 withMockLayer() 统一保证：
+ * 所有对外方法在非 backend 模式下都先 await ensureMockLayer() 再执行。
+ */
+let mockLayer = null
+let mockLayerPromise = null
+
+/** 拉起 mock 数据层（幂等；失败后清空缓存，下次调用可重试）。 */
+function ensureMockLayer() {
+  if (mockLayer) {
+    return Promise.resolve(mockLayer)
+  }
+  if (!mockLayerPromise) {
+    mockLayerPromise = import('./mock')
+      .then((mod) => {
+        mockLayer = mod
+        return mod
+      })
+      .catch((err) => {
+        mockLayerPromise = null
+        throw err
+      })
+  }
+  return mockLayerPromise
+}
+
+const mock = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      if (!mockLayer) {
+        throw createApiError(
+          'mock 数据层尚未加载：请通过 dashboardApi 对外方法访问（内部已保证 mock 模式先 await ensureMockLayer）',
+          'MOCK_LAYER_NOT_READY'
+        )
+      }
+      return mockLayer[prop]
+    },
+  }
+)
 import { normalizePage } from '../api/client.js'
 import { formatDateTimeText } from '../utils/dateText'
 
@@ -146,7 +198,7 @@ function fallback(key) {
   return mock.seed.SEED_BASE[key] ?? []
 }
 
-export async function loginRequest(payload) {
+async function loginRequestRaw(payload) {
   if (USE_BACKEND) {
     const data = await request('/auth/login', {
       method: 'POST',
@@ -166,14 +218,14 @@ export async function loginRequest(payload) {
   return response(mock.empty.loginMockUser(username, role))
 }
 
-export async function logoutRequest() {
+async function logoutRequestRaw() {
   if (USE_BACKEND) {
     return request('/auth/logout', { method: 'POST' }).catch(() => null)
   }
   return response(mock.empty.logoutOk)
 }
 
-export const dashboardApi = {
+const dashboardApi = {
   getOverview: async () => {
     if (!USE_BACKEND) {
       requireBackend('综合态势')
@@ -2486,3 +2538,30 @@ export const dashboardApi = {
     })
   },
 }
+
+/**
+ * mock 模式下先确保 mock 数据层就绪，再执行原方法。
+ *
+ * - backend 模式：直接同步调用原方法（不额外引入 Promise 跳变，行为与原先一致）；
+ * - mock 模式：`ensureMockLayer()` 已加载时只是一个已 resolve 的 Promise，
+ *   首次调用会等 mock chunk 到达（≈40 kB，一次性），之后全部命中缓存。
+ * 方法返回值本来就是 Promise，因此对外契约不变。
+ */
+function withMockLayer(fn) {
+  return function dashboardApiWithMockLayer(...args) {
+    if (getUseBackend()) {
+      return fn.apply(this, args)
+    }
+    return ensureMockLayer().then(() => fn.apply(this, args))
+  }
+}
+
+// 对外 API 出口：保持原有导出名/形态，调用方（144 个 USE_BACKEND 分支、各页面）零改动。
+const dashboardApiWithMock = {}
+for (const [name, member] of Object.entries(dashboardApi)) {
+  dashboardApiWithMock[name] = typeof member === 'function' ? withMockLayer(member) : member
+}
+
+export { dashboardApiWithMock as dashboardApi }
+export const loginRequest = withMockLayer(loginRequestRaw)
+export const logoutRequest = withMockLayer(logoutRequestRaw)

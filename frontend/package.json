@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "check:perf": "node ../scripts/perf/check-budget.mjs",
     "preview": "vite preview",
     "check:random": "node ../scripts/audit/check-math-random.mjs",
     "verify:skeleton": "node ../scripts/delivery/verify-skeleton-gate.mjs",

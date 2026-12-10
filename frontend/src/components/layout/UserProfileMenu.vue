@@ -214,8 +214,8 @@ onBeforeUnmount(() => {
   font-weight: 500;
   cursor: pointer;
   transition:
-    background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.12s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .user-profile-trigger:hover {
@@ -337,12 +337,17 @@ onBeforeUnmount(() => {
   background: var(--border-color, #c6dacb);
 }
 
-/* ── 下拉淡入动画 ── */
-.dropdown-fade-enter-active,
+/* ── 下拉淡入 / 淡出：入场 ease-enter，退场 ease-exit ── */
+.dropdown-fade-enter-active {
+  transition:
+    opacity var(--motion-base) var(--motion-ease-enter),
+    transform var(--motion-base) var(--motion-ease-enter);
+}
+
 .dropdown-fade-leave-active {
   transition:
-    opacity 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+    opacity var(--motion-fast) var(--motion-ease-exit),
+    transform var(--motion-fast) var(--motion-ease-exit);
 }
 
 .dropdown-fade-enter-from {

@@ -284,10 +284,13 @@ async function maybeAutoRetry() {
 }
 
 onMounted(async () => {
+  // 首屏只等任务主数据；运行时指标 / 执行日志 / 自动重试都依赖 task.value（已由 loadBasic 就绪），
+  // 但它们只影响下方面板，不阻塞页面可交互 → 后置并发补齐，慢请求后到再补。
   await loadBasic()
-  await Promise.all([loadRuntime(), refreshLogsNow()])
   startPolling()
-  await maybeAutoRetry()
+  loadRuntime()
+  refreshLogsNow()
+  maybeAutoRetry()
 })
 </script>
 

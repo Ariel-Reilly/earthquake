@@ -16,6 +16,7 @@
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { wgs84ToGcj02 } from '../../utils/coordTransform.js'
+import { bindPageVisibility } from '../../components/map/visibility.js'
 import {
   Radar,
   AlertCircle,
@@ -225,6 +226,9 @@ async function initMap() {
   if (import.meta.env.DEV) {
     window.__dgDeviceMap = { view: mapView, source: deviceSource }
   }
+  // 地图与数据现在并发：地图先就绪时，数据可能已经先到 → 立刻补铺一次点位。
+  // 数据后到则由 loadAll() 自己 buildDeviceFeatures()，两侧都幂等。
+  buildDeviceFeatures()
 }
 
 function buildDeviceFeatures() {
@@ -283,7 +287,10 @@ function buildDeviceFeatures() {
 let deviceExtentFitted = false
 function fitToDevices() {
   if (deviceExtentFitted || !mapView || !ol.loaded) return
-  const coords = (deviceMap.value?.devices || [])
+  // 数据分支可能与地图初始化并行：数据还没到时不要先按默认中心"锁定" fitted，
+  // 否则真实设备回来时视野不会自动适配（表现为"地图有数据但看不到 marker"）。
+  if (!deviceMap.value) return
+  const coords = (deviceMap.value.devices || [])
     .filter((d) => Number.isFinite(Number(d.longitude)) && Number.isFinite(Number(d.latitude)))
     .map((d) => ol.fromLonLat([Number(d.longitude), Number(d.latitude)]))
   deviceExtentFitted = true
@@ -529,23 +536,69 @@ function batteryColor(level) {
 }
 
 // 生命周期
-onMounted(async () => {
-  await loadAll()
-  await initMap()
-  buildDeviceFeatures()
+let stopPageVisibility = null
+
+onMounted(() => {
+  // 两条 fire-and-forget 分支并发启动，互不等待：
+  //   ① initMap()：懒加载 OL 的 12 个模块（同一 Promise.all）+ 建底图外壳
+  //   ② loadAll()：设备数据（1 次接口）
+  // 谁先到谁先渲染；骨架/加载态各自收尾，首屏不被数据接口阻塞。
+  // 串行深度 5 → 2（两条分支各自 1~2 次 await，13 次调用全部落在这两条并发分支里）。
+  // initMap 是 fire-and-forget，必须自己兜住 reject：动态 import 失败时
+  // 不能让异常溜到 window.unhandledrejection（main.js 会当未知错误上报）。
+  void initMap().catch((e) => {
+    // 地图壳失败时用页面内错误条提示，不抛出未处理 Promise
+    loadError.value = e?.message || '地图初始化失败'
+    emit?.('notify', loadError.value)
+  })
+  void loadAll()
   // 自动适应地图大小
   if (window.ResizeObserver && mapRef.value) {
     resizeObserver = new ResizeObserver(() => map?.updateSize())
     resizeObserver.observe(mapRef.value)
   }
+  // 标签页不可见时暂停轨迹回放：回放只是「给现场看的动画」，
+  // 后台继续跑只会让 setTimeout 链在大屏/投影机上持续唤醒主线程。
+  stopPageVisibility = bindPageVisibility({ onHide: pausePlay })
 })
 
 onBeforeUnmount(() => {
+  if (typeof stopPageVisibility === 'function') {
+    stopPageVisibility()
+  }
+  stopPageVisibility = null
   pausePlay()
-  if (resizeObserver) resizeObserver.disconnect()
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
+  // 释放顺序：先清图源（停掉瓦片队列），再摘 target，最后 dispose 渲染器。
+  // 旧实现只 setTarget(null)，图层、图源与 DEV 诊断句柄会一直留在内存里。
+  if (deviceSource) {
+    deviceSource.clear()
+    deviceSource = null
+  }
+  if (trajectorySource) {
+    trajectorySource.clear()
+    trajectorySource = null
+  }
+  currentPosFeature = null
   if (map) {
-    map.setTarget(null)
+    try {
+      map.getLayers().forEach((layer) => {
+        if (layer && typeof layer.setSource === 'function') layer.setSource(null)
+      })
+      map.getLayers().clear()
+      map.setTarget(null)
+      map.dispose()
+    } catch (_e) {
+      /* ignore */
+    }
     map = null
+  }
+  mapView = null
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.__dgDeviceMap) {
+    delete window.__dgDeviceMap
   }
 })
 </script>
@@ -559,12 +612,12 @@ onBeforeUnmount(() => {
         <h1>设备地图</h1>
       </div>
       <div class="dm-actions">
-        <button class="dm-btn" :disabled="loading" @click="loadAll">
+        <button class="dm-btn dg-press" :disabled="loading" @click="loadAll">
           <RefreshCw v-if="loading" :size="14" class="spin" />
           <RefreshCw v-else :size="14" />
           <span>刷新</span>
         </button>
-        <button class="dm-btn dm-btn-ghost" @click="refreshTrajectories">
+        <button class="dm-btn dm-btn-ghost dg-press" @click="refreshTrajectories">
           <Wand2 :size="14" />
           <span>回填轨迹</span>
         </button>
@@ -575,7 +628,7 @@ onBeforeUnmount(() => {
     <div v-if="loadError" class="dm-notice dm-notice-error" role="alert">
       <AlertCircle :size="16" />
       <span>{{ loadError }}。为避免与真实设备库矛盾，此处不展示演示设备。</span>
-      <button class="dm-btn dm-btn-sm" :disabled="loading" @click="loadAll">重新加载</button>
+      <button class="dm-btn dm-btn-sm dg-press" :disabled="loading" @click="loadAll">重新加载</button>
     </div>
     <div v-else-if="demoMode" class="dm-notice dm-notice-demo">
       <AlertCircle :size="16" />
@@ -583,7 +636,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Stat cards -->
-    <section class="dm-stats">
+    <section class="dm-stats dg-stagger">
       <article class="dm-stat" v-for="card in [
         { label: '总设备数', value: stats.total,           icon: Cpu,         color: '#0ea5e9' },
         { label: '在线',     value: stats.online,          icon: Radar,        color: '#16a34a' },
@@ -597,7 +650,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="dm-stat-body">
           <span class="dm-stat-label">{{ card.label }}</span>
-          <strong class="dm-stat-value">{{ card.value }}</strong>
+          <strong class="dm-stat-value dg-nums">{{ card.value }}</strong>
         </div>
       </article>
     </section>
@@ -610,7 +663,7 @@ onBeforeUnmount(() => {
           <h2>
             <Filter :size="14" />
             <span>设备列表</span>
-            <span class="dm-pill">{{ filteredDevices.length }}</span>
+            <span class="dm-pill dg-nums">{{ filteredDevices.length }}</span>
           </h2>
           <div class="dm-search">
             <Search :size="12" />
@@ -638,11 +691,11 @@ onBeforeUnmount(() => {
             </li>
           </ul>
         </header>
-        <ul class="dm-devices" v-if="filteredDevices.length">
+        <ul class="dm-devices dg-stagger" v-if="filteredDevices.length">
           <li
             v-for="d in filteredDevices"
             :key="d.deviceCode"
-            class="dm-device-item"
+            class="dm-device-item dg-press"
             :class="{ active: d.deviceCode === selectedCode }"
             @click="selectDevice(d.deviceCode)"
           >
@@ -694,7 +747,7 @@ onBeforeUnmount(() => {
             <span v-if="trajectory?.mock" class="dm-mock-tag">MOCK</span>
           </template>
           <button
-            class="dm-btn dm-btn-sm"
+            class="dm-btn dm-btn-sm dg-press"
             :title="showTrajectory ? '收起轨迹信息' : '展开轨迹信息'"
             :aria-label="showTrajectory ? '收起轨迹信息' : '展开轨迹信息'"
             :aria-expanded="showTrajectory"
@@ -775,11 +828,11 @@ onBeforeUnmount(() => {
               </div>
 
               <div class="dm-controls">
-                <button class="dm-btn dm-btn-primary" @click="togglePlay">
+                <button class="dm-btn dm-btn-primary dg-press" @click="togglePlay">
                   <component :is="isPlaying ? Pause : Play" :size="14" />
                   <span>{{ isPlaying ? '暂停' : '播放' }}</span>
                 </button>
-                <button class="dm-btn" @click="resetPlay">
+                <button class="dm-btn dg-press" @click="resetPlay">
                   <Trash2 :size="14" />
                   <span>重置</span>
                 </button>
@@ -900,7 +953,11 @@ onBeforeUnmount(() => {
   color: var(--c-ink-1);
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    border-color var(--motion-fast) var(--motion-ease-standard),
+    color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .dm-btn:hover:not(:disabled) {
@@ -1124,7 +1181,9 @@ onBeforeUnmount(() => {
   padding: 8px;
   border-radius: var(--r-sm);
   cursor: pointer;
-  transition: background 0.15s;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .dm-device-item:hover {

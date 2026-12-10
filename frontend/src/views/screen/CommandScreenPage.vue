@@ -30,7 +30,9 @@ import {
   getRealtimeState,
 } from "../../services/_architecture/core/realtimeService.js";
 import { getAllWeatherProductsLatest } from "../../services/_architecture/domain/weatherService.js";
-import { createOpenLayersController } from "../../services/_architecture/core/mapService.js";
+// 统一从 services/mapService 导入：那里挂了命中检测合并 / 可见性暂停 / 彻底销毁三层守卫
+import { createOpenLayersController } from "../../services/mapService.js";
+import { bindPageVisibility, bindElementVisibility } from "../../components/map/visibility.js";
 import { formatClockText, formatDateText, formatDateTimeText } from "../../utils/dateText";
 
 // ─────────────────────────────────────────────
@@ -40,28 +42,68 @@ const mapEl = ref(null);
 let mapController = null;
 // 保存 realtime 监听器反注册函数，避免每次进入页面都累积监听器
 let stopRealtimeListener = null;
+// 可见性清理句柄（标签页切换 / 大屏轮播视图隐藏）
+let stopPageVisibility = null;
+let stopMapVisibility = null;
+// 地图图层同步的 rAF 句柄：一帧最多刷一次
+let mapSyncFrame = null;
 
 onMounted(async () => {
   await loadAll();
   startAutoRotate();
+  startClock();
   startRealtimeSync();
   // onRealtimeUpdate 返回反注册函数，必须保存并在 unmount 时调用，否则多次进出
   // 指挥大屏会导致死监听器堆积，每个 realtime 事件触发 N 次回调。
   stopRealtimeListener = onRealtimeUpdate(handleRealtimeEvent);
 
+  // 标签页被切走：没有观看者，时钟/轮播立即停。
+  // 地图暂停由 mapService 的运行时守卫自己处理（它内部监听 visibilitychange，
+  // 不在这里重复调用 pause/resume，避免两个来源抢同一个暂停标志）。
+  stopPageVisibility = bindPageVisibility({
+    onHide: () => {
+      stopAutoRotate();
+      stopClock();
+    },
+    onShow: () => {
+      startAutoRotate();
+      startClock();
+    },
+  });
+
   // 初始化地图(延迟确保容器已渲染)
   await nextTick();
   initMap();
+  // 大屏是 v-show 四视图轮播：地图容器 display:none 时 IntersectionObserver 会
+  // 报 isIntersecting=false，此时暂停渲染；切回地图视图再 updateSize + 重绘。
+  stopMapVisibility = bindElementVisibility(mapEl.value, {
+    onHide: () => mapController?.pause?.(),
+    onShow: () => mapController?.resume?.(),
+  });
 });
 
 onBeforeUnmount(() => {
+  if (typeof stopPageVisibility === "function") {
+    stopPageVisibility();
+  }
+  stopPageVisibility = null;
+  if (typeof stopMapVisibility === "function") {
+    stopMapVisibility();
+  }
+  stopMapVisibility = null;
   stopAutoRotate();
+  stopClock();
   stopRealtimeSync();
   if (typeof stopRealtimeListener === "function") {
     try { stopRealtimeListener(); } catch (_) { /* noop */ }
     stopRealtimeListener = null;
   }
-  // OL controller 暴露的是 destroy()，不是 dispose()。前者才能真正释放 WebGL/事件源。
+  if (mapSyncFrame != null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(mapSyncFrame);
+    mapSyncFrame = null;
+  }
+  // OL controller 暴露的是 destroy()，不是 dispose()。包装层会额外解绑
+  // pointermove/visibility/IntersectionObserver 监听、清 rAF、释放图层图源。
   if (mapController && typeof mapController.destroy === "function") {
     try { mapController.destroy(); } catch (e) { /* noop */ }
   }
@@ -83,6 +125,7 @@ const slideDirection = ref("left"); // 'left' | 'right'
 
 let rotateTimer = null;
 function startAutoRotate() {
+  if (rotateTimer) return;
   rotateTimer = setInterval(() => {
     slideDirection.value = "left";
     currentViewIndex.value = (currentViewIndex.value + 1) % VIEWS.length;
@@ -90,6 +133,7 @@ function startAutoRotate() {
 }
 function stopAutoRotate() {
   clearInterval(rotateTimer);
+  rotateTimer = null;
 }
 function goToView(idx) {
   slideDirection.value = idx > currentViewIndex.value ? "left" : "right";
@@ -101,10 +145,17 @@ function goToView(idx) {
 // ─────────────────────────────────────────────
 const now = ref(new Date());
 let clockTimer = null;
-onMounted(() => {
+// 时钟也要跟可见性联动：后台标签页里每秒重排一次「年-月-日 星期 时:分:秒」
+// 没有任何观看者，纯浪费主线程。恢复可见时立刻补一次当前时间，不停留在旧时刻。
+function startClock() {
+  if (clockTimer) return;
+  now.value = new Date();
   clockTimer = setInterval(() => { now.value = new Date(); }, 1000);
-});
-onBeforeUnmount(() => clearInterval(clockTimer));
+}
+function stopClock() {
+  clearInterval(clockTimer);
+  clockTimer = null;
+}
 
 const clockStr = computed(() => {
   return formatDateTimeText(now.value, {
@@ -231,6 +282,20 @@ const deviceOnlineRate = computed(() => {
   return Math.round((onlineDevices.value.length / t) * 100);
 });
 
+/**
+ * 设备类型分布：模板里原先是内联 IIFE，每次渲染都把整张设备表重扫一遍。
+ * 大屏 lastEvent 每秒级刷新 + 24 张设备卡重渲染时这是笔纯浪费，
+ * 提到 computed 后只有 deviceList 变才重算。
+ */
+const deviceTypeStats = computed(() => {
+  const counts = new Map();
+  deviceList.value.forEach((d) => {
+    const key = d.type || "其他";
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  return Array.from(counts, ([type, count]) => ({ type, count }));
+});
+
 // ─────────────────────────────────────────────
 // 5. 实时事件 (视图 C)
 // ─────────────────────────────────────────────
@@ -344,59 +409,82 @@ watch(() => realtimeState.value.lastEvent, (evt) => {
 // ─────────────────────────────────────────────
 // 6. 地图 (视图 B)
 // ─────────────────────────────────────────────
+/**
+ * 大屏地图只创建一次，数据变化走 syncMapData() 增量刷新。
+ *
+ * 旧实现的严重泄漏：`watch([hazardList, warningList])` 每次数据变化都调
+ * initMap()，而 initMap 无条件 `new` 一个 OL Map 但不销毁旧实例。
+ * realtimeService 每 10~15s 推一次增量 → 大屏挂机一小时后会堆出几百个
+ * 地图实例、瓦片请求与命中检测画布，表现为「大屏越跑越卡、最后掉帧」。
+ */
 function initMap() {
   if (!mapEl.value) return;
+  if (mapController) {
+    syncMapData();
+    return;
+  }
   try {
     mapController = createOpenLayersController(mapEl.value, {
       center: [104.06, 30.67],
       zoom: 8,
-      showControls: false,
     });
-
-    // 加载灾害点
-    if (hazardList.value.length) {
-      const features = hazardList.value
-        .filter((h) => h.lon != null && h.lat != null)
-        .map((h) => ({
-          type: "Feature",
-          geometry: { type: "Point", coordinates: [h.lon, h.lat] },
-          properties: {
-            id: h.id, name: h.name, level: h.level,
-            hazardCode: h.hazardCode, type: h.type,
-          },
-        }));
-      mapController.setGeoJSON("hazard", { type: "FeatureCollection", features });
-    }
-
-    // 加载预警
-    if (warningList.value.length) {
-      const features = warningList.value
-        .filter((w) => w.lon != null && w.lat != null)
-        .map((w) => ({
-          type: "Feature",
-          geometry: { type: "Point", coordinates: [w.lon, w.lat] },
-          properties: {
-            id: w.id, name: w.title ?? w.name,
-            level: w.level ?? w.riskLevel,
-            status: w.status,
-          },
-        }));
-      mapController.setGeoJSON("warning", { type: "FeatureCollection", features });
-    }
   } catch (e) {
     console.warn("[CommandScreen] 地图初始化失败:", e);
+    mapController = null;
+    return;
+  }
+  syncMapData();
+}
+
+/** 把当前列表灌进地图图层（全量替换，点位数量在 200 以内）。 */
+function syncMapData() {
+  if (!mapController) return;
+  try {
+    const hazards = hazardList.value
+      .filter((h) => h.lon != null && h.lat != null)
+      .map((h) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [h.lon, h.lat] },
+        properties: {
+          id: h.id, name: h.name, level: h.level,
+          hazardCode: h.hazardCode, type: h.type,
+        },
+      }));
+    mapController.setGeoJSON?.("hazard", { type: "FeatureCollection", features: hazards });
+
+    const warnings = warningList.value
+      .filter((w) => w.lon != null && w.lat != null)
+      .map((w) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [w.lon, w.lat] },
+        properties: {
+          id: w.id, name: w.title ?? w.name,
+          level: w.level ?? w.riskLevel,
+          status: w.status,
+        },
+      }));
+    mapController.setGeoJSON?.("warning", { type: "FeatureCollection", features: warnings });
+  } catch (e) {
+    console.warn("[CommandScreen] 地图图层同步失败:", e);
   }
 }
 
-// 刷新地图数据(当数据变化时)
-watch([hazardList, warningList], () => {
-  if (mapController) {
-    // 地图控制器在数据更新时重新渲染图层
-    try {
-      initMap();
-    } catch {}
+/** 一帧内合并多次数据变化：轮询与 WS 同时到达时只重绘一次（rAF 合并）。 */
+function scheduleMapSync() {
+  if (!mapController) return;
+  if (mapSyncFrame != null) return;
+  if (typeof requestAnimationFrame !== "function") {
+    syncMapData();
+    return;
   }
-});
+  mapSyncFrame = requestAnimationFrame(() => {
+    mapSyncFrame = null;
+    syncMapData();
+  });
+}
+
+// 刷新地图数据(当数据变化时)：只同步图层，绝不再重建 controller
+watch([hazardList, warningList], scheduleMapSync);
 
 // ─────────────────────────────────────────────
 // 7. 天气数据
@@ -447,7 +535,7 @@ function relativeTime(isoStr) {
         <button
           v-for="(view, idx) in VIEWS"
           :key="view.key"
-          class="cs-tab"
+          class="cs-tab dg-press"
           :class="{ active: currentViewIndex === idx }"
           role="tab"
           :aria-selected="currentViewIndex === idx"
@@ -477,7 +565,7 @@ function relativeTime(isoStr) {
       <!-- ── 视图 A: 态势总览 ── -->
       <section v-show="currentView.key === 'overview'" class="cs-view cs-view-overview">
         <!-- KPI 卡片 -->
-        <div class="cs-kpi-grid">
+        <div class="cs-kpi-grid dg-stagger">
           <div
             v-for="kpi in kpis"
             :key="kpi.label"
@@ -489,7 +577,7 @@ function relativeTime(isoStr) {
             </div>
             <div class="kpi-body">
               <div class="kpi-value">
-                <span class="kpi-num">{{ loading ? "—" : kpi.value }}</span>
+                <span class="kpi-num dg-nums">{{ loading ? "—" : kpi.value }}</span>
                 <span class="kpi-suffix">{{ kpi.suffix }}</span>
               </div>
               <div class="kpi-label">{{ kpi.label }}</div>
@@ -722,11 +810,7 @@ function relativeTime(isoStr) {
             </div>
             <div class="device-type-list">
               <div
-                v-for="type in (() => {
-                  const m = {};
-                  deviceList.forEach(d => { m[d.type || '其他'] = (m[d.type||'其他']||0)+1; });
-                  return Object.entries(m).map(([k,v])=>({type:k,count:v}));
-                })()"
+                v-for="type in deviceTypeStats"
                 :key="type.type"
                 class="device-type-item"
               >
@@ -734,7 +818,7 @@ function relativeTime(isoStr) {
                 <div class="dtype-bar-wrap">
                   <div
                     class="dtype-bar"
-                    :style="{ width: `${deviceList.length ? (type.count/deviceList.length*100) : 0}%` }"
+                    :style="{ transform: `scaleX(${deviceList.length ? type.count / deviceList.length : 0})` }"
                   />
                 </div>
                 <span class="dtype-count">{{ type.count }}</span>
@@ -920,7 +1004,10 @@ function relativeTime(isoStr) {
   color: var(--cs-text-3);
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    color var(--motion-fast) var(--motion-ease-standard),
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
   white-space: nowrap;
 }
 
@@ -1012,7 +1099,7 @@ function relativeTime(isoStr) {
   border: 1px solid var(--cs-hairline);
   position: relative;
   overflow: hidden;
-  transition: border-color 0.2s;
+  transition: border-color var(--motion-base) var(--motion-ease-standard);
 }
 
 .cs-kpi-card::before {
@@ -1164,7 +1251,7 @@ function relativeTime(isoStr) {
   align-items: center;
   gap: 10px;
   padding: 7px 14px;
-  transition: background 0.15s;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
 }
 
 .cs-hazard-item:hover {
@@ -1278,7 +1365,7 @@ function relativeTime(isoStr) {
   align-items: center;
   gap: 10px;
   padding: 7px 14px;
-  transition: background 0.15s;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
 }
 
 .cs-warning-item:hover {
@@ -1710,11 +1797,15 @@ function relativeTime(isoStr) {
   overflow: hidden;
 }
 
+/* 进度条：用 scaleX 做增长，不碰 width（width 过渡会触发整行重排） */
 .dtype-bar {
   height: 100%;
+  width: 100%;
   background: var(--c-brand-hover);
   border-radius: 3px;
-  transition: width 0.6s ease;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--motion-base) var(--motion-ease-standard);
 }
 
 .dtype-count {
@@ -1865,7 +1956,9 @@ function relativeTime(isoStr) {
   height: 6px;
   border-radius: 50%;
   background: var(--sys-indigo-deep);
-  transition: all 0.3s;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .fvi-dot.active {

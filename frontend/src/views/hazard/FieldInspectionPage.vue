@@ -324,9 +324,12 @@ watch(selectedTaskCode, (code) => {
   if (code && activeTab.value === 'record') loadRecords(code)
 })
 
-onMounted(async () => {
-  await loadTasks()
-  await loadExample()
+onMounted(() => {
+  // 任务列表是首屏主数据；示例 payload 只影响「示例」面板，两者互不依赖 → 同时发出，
+  // 入口不再串行等待（骨架最短展示时序仍由 loadTasks 内部的 waitForSkeleton 保证）。
+  // 两个函数内部都有 try/catch，不会产生未处理的 rejection。
+  loadTasks()
+  loadExample()
 })
 </script>
 

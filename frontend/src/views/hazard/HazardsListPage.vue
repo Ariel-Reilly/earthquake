@@ -247,13 +247,17 @@ let detailRequestId = 0
 async function fetchHazardDetailByCode(code) {
   if (!code) return null
   const value = String(code).trim()
-  // 后端 keyword 只匹配名称/类型/负责人/状态，不匹配 hazardCode；先按 keyword 查，
-  // 未命中再拉一页列表按编码精确匹配兜底。
-  let list = (await dashboardApi.getHazards({ keyword: value, page: 1, size: 200 }))?.list ?? []
-  if (!list.some((it) => it.hazardCode === value)) {
-    list = (await dashboardApi.getHazards({ page: 1, size: 200 }))?.list ?? []
-  }
-  const hit = list.find((it) => it.hazardCode === value)
+  // 后端 keyword 只匹配名称/类型/负责人/状态，不匹配 hazardCode。
+  // 「按 keyword 查」与「整页兜底」互不依赖 → 并发发出，命中哪一个都能精确匹配；
+  // 之后（有依赖的）取详情仍串行。最大深度从 3 降到 2。
+  const [byKeyword, byPage] = await Promise.allSettled([
+    dashboardApi.getHazards({ keyword: value, page: 1, size: 200 }),
+    dashboardApi.getHazards({ page: 1, size: 200 }),
+  ])
+  const candidates = [byKeyword, byPage]
+    .filter((result) => result.status === 'fulfilled')
+    .flatMap((result) => result.value?.list ?? [])
+  const hit = candidates.find((it) => it.hazardCode === value)
   return hit?.id != null ? dashboardApi.getHazardDetail(hit.id) : null
 }
 
@@ -470,10 +474,7 @@ watch(() => confirmationState.filterStatus, () => {
 
 // ============ 生命周期 ============
 onMounted(async () => {
-  // 初始加载全部灾害
-  await loadData()
-  
-  // 监听实时更新（仅全部灾害 Tab 适用）
+  // 监听实时更新（仅全部灾害 Tab 适用）：先挂上，首屏数据在路上时的推送也不会丢
   stopRealtime.value = onRealtimeUpdate((payload) => {
     if (currentTab.value !== 'all') return
     if (payload.type === 'hazard' && payload.data) {
@@ -493,14 +494,24 @@ onMounted(async () => {
     }
   })
   refreshAiMonitorStats()
-  
-  // 预先加载可用操作员列表（用于转派弹窗）
-  confirmationState.availableOperators = await loadAvailableOperators()
-  
+
   // 待确认队列 30s 自动刷新；页面隐藏时暂停，恢复后补一次
   confirmationPollTimer = createVisibilityAwareInterval(() => {
     if (currentTab.value === 'pending') loadConfirmationQueue()
   }, 30_000)
+
+  // 「全部灾害列表」与「可用操作员列表」互不依赖 → 并发发出：
+  // onMounted 的串行往返（列表 → 操作员）合成一轮，切页可交互时间明显前移。
+  const [operatorsResult, hazardsResult] = await Promise.allSettled([
+    loadAvailableOperators(),
+    loadData(),
+  ])
+  confirmationState.availableOperators =
+    operatorsResult.status === 'fulfilled' ? operatorsResult.value ?? [] : []
+  if (hazardsResult.status === 'rejected') {
+    // 保持原有可见性：列表失败不静默吞掉（骨架已由 useHazardList 的 finally 收起）
+    console.warn('[HazardsListPage] 灾害列表加载失败:', hazardsResult.reason)
+  }
 })
 
 onBeforeUnmount(() => {

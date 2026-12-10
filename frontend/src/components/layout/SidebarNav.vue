@@ -291,8 +291,14 @@ function navigateTo(path) {
   cursor: pointer;
   overflow: hidden;
   transition:
-    background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    color 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
+}
+
+/* 按压反馈：只下沉 1px（transform），不改变行高，侧栏不会在点击时抖动 */
+.sidebar-item:active {
+  transform: translateY(var(--motion-press));
 }
 
 .sidebar-item-indicator {
@@ -304,7 +310,7 @@ function navigateTo(path) {
   height: 60%;
   background: var(--primary, #2c7a3f);
   border-radius: 0 2px 2px 0;
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform var(--motion-base) var(--motion-ease-standard);
 }
 
 .sidebar-item.is-active .sidebar-item-indicator {

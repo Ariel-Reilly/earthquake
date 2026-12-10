@@ -295,9 +295,9 @@ function handleCreate() {
   color: var(--text-main, #16291f);
   font-size: 13px;
   transition:
-    border-color 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    box-shadow 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+    border-color var(--motion-base) var(--motion-ease-standard),
+    background-color var(--motion-base) var(--motion-ease-standard),
+    box-shadow var(--motion-base) var(--motion-ease-standard);
 }
 
 .search-input::placeholder {
@@ -325,10 +325,10 @@ function handleCreate() {
   font-weight: 600;
   cursor: pointer;
   transition:
-    background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    color 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.12s cubic-bezier(0.32, 0.72, 0, 1),
-    box-shadow 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-base) var(--motion-ease-standard);
 }
 
 .toolbar-btn:active {
@@ -437,7 +437,7 @@ function handleCreate() {
   min-height: 50px;
   padding: var(--sp-12, 12px) var(--sp-16, 16px);
   border-bottom: 1px solid var(--border-color, #c6dacb);
-  transition: background 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
 }
 
 :deep(.data-list-item:last-child) {

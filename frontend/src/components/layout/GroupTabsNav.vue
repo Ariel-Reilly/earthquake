@@ -145,8 +145,14 @@ function formatBadge(n) {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    color 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
+}
+
+/* 一级导航按压反馈：与侧栏一致，1px 下沉 */
+.group-tab:active {
+  transform: translateY(var(--motion-press));
 }
 
 /* 底部 3px 指示线：贴着 Header 底边，用 scaleX 做出现动画，不触发布局 */
@@ -160,7 +166,7 @@ function formatBadge(n) {
   border-radius: 3px 3px 0 0;
   background: var(--primary, var(--c-bright));
   transform: scaleX(0);
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform var(--motion-base) var(--motion-ease-standard);
 }
 
 .group-tab:hover {

@@ -28,6 +28,7 @@ import EventStatusTimeline from "../../components/EventStatusTimeline.vue";
 import HazardDetailSkeleton from "../../components/common/HazardDetailSkeleton.vue";
 import { dashboardApi } from "../../services/dashboardApi";
 import { aiApi } from "../../services/aiApi";
+import { invalidateRequestCache } from "../../api/cacheControl";
 import { getAuthUser } from "../../stores/auth";
 import { safeMax } from "../../utils/safeMinMax";
 import { useAiContext } from "../../composables/useAiContext";
@@ -296,15 +297,24 @@ async function resolveHazardId(raw) {
   const value = String(raw ?? "").trim();
   if (!value) throw new Error("缺少灾害点标识，无法加载详情");
   if (/^\d+$/.test(value)) return value;
-  // 后端 keyword 只匹配名称/类型/负责人/状态，不匹配 hazardCode；先按 keyword 查一次，
-  // 未命中再拉一页列表按编码精确匹配兜底。
-  let list = (await dashboardApi.getHazards({ keyword: value, page: 1, size: 200 }))?.list ?? [];
-  if (!list.some((it) => it.hazardCode === value)) {
-    list = (await dashboardApi.getHazards({ page: 1, size: 200 }))?.list ?? [];
+  // 后端 keyword 只匹配名称/类型/负责人/状态，不匹配 hazardCode。
+  // 「按 keyword 查」与「整页兜底」互不依赖 → 并发发出：一次往返拿到两份候选，
+  // 不再走"先查 keyword、未命中再串行翻一页"的两次往返瀑布。
+  const [byKeyword, byPage] = await Promise.allSettled([
+    dashboardApi.getHazards({ keyword: value, page: 1, size: 200 }),
+    dashboardApi.getHazards({ page: 1, size: 200 }),
+  ]);
+  const candidates = [byKeyword, byPage]
+    .filter((result) => result.status === "fulfilled")
+    .flatMap((result) => result.value?.list ?? []);
+  const hit = candidates.find((it) => it.hazardCode === value);
+  if (hit && hit.id != null) return hit.id;
+  if (byKeyword.status === "rejected" && byPage.status === "rejected") {
+    throw byKeyword.reason instanceof Error
+      ? byKeyword.reason
+      : new Error("灾害点编码解析失败，请稍后重试");
   }
-  const hit = list.find((it) => it.hazardCode === value);
-  if (!hit || hit.id == null) throw new Error(`未找到编号为 ${value} 的灾害点`);
-  return hit.id;
+  throw new Error(`未找到编号为 ${value} 的灾害点`);
 }
 
 async function loadData() {
@@ -353,7 +363,10 @@ async function loadData() {
     loading.value = false;
   }
   if (loadError.value || !point.value) return;
-  if (isConfirmationMode.value) await resolveEventId();
+  // 主数据（灾害详情）已经上屏、页面可交互：确认队列反查 / AI 预报 / AI 综合研判
+  // 三者互不依赖，并发发出且不再 await —— 慢的 AI 接口不再拖住首屏，
+  // 各自内部维护 loading 态，后到后补（模板已有对应骨架/占位分支）。
+  if (isConfirmationMode.value) resolveEventId();
   loadAiForecast();
   loadAiComprehensive();
 }
@@ -414,6 +427,8 @@ async function saveDetail() {
 }
 
 async function refreshDetail() {
+  // 用户主动刷新必须绕过 SWR 缓存，否则 30s 内会直接回放旧数据、看起来像"刷新没反应"
+  invalidateRequestCache("/hazards");
   await loadData();
 }
 

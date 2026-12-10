@@ -33,6 +33,7 @@ import { formatTimelineTime, formatWarningTime } from "../../utils/warningTime";
 import { aiApi } from "../../services/aiApi";
 import { useAiContext } from "../../composables/useAiContext";
 import { useEscapeClose } from "../../composables/useEscapeClose";
+import { invalidateRequestCache } from "../../api/cacheControl";
 
 const emit = defineEmits(["notify"]);
 
@@ -156,7 +157,14 @@ async function loadData() {
   loading.value = true;
   notFound.value = false;
   try {
-    const data = await dashboardApi.getWarningDetail(route.params.id);
+    // 详情与送达统计互不依赖（后者只需要路由参数），并发发出：
+    // 首屏等待从"详情 + 统计串行往返之和"降为"两者中最慢的一个"。
+    const [detailResult, deliveryResult] = await Promise.allSettled([
+      dashboardApi.getWarningDetail(route.params.id),
+      dashboardApi.getDeliverySummary(route.params.id),
+    ]);
+    if (detailResult.status === "rejected") throw detailResult.reason;
+    const data = detailResult.value;
     warning.value = data.item ?? data;
     isResolved.value = warning.value?.status === "已解除" || warning.value?.status === "已关闭";
 
@@ -177,17 +185,19 @@ async function loadData() {
       },
     });
 
-    try {
-      const stats = await dashboardApi.getDeliverySummary(route.params.id);
+    if (deliveryResult.status === "fulfilled") {
+      const stats = deliveryResult.value;
       deliveryStats.value = {
         delivered: stats?.delivered ?? 0,
         shouldDeliver: stats?.shouldDeliver ?? 0,
       };
-    } catch (_) {
+    } else {
+      // 送达统计失败不阻塞详情：保留原有"统计未知按 0 处理"的降级语义
       deliveryStats.value = { delivered: 0, shouldDeliver: 0 };
     }
 
     loading.value = false;
+    // AI 融合风险是慢接口：不阻塞首屏，主数据先上屏，后到再补
     loadAiRisk();
   } catch (error) {
     notFound.value = true;
@@ -267,10 +277,13 @@ async function saveDetail() {
 }
 
 async function refreshDetail() {
+  // 主动刷新必须绕过 SWR 缓存，否则 30s 内会直接回放旧数据
+  invalidateRequestCache("/warnings");
   await loadData();
 }
 
 async function handleDeliveryRefresh() {
+  invalidateRequestCache("/warnings");
   await loadData();
 }
 

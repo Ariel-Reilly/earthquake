@@ -730,6 +730,7 @@ async function loadData() {
   const skeletonStart = performance.now();
   loading.value = true;
   loadError.value = "";
+  let loaded = false;
   try {
     // 分页显式传 size：后端默认 size=10，不传的话首屏地图/预警只能看到前 10 条
     const [overview, hazardData, deviceData, warningData, taskData] = await Promise.all([
@@ -748,15 +749,26 @@ async function loadData() {
     tasks.value = taskData?.list ?? taskData?.records ?? [];
     selectedPoint.value = hazards.value[0] ?? null;
     dataLoaded.value = true;
+    loaded = true;
   } catch (err) {
     console.warn("[OverviewPage] 态势数据加载失败:", err);
     loadError.value = err instanceof Error ? err.message : "态势数据加载失败";
+  } finally {
+    // 骨架最短展示时间：快请求不闪、慢请求稳定展示（原两处分支合并为 finally，行为等价）
     await waitForSkeleton(skeletonStart);
     loading.value = false;
-    return;
   }
-  await waitForSkeleton(skeletonStart);
-  loading.value = false;
+  if (!loaded) return;
+  // 地图初始化/校准、首屏视口数据、AI 评分都只影响"增强展示"，不是页面可交互的硬依赖：
+  // 不 await，交给下一帧异步完成，慢请求后到再补（地图内部已有自己的 loading/占位）。
+  initMapAfterData();
+}
+
+/**
+ * 主数据上屏后的"增强"链路：建图 → 尺寸校准 → 首屏视口数据 / AI 评分 / 自动定位。
+ * 独立于首屏可交互，所以 loadData 不等待它；任何一步慢都不会拖慢页面点击。
+ */
+async function initMapAfterData() {
   await nextTick();
   createOrResizeMap();
   // 父级 layout 可能在 nextTick 之后还有一帧延迟（flex/grid 重排），再补一次 force resize
@@ -765,7 +777,11 @@ async function loadData() {
   await forceMapResize();
   // 再等一帧：父级动画 / sidebar 折叠完成后再校准一次，彻底消除 "width or height are 0" 警告
   requestAnimationFrame(() => forceMapResize());
-  await loadAiScores();
+  // AI 评分与首屏视口数据互不依赖：并发发出、慢请求后到再补
+  loadAiScores();
+  requestViewportData();
+  // 地图建好后才能定位，放到这里避免与建图抢时序
+  tryAutoLocateOnMount();
 }
 
 /**
@@ -1149,16 +1165,11 @@ onMounted(async () => {
   weatherTimer = window.setInterval(() => {
     if (!document.hidden && !weatherLoading.value) loadWeather();
   }, 5 * 60 * 1000);
+  // 只等首屏主数据：地图/视口/AI 评分/自动定位全部由 loadData 内的增强链路异步补齐
   await loadData();
   disposeRealtime = bindRealtime();
-  await requestViewportData();
-  // 预热气象 overlay 缓存：第一次切换时不必等待 NSMC/NMC 探测
+  // 气象 overlay 预热只为"首次切换不等待"，不参与首屏渲染，不 await
   preloadWeatherOverlays();
-  // 进入界面即定位：
-  //   1) 先尝试读 localStorage —— 上次成功的定位会被还原到地图上（无浏览器权限弹窗）；
-  //   2) 没有缓存或缓存过期时静默调用 locateMe() 触发一次 GPS（不弹 toast，避免每次进入都刷屏）；
-  //   3) 浏览器拒绝了 / 拿不到定位时静默失败，由用户手动点"我的位置"按钮再走一次。
-  await tryAutoLocateOnMount();
 });
 
 /**

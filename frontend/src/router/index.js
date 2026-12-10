@@ -8,8 +8,15 @@ import {
   isTokenExpired,
   redirectToLogin,
 } from '../stores/auth'
-import WelcomePage from '../views/WelcomePage.vue'
-import DashboardLayout from '../layouts/MainLayout.vue' // 使用新版 MainLayout
+// 首屏拆包（2026-12 流畅度专项）：
+// WelcomePage 与 MainLayout 原先 eager import，把欢迎页 ≈27.6 kB 与主布局树
+// （TopToolbar / SidebarNav / NotificationDrawer 等 ≈59 kB）全部压进入口 chunk。
+// 改为路由级懒加载后，入口只保留 main/App/router 与登录态所需的 services；
+// `/` 的首屏体验由下方 prefetchFirstScreenChunks() 兜底：入口 JS 一解析就
+// 与 main.js 的 await initBackendMode() 并行拉取 welcome chunk，不额外等 RTT。
+const WelcomePage = () => import(/* webpackChunkName: "welcome" */ '../views/WelcomePage.vue')
+const DashboardLayout = () =>
+  import(/* webpackChunkName: "main-layout" */ '../layouts/MainLayout.vue') // 使用新版 MainLayout
 
 // 懒加载所有页面组件（首屏只加载 Layout 和 WelcomePage）
 // 使用直接返回 import() 即可,Vue Router 4 自动按路由级代码分割,
@@ -116,6 +123,83 @@ const NotFoundPage = {
       <router-link to="/dashboard" style="margin-top:24px;padding:8px 20px;background:#2b6cb0;color:#fff;border-radius:6px;text-decoration:none;">返回首页</router-link>
     </div>
   `,
+}
+
+/**
+ * 首屏预取：WelcomePage / MainLayout 改为路由级懒加载后，入口 JS 解析完立即
+ * 按当前地址拉取真正要用的那个 chunk，与 main.js 的 `await initBackendMode()`
+ * 并行执行。这样从 `/` 首次进入时，welcome chunk 的请求不会被业务初始化拖后，
+ * 视觉上仍是「入口 → 页面」两跳，不会出现拆包导致的长白屏。
+ * 已有 token 的直链用户不会被误预取 WelcomePage（守卫会把他们送去 dashboard）。
+ */
+function prefetchFirstScreenChunks() {
+  if (typeof window === 'undefined') {
+    return
+  }
+  const pathname = window.location.pathname || '/'
+  if (pathname === '/' || pathname === '/welcome' || pathname === '/login') {
+    const token = getAuthToken()
+    const keepWelcome =
+      !token ||
+      isTokenExpired() ||
+      new URLSearchParams(window.location.search).get('login') === 'true'
+    if (keepWelcome) {
+      void WelcomePage().catch(() => {})
+    }
+    return
+  }
+  if (/^\/(dashboard|admin)(\/|$)/.test(pathname)) {
+    void DashboardLayout().catch(() => {})
+  }
+}
+prefetchFirstScreenChunks()
+
+/**
+ * Cesium 控件样式按需注入。
+ *
+ * vite-plugin-cesium 默认把 `/cesium/Widgets/widgets.css`（≈30.7 kB）直接写进
+ * index.html，是全站首屏唯一的 render-blocking 外部样式；但只有会实例化 Cesium
+ * 的页面才用得上它。这里改由真正需要它的路由在进入前注入：首屏不再等待这个
+ * 请求，地图/大屏页首次进入时照常按同一 URL 加载同一份 CSS，视觉零变化。
+ * （样式表内容与层叠位置（head 末尾）不变，仅加载时机改为按需。）
+ */
+const CESIUM_WIDGETS_CSS_HREF = '/cesium/Widgets/widgets.css'
+// 使用 mapService（Cesium）的页面路由名；confirmation-detail 复用 HazardDetailPage。
+const CESIUM_ROUTE_NAMES = new Set([
+  'command-screen',
+  'overview',
+  'real-time-map',
+  'device-map',
+  'weather',
+  'hazard-detail',
+  'confirmation-detail',
+  'resource-dispatch',
+])
+let cesiumWidgetsCssPromise = null
+function ensureCesiumWidgetsCss() {
+  if (cesiumWidgetsCssPromise) {
+    return cesiumWidgetsCssPromise
+  }
+  if (typeof document === 'undefined') {
+    cesiumWidgetsCssPromise = Promise.resolve()
+    return cesiumWidgetsCssPromise
+  }
+  const existing = document.querySelector('link[data-dg-cesium-widgets]')
+  if (existing) {
+    cesiumWidgetsCssPromise = Promise.resolve()
+    return cesiumWidgetsCssPromise
+  }
+  cesiumWidgetsCssPromise = new Promise((resolve) => {
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = CESIUM_WIDGETS_CSS_HREF
+    link.dataset.dgCesiumWidgets = 'true'
+    link.onload = () => resolve()
+    // 与原先静态 <link> 一致：加载失败不阻断页面（只是控件样式缺失）
+    link.onerror = () => resolve()
+    document.head.appendChild(link)
+  })
+  return cesiumWidgetsCssPromise
 }
 
 // 路由名 → 权限编码映射（目标架构 20 个仪表盘内路由）
@@ -556,7 +640,19 @@ const router = createRouter({
   },
 })
 
-router.beforeEach((to) => {
+// 真正要渲染目标页面前的最后一小步：按路由补齐非首屏全局资源（当前只有 Cesium 控件样式）。
+// 失败不阻断导航，保证「资源慢」永远不会把页面卡死。
+async function ensureRouteExtraAssets(to) {
+  if (CESIUM_ROUTE_NAMES.has(to.name)) {
+    try {
+      await ensureCesiumWidgetsCss()
+    } catch {
+      /* 样式加载失败不影响页面功能 */
+    }
+  }
+}
+
+router.beforeEach(async (to) => {
   if (to.meta.public) {
     const token = getAuthToken()
     if (to.path === '/') {
@@ -566,11 +662,13 @@ router.beforeEach((to) => {
       if (token && !isTokenExpired()) {
         return { path: getHomePathByRole(getAuthRole()) }
       }
+      // `/` 是带 Cesium 样式的公开页不会用到；保持直接返回，首屏不多拉任何资源
       return true
     }
     if (to.path === '/login' && token && !isTokenExpired()) {
       return { path: getHomePathByRole(getAuthRole()) }
     }
+    await ensureRouteExtraAssets(to)
     return true
   }
 
@@ -602,6 +700,7 @@ router.beforeEach((to) => {
     }
   }
 
+  await ensureRouteExtraAssets(to)
   return true
 })
 

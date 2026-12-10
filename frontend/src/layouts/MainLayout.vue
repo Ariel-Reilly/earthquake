@@ -538,17 +538,19 @@ onBeforeUnmount(() => {
 }
 
 /* ── 路由页面切换：只定义进入动画 ──
-   旧页立即移除，新页 150ms 淡入并轻微上移。刻意不写 leave：
-   若离场也等 150ms，一次切页要等两段动画，观感反而更慢。 */
+   旧页立即移除，新页按 motion 令牌淡入并轻微上移。刻意不写 leave：
+   若离场也等一段动画，一次切页要等两段，观感反而更慢。
+   时长/缓动/位移全部取自 tokens.css 的 motion 令牌（流畅度专项），
+   改节奏只改令牌，不在业务样式里散落毫秒数。 */
 .page-enter-active {
   transition:
-    opacity 0.15s ease-out,
-    transform 0.15s ease-out;
+    opacity var(--motion-slow) var(--motion-ease-enter),
+    transform var(--motion-slow) var(--motion-ease-enter);
 }
 
 .page-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(var(--motion-view-enter-y, 6px));
 }
 
 /* ── 全局轻提示 ──
@@ -589,10 +591,12 @@ onBeforeUnmount(() => {
     z-index: var(--z-sidebar, 45); /* 高于顶栏(40)，低于弹窗(50) */
     visibility: hidden;
     transform: translateX(-100%);
+    /* 抽屉进出场：用 motion 令牌（--motion-base 面板/抽屉档），只动 transform /
+       visibility / box-shadow，不动 width/left，避免每帧触发重排。 */
     transition:
-      transform 0.46s var(--ease-ios, cubic-bezier(0.32, 0.72, 0, 1)),
-      visibility 0.46s,
-      box-shadow 0.46s;
+      transform var(--motion-base) var(--motion-ease-standard),
+      visibility var(--motion-base) var(--motion-ease-standard),
+      box-shadow var(--motion-base) var(--motion-ease-standard);
     box-shadow: none;
     will-change: transform;
     overflow-y: auto;

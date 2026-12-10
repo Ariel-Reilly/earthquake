@@ -1,9 +1,10 @@
 /**
- * HTTP 客户端: 封装 fetch + JWT 注入 + 错误归一化。
+ * HTTP 客户端: 封装 fetch + JWT 注入 + 错误归一化 + 请求级 SWR 缓存。
  *
  * 用法:
  *   import { request, downloadFile } from '../_architecture/core/httpClient.js';
  *   const data = await request('/hazards');
+ *   const fresh = await request('/hazards', { cache: false }); // 绕过缓存
  *
  * 行为约定:
  *   - 自动从 stores/auth 注入 Authorization header（options.auth=false 时跳过）
@@ -11,14 +12,74 @@
  *   - 401 状态码自动重定向到登录页 (排除 /auth/* 自身)
  *   - 业务错误统一抛出 createApiError, 由 error.code 判定
  *   - 超时不强制(交给浏览器默认)
+ *
+ * 缓存约定（见 requestCache.js）:
+ *   - 仅 GET 默认启用；`cache: false` / `cache: 'no-store'` 可逐条关闭，关闭后
+ *     既不走缓存也不做 in-flight 去重（保证"强制刷新"语义）
+ *   - 实时/轮询类端点（/dashboard、/system、viewport、confirmation/queue 等）在
+ *     NEVER_CACHE 里默认关闭：这些接口被定时器周期调用，缓存会让轮询永远落后一拍
+ *   - 带 AbortSignal 的请求不缓存（保持调用方原有的取消语义）
+ *   - 写操作成功后按资源失效相关 GET 缓存；登出/切用户（token 变化）清空全部缓存
+ *   - 错误响应绝不缓存；requestId/traceId 语义与缓存开启前完全一致
  */
 
 import { getAuthToken, redirectToLogin } from '../../../stores/auth.js'
-import { API_BASE, getUseBackend } from './runtime.js'
+import { API_BASE, getUseBackend, subscribeRuntime } from './runtime.js'
 import { createApiError } from './errors.js'
+import {
+  buildCacheKey,
+  clearRequestCache,
+  dedupeInFlight,
+  invalidateCacheForWrite,
+  lookupCache,
+  setCacheOwner,
+  storeCache,
+} from './requestCache.js'
+
+/**
+ * 默认不缓存的端点前缀：被定时器/实时通道周期性驱动的接口。
+ * 这些接口缓存后会出现"轮询永远比后端慢一个 TTL"的假死，因此宁可多一次往返。
+ */
+const NEVER_CACHE_PREFIXES = [
+  '/auth',
+  '/system',
+  '/dashboard',
+  '/realtime',
+  '/sentinel',
+  '/event',
+  '/emergency',
+  '/personnel',
+  '/confirmation/queue',
+  '/messages',
+  '/notifications',
+]
+
+/**
+ * 默认不缓存的路径片段（按路径段精确匹配，不用 includes —— 否则 '/design'
+ * 会被 '/sign' 这类子串误伤）。
+ */
+const NEVER_CACHE_SEGMENTS = new Set([
+  'viewport',
+  'preview',
+  'runtime',
+  'execution-log',
+  'sign',
+])
 
 function isBackendCompatibleToken(token) {
   return typeof token === 'string' && token.split('.').length === 3
+}
+
+function isCacheablePath(path) {
+  const basePath = String(path ?? '').split('?')[0]
+  const excluded = NEVER_CACHE_PREFIXES.some(
+    (prefix) => basePath === prefix || basePath.startsWith(`${prefix}/`)
+  )
+  if (excluded) {
+    return false
+  }
+  const segments = basePath.split('/').filter(Boolean)
+  return !segments.some((segment) => NEVER_CACHE_SEGMENTS.has(segment))
 }
 
 /**
@@ -33,6 +94,39 @@ function newRequestId() {
     return `web-${uuid.replace(/-/g, '').slice(0, 16)}`
   }
   return `web-${Date.now().toString(36)}`
+}
+
+/** 读取当前身份令牌；读取失败（例如无 active pinia）时按匿名处理。 */
+function currentToken() {
+  try {
+    return getAuthToken() ?? null
+  } catch (_e) {
+    return null
+  }
+}
+
+/**
+ * 深拷贝一份响应数据再交给调用方。
+ *
+ * 缓存条目会被多个页面/多次读取共享；如果某个页面就地 sort / 改字段，
+ * 会污染缓存（历史实现每次 fetch 都解析出全新对象，不存在这个共享问题）。
+ * 这里读缓存和读 in-flight 结果时各发一份拷贝，保持与"每次都是新对象"一致。
+ */
+function cloneValue(value) {
+  if (value === null || typeof value !== 'object') {
+    return value
+  }
+  try {
+    return typeof structuredClone === 'function'
+      ? structuredClone(value)
+      : JSON.parse(JSON.stringify(value))
+  } catch (_e) {
+    return value
+  }
+}
+
+function isFormDataBody(body) {
+  return typeof FormData !== 'undefined' && body instanceof FormData
 }
 
 /**
@@ -62,14 +156,13 @@ function hasBackendCompatibleToken() {
 }
 
 /**
- * 通用 JSON 请求。
+ * 真正发出一次请求并归一化结果（不含任何缓存逻辑）。
  * @param {string} path - 以 / 开头的相对路径 (例: "/hazards")
- * @param {object} options - fetch 选项; body 会被 JSON.stringify,
- *        额外支持 auth:false 表示匿名调用（不注入 Authorization 头）
+ * @param {{body?: *, extraHeaders?: object, auth?: boolean, rest?: object}} requestOptions
  * @returns {Promise<any>} 后端 payload.data
  */
-export async function request(path, options = {}) {
-  const { body, headers: extraHeaders, auth = true, ...rest } = options
+async function performRequest(path, requestOptions) {
+  const { body, extraHeaders, auth = true, rest = {} } = requestOptions
   // 每次请求一个关联 id：后端 RequestIdFilter 会沿用它写入日志与响应头，
   // 失败时前端把同一个值报给 /api/client-errors，形成"用户报错 ↔ 后端日志"的对账。
   const requestId = newRequestId()
@@ -98,6 +191,8 @@ export async function request(path, options = {}) {
   const traceId = response.headers.get('X-Request-Id') || requestId
 
   if (response.status === 401 && !path.startsWith('/auth/')) {
+    // 凭据已失效：缓存里可能还是上一个会话的数据，必须整体作废后再回登录页。
+    clearRequestCache()
     redirectToLogin()
     throw failWith(payload?.message || '登录已过期,请重新登录', '401', traceId)
   }
@@ -108,6 +203,7 @@ export async function request(path, options = {}) {
   // 判据：本地是否存在后端可用的 JWT。存在则说明是 (b)，保留会话。
   if (response.status === 403 && !path.startsWith('/auth/')) {
     if (!hasBackendCompatibleToken()) {
+      clearRequestCache()
       redirectToLogin()
       throw failWith('登录凭据已失效,请重新登录', '403', traceId)
     }
@@ -122,6 +218,96 @@ export async function request(path, options = {}) {
     )
   }
   return payload?.data
+}
+
+/**
+ * 发请求并把成功结果写入缓存。
+ * 身份在请求飞行期间若发生变化（登出/切用户），丢弃这次回写，避免旧账号数据
+ * 进入新账号的缓存。
+ */
+async function fetchAndCache(key, path, requestOptions, ownerToken, ttlMs) {
+  const data = await performRequest(path, requestOptions)
+  if (currentToken() === ownerToken) {
+    storeCache(key, data, { path, method: 'GET', ttlMs })
+  }
+  return data
+}
+
+/**
+ * 后台静默刷新（stale-while-revalidate 的 revalidate 半程）。
+ * 失败不向上抛：旧值已经返回给页面，下一次显式请求会暴露真实错误。
+ */
+function revalidate(key, path, requestOptions, ownerToken, ttlMs) {
+  dedupeInFlight(key, () => fetchAndCache(key, path, requestOptions, ownerToken, ttlMs)).catch(
+    () => {
+      /* 静默刷新失败：保留旧值 */
+    }
+  )
+}
+
+/**
+ * 通用 JSON 请求。
+ * @param {string} path - 以 / 开头的相对路径 (例: "/hazards")
+ * @param {object} options - fetch 选项; body 会被 JSON.stringify,
+ *        额外支持:
+ *          auth:false   表示匿名调用（不注入 Authorization 头）
+ *          cache:false  或 cache:'no-store' 表示该请求不走缓存（也不做并发去重）
+ *          cacheTtl:ms  单条请求的缓存 TTL 覆盖
+ * @returns {Promise<any>} 后端 payload.data
+ */
+export async function request(path, options = {}) {
+  const {
+    body,
+    headers: extraHeaders,
+    auth = true,
+    cache: cacheOption,
+    cacheTtl,
+    ...rest
+  } = options
+  const method = String(rest.method ?? 'GET').toUpperCase()
+  const ownerToken = currentToken()
+
+  // 身份隔离：登出 / 切换用户后 token 变化 → 立刻清空全部缓存，
+  // 保证下一个账号不会读到上一个账号的列表/详情/权限数据。
+  setCacheOwner(ownerToken)
+
+  const isGet = method === 'GET'
+  const cacheOptOut = cacheOption === false || cacheOption === 'no-store' || cacheOption === 'no-cache'
+  const cacheEnabled =
+    isGet &&
+    !cacheOptOut &&
+    rest.signal === undefined &&
+    !isFormDataBody(body) &&
+    isCacheablePath(path)
+
+  if (!cacheEnabled) {
+    const data = await performRequest(path, { body, extraHeaders, auth, rest })
+    // 写操作成功：失效相关 GET 缓存（失败已在上面抛错，不会走到这里）
+    if (!isGet) {
+      invalidateCacheForWrite(method, path)
+    }
+    return data
+  }
+
+  const key = buildCacheKey(method, path, body)
+  const cached = lookupCache(key)
+
+  if (cached.state === 'fresh') {
+    // TTL 内：直接回缓存，零网络往返（切页/回退筛选条件"秒出"的来源）
+    return cloneValue(cached.value)
+  }
+
+  if (cached.state === 'stale') {
+    // 已过期但仍有旧值：先出旧值让页面立即可交互，后台静默刷新。
+    revalidate(key, path, { body, extraHeaders, auth, rest }, ownerToken, cacheTtl)
+    return cloneValue(cached.value)
+  }
+
+  // 未命中：同键并发只发一次，所有调用方共享同一个 Promise
+  const shared = dedupeInFlight(key, () =>
+    fetchAndCache(key, path, { body, extraHeaders, auth, rest }, ownerToken, cacheTtl)
+  )
+  return cloneValue(await shared)
 }
 
 /**
@@ -141,6 +327,7 @@ export async function downloadFile(path, fileName) {
     credentials: 'include',
   })
   if (response.status === 401) {
+    clearRequestCache()
     redirectToLogin()
     throw createApiError('登录已过期,请重新登录', '401')
   }
@@ -158,4 +345,22 @@ export async function downloadFile(path, fileName) {
   link.remove()
   URL.revokeObjectURL(url)
   return { downloaded: true, fileName }
+}
+
+// 运行模式切换（backend ↔ mock）：两种模式下的数据来源不同，缓存必须整体作废，
+// 否则切回后端后 30s 内还会继续展示 mock 数据。
+subscribeRuntime(() => {
+  clearRequestCache()
+})
+
+// 多标签页场景：另一个标签页登出/换号会改写 localStorage 里的 token/user，
+// 本标签页收到 storage 事件后清空缓存（本标签页自身身份的切换由 setCacheOwner 兜底）。
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (event) => {
+    const key = event?.key
+    if (key && key !== 'disasterguard_token' && key !== 'disasterguard_user') {
+      return
+    }
+    clearRequestCache()
+  })
 }

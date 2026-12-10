@@ -269,6 +269,48 @@
   --dur-slow: 420ms;
 
   /* ══════════════════════════════════════════════════════════
+     9b. Motion 令牌（2026-12「流畅度专项」）
+     ─────────────────────────────────────────────────────────
+     对外契约只有四个时长 + 三条缓动曲线；位移/缩放/阴影/stagger
+     这些「物理感」参数全部从这里派生，业务样式禁止再写死毫秒数。
+
+     约束（评审会按这条查）：
+     · 动效只允许改 transform / opacity / box-shadow，绝不触发布局；
+     · width / height / margin / top / left 一律不做过渡动画；
+     · 页面切换用 --motion-slow，面板/抽屉/下拉用 --motion-base，
+       按压/悬停用 --motion-fast，入场编排总时长不得超过 --motion-emph。
+     ══════════════════════════════════════════════════════════ */
+
+  /* ── 时长 ── */
+  --motion-fast: 120ms;      /* 按压 / hover 微反馈 */
+  --motion-base: 180ms;      /* 面板 / 抽屉 / 下拉 / 弹层 */
+  --motion-slow: 240ms;      /* 页面切换 */
+  --motion-emph: 400ms;      /* 入场编排总时长上限 */
+
+  /* ── 缓动 ── */
+  --motion-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ── 物理感：按压 / 悬停抬升 ── */
+  --motion-press: 1px;              /* 按压下沉位移 */
+  --motion-press-scale: 0.985;      /* 按压收缩比例 */
+  --motion-lift: -1px;              /* 悬停抬升位移 */
+  --motion-lift-shadow: 0 6px 18px rgb(15 42 27 / 12%);
+
+  /* ── 入场编排 ── */
+  --motion-enter-shift: 6px;        /* 入场起始下移量 */
+  --motion-stagger: 28ms;           /* 列表逐项间隔：8 项总延迟 7×28=196ms */
+  --motion-view-enter-y: 6px;       /* 视图/面板进入位移（与页面切换同源） */
+
+  /* ── 兼容别名：新代码统一用 --motion-*，旧代码可读 --motion-duration-* ── */
+  --motion-duration-fast: var(--motion-fast);
+  --motion-duration-base: var(--motion-base);
+  --motion-duration-slow: var(--motion-slow);
+  --motion-duration-emph: var(--motion-emph);
+  --motion-ease: var(--motion-ease-standard);
+
+  /* ══════════════════════════════════════════════════════════
      10. 导航专用变量（保留原设计）
      ══════════════════════════════════════════════════════════ */
   
@@ -450,14 +492,47 @@
 
 /* ══════════════════════════════════════════════════════════
    Reduced Motion 支持（可访问性必需）
+   ─────────────────────────────────────────────────────────
+   两层兜底：
+   ① 令牌层：把 --motion-* 归零 → 所有消费令牌的动效瞬时完成，
+      位移/缩放量归零，不再产生「动」的观感；
+   ② 通配层：历史硬编码的 animation / transition 统一压到 0.01ms
+      （保留过渡结束态，避免元素停在 opacity:0 的不可见状态）。
    ══════════════════════════════════════════════════════════ */
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0.01ms;
+    --motion-base: 0.01ms;
+    --motion-slow: 0.01ms;
+    --motion-emph: 0.01ms;
+    --motion-stagger: 0ms;
+    --motion-press: 0px;
+    --motion-press-scale: 1;
+    --motion-lift: 0px;
+    --motion-enter-shift: 0px;
+    --motion-view-enter-y: 0px;
+  }
+
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* 入场编排直接关掉：只保留最终态，不让列表停在第 1 帧 */
+  .dg-stagger > *,
+  .dg-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .dg-press:active:not(:disabled),
+  .dg-lift:hover {
+    transform: none !important;
+    box-shadow: none !important;
   }
 }
 
@@ -574,4 +649,83 @@ html.theme-dark {
   --c-danger-ink: #E2B0B0;
 
   color-scheme: dark;
+}
+
+/* ══════════════════════════════════════════════════════════
+   12. Motion 交互原语（2026-12「流畅度专项」全局最小集）
+   ─────────────────────────────────────────────────────────
+   为什么放在 tokens.css：
+     tokens.css 是 main.js 第 7 行唯一全局挂载的设计系统入口，
+     在这里落地原语不需要改 main.js / styles.css（那两个文件属
+     另一条 CSS 分层任务线，避免互相覆盖）。
+
+   使用方式（模板里加类，不要在业务样式里重写毫秒数）：
+     .dg-press   按钮/可点卡片的按压反馈（下沉 + 轻微收缩）
+     .dg-lift    卡片/胶囊的 hover 抬升（位移 + 阴影）
+     .dg-stagger 列表入场编排（逐项间隔，最多 8 项，总时长 ≤400ms）
+     .dg-enter   单个元素入场
+     .dg-nums    数字等宽（KPI / 计数变化时不左右跳动）
+
+   硬约束：本节的 keyframes / transition 只碰 transform、opacity、
+   box-shadow；width/height/margin/top/left 一个都不出现。
+   ══════════════════════════════════════════════════════════ */
+
+/* ── 按压：只做 transform，不改变布局尺寸 ── */
+.dg-press {
+  transition:
+    transform var(--motion-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-fast) var(--motion-ease-standard);
+}
+
+.dg-press:active:not(:disabled) {
+  transform: translateY(var(--motion-press)) scale(var(--motion-press-scale));
+}
+
+/* ── 悬停抬升：位移 + 阴影，两者都是合成层属性 ── */
+.dg-lift {
+  transition:
+    transform var(--motion-base) var(--motion-ease-standard),
+    box-shadow var(--motion-base) var(--motion-ease-standard);
+}
+
+.dg-lift:hover {
+  transform: translateY(var(--motion-lift));
+  box-shadow: var(--motion-lift-shadow);
+}
+
+/* ── 列表入场 stagger：最多前 8 项独立延迟，其余共用第 8 档 ── */
+.dg-stagger > * {
+  animation: dg-motion-enter var(--motion-base) var(--motion-ease-enter) both;
+}
+
+.dg-stagger > :nth-child(1) { animation-delay: 0ms; }
+.dg-stagger > :nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
+.dg-stagger > :nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+.dg-stagger > :nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+.dg-stagger > :nth-child(5) { animation-delay: calc(var(--motion-stagger) * 4); }
+.dg-stagger > :nth-child(6) { animation-delay: calc(var(--motion-stagger) * 5); }
+.dg-stagger > :nth-child(7) { animation-delay: calc(var(--motion-stagger) * 6); }
+.dg-stagger > :nth-child(8) { animation-delay: calc(var(--motion-stagger) * 7); }
+.dg-stagger > :nth-child(n + 9) { animation-delay: calc(var(--motion-stagger) * 7); }
+
+/* ── 单元素入场 ── */
+.dg-enter {
+  animation: dg-motion-enter var(--motion-base) var(--motion-ease-enter) both;
+}
+
+/* ── 数字等宽：KPI / 计数滚动时保持字形宽度一致 ── */
+.dg-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes dg-motion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-enter-shift));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

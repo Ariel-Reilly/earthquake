@@ -12,6 +12,7 @@ import { formatWarningTime } from "../../utils/warningTime";
 import ZoneDashboardSkeleton from "../../components/common/ZoneDashboardSkeleton.vue";
 import { waitForSkeleton } from "../../utils/uiTiming";
 import { warningLevelTone } from "../../utils/warningLevel";
+import { bindPageVisibility } from "../../components/map/visibility.js";
 
 const props = defineProps({
   currentTime: { type: String, default: "" },
@@ -61,25 +62,44 @@ const carouselItems = computed(() => {
   return items.length ? items : [{ kind: "all", region: "all", label: "全部 · 全部" }];
 });
 let carouselTimer = null;
+// 可见性清理句柄：轮播是「给现场看」的动画，标签页隐藏时应当停表。
+let stopPageVisibility = null;
 
-function toggleCarousel() {
-  autoPlay.value = !autoPlay.value;
-  if (autoPlay.value) {
-    carouselTimer = window.setInterval(() => {
-      carouselIndex.value = (carouselIndex.value + 1) % carouselItems.value.length;
-      const cur = carouselItems.value[carouselIndex.value];
-      activeKind.value = cur.kind;
-      activeRegion.value = cur.region;
-      syncRoute();
-    }, 8000);
-  } else if (carouselTimer) {
+function startCarouselTimer() {
+  if (carouselTimer || !autoPlay.value) {
+    return;
+  }
+  carouselTimer = window.setInterval(() => {
+    carouselIndex.value = (carouselIndex.value + 1) % carouselItems.value.length;
+    const cur = carouselItems.value[carouselIndex.value];
+    activeKind.value = cur.kind;
+    activeRegion.value = cur.region;
+    syncRoute();
+  }, 8000);
+}
+
+function stopCarouselTimer() {
+  if (carouselTimer) {
     window.clearInterval(carouselTimer);
     carouselTimer = null;
   }
 }
 
+function toggleCarousel() {
+  autoPlay.value = !autoPlay.value;
+  if (autoPlay.value) {
+    startCarouselTimer();
+  } else {
+    stopCarouselTimer();
+  }
+}
+
 onBeforeUnmount(() => {
-  if (carouselTimer) window.clearInterval(carouselTimer);
+  if (typeof stopPageVisibility === "function") {
+    stopPageVisibility();
+  }
+  stopPageVisibility = null;
+  stopCarouselTimer();
 });
 
 const summary = ref(null);
@@ -337,6 +357,15 @@ onMounted(() => {
     ? regionParam
     : "all";
   loadAll();
+  // 标签页切走时停轮播；恢复可见若仍在自动播放则续上
+  stopPageVisibility = bindPageVisibility({
+    onHide: stopCarouselTimer,
+    onShow: () => {
+      if (autoPlay.value) {
+        startCarouselTimer();
+      }
+    },
+  });
 });
 
 watch(
@@ -393,7 +422,7 @@ watch(
         <span class="current-tag">
           当前：{{ kindLabel }} · {{ regionLabel }} · {{ RANGE_OPTIONS.find(r => r.value === activeRange)?.label ?? activeRange }}
         </span>
-        <button class="secondary-btn" @click="toggleCarousel">
+        <button class="secondary-btn dg-press" @click="toggleCarousel">
           <Pause v-if="autoPlay" :size="13" /> 
           <Play v-else :size="13" />
           {{ autoPlay ? '暂停轮播' : '开始轮播' }}
@@ -419,7 +448,7 @@ watch(
 
     <template v-else>
       <!-- 4 KPI -->
-      <section class="stats-grid">
+      <section class="stats-grid dg-stagger">
         <div v-for="stat in stats" :key="stat.label" class="stat-card">
           <div class="stat-icon" :class="stat.color">
             <component :is="stat.icon" :size="19" />

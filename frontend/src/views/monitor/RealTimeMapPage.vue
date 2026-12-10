@@ -8,7 +8,7 @@
  *   - 时间轴回放
  *   - 空间查询与测距
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import {
   Calendar,
   Circle,
@@ -33,6 +33,7 @@ import { createOpenLayersController } from "../../services/mapService"
 import { dashboardApi } from "../../services/dashboardApi"
 import { onRealtimeUpdate, startRealtimeSync, stopRealtimeSync } from "../../services/realtimeService"
 import RealTimeMapSkeleton from "../../components/common/RealTimeMapSkeleton.vue"
+import { bindPageVisibility, bindElementVisibility } from "../../components/map/visibility.js"
 import { waitForSkeleton } from "../../utils/uiTiming"
 import { formatDateTimeText } from "../../utils/dateText"
 
@@ -75,31 +76,60 @@ let playTimer = null
 
 const stats = reactive({ hazards: 0, devices: 0, warnings: 0, ai: 0, total: 0 })
 const aiMonitorCount = ref(0)
+/** 数据分支是否已落定（成功或失败）。空状态只在数据落定后才显示，避免「地图空一会儿再冒出点」的闪动。 */
+const dataSettled = ref(false)
+/** 最近一次拉到的点位数据；地图可能后于数据就绪，所以缓冲一帧，谁先到都行。 */
+let overlaysPayload = null
 
-async function bootstrapMap() {
+/**
+ * 先出地图外壳（底图 + 控件 + 比例尺），不等任何接口。
+ * 数据由 loadAllOverlays() 并行拉取，后到再铺点；这里全程无 await：
+ * 骨架计时结束就让位，用户立刻可以缩放/拖动，而不是等四个视口接口全部返回。
+ */
+function bootstrapMap() {
   if (!mapContainer.value) return
   const skeletonStart = performance.now()
   mapError.value = null
   try {
-    mapController = await createOpenLayersController(mapContainer.value, {
+    // createOpenLayersController 是同步构造；旧代码 await 它只是白多一轮微任务
+    mapController = createOpenLayersController(mapContainer.value, {
       baseMap: mapStyle.value,
     })
     // 瓦片加载失败如实提示，并由 mapService 自动切换到备用影像源
     mapController.onTileError?.((message) => emit("notify", message))
     mapReady.value = true
-    await loadAllOverlays()
     buildTimeline()
+    // 数据可能已经先到（接口比瓦片快时），到点就铺，不需要等下一次轮询
+    applyOverlays()
   } catch (e) {
     mapError.value = e?.message || "地图初始化失败"
     emit("notify", mapError.value)
   } finally {
-    await waitForSkeleton(skeletonStart)
-    loading.value = false
+    // 骨架最短展示时间用 then 收尾、不 await：首屏可交互不被骨架计时器绑住
+    Promise.resolve(waitForSkeleton(skeletonStart))
+      .catch(() => {})
+      .finally(() => {
+        loading.value = false
+      })
   }
 }
 
+/** 地图就绪 + 数据就绪后铺点；两侧谁后到谁调用一次，重复调用是幂等的。 */
+function applyOverlays() {
+  if (!mapController || !overlaysPayload) return
+  const { hazards, devices, warnings, ai } = overlaysPayload
+  // 真实 API：setHazards / setDevices / setWarnings（mapService.js 返回的 controller）
+  mapController.setHazards?.(hazards)
+  mapController.setDevices?.(devices)
+  mapController.setWarnings?.(warnings)
+  // AI 监控点没有专用 setter，复用 hazards 层（数据源不同，靠 source 字段区分样式）
+  if (ai.length) {
+    mapController.setHazards?.([...hazards, ...ai])
+  }
+}
+
+/** 四个视口接口互相独立 → 一条 Promise.all 并行拉齐，只有 1 次等待。 */
 async function loadAllOverlays() {
-  if (!mapController) return
   try {
     const [hazards, devices, warnings, ai] = await Promise.all([
       dashboardApi.getHazardsByViewport?.({}).catch(() => []),
@@ -118,16 +148,21 @@ async function loadAllOverlays() {
     stats.total = hz.length + dv.length + wn.length
     aiMonitorCount.value = am.length
 
-    // 真实 API：setHazards / setDevices / setWarnings（mapService.js 返回的 controller）
-    mapController.setHazards?.(hz)
-    mapController.setDevices?.(dv)
-    mapController.setWarnings?.(wn)
-    // AI 监控点没有专用 setter，复用 hazards 层（数据源不同，靠 source 字段区分样式）
-    if (am && am.length) {
-      mapController.setHazards?.([...(hz || []), ...am])
-    }
+    overlaysPayload = { hazards: hz, devices: dv, warnings: wn, ai: am }
+    // 地图已就绪则立刻铺点；未就绪则由 bootstrapMap 在完成时补铺
+    applyOverlays()
   } catch (e) {
     emit("notify", e?.message ?? "加载地图数据失败")
+  } finally {
+    dataSettled.value = true
+  }
+}
+
+/** 失败态重试：地图与数据两个分支一起重来（原先只重试地图，数据失败后永远空白）。 */
+function retryBootstrap() {
+  void bootstrapMap()
+  if (!dataSettled.value) {
+    void loadAllOverlays()
   }
 }
 
@@ -209,20 +244,59 @@ function onRealtime(payload) {
   }
 }
 
-onMounted(async () => {
-  await nextTick()
-  await bootstrapMap()
+// 可见性清理句柄
+let stopPageVisibility = null
+let stopMapVisibility = null
+
+/** 停掉本页自己的 UI 定时器（时间轴回放 + 设备轨迹回放）。 */
+function pauseLocalTimers() {
+  if (playTimer) {
+    clearInterval(playTimer)
+    playTimer = null
+    isPlaying.value = false
+  }
+  stopTrackPlayback()
+}
+
+onMounted(() => {
+  // 底图与数据是两条互不等待的分支：并发启动，谁先到谁先渲染。
+  // 骨架在底图就绪后收起；数据后到只补点，不阻塞缩放/拖拽等首屏交互。
+  // （串行深度从 6 降到 1：onMounted 自身 0 次 await，数据分支只有 1 次 Promise.all）
+  void bootstrapMap()
+  void loadAllOverlays()
   startRealtimeSync()
   stopRealtime = onRealtimeUpdate(onRealtime)
+
+  // 标签页不可见时暂停回放定时器。数据轮询不在这里管：realtimeService 已有
+  // P4 可见性治理（隐藏即清定时器、恢复补一轮），重复停机反而会漏数据。
+  stopPageVisibility = bindPageVisibility({ onHide: pauseLocalTimers })
+
+  // 切到「设备轨迹回放」Tab 或加载/错误/空态时，地图容器 class="hidden"
+  // （display:none）；IntersectionObserver 捕获后暂停地图，切回来再 updateSize 重绘。
+  stopMapVisibility = bindElementVisibility(mapContainer.value, {
+    onHide: () => mapController?.pause?.(),
+    onShow: () => mapController?.resume?.(),
+  })
 })
 
 onBeforeUnmount(() => {
+  if (typeof stopPageVisibility === "function") {
+    stopPageVisibility()
+  }
+  stopPageVisibility = null
+  if (typeof stopMapVisibility === "function") {
+    stopMapVisibility()
+  }
+  stopMapVisibility = null
   if (stopRealtime) stopRealtime()
   stopRealtimeSync()
-  if (playTimer) clearInterval(playTimer)
-  if (trackPlayTimer) clearInterval(trackPlayTimer)
+  pauseLocalTimers()
+  // 包装层 destroy 会额外解绑 pointermove 命中检测守卫、可见性监听、
+  // IntersectionObserver，并释放图层图源，避免切页后仍在下载瓦片。
   if (mapController?.destroy) mapController.destroy()
   if (trackMapCtrl?.destroy) trackMapCtrl.destroy()
+  mapController = null
+  trackMapCtrl = null
 })
 
 // 底图只有合规卫星影像一种数据源；两个模式分别控制是否叠加地名注记。
@@ -383,12 +457,12 @@ watch([trackFrom, trackTo], () => {
         <!-- Tab 切换：地图 / 设备轨迹回放 -->
         <div class="inline-tabs">
           <button
-            class="inline-tab"
+            class="inline-tab dg-press"
             :class="{ active: !trackTabActive }"
             @click="trackTabActive = false"
           >地图视图</button>
           <button
-            class="inline-tab"
+            class="inline-tab dg-press"
             :class="{ active: trackTabActive }"
             @click="trackTabActive = true; loadTrackDevices(); initDefaultTrackRange()"
           >设备轨迹回放</button>
@@ -399,13 +473,14 @@ watch([trackFrom, trackTo], () => {
           <button
             v-for="opt in mapStyleOptions"
             :key="opt.id"
+            class="dg-press"
             :class="{ active: mapStyle === opt.id }"
             @click="changeMapStyle(opt.id)"
           >
             <component :is="opt.icon" :size="13" />{{ opt.label }}
           </button>
         </div>
-        <button class="op-btn" :disabled="refreshing" @click="refresh">
+        <button class="op-btn dg-press" :disabled="refreshing" @click="refresh">
           <RefreshCw :size="14" :class="refreshing ? 'spin' : ''" />刷新
         </button>
       </div>
@@ -417,13 +492,13 @@ watch([trackFrom, trackTo], () => {
           <Layers :size="14" />图层管理
           <button class="icon-btn" type="button" aria-label="关闭图层管理面板" title="关闭图层管理面板" @click="showLayers = false"><X :size="12" /></button>
         </div>
-        <ul>
+        <ul class="dg-stagger">
           <li v-for="m in layerMeta" :key="m.key" :class="{ disabled: !layerState[m.key] }">
             <label>
               <input type="checkbox" :checked="layerState[m.key]" @change="toggleLayer(m.key)" />
               <span class="dot" :style="{ background: m.color }"></span>
               <span class="lbl">{{ m.label }}</span>
-              <span class="count">{{ stats[m.key] ?? 0 }}</span>
+              <span class="count dg-nums">{{ stats[m.key] ?? 0 }}</span>
             </label>
           </li>
         </ul>
@@ -432,9 +507,9 @@ watch([trackFrom, trackTo], () => {
           <Target :size="14" />空间工具
         </div>
         <div class="tool-row">
-          <button class="op-btn" type="button" aria-label="放大地图" title="放大地图" @click="zoomIn"><Plus :size="14" /></button>
-          <button class="op-btn" type="button" aria-label="缩小地图" title="缩小地图" @click="zoomOut"><Minus :size="14" /></button>
-          <button class="op-btn" @click="fitView"><Maximize2 :size="14" />全图</button>
+          <button class="op-btn dg-press" type="button" aria-label="放大地图" title="放大地图" @click="zoomIn"><Plus :size="14" /></button>
+          <button class="op-btn dg-press" type="button" aria-label="缩小地图" title="缩小地图" @click="zoomOut"><Minus :size="14" /></button>
+          <button class="op-btn dg-press" @click="fitView"><Maximize2 :size="14" />全图</button>
         </div>
 
         <div class="legend" v-if="showLegend">
@@ -448,7 +523,7 @@ watch([trackFrom, trackTo], () => {
           </ul>
         </div>
       </aside>
-      <button v-else class="layer-toggle" title="展开图层管理面板" aria-label="展开图层管理面板" @click="showLayers = true"><Layers :size="14" /></button>
+      <button v-else class="layer-toggle dg-press" title="展开图层管理面板" aria-label="展开图层管理面板" @click="showLayers = true"><Layers :size="14" /></button>
 
       <div class="map-stage" v-if="!trackTabActive">
         <!-- 加载中状态 -->
@@ -458,17 +533,17 @@ watch([trackFrom, trackTo], () => {
           <AlertCircle :size="28" />
           <strong>地图加载失败</strong>
           <p>{{ mapError }}</p>
-          <button class="op-btn" @click="bootstrapMap">
+          <button class="op-btn dg-press" @click="retryBootstrap">
             <RefreshCw :size="14" />重试
           </button>
         </div>
-        <!-- 空状态 -->
-        <div v-else-if="stats.total === 0" class="map-empty">
+        <!-- 空状态：数据落定后才显示，避免地图先空一下再冒点的闪动 -->
+        <div v-else-if="dataSettled && stats.total === 0" class="map-empty">
           <Map :size="32" />
           <strong>暂无监测数据</strong>
           <p>当前区域暂无灾害点、设备或预警信息</p>
         </div>
-        <div ref="mapContainer" class="ol-map" :class="{ hidden: loading || mapError || stats.total === 0 }"></div>
+        <div ref="mapContainer" class="ol-map" :class="{ hidden: loading || mapError || (dataSettled && stats.total === 0) }"></div>
 
         <div class="ai-banner" v-if="aiMonitorCount > 0">
           <Cpu :size="14" />
@@ -508,11 +583,11 @@ watch([trackFrom, trackTo], () => {
               <option value="10">10x</option>
             </select>
           </label>
-          <button class="op-btn" @click="toggleTrackPlay" :disabled="trackPoints.length < 2">
+          <button class="op-btn dg-press" @click="toggleTrackPlay" :disabled="trackPoints.length < 2">
             <span v-if="trackPlaying">暂停</span>
             <span v-else>播放</span>
           </button>
-          <button class="op-btn" @click="exportTrackGeoJSON" :disabled="!trackPoints.length">
+          <button class="op-btn dg-press" @click="exportTrackGeoJSON" :disabled="!trackPoints.length">
             导出轨迹 GeoJSON
           </button>
         </div>
@@ -528,7 +603,7 @@ watch([trackFrom, trackTo], () => {
             <Map :size="28" />
             <strong>{{ trackError ? '暂无可用轨迹' : '暂无轨迹' }}</strong>
             <p>{{ trackError || '请选择设备与时间范围后重新加载' }}</p>
-            <button v-if="trackError" class="op-btn" @click="loadTrackData">
+            <button v-if="trackError" class="op-btn dg-press" @click="loadTrackData">
               <RefreshCw :size="14" />重试
             </button>
           </div>
@@ -560,7 +635,7 @@ watch([trackFrom, trackTo], () => {
         <Clock :size="14" />
         <span class="timeline-title">最近 24h</span>
         <button
-          class="ghost-btn"
+          class="ghost-btn dg-press"
           :disabled="!timelineAvailable"
           :title="timelineAvailable ? '播放历史回放' : '后端尚未提供历史快照接口，暂不可用'"
           @click="togglePlay"
@@ -635,8 +710,9 @@ watch([trackFrom, trackTo], () => {
   font-size: 13px;
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .inline-tab.active {
@@ -669,6 +745,11 @@ watch([trackFrom, trackTo], () => {
   color: var(--c-brand-deep);
   font-size: 12px;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    color var(--motion-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .map-style-switch button.active {
@@ -688,6 +769,10 @@ watch([trackFrom, trackTo], () => {
   color: var(--c-text);
   font-size: 12px;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    border-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .op-btn:hover {
@@ -822,6 +907,9 @@ watch([trackFrom, trackTo], () => {
   background: var(--c-surface);
   border-radius: var(--r-sm);
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .map-stage {
@@ -984,6 +1072,9 @@ watch([trackFrom, trackTo], () => {
   border-radius: var(--r-sm);
   cursor: pointer;
   font-size: 11px;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .timeline-slider {

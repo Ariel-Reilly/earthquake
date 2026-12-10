@@ -12,6 +12,7 @@ import PermissionButton from '../../components/PermissionButton.vue'
 import WarningsSkeleton from '../../components/common/WarningsSkeleton.vue'
 import WarningCreateModal from '../../components/WarningCreateModal.vue'
 import { dashboardApi } from '../../services/dashboardApi'
+import { invalidateRequestCache } from '../../api/cacheControl'
 import { warningLevelRank, warningLevelTone } from '../../utils/warningLevel'
 import { useEscapeClose } from '../../composables/useEscapeClose'
 import { useRealtimeStore } from '../../stores/realtime'
@@ -249,15 +250,19 @@ async function loadData(page = 1) {
   loading.value = true
   loadError.value = ''
   try {
-    // size 显式放大：活跃/归档是前端拆分，默认 10 条会让"归档"页签几乎永远为空
-    const data = await dashboardApi.getWarnings({ page, size: 50 })
-    // 拉 AI 综合分
-    let aiList = []
-    try {
-      aiList = await dashboardApi.getAiComprehensiveAll()
-    } catch (_) {
-      aiList = []
+    // size 显式放大：活跃/归档是前端拆分，默认 10 条会让"归档"页签几乎永远为空。
+    // 预警列表与 AI 综合分互不依赖 → 并发发出：首屏等待从"两次串行往返之和"
+    // 降为"两者中最慢的一个"，与 cache:false / SWR 命中配合可进一步接近零等待。
+    const [warningsResult, aiResult] = await Promise.allSettled([
+      dashboardApi.getWarnings({ page, size: 50 }),
+      dashboardApi.getAiComprehensiveAll(),
+    ])
+    // 列表失败必须显式报错（错误态语义不变），AI 分失败只降级不阻塞列表
+    if (warningsResult.status === 'rejected') {
+      throw warningsResult.reason
     }
+    const data = warningsResult.value
+    const aiList = aiResult.status === 'fulfilled' ? aiResult.value ?? [] : []
     const aiMap = new Map()
     aiList.forEach((s) => aiMap.set(s.hazardCode, s))
     aiScoreMap.value = aiMap
@@ -298,6 +303,15 @@ async function loadData(page = 1) {
 
 function levelWeight(level) {
   return warningLevelRank(level)
+}
+
+/**
+ * 用户主动"重新加载"：先失效缓存再拉，保证语义仍是"我要最新数据"。
+ * 没有这一步时，30s 内的重复点击会命中 SWR 缓存、看起来像刷新无效。
+ */
+async function reload() {
+  invalidateRequestCache('/warnings')
+  await loadData(paging.value.page)
 }
 
 async function changePage(step) {
@@ -542,6 +556,8 @@ function scheduleRealtimeRefresh() {
   }
   realtimeRefreshTimer = window.setTimeout(() => {
     realtimeRefreshTimer = null
+    // 实时事件已说明"服务端变了"：先失效列表缓存再拉，避免命中 SWR 旧值
+    invalidateRequestCache('/warnings')
     loadData(paging.value.page).catch(() => {})
   }, 800)
 }
@@ -599,7 +615,7 @@ onBeforeUnmount(() => {
     <div v-else-if="loadError" class="panel warning-load-error">
       <p class="warning-load-error-title">预警列表加载失败 · 不代表态势平稳</p>
       <p class="warning-load-error-desc">{{ loadError }}</p>
-      <button type="button" class="text-btn" @click="loadData(paging.page)">重新加载</button>
+      <button type="button" class="text-btn" @click="reload()">重新加载</button>
     </div>
     <template v-else>
       <div class="stats-grid">

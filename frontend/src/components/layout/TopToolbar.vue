@@ -583,7 +583,7 @@ onBeforeUnmount(() => {
   background: transparent;
   text-align: left;
   cursor: pointer;
-  transition: background 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
 }
 
 .search-result-item:hover,
@@ -632,8 +632,8 @@ onBeforeUnmount(() => {
   color: var(--text-main, #16291f);
   cursor: pointer;
   transition:
-    background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.12s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
 }
 
 .toolbar-icon-btn:hover {
@@ -684,8 +684,9 @@ onBeforeUnmount(() => {
   font-weight: 600;
   cursor: pointer;
   transition:
-    background 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.12s cubic-bezier(0.32, 0.72, 0, 1);
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-fast) var(--motion-ease-standard),
+    transform var(--motion-fast) var(--motion-ease-standard);
   box-shadow: var(--shadow-card, 0 2px 8px rgb(27 65 45 / 4%));
 }
 
@@ -703,7 +704,7 @@ onBeforeUnmount(() => {
 }
 
 .chevron-icon {
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform var(--motion-base) var(--motion-ease-standard);
 }
 
 .chevron-icon.is-rotated {
@@ -746,12 +747,19 @@ onBeforeUnmount(() => {
   color: var(--primary, #2c7a3f);
 }
 
-/* ── 下拉淡入动画 ── */
-.dropdown-fade-enter-active,
+/* ── 下拉淡入 / 淡出 ──
+   入场走 --motion-ease-enter（快起慢收），退场走 --motion-ease-exit
+   （慢起快收），时长统一取 --motion-base，不再各写 0.2s。 */
+.dropdown-fade-enter-active {
+  transition:
+    opacity var(--motion-base) var(--motion-ease-enter),
+    transform var(--motion-base) var(--motion-ease-enter);
+}
+
 .dropdown-fade-leave-active {
   transition:
-    opacity 0.2s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+    opacity var(--motion-fast) var(--motion-ease-exit),
+    transform var(--motion-fast) var(--motion-ease-exit);
 }
 
 .dropdown-fade-enter-from {
