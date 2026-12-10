@@ -629,6 +629,57 @@ function buildProbeSource() {
     return null;
   };
 
+  // 详情入口第 2 策略：列表项是 <article class="warning-item" @click="openDetail(...)"> 这类
+  // 「容器本身带 click」的元素，不是 <a> 也不是标准 table。
+  // 候选按优先级排列（task-15 修复：先命中语义类名，card/row 只做兜底），返回多组供逐个尝试。
+  window.__probeRowSelectors = [
+    '[class*="warning-item"]',
+    '[class*="hazard-item"]',
+    'article[class*="item"]',
+    'tbody tr',
+    '[role="row"]',
+    '[class*="card"]',
+  ];
+  window.__probeRowGroups = () => {
+    const bodyText = document.body ? document.body.innerText || '' : '';
+    const emptyRe = /(暂无数据|暂无记录|暂无内容|没有数据|无数据|空列表|还没有.*数据|数据为空)/;
+    const isEmpty = emptyRe.test(bodyText);
+    const visible = (el) => !!el && el.offsetParent !== null;
+    const bad = /^(暂无|没有|无数据|加载中|正在加载)/;
+    const groups = [];
+    for (const sel of window.__probeRowSelectors) {
+      const els = [];
+      for (const el of document.querySelectorAll(sel)) {
+        if (!visible(el)) continue;
+        if (el.closest('thead') || el.querySelector('th')) continue; // 表头
+        if (el.closest('nav, aside, header, form')) continue;
+        const text = (el.innerText || '').trim();
+        if (text.length < 4) continue;
+        if (bad.test(text)) continue;
+        els.push(el);
+      }
+      if (els.length) groups.push({ selector: sel, els: els, text: (els[0].innerText || '').trim().slice(0, 60) });
+    }
+    return { groups: groups, isEmpty: isEmpty };
+  };
+  window.__probeFindRowEl = () => {
+    const r = window.__probeRowGroups();
+    if (!r.groups.length) {
+      return { ok: false, empty: r.isEmpty, reason: r.isEmpty ? 'empty' : 'no-row', count: 0 };
+    }
+    const g = r.groups[0];
+    return { ok: true, empty: r.isEmpty, el: g.els[0], selector: g.selector, text: g.text, count: r.groups.length };
+  };
+  window.__probeFindRowTarget = () => {
+    const r = window.__probeRowGroups();
+    return {
+      ok: r.groups.length > 0,
+      empty: r.isEmpty,
+      reason: r.groups.length ? '' : r.isEmpty ? 'empty' : 'no-row',
+      groups: r.groups.map((g) => ({ selector: g.selector, count: g.els.length, text: g.text })),
+    };
+  };
+
   // 切页主口径（task-15 修正）：不再等 DOM 静默（仪表盘有轮询/动画，永远静默不了，
   // 旧实现必然吃满超时上限）。新口径 = URL 变化 + 目标路由首屏内容出现
   // （新页根节点有内容 / 骨架消失）+ 至少两帧绘制 → routeReady。
@@ -754,6 +805,137 @@ function buildProbeSource() {
     };
     rafId = requestAnimationFrame(tick);
     // 兜底：rAF 被长时间节流时也能在 limit+50ms 收口
+    setTimeout(() => { if (!done) finish(true); }, limit + 50);
+  });
+
+  // 第 2 策略：点击列表项（<article class="warning-item" @click> / <tr @click> / role=row / card 兜底）
+  // → 等 URL 变化 + 首屏内容出现 + 两帧绘制。
+  // task-15 修复：候选按优先级逐个尝试，点击后 300ms 内 URL 未变就换下一个（最多 3 个），
+  // 避免「点错元素一次就整步超时」；URL 只要变了就计入（不再强依赖详情正则）。
+  window.__probeClickRowAndMeasure = (timeoutMs) => new Promise((resolve) => {
+    const limit = timeoutMs || 5000;
+    const groupsInfo = window.__probeRowGroups();
+    const groups = groupsInfo.groups || [];
+    if (!groups.length) {
+      resolve({ clicked: false, strategy: groupsInfo.isEmpty ? 'empty' : 'no-row', rowEmpty: groupsInfo.isEmpty, skipped: groupsInfo.isEmpty ? 'empty' : 'no-row', timedOut: false, firstFrame: null, routeReady: null, settled: null, candidateAttempts: [] });
+      return;
+    }
+    const t0 = performance.now();
+    const startPath = location.pathname + location.search;
+    const rootBefore = window.__probeFindContentRoot();
+    const textBefore = rootBefore ? String(rootBefore.innerText || '').trim().length : 0;
+    const marks = {
+      clicked: true,
+      strategy: 'row-click',
+      rowSelector: '',
+      rowText: '',
+      candidateAttempts: [],
+      navigated: false,
+      detailPathMatched: false,
+      click: t0,
+      firstFrame: null,
+      pathChange: null,
+      firstMutation: null,
+      routeReady: null,
+      settled: null,
+      contentReady: null,
+      timedOut: false,
+      timeout: false,
+      href: '',
+      targetPath: '',
+      path: location.pathname,
+      textBefore: textBefore,
+      textAfter: 0,
+      skeletonSeen: false,
+      contentVia: null,
+      alreadyThere: false,
+    };
+    const maxAttempts = Math.min(3, groups.length);
+    let attempts = 0;
+    let lastClickAt = t0;
+    let pathChangedAt = null;
+    let contentReadyAt = null;
+    let firstMut = null;
+    let done = false;
+    let rafId = null;
+    const mo = new MutationObserver(() => {
+      if (firstMut == null) firstMut = performance.now() - t0;
+    });
+    try { mo.observe(document.getElementById('app') || document.body, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) {}
+    const finish = (timedOut) => {
+      if (done) return;
+      done = true;
+      if (rafId) { try { cancelAnimationFrame(rafId); } catch (e) {} }
+      try { mo.disconnect(); } catch (e) {}
+      marks.pathChange = pathChangedAt;
+      marks.firstMutation = firstMut;
+      marks.contentReady = contentReadyAt;
+      marks.routeReady = contentReadyAt == null ? null : contentReadyAt;
+      marks.settled = marks.routeReady;
+      marks.timedOut = contentReadyAt == null;
+      marks.timeout = marks.timedOut;
+      marks.failedToNavigate = !marks.navigated;
+      marks.path = location.pathname;
+      marks.href = location.href;
+      marks.targetPath = location.pathname;
+      marks.textAfter = String((window.__probeFindContentRoot() || document.body).innerText || '').trim().length;
+      marks.skeletonCount = window.__probeSkeletonCount();
+      marks.inp = { max: window.__probe.inp.max, count: window.__probe.inp.count };
+      marks.longTasks = { count: window.__probe.longTasks.count, duration: window.__probe.longTasks.duration };
+      resolve(marks);
+    };
+    // 逐个候选尝试：点击后 300ms 内 URL 没变 → 换下一个（最多 3 个）
+    const tryClickNext = () => {
+      if (done) return;
+      if (attempts >= maxAttempts) { finish(true); return; }
+      const g = groups[attempts];
+      attempts++;
+      marks.candidateAttempts.push(g.selector + ' x' + g.els.length);
+      marks.rowSelector = g.selector;
+      marks.rowText = g.text;
+      lastClickAt = performance.now();
+      try { g.els[0].click(); } catch (e) { marks.lastClickError = String(e); }
+      requestAnimationFrame(() => { marks.firstFrame = performance.now() - lastClickAt; });
+      setTimeout(() => {
+        if (done) return;
+        if (location.pathname + location.search !== startPath) {
+          if (pathChangedAt == null) pathChangedAt = performance.now() - lastClickAt;
+          return;
+        }
+        tryClickNext();
+      }, 300);
+    };
+    tryClickNext();
+    const tick = () => {
+      if (done) return;
+      const pathNow = location.pathname + location.search;
+      if (pathChangedAt == null && pathNow !== startPath) {
+        // URL 变了就算导航成功（正则只用于标注是否命中详情路由，不参与判定）
+        pathChangedAt = performance.now() - lastClickAt;
+        marks.navigated = true;
+        marks.detailPathMatched = /\\/(warnings|hazards|devices|events)\\/[^/?#]+/.test(location.pathname);
+      }
+      if (pathChangedAt != null && contentReadyAt == null) {
+        const root = window.__probeFindContentRoot();
+        const textLen = root ? String(root.innerText || '').trim().length : 0;
+        const sk = window.__probeSkeletonCount();
+        if (sk > 0) marks.skeletonSeen = true;
+        const contentAppeared = textLen >= 40 || textLen - textBefore >= 20;
+        const skeletonGone = sk === 0 && textLen >= 10;
+        if (contentAppeared || skeletonGone) {
+          marks.contentVia = contentAppeared ? 'content' : 'skeleton-gone';
+          contentReadyAt = performance.now() - lastClickAt;
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (done) return;
+            marks.routeReady = performance.now() - lastClickAt;
+            finish(false);
+          }));
+        }
+      }
+      if (performance.now() - t0 >= limit) { finish(true); return; }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
     setTimeout(() => { if (!done) finish(true); }, limit + 50);
   });
 
@@ -1109,13 +1291,14 @@ async function run() {
           hasFakeLogin: src.includes('__probeFakeLogin'),
           hasClickMeasure: src.includes('__probeClickAndMeasure'),
           hasDetailPicker: src.includes('__probePickDetailLink'),
+          hasRowClick: src.includes('__probeClickRowAndMeasure') && src.includes('__probeFindRowEl'),
           hasInteraction: src.includes('__probeInteraction'),
           hasRouteReady: src.includes('routeReady') && src.includes('timedOut'),
         }
       } catch (err) {
         probeMeta = { ok: false, error: err.message }
       }
-      console.log(`   注入探针脚本：${probeMeta.ok ? `OK（${probeMeta.bytes} bytes，login/click/detail/interaction 齐全=${probeMeta.hasRealLogin && probeMeta.hasClickMeasure && probeMeta.hasDetailPicker && probeMeta.hasInteraction}）` : 'FAIL ' + probeMeta.error}`)
+      console.log(`   注入探针脚本：${probeMeta.ok ? `OK（${probeMeta.bytes} bytes，login/click/detail/row-click/interaction 齐全=${probeMeta.hasRealLogin && probeMeta.hasClickMeasure && probeMeta.hasDetailPicker && probeMeta.hasRowClick && probeMeta.hasInteraction}）` : 'FAIL ' + probeMeta.error}`)
       console.log(`   假 JWT 兜底：${fakeJwt('admin').split('.').length === 3 ? 'OK（三段式）' : 'FAIL'}`)
       const ok =
         home.status === 200 &&
@@ -1375,11 +1558,26 @@ async function run() {
           return { href, marks, state: await pageState(cdp, sessionId) }
         })
 
-        // step4：再切一个详情页（warnings 列表点第一条；找不到就显式跳过）
+        // step4：再切一个详情页。双策略：①<a href> ②没有 <a> 就点列表行（<tr @click>）
+        // WarningsPage 的详情入口是 <tr @click="openDetail(warning)">→router.push，没有 <a>。
         await step('switch-detail', async () => {
-          let detailHref = await evalPage(cdp, sessionId, `window.__probePickDetailLink()`)
-          if (!detailHref) {
-            // 当前页没有详情链接：先切到 hazards 列表再找
+          // 策略 1：<a href> 详情链接
+          const detailHref = await evalPage(cdp, sessionId, `window.__probePickDetailLink()`)
+          if (detailHref) {
+            const marks = await evalPage(
+              cdp,
+              sessionId,
+              `window.__probeClickAndMeasure(${JSON.stringify(detailHref)}, ${opts.settleTimeout})`,
+            )
+            await sleep(600)
+            return { href: detailHref, marks, strategy: 'a-tag', state: await pageState(cdp, sessionId) }
+          }
+          // 策略 2：点击列表行（warnings 页当前就在；不行再切 hazards 列表重试）
+          let rowMarks = await evalPage(cdp, sessionId, `window.__probeClickRowAndMeasure(${opts.settleTimeout})`)
+          if (rowMarks && rowMarks.skipped === 'empty') {
+            return { skipped: '空列表（页面出现「暂无数据」类文案），无行可点', strategy: 'empty' }
+          }
+          if (!rowMarks || !rowMarks.clicked) {
             const hazardsHref =
               (await evalPage(cdp, sessionId, `window.__probePickNavLink('/dashboard/hazards')`)) || '/dashboard/hazards'
             await evalPage(
@@ -1388,18 +1586,24 @@ async function run() {
               `window.__probeClickAndMeasure(${JSON.stringify(hazardsHref)}, ${opts.settleTimeout})`,
             )
             await sleep(1200)
-            detailHref = await evalPage(cdp, sessionId, `window.__probePickDetailLink()`)
+            rowMarks = await evalPage(cdp, sessionId, `window.__probeClickRowAndMeasure(${opts.settleTimeout})`)
           }
-          if (!detailHref) {
-            return { skipped: '当前页与 hazards 列表都没找到详情链接（可能数据为空或无权限）' }
+          if (rowMarks && rowMarks.skipped === 'empty') {
+            return { skipped: '空列表（warnings 与 hazards 均出现「暂无数据」类文案），无行可点', strategy: 'empty' }
           }
-          const marks = await evalPage(
-            cdp,
-            sessionId,
-            `window.__probeClickAndMeasure(${JSON.stringify(detailHref)}, ${opts.settleTimeout})`,
-          )
+          if (!rowMarks || !rowMarks.clicked) {
+            return {
+              skipped: `无可点击行（${rowMarks?.skipped || 'no-row'}）：页面内既无 <a href> 详情链接，也无 tbody tr / role=row / 可点击卡片`,
+              strategy: rowMarks?.strategy || 'no-row',
+            }
+          }
           await sleep(600)
-          return { href: detailHref, marks, state: await pageState(cdp, sessionId) }
+          return {
+            href: rowMarks.targetPath || rowMarks.path || '',
+            marks: rowMarks,
+            strategy: 'row-click',
+            state: await pageState(cdp, sessionId),
+          }
         })
 
         // step5：交互 INP（只点安全按钮，避免改动演示数据）
@@ -1503,6 +1707,10 @@ function stepTableRows(runs) {
         timedOut: Boolean(marks.timedOut),
         contentVia: marks.contentVia || '',
         alreadyThere: Boolean(marks.alreadyThere),
+        strategy: s.strategy || '',
+        rowSelector: marks.rowSelector || '',
+        candidateAttempts: marks.candidateAttempts || [],
+        failedToNavigate: Boolean(marks.failedToNavigate),
         path: s.state?.path || marks.path,
         isEmpty: s.state?.isEmpty,
         hasErrorText: s.state?.hasErrorText,
@@ -1547,6 +1755,17 @@ function writeOutputs({ outMd, outJson, state, opts, backend }) {
       switchTimedOut: okRuns.filter((r) => (r.steps || []).find((x) => x.name === 'switch-nav')?.marks?.timedOut).length,
       detailTimedOut: okRuns.filter((r) => (r.steps || []).find((x) => x.name === 'switch-detail')?.marks?.timedOut).length,
       settleTimeoutMs: opts.settleTimeout,
+      // 详情页入口策略统计（task-15 修复：<a href> 优先，否则点列表行）：
+      // a-tag / row-click / empty（空列表）/ no-row
+      detailLinkStrategy: (() => {
+        const counts = {}
+        for (const r of okRuns) {
+          const st = (r.steps || []).find((x) => x.name === 'switch-detail')
+          const key = st?.strategy || (st?.skipped ? 'skipped' : 'none')
+          counts[key] = (counts[key] || 0) + 1
+        }
+        return counts
+      })(),
     }
   }
   fs.writeFileSync(outJson, JSON.stringify(json, null, 2), 'utf8')
@@ -1621,6 +1840,12 @@ function writeOutputs({ outMd, outJson, state, opts, backend }) {
         if (row.timedOut) note = (note ? note + '；' : '') + `⏱ 路由就绪超时（>${fmt(j.summary.settleTimeoutMs)}ms）`
         else if (row.contentVia) note = (note ? note + '；' : '') + `内容出现=${row.contentVia}`
         if (row.alreadyThere) note = (note ? note + '；' : '') + '已到位（导航后重放）'
+        if (row.strategy) {
+          const attempts = (row.candidateAttempts || []).length
+          note =
+            (note ? note + '；' : '') +
+            `策略=${row.strategy}${row.rowSelector ? '（' + row.rowSelector + '）' : ''}${attempts > 1 ? `（尝试 ${attempts} 个候选）` : ''}`
+        }
         const landing = row.landing ? '`' + row.landing + '`' : '—'
         L.push(
           `| #${row.run} | ${row.step} | ${row.href ? '`' + row.href + '`' : '—'} | ${landing} | ${fmt(row.durationMs)} | ${fmt(row.firstFrameMs)} | ${fmt(row.routeReadyMs)} | ${row.path || '—'} | ${row.whiteScreen ? '⚠' : row.whiteScreen === false ? '—' : '-'} | ${row.hasErrorText ? '⚠' : '—'} | ${note} |`,
@@ -1638,6 +1863,11 @@ function writeOutputs({ outMd, outJson, state, opts, backend }) {
       )
       L.push(
         `- 路由就绪超时：侧栏切页 **${j.summary.switchTimedOut ?? 0}/${okRuns.length}**、详情页 **${j.summary.detailTimedOut ?? 0}/${okRuns.length}**（主口径上限 ${fmt(j.summary.settleTimeoutMs)} ms，超时记为「超时」而非耗时）。`,
+      )
+      const strat = j.summary.detailLinkStrategy || {}
+      L.push(
+        `- 详情页入口策略：${Object.entries(strat).map(([k, v]) => `**${k}** ×${v}`).join(' / ') || '—'}` +
+          `（a-tag = 页面内 <a href> 详情链接；row-click = 无 <a> 时点击列表首行 <tr @click>；empty = 列表空态；skipped = 其他跳过原因）。`,
       )
       // 登录后实际落点（task-12 要求写进报告）
       L.push('')

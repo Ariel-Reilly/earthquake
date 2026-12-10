@@ -1,6 +1,6 @@
 {
   "meta": {
-    "startedAt": "2026-12-10T10:33:33.363Z",
+    "startedAt": "2026-12-10T11:00:54.094Z",
     "buildDir": ".tmp-build-final2",
     "buildHow": "--dir 指定",
     "runsPerScenario": 3,
@@ -17,44 +17,87 @@
     "backend": {
       "up": true,
       "status": 200,
-      "sample": "{\"code\":0,\"message\":\"ok\",\"data\":{\"status\":\"UP\",\"service\":\"disasterguard-backend\",\"details\":{\"postgresql\":\"OK\"},\"timestamp\":\"2026-12-10T18:33:33.374088500+08:00\""
+      "sample": "{\"code\":0,\"message\":\"ok\",\"data\":{\"status\":\"UP\",\"service\":\"disasterguard-backend\",\"details\":{\"postgresql\":\"OK\"},\"timestamp\":\"2026-12-10T19:00:54.104811300+08:00\""
     },
-    "server": "http://127.0.0.1:51755",
+    "server": "http://127.0.0.1:51918",
     "chromeVersion": "Chrome/157.0.8103.79",
-    "finishedAt": "2026-12-10T10:33:54.472Z",
+    "finishedAt": "2026-12-10T11:01:13.370Z",
     "proxyStats": {
-      "apiRequests": 126,
+      "apiRequests": 138,
       "apiFailures": 0,
       "apiStatus": {
-        "200": 121
+        "200": 132,
+        "503": 6
       },
-      "staticRequests": 472,
+      "staticRequests": 487,
       "proxyTarget": "http://127.0.0.1:8080",
-      "errorSamples": [],
+      "errorSamples": [
+        {
+          "status": 503,
+          "method": "GET",
+          "path": "/api/ai/fusion-risk/auto?hazardCode=HZ-001",
+          "body": "{\"code\":503,\"message\":\"AI 服务熔断中，剩余 237 秒\",\"timestamp\":1796900462824}"
+        },
+        {
+          "status": 503,
+          "method": "GET",
+          "path": "/api/ai/fusion-risk/auto?hazardCode=HZ-001",
+          "body": "{\"code\":503,\"message\":\"AI 服务熔断中，剩余 236 秒\",\"timestamp\":1796900463475}"
+        },
+        {
+          "status": 503,
+          "method": "GET",
+          "path": "/api/ai/fusion-risk/auto?hazardCode=HZ-001",
+          "body": "{\"code\":503,\"message\":\"AI 服务熔断中，剩余 232 秒\",\"timestamp\":1796900467145}"
+        },
+        {
+          "status": 503,
+          "method": "GET",
+          "path": "/api/ai/fusion-risk/auto?hazardCode=HZ-001",
+          "body": "{\"code\":503,\"message\":\"AI 服务熔断中，剩余 232 秒\",\"timestamp\":1796900467796}"
+        },
+        {
+          "status": 503,
+          "method": "GET",
+          "path": "/api/ai/fusion-risk/auto?hazardCode=HZ-001",
+          "body": "{\"code\":503,\"message\":\"AI 服务熔断中，剩余 228 秒\",\"timestamp\":1796900471482}"
+        },
+        {
+          "status": 503,
+          "method": "GET",
+          "path": "/api/ai/fusion-risk/auto?hazardCode=HZ-001",
+          "body": "{\"code\":503,\"message\":\"AI 服务熔断中，剩余 227 秒\",\"timestamp\":1796900472149}"
+        }
+      ],
       "statusByPath": {
         "200": {
           "POST /api/auth/login": 3,
           "GET /api/auth/ws-ticket": 13,
-          "GET /api/warnings/preview": 13,
           "GET /api/messages/stats": 5,
+          "GET /api/warnings/preview": 13,
           "GET /api/dashboard/overview": 5,
           "GET /api/personnel/positions": 13,
           "GET /api/devices": 5,
           "GET /api/tasks": 5,
-          "GET /api/hazards": 8,
           "GET /api/warnings": 8,
-          "GET /api/warnings/stats": 5,
+          "GET /api/hazards": 5,
           "GET /api/confirmation/stats": 5,
           "GET /api/approvals/stats": 5,
+          "GET /api/warnings/stats": 5,
           "GET /api/todo/summary": 5,
+          "GET /api/weather/products": 5,
           "GET /api/ai/comprehensive-analysis/all": 5,
           "GET /api/hazards/viewport": 5,
           "GET /api/devices/viewport": 5,
           "GET /api/warnings/viewport": 5,
-          "GET /api/users": 3
+          "GET /api/warnings/801/delivery/summary": 6,
+          "GET /api/warnings/801": 6
+        },
+        "503": {
+          "GET /api/ai/fusion-risk/auto": 6
         }
       },
-      "originRewrites": 126
+      "originRewrites": 138
     },
     "chromeLog": null
   },
@@ -63,14 +106,14 @@
       "label": "公开页 / 首屏",
       "runs": [
         {
-          "fcp": 68,
-          "lcp": 644,
-          "lcpTs": 646.0999999996275,
-          "cls": 0.000036652923305846615,
+          "fcp": 52,
+          "lcp": 656,
+          "lcpTs": 656.1000000014901,
+          "cls": 0.00003388616777233555,
           "longTasks": {
             "count": 1,
-            "duration": 143,
-            "max": 143
+            "duration": 142,
+            "max": 142
           },
           "inp": {
             "max": 0,
@@ -82,47 +125,12 @@
             "transfer": 546487
           },
           "domNodes": 650,
-          "dcl": 51.80000000074506,
-          "load": 64,
+          "dcl": 37.40000000037253,
+          "load": 38.30000000074506,
           "path": "/",
           "readyState": "complete",
           "state": {
-            "href": "http://127.0.0.1:51755/",
-            "path": "/",
-            "readyState": "complete",
-            "bodyLen": 1614,
-            "sample": "御灾智巡 YUZAIGUARD 核心能力 工作流程 系统架构 角色方案 常见问题 进入系统 智能感知 · 精准预警 · 高效应急 立即进入系统 了解平台功能 disasterguard · 实时监测总览 LIVE 灾害点 设备 预警 统计 落地页示意数据 · 非实时业务指标 监测",
-            "hasLayout": true,
-            "hasErrorText": false,
-            "isEmpty": false
-          }
-        },
-        {
-          "fcp": 48,
-          "lcp": 640,
-          "lcpTs": 640.2999999988824,
-          "cls": 0.000034874294748589493,
-          "longTasks": {
-            "count": 1,
-            "duration": 137,
-            "max": 137
-          },
-          "inp": {
-            "max": 0,
-            "count": 0
-          },
-          "errors": [],
-          "resources": {
-            "count": 8,
-            "transfer": 545907
-          },
-          "domNodes": 650,
-          "dcl": 34.09999999962747,
-          "load": 35.79999999888241,
-          "path": "/",
-          "readyState": "complete",
-          "state": {
-            "href": "http://127.0.0.1:51755/",
+            "href": "http://127.0.0.1:51918/",
             "path": "/",
             "readyState": "complete",
             "bodyLen": 1614,
@@ -134,13 +142,13 @@
         },
         {
           "fcp": 40,
-          "lcp": 580,
-          "lcpTs": 583,
-          "cls": 0.000032186589373178747,
+          "lcp": 620,
+          "lcpTs": 621.1999999992549,
+          "cls": 0.000036652923305846615,
           "longTasks": {
             "count": 1,
-            "duration": 148,
-            "max": 148
+            "duration": 139,
+            "max": 139
           },
           "inp": {
             "max": 0,
@@ -152,12 +160,47 @@
             "transfer": 545907
           },
           "domNodes": 650,
-          "dcl": 23.200000001117587,
+          "dcl": 23,
           "load": 23.90000000037253,
           "path": "/",
           "readyState": "complete",
           "state": {
-            "href": "http://127.0.0.1:51755/",
+            "href": "http://127.0.0.1:51918/",
+            "path": "/",
+            "readyState": "complete",
+            "bodyLen": 1614,
+            "sample": "御灾智巡 YUZAIGUARD 核心能力 工作流程 系统架构 角色方案 常见问题 进入系统 智能感知 · 精准预警 · 高效应急 立即进入系统 了解平台功能 disasterguard · 实时监测总览 LIVE 灾害点 设备 预警 统计 落地页示意数据 · 非实时业务指标 监测",
+            "hasLayout": true,
+            "hasErrorText": false,
+            "isEmpty": false
+          }
+        },
+        {
+          "fcp": 72,
+          "lcp": 608,
+          "lcpTs": 610.8000000007451,
+          "cls": 0.000032186589373178747,
+          "longTasks": {
+            "count": 1,
+            "duration": 154,
+            "max": 154
+          },
+          "inp": {
+            "max": 0,
+            "count": 0
+          },
+          "errors": [],
+          "resources": {
+            "count": 8,
+            "transfer": 545907
+          },
+          "domNodes": 650,
+          "dcl": 34.19999999925494,
+          "load": 35.90000000037253,
+          "path": "/",
+          "readyState": "complete",
+          "state": {
+            "href": "http://127.0.0.1:51918/",
             "path": "/",
             "readyState": "complete",
             "bodyLen": 1614,
@@ -172,14 +215,14 @@
         "okRuns": 3,
         "errorRuns": 0,
         "median": {
-          "fcp": 48,
-          "lcp": 640,
-          "cls": 0.000034874294748589493,
-          "dcl": 34.09999999962747,
-          "load": 35.79999999888241,
+          "fcp": 52,
+          "lcp": 620,
+          "cls": 0.00003388616777233555,
+          "dcl": 34.19999999925494,
+          "load": 35.90000000037253,
           "longTaskCount": 1,
-          "longTaskMs": 143,
-          "longTaskMax": 143,
+          "longTaskMs": 142,
+          "longTaskMax": 142,
           "requests": 8,
           "transferBytes": 545907,
           "domNodes": 650
@@ -193,10 +236,10 @@
           "steps": [
             {
               "name": "welcome",
-              "navigateMs": 189,
-              "href": "http://127.0.0.1:51755/",
+              "navigateMs": 194,
+              "href": "http://127.0.0.1:51918/",
               "state": {
-                "href": "http://127.0.0.1:51755/",
+                "href": "http://127.0.0.1:51918/",
                 "path": "/",
                 "readyState": "complete",
                 "bodyLen": 1614,
@@ -212,164 +255,16 @@
                 "ok": true,
                 "status": 200,
                 "role": "admin",
-                "ms": 88.5
+                "ms": 87.90000000037253
               }
             },
             {
               "name": "dashboard-overview",
-              "navigateMs": 111,
+              "navigateMs": 191,
               "metrics": {
-                "fcp": 188,
-                "lcp": 188,
-                "lcpTs": 191.60000000149012,
-                "cls": 0.0008532012939453125,
-                "longTasks": {
-                  "count": 1,
-                  "duration": 52,
-                  "max": 52
-                },
-                "inp": {
-                  "max": 0,
-                  "count": 0
-                },
-                "errors": [],
-                "resources": {
-                  "count": 114,
-                  "transfer": 2182839
-                },
-                "domNodes": 723,
-                "dcl": 20.90000000037253,
-                "load": 48.80000000074506,
-                "path": "/dashboard",
-                "readyState": "complete"
-              },
-              "state": {
-                "href": "http://127.0.0.1:51755/dashboard",
-                "path": "/dashboard",
-                "readyState": "complete",
-                "bodyLen": 878,
-                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
-                "hasLayout": true,
-                "hasErrorText": true,
-                "isEmpty": false
-              },
-              "landing": "http://127.0.0.1:51755/dashboard"
-            },
-            {
-              "name": "switch-nav",
-              "href": "/dashboard/warnings",
-              "marks": {
-                "click": 1428.6000000014901,
-                "firstFrame": 22.09999999962747,
-                "pathChange": 22.299999998882413,
-                "firstMutation": 1,
-                "routeReady": 22.59999999962747,
-                "settled": 22.59999999962747,
-                "contentReady": 22.59999999962747,
-                "timedOut": false,
-                "timeout": false,
-                "href": "/dashboard/warnings",
-                "targetPath": "/dashboard/warnings",
-                "path": "/dashboard/warnings",
-                "textBefore": 768,
-                "textAfter": 748,
-                "skeletonSeen": true,
-                "skeletonCount": 57,
-                "contentVia": "content",
-                "alreadyThere": false,
-                "inp": {
-                  "max": 0,
-                  "count": 0
-                },
-                "longTasks": {
-                  "count": 1,
-                  "duration": 52
-                }
-              },
-              "state": {
-                "href": "http://127.0.0.1:51755/dashboard/warnings",
-                "path": "/dashboard/warnings",
-                "readyState": "complete",
-                "bodyLen": 660,
-                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警与处置 预警中心 未闭环预警 5 起 需快速处置 已确认预警 0 起 闭环处理中 消",
-                "hasLayout": true,
-                "hasErrorText": false,
-                "isEmpty": false
-              }
-            },
-            {
-              "name": "switch-detail",
-              "skipped": "当前页与 hazards 列表都没找到详情链接（可能数据为空或无权限）"
-            },
-            {
-              "name": "interaction",
-              "interaction": {
-                "clicked": true,
-                "label": "全部灾害",
-                "firstFrameMs": 0.2999999988824129,
-                "inpMax": 0,
-                "inpCountDelta": 0,
-                "longTaskCountDelta": 0,
-                "longTaskMsDelta": 0,
-                "elapsedMs": 501,
-                "limit": 20000,
-                "inpAfter": {
-                  "max": 0,
-                  "count": 0
-                }
-              }
-            }
-          ],
-          "login": {
-            "ok": true,
-            "status": 200,
-            "role": "admin",
-            "ms": 88.5
-          },
-          "landing": "http://127.0.0.1:51755/dashboard",
-          "consoleErrors": [],
-          "exceptions": [],
-          "networkFailures": [],
-          "navs": [
-            "http://127.0.0.1:51755/",
-            "http://127.0.0.1:51755/dashboard/overview"
-          ],
-          "ctxDestroyed": 0,
-          "recoveredPages": 0
-        },
-        {
-          "steps": [
-            {
-              "name": "welcome",
-              "navigateMs": 167,
-              "href": "http://127.0.0.1:51755/dashboard",
-              "state": {
-                "href": "http://127.0.0.1:51755/dashboard",
-                "path": "/dashboard",
-                "readyState": "complete",
-                "bodyLen": 878,
-                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
-                "hasLayout": true,
-                "hasErrorText": true,
-                "isEmpty": false
-              }
-            },
-            {
-              "name": "login",
-              "login": {
-                "ok": true,
-                "status": 200,
-                "role": "admin",
-                "ms": 81
-              }
-            },
-            {
-              "name": "dashboard-overview",
-              "navigateMs": 171,
-              "metrics": {
-                "fcp": 40,
-                "lcp": 92,
-                "lcpTs": 104.80000000074506,
+                "fcp": 36,
+                "lcp": 132,
+                "lcpTs": 140.69999999925494,
                 "cls": 0.0008532012939453125,
                 "longTasks": {
                   "count": 0,
@@ -382,49 +277,101 @@
                 },
                 "errors": [],
                 "resources": {
-                  "count": 114,
-                  "transfer": 2182839
+                  "count": 115,
+                  "transfer": 2185635
                 },
                 "domNodes": 723,
-                "dcl": 19.5,
-                "load": 43.90000000037253,
+                "dcl": 19.199999999254942,
+                "load": 44.59999999962747,
                 "path": "/dashboard",
                 "readyState": "complete"
               },
               "state": {
-                "href": "http://127.0.0.1:51755/dashboard",
+                "href": "http://127.0.0.1:51918/dashboard",
                 "path": "/dashboard",
                 "readyState": "complete",
-                "bodyLen": 878,
+                "bodyLen": 879,
                 "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
                 "hasLayout": true,
                 "hasErrorText": true,
                 "isEmpty": false
               },
-              "landing": "http://127.0.0.1:51755/dashboard"
+              "landing": "http://127.0.0.1:51918/dashboard"
             },
             {
               "name": "switch-nav",
               "href": "/dashboard/warnings",
               "marks": {
-                "click": 1485,
-                "firstFrame": 2.199999999254942,
-                "pathChange": 2.199999999254942,
-                "firstMutation": 1.199999999254942,
-                "routeReady": 2.900000000372529,
-                "settled": 2.900000000372529,
-                "contentReady": 2.900000000372529,
+                "click": 1509.5999999996275,
+                "firstFrame": 20.199999999254942,
+                "pathChange": 20.299999998882413,
+                "firstMutation": 1.099999999627471,
+                "routeReady": 20.59999999962747,
+                "settled": 20.59999999962747,
+                "contentReady": 20.59999999962747,
                 "timedOut": false,
                 "timeout": false,
                 "href": "/dashboard/warnings",
                 "targetPath": "/dashboard/warnings",
                 "path": "/dashboard/warnings",
-                "textBefore": 768,
-                "textAfter": 748,
+                "textBefore": 769,
+                "textAfter": 749,
+                "skeletonSeen": true,
+                "skeletonCount": 57,
+                "contentVia": "content",
+                "alreadyThere": false,
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0
+                }
+              },
+              "state": {
+                "href": "http://127.0.0.1:51918/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "readyState": "complete",
+                "bodyLen": 660,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警与处置 预警中心 未闭环预警 5 起 需快速处置 已确认预警 0 起 闭环处理中 消",
+                "hasLayout": true,
+                "hasErrorText": false,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "switch-detail",
+              "href": "/dashboard/warnings/801",
+              "marks": {
+                "clicked": true,
+                "strategy": "row-click",
+                "rowSelector": "[class*=\"warning-item\"]",
+                "rowText": "AI 综合风险评分（图像+降水+地理+设备） · HZ-001\n橙色预警\n26\nai_score=84.00, mode",
+                "candidateAttempts": [
+                  "[class*=\"warning-item\"] x3"
+                ],
+                "navigated": true,
+                "detailPathMatched": true,
+                "click": 2165.5999999996275,
+                "firstFrame": 12.799999998882413,
+                "pathChange": 12.900000000372529,
+                "firstMutation": 0.5,
+                "routeReady": 13.699999999254942,
+                "settled": 13.699999999254942,
+                "contentReady": 13.699999999254942,
+                "timedOut": false,
+                "timeout": false,
+                "href": "http://127.0.0.1:51918/dashboard/warnings/801",
+                "targetPath": "/dashboard/warnings/801",
+                "path": "/dashboard/warnings/801",
+                "textBefore": 560,
+                "textAfter": 912,
                 "skeletonSeen": false,
-                "skeletonCount": 57,
                 "contentVia": "content",
                 "alreadyThere": false,
+                "failedToNavigate": false,
+                "skeletonCount": 0,
                 "inp": {
                   "max": 0,
                   "count": 0
@@ -434,32 +381,29 @@
                   "duration": 0
                 }
               },
+              "strategy": "row-click",
               "state": {
-                "href": "http://127.0.0.1:51755/dashboard/warnings",
-                "path": "/dashboard/warnings",
+                "href": "http://127.0.0.1:51918/dashboard/warnings/801",
+                "path": "/dashboard/warnings/801",
                 "readyState": "complete",
-                "bodyLen": 660,
-                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警与处置 预警中心 未闭环预警 5 起 需快速处置 已确认预警 0 起 闭环处理中 消",
+                "bodyLen": 464,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警详情 返回 刷新 AI 综合风险评分（图像+降水+地理+设备） · HZ-001 橙色预",
                 "hasLayout": true,
-                "hasErrorText": false,
+                "hasErrorText": true,
                 "isEmpty": false
               }
-            },
-            {
-              "name": "switch-detail",
-              "skipped": "当前页与 hazards 列表都没找到详情链接（可能数据为空或无权限）"
             },
             {
               "name": "interaction",
               "interaction": {
                 "clicked": true,
-                "label": "全部灾害",
-                "firstFrameMs": 12.400000000372529,
+                "label": "刷新",
+                "firstFrameMs": 4.199999999254942,
                 "inpMax": 0,
                 "inpCountDelta": 0,
                 "longTaskCountDelta": 0,
                 "longTaskMsDelta": 0,
-                "elapsedMs": 516.4000000003725,
+                "elapsedMs": 505.3999999985099,
                 "limit": 20000,
                 "inpAfter": {
                   "max": 0,
@@ -472,15 +416,15 @@
             "ok": true,
             "status": 200,
             "role": "admin",
-            "ms": 81
+            "ms": 87.90000000037253
           },
-          "landing": "http://127.0.0.1:51755/dashboard",
+          "landing": "http://127.0.0.1:51918/dashboard",
           "consoleErrors": [],
           "exceptions": [],
           "networkFailures": [],
           "navs": [
-            "http://127.0.0.1:51755/",
-            "http://127.0.0.1:51755/dashboard/overview"
+            "http://127.0.0.1:51918/",
+            "http://127.0.0.1:51918/dashboard/overview"
           ],
           "ctxDestroyed": 0,
           "recoveredPages": 0
@@ -489,13 +433,13 @@
           "steps": [
             {
               "name": "welcome",
-              "navigateMs": 179,
-              "href": "http://127.0.0.1:51755/dashboard",
+              "navigateMs": 180,
+              "href": "http://127.0.0.1:51918/dashboard",
               "state": {
-                "href": "http://127.0.0.1:51755/dashboard",
+                "href": "http://127.0.0.1:51918/dashboard",
                 "path": "/dashboard",
                 "readyState": "complete",
-                "bodyLen": 878,
+                "bodyLen": 879,
                 "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
                 "hasLayout": true,
                 "hasErrorText": true,
@@ -508,16 +452,16 @@
                 "ok": true,
                 "status": 200,
                 "role": "admin",
-                "ms": 81.40000000037253
+                "ms": 82.80000000074506
               }
             },
             {
               "name": "dashboard-overview",
-              "navigateMs": 170,
+              "navigateMs": 86,
               "metrics": {
-                "fcp": 40,
-                "lcp": 96,
-                "lcpTs": 106.20000000111759,
+                "fcp": 36,
+                "lcp": 80,
+                "lcpTs": 80.29999999888241,
                 "cls": 0.0008532012939453125,
                 "longTasks": {
                   "count": 0,
@@ -530,45 +474,45 @@
                 },
                 "errors": [],
                 "resources": {
-                  "count": 114,
-                  "transfer": 2182839
+                  "count": 115,
+                  "transfer": 2185635
                 },
                 "domNodes": 723,
-                "dcl": 24.200000001117587,
-                "load": 49.30000000074506,
+                "dcl": 17,
+                "load": 41.29999999888241,
                 "path": "/dashboard",
                 "readyState": "complete"
               },
               "state": {
-                "href": "http://127.0.0.1:51755/dashboard",
+                "href": "http://127.0.0.1:51918/dashboard",
                 "path": "/dashboard",
                 "readyState": "complete",
-                "bodyLen": 878,
+                "bodyLen": 879,
                 "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
                 "hasLayout": true,
                 "hasErrorText": true,
                 "isEmpty": false
               },
-              "landing": "http://127.0.0.1:51755/dashboard"
+              "landing": "http://127.0.0.1:51918/dashboard"
             },
             {
               "name": "switch-nav",
               "href": "/dashboard/warnings",
               "marks": {
-                "click": 1483.5,
-                "firstFrame": 19.600000001490116,
-                "pathChange": 19.700000001117587,
-                "firstMutation": 1.1000000014901161,
-                "routeReady": 20.100000001490116,
-                "settled": 20.100000001490116,
-                "contentReady": 20.100000001490116,
+                "click": 1400.2999999988824,
+                "firstFrame": 21.90000000037253,
+                "pathChange": 22,
+                "firstMutation": 1.300000000745058,
+                "routeReady": 22.300000000745058,
+                "settled": 22.300000000745058,
+                "contentReady": 22.300000000745058,
                 "timedOut": false,
                 "timeout": false,
                 "href": "/dashboard/warnings",
                 "targetPath": "/dashboard/warnings",
                 "path": "/dashboard/warnings",
-                "textBefore": 768,
-                "textAfter": 748,
+                "textBefore": 769,
+                "textAfter": 749,
                 "skeletonSeen": true,
                 "skeletonCount": 57,
                 "contentVia": "content",
@@ -583,7 +527,7 @@
                 }
               },
               "state": {
-                "href": "http://127.0.0.1:51755/dashboard/warnings",
+                "href": "http://127.0.0.1:51918/dashboard/warnings",
                 "path": "/dashboard/warnings",
                 "readyState": "complete",
                 "bodyLen": 660,
@@ -595,19 +539,68 @@
             },
             {
               "name": "switch-detail",
-              "skipped": "当前页与 hazards 列表都没找到详情链接（可能数据为空或无权限）"
+              "href": "/dashboard/warnings/801",
+              "marks": {
+                "clicked": true,
+                "strategy": "row-click",
+                "rowSelector": "[class*=\"warning-item\"]",
+                "rowText": "AI 综合风险评分（图像+降水+地理+设备） · HZ-001\n橙色预警\n26\nai_score=84.00, mode",
+                "candidateAttempts": [
+                  "[class*=\"warning-item\"] x3"
+                ],
+                "navigated": true,
+                "detailPathMatched": true,
+                "click": 2048.7999999988824,
+                "firstFrame": 17.40000000037253,
+                "pathChange": 17.5,
+                "firstMutation": 0.5,
+                "routeReady": 17.700000001117587,
+                "settled": 17.700000001117587,
+                "contentReady": 17.700000001117587,
+                "timedOut": false,
+                "timeout": false,
+                "href": "http://127.0.0.1:51918/dashboard/warnings/801",
+                "targetPath": "/dashboard/warnings/801",
+                "path": "/dashboard/warnings/801",
+                "textBefore": 560,
+                "textAfter": 914,
+                "skeletonSeen": false,
+                "contentVia": "content",
+                "alreadyThere": false,
+                "failedToNavigate": false,
+                "skeletonCount": 0,
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0
+                }
+              },
+              "strategy": "row-click",
+              "state": {
+                "href": "http://127.0.0.1:51918/dashboard/warnings/801",
+                "path": "/dashboard/warnings/801",
+                "readyState": "complete",
+                "bodyLen": 464,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警详情 返回 刷新 AI 综合风险评分（图像+降水+地理+设备） · HZ-001 橙色预",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              }
             },
             {
               "name": "interaction",
               "interaction": {
                 "clicked": true,
-                "label": "全部灾害",
-                "firstFrameMs": 5.200000001117587,
+                "label": "刷新",
+                "firstFrameMs": 15,
                 "inpMax": 0,
                 "inpCountDelta": 0,
                 "longTaskCountDelta": 0,
                 "longTaskMsDelta": 0,
-                "elapsedMs": 506.40000000037253,
+                "elapsedMs": 519.2000000011176,
                 "limit": 20000,
                 "inpAfter": {
                   "max": 0,
@@ -620,15 +613,212 @@
             "ok": true,
             "status": 200,
             "role": "admin",
-            "ms": 81.40000000037253
+            "ms": 82.80000000074506
           },
-          "landing": "http://127.0.0.1:51755/dashboard",
+          "landing": "http://127.0.0.1:51918/dashboard",
           "consoleErrors": [],
           "exceptions": [],
           "networkFailures": [],
           "navs": [
-            "http://127.0.0.1:51755/",
-            "http://127.0.0.1:51755/dashboard/overview"
+            "http://127.0.0.1:51918/",
+            "http://127.0.0.1:51918/dashboard/overview"
+          ],
+          "ctxDestroyed": 0,
+          "recoveredPages": 0
+        },
+        {
+          "steps": [
+            {
+              "name": "welcome",
+              "navigateMs": 174,
+              "href": "http://127.0.0.1:51918/dashboard",
+              "state": {
+                "href": "http://127.0.0.1:51918/dashboard",
+                "path": "/dashboard",
+                "readyState": "complete",
+                "bodyLen": 879,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "login",
+              "login": {
+                "ok": true,
+                "status": 200,
+                "role": "admin",
+                "ms": 91.69999999925494
+              }
+            },
+            {
+              "name": "dashboard-overview",
+              "navigateMs": 89,
+              "metrics": {
+                "fcp": 28,
+                "lcp": 84,
+                "lcpTs": 85.59999999962747,
+                "cls": 0.0008532012939453125,
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0,
+                  "max": 0
+                },
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "errors": [],
+                "resources": {
+                  "count": 97,
+                  "transfer": 1572834
+                },
+                "domNodes": 723,
+                "dcl": 21.199999999254942,
+                "load": 46.30000000074506,
+                "path": "/dashboard",
+                "readyState": "complete"
+              },
+              "state": {
+                "href": "http://127.0.0.1:51918/dashboard",
+                "path": "/dashboard",
+                "readyState": "complete",
+                "bodyLen": 879,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 监测与态势 综合态势大屏 实时监测地图 区域专项 时相对比 气象分析 统计分析 监测与态势 综合态势大屏 总览 多时相对比 监测灾害点 9 处 实时",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              },
+              "landing": "http://127.0.0.1:51918/dashboard"
+            },
+            {
+              "name": "switch-nav",
+              "href": "/dashboard/warnings",
+              "marks": {
+                "click": 1395.199999999255,
+                "firstFrame": 20.200000001117587,
+                "pathChange": 20.300000000745058,
+                "firstMutation": 1.1000000014901161,
+                "routeReady": 20.600000001490116,
+                "settled": 20.600000001490116,
+                "contentReady": 20.600000001490116,
+                "timedOut": false,
+                "timeout": false,
+                "href": "/dashboard/warnings",
+                "targetPath": "/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "textBefore": 769,
+                "textAfter": 749,
+                "skeletonSeen": true,
+                "skeletonCount": 57,
+                "contentVia": "content",
+                "alreadyThere": false,
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0
+                }
+              },
+              "state": {
+                "href": "http://127.0.0.1:51918/dashboard/warnings",
+                "path": "/dashboard/warnings",
+                "readyState": "complete",
+                "bodyLen": 660,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警与处置 预警中心 未闭环预警 5 起 需快速处置 已确认预警 0 起 闭环处理中 消",
+                "hasLayout": true,
+                "hasErrorText": false,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "switch-detail",
+              "href": "/dashboard/warnings/801",
+              "marks": {
+                "clicked": true,
+                "strategy": "row-click",
+                "rowSelector": "[class*=\"warning-item\"]",
+                "rowText": "AI 综合风险评分（图像+降水+地理+设备） · HZ-001\n橙色预警\n26\nai_score=84.00, mode",
+                "candidateAttempts": [
+                  "[class*=\"warning-item\"] x3"
+                ],
+                "navigated": true,
+                "detailPathMatched": true,
+                "click": 2042.4000000003725,
+                "firstFrame": 6.099999999627471,
+                "pathChange": 23.40000000037253,
+                "firstMutation": 0.599999999627471,
+                "routeReady": 23.800000000745058,
+                "settled": 23.800000000745058,
+                "contentReady": 23.800000000745058,
+                "timedOut": false,
+                "timeout": false,
+                "href": "http://127.0.0.1:51918/dashboard/warnings/801",
+                "targetPath": "/dashboard/warnings/801",
+                "path": "/dashboard/warnings/801",
+                "textBefore": 560,
+                "textAfter": 914,
+                "skeletonSeen": false,
+                "contentVia": "content",
+                "alreadyThere": false,
+                "failedToNavigate": false,
+                "skeletonCount": 0,
+                "inp": {
+                  "max": 0,
+                  "count": 0
+                },
+                "longTasks": {
+                  "count": 0,
+                  "duration": 0
+                }
+              },
+              "strategy": "row-click",
+              "state": {
+                "href": "http://127.0.0.1:51918/dashboard/warnings/801",
+                "path": "/dashboard/warnings/801",
+                "readyState": "complete",
+                "bodyLen": 464,
+                "sample": "御灾智巡 YuZaiGuard v1.8 监测与态势 灾害研判 9 预警与处置 5 设备与数据 系统管理 新建 A admin 预警与处置 预警中心 5 应急事件 资源调度指挥 路径规划 预警详情 返回 刷新 AI 综合风险评分（图像+降水+地理+设备） · HZ-001 橙色预",
+                "hasLayout": true,
+                "hasErrorText": true,
+                "isEmpty": false
+              }
+            },
+            {
+              "name": "interaction",
+              "interaction": {
+                "clicked": true,
+                "label": "刷新",
+                "firstFrameMs": 8.799999998882413,
+                "inpMax": 0,
+                "inpCountDelta": 0,
+                "longTaskCountDelta": 0,
+                "longTaskMsDelta": 0,
+                "elapsedMs": 510,
+                "limit": 20000,
+                "inpAfter": {
+                  "max": 0,
+                  "count": 0
+                }
+              }
+            }
+          ],
+          "login": {
+            "ok": true,
+            "status": 200,
+            "role": "admin",
+            "ms": 91.69999999925494
+          },
+          "landing": "http://127.0.0.1:51918/dashboard",
+          "consoleErrors": [],
+          "exceptions": [],
+          "networkFailures": [],
+          "navs": [
+            "http://127.0.0.1:51918/",
+            "http://127.0.0.1:51918/dashboard/overview"
           ],
           "ctxDestroyed": 0,
           "recoveredPages": 0
@@ -638,20 +828,23 @@
         "okRuns": 3,
         "errorRuns": 0,
         "median": {
-          "loginMs": 81.40000000037253,
-          "dashboardNavigateMs": 170,
-          "switchPathChangeMs": 19.700000001117587,
-          "switchSettledMs": 20.100000001490116,
-          "switchRouteReadyMs": 20.100000001490116,
-          "detailPathChangeMs": null,
-          "detailSettledMs": null,
-          "detailRouteReadyMs": null,
-          "interactionFirstFrameMs": 5.200000001117587,
+          "loginMs": 87.90000000037253,
+          "dashboardNavigateMs": 89,
+          "switchPathChangeMs": 20.300000000745058,
+          "switchSettledMs": 20.600000001490116,
+          "switchRouteReadyMs": 20.600000001490116,
+          "detailPathChangeMs": 17.5,
+          "detailSettledMs": 17.700000001117587,
+          "detailRouteReadyMs": 17.700000001117587,
+          "interactionFirstFrameMs": 8.799999998882413,
           "inpMax": 0
         },
         "switchTimedOut": 0,
         "detailTimedOut": 0,
-        "settleTimeoutMs": 5000
+        "settleTimeoutMs": 5000,
+        "detailLinkStrategy": {
+          "row-click": 3
+        }
       }
     }
   },
