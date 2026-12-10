@@ -1,7 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
-import router from './router'
+import router, { prefetchFirstScreenChunks } from './router'
 import { initBackendMode } from './services/dashboardApi'
 import './styles.css'
 import '../design-system/disasterguard/tokens.css'
@@ -106,7 +106,14 @@ async function bootstrap() {
     })
   })
 
-  app.use(pinia).use(router).mount('#app')
+  // 顺序敏感（P8 白屏修复）：
+  //   1. app.use(pinia) 必须先执行 —— prefetchFirstScreenChunks() 内部读 auth store
+  //      （getAuthToken → useAuthStore），没有 active pinia 会抛错并中断 bootstrap；
+  //   2. 预取放在 mount 之前、router 安装之前/紧邻，让 welcome/layout chunk 的请求
+  //      与首次导航同时起飞（fire-and-forget，不 await、不阻塞首绘）。
+  app.use(pinia)
+  prefetchFirstScreenChunks()
+  app.use(router).mount('#app')
 }
 
 bootstrap()

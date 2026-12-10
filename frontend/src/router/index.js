@@ -12,8 +12,9 @@ import {
 // WelcomePage 与 MainLayout 原先 eager import，把欢迎页 ≈27.6 kB 与主布局树
 // （TopToolbar / SidebarNav / NotificationDrawer 等 ≈59 kB）全部压进入口 chunk。
 // 改为路由级懒加载后，入口只保留 main/App/router 与登录态所需的 services；
-// `/` 的首屏体验由下方 prefetchFirstScreenChunks() 兜底：入口 JS 一解析就
-// 与 main.js 的 await initBackendMode() 并行拉取 welcome chunk，不额外等 RTT。
+// `/` 的首屏体验由 main.js 在 app.use(pinia) 之后显式调用的
+// prefetchFirstScreenChunks() 兜底（⚠️ 不能放回本文件模块顶层：它依赖 auth store，
+// 详见该函数注释里的 P8 白屏复盘）。
 const WelcomePage = () => import(/* webpackChunkName: "welcome" */ '../views/WelcomePage.vue')
 const DashboardLayout = () =>
   import(/* webpackChunkName: "main-layout" */ '../layouts/MainLayout.vue') // 使用新版 MainLayout
@@ -131,28 +132,42 @@ const NotFoundPage = {
  * 并行执行。这样从 `/` 首次进入时，welcome chunk 的请求不会被业务初始化拖后，
  * 视觉上仍是「入口 → 页面」两跳，不会出现拆包导致的长白屏。
  * 已有 token 的直链用户不会被误预取 WelcomePage（守卫会把他们送去 dashboard）。
+ *
+ * ⚠️ 调用时机（P8 白屏事故的根因，勿改回模块顶层立即执行）：
+ * 本函数内部读 auth store（getAuthToken / isTokenExpired → useAuthStore），而
+ * `useAuthStore()` 在没有 active pinia 时会抛 `Cannot read properties of
+ * undefined (reading '_s')`。必须在 `main.js` 的 `app.use(pinia)` **之后**调用；
+ * 曾经写在 router 模块顶层立即调用，导致 pinia 尚未安装就执行、bootstrap 中断、
+ * `#app` 永远为空 → 公开页 `/` 整页白屏。
+ * 另外这里做了 try/catch 兜底：预取只是性能优化，任何异常都不允许影响启动。
+ *
+ * @returns {void}
  */
-function prefetchFirstScreenChunks() {
+export function prefetchFirstScreenChunks() {
   if (typeof window === 'undefined') {
     return
   }
-  const pathname = window.location.pathname || '/'
-  if (pathname === '/' || pathname === '/welcome' || pathname === '/login') {
-    const token = getAuthToken()
-    const keepWelcome =
-      !token ||
-      isTokenExpired() ||
-      new URLSearchParams(window.location.search).get('login') === 'true'
-    if (keepWelcome) {
-      void WelcomePage().catch(() => {})
+  try {
+    const pathname = window.location.pathname || '/'
+    if (pathname === '/' || pathname === '/welcome' || pathname === '/login') {
+      const token = getAuthToken()
+      const keepWelcome =
+        !token ||
+        isTokenExpired() ||
+        new URLSearchParams(window.location.search).get('login') === 'true'
+      if (keepWelcome) {
+        void WelcomePage().catch(() => {})
+      }
+      return
     }
-    return
-  }
-  if (/^\/(dashboard|admin)(\/|$)/.test(pathname)) {
-    void DashboardLayout().catch(() => {})
+    if (/^\/(dashboard|admin)(\/|$)/.test(pathname)) {
+      void DashboardLayout().catch(() => {})
+    }
+  } catch (err) {
+    // 例如调用方把时机提前到 app.use(pinia) 之前：跳过预取即可，绝不冒泡到启动流程。
+    console.warn('[prefetch] 首屏 chunk 预取已跳过:', err?.message ?? err)
   }
 }
-prefetchFirstScreenChunks()
 
 /**
  * Cesium 控件样式按需注入。
