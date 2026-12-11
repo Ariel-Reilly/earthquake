@@ -1,0 +1,42 @@
+[
+  {
+    "path": "/dashboard/warnings",
+    "name": "warnings",
+    "err": true,
+    "h2": 1,
+    "tier": 0,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "path": "/dashboard/confirmation-workbench",
+    "name": "confirmation-workbench",
+    "err": false,
+    "h2": 2,
+    "tier": 1,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "path": "/dashboard/emergency",
+    "name": "emergency",
+    "err": false,
+    "h2": 1,
+    "tier": 0,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "path": "/dashboard/system-monitor",
+    "name": "system-monitor",
+    "err": false,
+    "h2": 1,
+    "tier": 1,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "path": "/dashboard/hazards",
+    "name": "hazards",
+    "err": false,
+    "h2": 3,
+    "tier": 1,
+    "title": "御灾智巡 · DisasterGuard"
+  }
+]

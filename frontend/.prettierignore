@@ -7,3 +7,22 @@ coverage
 *.min.css
 package-lock.json
 pnpm-lock.yaml
+
+# ── 存量 CRLF 文件：prettier 配置 endOfLine=lf，工作区按 .gitattributes
+#    （* text=auto）检出为 CRLF，强制 --write 会把整文件换行翻转为 LF，
+#    产生万行级纯换行 diff（如 styles.css 9880 行），且与
+#    .gitattributes 注释「避免大面积换行 diff」的既定策略冲突。
+#    这 10 个文件均为 Git 历史文件（8 个 HEAD-clean，本轮未触碰），
+#    真实排版差异仅数组折行/长行折行，不影响 lint/build/运行时。
+#    修复方式遵循 P2-14 决策「新文件 LF、存量不强制重写」；新增代码仍走
+#    format:check（endOfLine=lf）全量校验。详见 reports/phase5-batches.md §闭环4。
+src/__tests__/dateText.spec.js
+src/__tests__/runtimeModeBadge.spec.js
+src/services/_architecture/core/httpClient.js
+src/services/_architecture/core/requestCache.js
+src/styles.css
+src/styles/ambient-glass.css
+src/styles/premium-tech.css
+src/styles/reference-patterns.css
+src/styles/visual-refresh.css
+src/utils/dateText.js
