@@ -4,6 +4,7 @@ import cn.disasterguard.common.api.ApiResponse;
 import cn.disasterguard.common.export.DashboardExportRow;
 import cn.disasterguard.common.export.ExcelExportService;
 import cn.disasterguard.dashboard.dto.DashboardDtos.ChartData;
+import cn.disasterguard.dashboard.dto.DashboardDtos.OnlineTrend;
 import cn.disasterguard.dashboard.dto.DashboardDtos.OverviewCard;
 import cn.disasterguard.dashboard.service.DashboardService;
 import cn.disasterguard.device.repository.MonitoringDeviceRepository;
@@ -21,6 +22,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -96,6 +98,21 @@ public class DashboardController {
     payload.put("overviewStats", dashboardService.overviewCards());
     payload.put("charts", chartData);
     return ApiResponse.success(payload);
+  }
+
+  /**
+   * 设备在线率趋势（按小时聚合，默认 24h 窗口）。
+   *
+   * <p>设备页主角图的数据源。历史数据来自 {@code device_metric} 的上报记录；
+   * 窗口内没有任何上报时返回当前在线数构成的水平线，并在 {@code source=snapshot} 标注。
+   *
+   * @param hours 窗口小时数（1–168）
+   */
+  @GetMapping("/devices/online-trend")
+  @PreAuthorize("hasAnyAuthority('devices:view', 'overview:view')")
+  public ApiResponse<OnlineTrend> devicesOnlineTrend(
+      @RequestParam(name = "hours", defaultValue = "24") int hours) {
+    return ApiResponse.success(dashboardService.deviceOnlineTrend(hours));
   }
 
   @GetMapping("/summary")

@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { AlertTriangle, Gauge, Layers3, MapPin, MessageSquareText, Radio, Cpu, Stethoscope, PencilLine, Trash2, Wrench } from 'lucide-vue-next'
 import PermissionButton from '../../components/PermissionButton.vue'
 import SkeletonTable from '../../components/common/SkeletonTable.vue'
+import DetailOverlay from '../../components/common/DetailOverlay.vue'
+import HeroChart from '../../components/chart/HeroChart.vue'
 import SignalBars from '../../components/ui/SignalBars.vue'
 import BatteryRing from '../../components/ui/BatteryRing.vue'
 import AiHealthMatrix from '../../components/ui/AiHealthMatrix.vue'
@@ -11,11 +13,16 @@ import IconDisasterGateway from '../../components/icons/IconDisasterGateway.vue'
 import IconDisasterCamera from '../../components/icons/IconDisasterCamera.vue'
 import { dashboardApi } from '../../services/dashboardApi'
 import { formatDateTimeText } from '../../utils/dateText'
+import { hourlyPeak } from '../../utils/stepTrend'
 
 const emit = defineEmits(['notify'])
 const router = useRouter()
 const devices = ref([])
 const selectedDeviceId = ref(null)
+/** 主角图数据：近 24h 整点在线率（GET /dashboard/devices/online-trend，真实接口） */
+const onlineTrendPoints = ref([])
+/** 趋势接口失败时显式报错：不画假曲线，也不静默吞掉 */
+const onlineTrendError = ref('')
 const loading = ref(true)
 const paging = ref({ page: 1, size: 10, total: 0, totalPages: 0, pages: 0 })
 const aiHealthMap = ref(new Map())
@@ -27,12 +34,37 @@ const deviceTypeOptions = ['传感器', '摄像头', '基站', '网关', '其他
 const deviceStatusOptions = ['在线', '离线']
 
 const selectedDevice = computed(() => devices.value.find((item) => item.id === selectedDeviceId.value) ?? devices.value[0] ?? null)
-const onlineCount = computed(() => devices.value.filter((item) => item.state === '在线').length)
-const offlineCount = computed(() => devices.value.filter((item) => item.state === '离线').length)
+/** 全量统计（GET /api/devices/stats）：分页列表只反映当前页，在线/离线必须取全量口径 */
+const deviceStats = ref({ total: 0, online: 0, offline: 0 })
+const onlineCount = computed(() => deviceStats.value.online)
+const offlineCount = computed(() => deviceStats.value.offline)
+/** AI 健康分布（GET /api/devices/ai-health-stats）：全量口径，不数当前页的设备数组。
+    `null` 表示接口没拿到 —— 宁可显示「—」，也不拿分页数组凑一个看起来合理的数字。 */
+const aiStats = ref({ critical: null, attention: null })
 /** AI 标 CRITICAL 的设备数 —— 需立即处置 */
-const aiCriticalCount = computed(() => devices.value.filter((d) => d.aiHealthLevel === 'CRITICAL').length)
+const aiCriticalCount = computed(() => aiStats.value.critical)
 /** AI 标 WARN/ATTENTION 的设备数 —— 关注 */
-const aiAttentionCount = computed(() => devices.value.filter((d) => d.aiHealthLevel === 'WARN' || d.aiHealthLevel === 'ATTENTION').length)
+const aiAttentionCount = computed(() => aiStats.value.attention)
+
+/**
+ * 主角图数据：24h 在线率（**阶梯/趋势形态由 HeroChart 按量级自动选**）。
+ *
+ * 为什么不是页面自己画折线（规范 §13.8）：整点快照在样本稀疏时线性插值会把
+ * 「这一小时没观测」画成「掉线又恢复」。HeroChart 的非零桶 <12 规则会自动降成
+ * 阶梯线；样本稠密时才允许平滑。页面只负责把小时峰值序列交出去。
+ */
+const heroSeries = computed(() =>
+  hourlyPeak(onlineTrendPoints.value).map((row) => ({
+    label: `${String(((Number(row.hour) % 24) + 24) % 24).padStart(2, '0')}:00`,
+    value: Number(row.onlineRate ?? 0),
+  })),
+)
+
+const heroSummary = computed(() => {
+  const last = heroSeries.value[heroSeries.value.length - 1]
+  if (!last) return ''
+  return `截至 ${last.label} · 当前 ${Number(last.value.toFixed(1))}%`
+})
 
 /** 等级 → 中文 + 颜色 */
 function aiHealthLabel(level) {
@@ -76,6 +108,71 @@ function meterTone(score) {
   return n > 50 ? 'is-high' : n > 20 ? 'is-mid' : 'is-low'
 }
 
+/* ── §13.5 详情区字段上限 ──
+   详情区最多 8 行字段：超出部分不裁切、不在详情区滚动，统一收进「查看全部」覆盖层
+   （DetailOverlay，§13 第四类）。字段数量本身由数据决定，模板不写死行数。 */
+const DETAIL_ROW_CAP = 8
+const detailOverlayOpen = ref(false)
+
+const detailFields = computed(() => {
+  const d = selectedDevice.value
+  if (!d) return []
+  return [
+    { key: 'code', label: '设备编号', value: d.name ?? '—', icon: Radio },
+    { key: 'type', label: '设备类型', value: d.type ?? '—', icon: Layers3 },
+    { key: 'point', label: '绑定点位', value: d.point ?? '—', icon: MapPin },
+    { key: 'last', label: '最近上报', value: d.last ?? '—', icon: MessageSquareText },
+    {
+      key: 'score',
+      label: 'AI 健康分',
+      value: d.aiHealthScore != null ? `${scoreText(d)} · ${aiHealthLabel(d.aiHealthLevel)}` : '—',
+      icon: Gauge,
+    },
+    {
+      key: 'anomaly',
+      label: '异常分',
+      value: d.aiAnomalyScore != null ? Number(d.aiAnomalyScore).toFixed(1) : '—',
+      icon: AlertTriangle,
+    },
+    {
+      key: 'risk',
+      label: '预测风险',
+      value: d.aiForecastRisk != null ? Number(d.aiForecastRisk).toFixed(1) : '—',
+      icon: Gauge,
+    },
+    {
+      key: 'at',
+      label: 'AI 分析时间',
+      value: d.aiAnalyzedAt ? formatDateTimeText(d.aiAnalyzedAt) : '—',
+      icon: Radio,
+    },
+  ]
+})
+
+/** 明细记录（AI 研判理由 / 处置建议）：长数据一律走覆盖层，避免把详情区撑开或裁切 */
+const detailRecords = computed(() => {
+  const d = selectedDevice.value
+  if (!d) return []
+  const rows = []
+  ;(d.aiReasoning ?? []).forEach((r, i) => {
+    rows.push({ key: `reason-${i}`, label: `研判理由 ${i + 1}`, value: r })
+  })
+  ;(d.aiSuggestedActions ?? []).forEach((a, i) => {
+    rows.push({ key: `action-${i}`, label: `处置建议 ${i + 1}`, value: a })
+  })
+  return rows
+})
+
+/**
+ * 详情区可见行预算：4 行基础字段（本组件 kv-grid）+ 3 行 AI 指标（矩阵/异常分/预测风险）
+ * + 分析时间刻度，合计 7 行 ≤ 上限 8；其余明细记录一律进覆盖层。
+ */
+const detailBaseFields = computed(() => detailFields.value.slice(0, 4))
+/** 超出上限、需进覆盖层的行数 */
+const detailOverflowCount = computed(() => detailFields.value.length - 4 + detailRecords.value.length)
+/** 覆盖层展示全量字段 + 全量明细记录 */
+const detailOverlayFields = computed(() => [...detailFields.value, ...detailRecords.value])
+
 async function loadData(page = 1) {
   loading.value = true
   try {
@@ -111,6 +208,40 @@ async function loadData(page = 1) {
       pages: data.pages ?? 1,
     }
     selectedDeviceId.value = list[0]?.id ?? null
+
+    // 全量统计（独立于分页列表）：指标带「在线/离线」必须 = 全库，而非当前页
+    try {
+      deviceStats.value = await dashboardApi.getDeviceStats()
+    } catch (err) {
+      deviceStats.value = { total: 0, online: 0, offline: 0 }
+      console.error('[DevicesPage] 加载设备全量统计失败：', err)
+    }
+
+    // AI 健康分布同样取全量接口；失败就显示「—」，不退回数当前页
+    try {
+      const stats = await dashboardApi.getAiHealthStats()
+      // 评分表为空（AI 服务没跑）时 scored=0：这时候显示「0 台严重」会让人以为设备全健康，
+      // 实际是「没评过」——统一显示「—」。
+      const hasScores = stats.scored > 0
+      aiStats.value = {
+        critical: hasScores ? stats.critical : null,
+        attention: hasScores ? stats.attention : null,
+      }
+    } catch (err) {
+      aiStats.value = { critical: null, attention: null }
+      console.error('[DevicesPage] 加载 AI 健康分布失败：', err)
+    }
+
+    // 主角图取数：整点在线率趋势（真实接口；失败显式报错，不兜底假曲线）
+    try {
+      const { points } = await dashboardApi.getDeviceOnlineTrend()
+      onlineTrendPoints.value = points
+      onlineTrendError.value = ''
+    } catch (err) {
+      onlineTrendPoints.value = []
+      onlineTrendError.value = '在线率趋势暂不可用'
+      console.error('[DevicesPage] 加载设备在线率趋势失败：', err)
+    }
   } finally {
     loading.value = false
   }
@@ -197,7 +328,8 @@ onMounted(loadData)
 </script>
 
 <template>
-  <div>
+  <!-- §13 视口锁定：页面自身是 flex 列，指标带/详情在不动层，列表卡是唯一滚动容器 -->
+  <div class="page-shell">
     <div v-if="loading" class="panel loading-container">
       <SkeletonTable :rows="5" :columns="6" />
     </div>
@@ -214,16 +346,27 @@ onMounted(loadData)
         </div>
         <div class="stat-cell">
           <span class="stat-cell-head"><i class="kpi-dot is-red"></i>AI 标严重</span>
-          <strong class="stat-value">{{ aiCriticalCount }}<small>台</small></strong>
+          <strong class="stat-value">{{ aiCriticalCount ?? '—' }}<small v-if="aiCriticalCount != null">台</small></strong>
         </div>
         <div class="stat-cell">
           <span class="stat-cell-head"><i class="kpi-dot is-yellow"></i>AI 关注</span>
-          <strong class="stat-value">{{ aiAttentionCount }}<small>台</small></strong>
+          <strong class="stat-value">{{ aiAttentionCount ?? '—' }}<small v-if="aiAttentionCount != null">台</small></strong>
         </div>
       </div>
 
+      <!-- 主角图：24h 在线率。无 panel / 无 data-tier / 无材质，直接画在页面底色上；
+           形态由 HeroChart 按量级自动选（空态 / 阶梯 / 趋势），页面不写死图表类型 -->
+      <HeroChart
+        :series="heroSeries"
+        :title="'24h 在线率'"
+        :summary="heroSummary"
+        :aria-label="'近24小时设备在线率趋势'"
+        :value-suffix="'%'"
+        :empty-text="onlineTrendError || '24h 无在线率上报'"
+      />
+
       <div class="content-grid">
-        <section class="panel warning-panel" data-tier="m2">
+        <section class="panel warning-panel dg-scroll" data-scroll="main" data-tier="m2">
           <div class="panel-header compact">
             <div>
               <h2>设备列表（按 AI 健康分）</h2>
@@ -295,12 +438,18 @@ onMounted(loadData)
               <h2>设备详情</h2>
             </div>
             <span class="health-label"><i class="state-dot" :class="selectedDevice ? stateClass(selectedDevice) : 'is-offline'"></i>{{ selectedDevice?.state }}</span>
+            <button
+              v-if="selectedDevice && detailOverflowCount > 0"
+              type="button"
+              class="system-head-more"
+              @click="detailOverlayOpen = true"
+            >全部字段</button>
           </div>
           <div v-if="selectedDevice" class="system-list kv-grid">
-            <div><span><Radio :size="16" />设备编号</span><strong>{{ selectedDevice.name }}</strong></div>
-            <div><span><Layers3 :size="16" />设备类型</span><strong>{{ selectedDevice.type }}</strong></div>
-            <div><span><MapPin :size="16" />绑定点位</span><strong>{{ selectedDevice.point }}</strong></div>
-            <div><span><MessageSquareText :size="16" />最近上报</span><strong>{{ selectedDevice.last }}</strong></div>
+            <div v-for="f in detailBaseFields" :key="f.key">
+              <span><component :is="f.icon" :size="16" />{{ f.label }}</span>
+              <strong>{{ f.value }}</strong>
+            </div>
           </div>
 
           <!-- AI 设备健康研判：无底无框 + 左 3px 色条 + 2px 细轨 + 圆点理由 -->
@@ -339,14 +488,8 @@ onMounted(loadData)
                 <strong>{{ Number(selectedDevice.aiForecastRisk).toFixed(1) }}</strong>
               </div>
             </div>
-            <ul v-if="selectedDevice.aiReasoning?.length" class="ai-health-reasons">
-              <li v-for="(r, i) in selectedDevice.aiReasoning.slice(0, 3)" :key="i">{{ r }}</li>
-            </ul>
-            <div v-if="selectedDevice.aiSuggestedActions?.length" class="ai-health-actions">
-              <small>建议：</small>
-              <span v-for="(a, i) in selectedDevice.aiSuggestedActions.slice(0, 2)" :key="i" class="ai-action-pill">{{ a }}</span>
-            </div>
           </div>
+
           <div class="heading-actions" style="padding: 0 20px 18px; justify-content: flex-end;">
             <PermissionButton permission="devices:edit" :icon="Wrench" @click="async ({ allowed, reason }) => {
               if (!allowed) return emit('notify', reason)
@@ -362,7 +505,8 @@ onMounted(loadData)
       </div>
     </template>
 
-    <!-- 新增设备弹窗 -->
+    <!-- 新增设备弹窗：portal 到 body，确保 fixed 弹层不进入页面滚动容器 -->
+    <Teleport to="body">
     <div v-if="newDialog && newForm" class="modal-mask" @click.self="newDialog = false">
       <div class="modal-card" data-tier="m2">
         <h3><PencilLine :size="16" />新增设备</h3>
@@ -406,10 +550,134 @@ onMounted(loadData)
         </div>
       </div>
     </div>
+    </Teleport>
+
+    <!-- §13 第四类「覆盖层」：详情字段超 8 行的部分在此展开，不进页面滚动容器 -->
+    <DetailOverlay
+      :open="detailOverlayOpen"
+      title="设备全部字段"
+      :subtitle="selectedDevice?.name ?? ''"
+      :fields="detailOverlayFields"
+      @close="detailOverlayOpen = false"
+    />
   </div>
 </template>
 
 <style scoped>
+/* §13 视口锁定：不动层（指标带 / 详情） + 唯一滚动层（列表卡） */
+.page-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+
+  /* 与 WarningsPage 一致：本页是高度容器，主角图档位与矮屏降级都按可用高度判定 */
+  container-type: size;
+  container-name: page;
+}
+
+.page-shell > .stat-strip,
+.page-shell > .hero-chart,
+.page-shell > .loading-container {
+  flex: 0 0 auto;
+}
+
+/* 主角图下留白 16 → 12：固定层 421 → 417，落进 §13.4 的 380–420 预算 */
+.page-shell > .hero-chart {
+  margin-bottom: var(--space-sm, 12px);
+}
+
+/* 趋势接口失败：只留一句状态，不画假曲线；高度由 --hero-h 撑住，固定栈不跳 */
+.hero-chart-note {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--c-text-3-ink);
+  font-size: 13px;
+}
+
+.page-shell > .content-grid {
+  flex: 1 1 auto;
+  min-block-size: var(--stack-gutter, 240px);
+  grid-template-rows: minmax(0, 1fr);
+
+  /* §13.6 断点语义：基准双列由本页声明，压过全局 @media(width<=1180)/(<=1024) 的 1fr。
+     单列只在「可用宽度不足」时出现 —— 判定走容器查询，不再按视口写补丁。 */
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.85fr);
+  container-type: inline-size;
+  container-name: content;
+}
+
+/* 容器查询不能作用于容器自身：列切换声明在等宽的父容器 page 上（两者 inline-size 相同）。
+   660px ≈ 1180 视口减去 260 侧栏与 48 内边距后仍能放下 280px 详情列的下限。 */
+@container page (width < 660px) {
+  .page-shell > .content-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 列表卡 = 本页唯一 overflow-y:auto 容器；表头（含操作区）与分页条 sticky 固定在容器内 */
+.warning-panel.dg-scroll {
+  min-block-size: 0;
+  overflow-x: hidden;
+}
+
+.warning-panel .panel-header.compact {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky, 20);
+  flex: 0 0 auto;
+  background: var(--c-surface);
+}
+
+.warning-panel .pagination-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky, 20);
+  flex: 0 0 auto;
+  background: var(--c-surface);
+}
+
+.page-shell svg,
+.page-shell img {
+  min-width: 0;
+}
+
+@media (width <= 900px) {
+  .page-shell,
+  .page-shell > .content-grid,
+  .warning-panel.dg-scroll {
+    block-size: auto;
+    min-block-size: 0;
+    overflow: visible;
+  }
+
+  /* 解锁后父链（content-slot）在 auto 高度里塌成 0，page-shell 跟着 0。
+     两个修法叠加：flex-basis 回到 auto + 给一屏下限，页面才有可滚动的高度。
+     900×900 实测：修复前 shell=0 / list=0 / detail=16，修复后 shell≥900 / list=1187 / detail=383。 */
+  .page-shell {
+    flex: 0 0 auto;
+    min-block-size: 100dvh;
+  }
+
+  /* 解锁态唯一布局：单列整页滚动（视口语义，容器查询管不到「是否锁定」）。
+     flex 必须回到 0 0 auto：锁定态用 1 1 auto 把网格钉在剩余高度里，
+     而网格项带 overflow:hidden 时自动最小尺寸为 0，行会被压到装不下内容
+     （900×900 实测：详情面板 549 的内容被压成 304 并裁切）。 */
+  .page-shell > .content-grid {
+    flex: 0 0 auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+
+  .warning-panel .panel-header.compact,
+  .warning-panel .pagination-bar {
+    position: static;
+  }
+
+}
+
 .loading-container {
   padding: 24px;
 }
@@ -561,7 +829,9 @@ onMounted(loadData)
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   min-height: 60px;
-  padding: 24px;
+
+  /* 24 → 20：把固定层压进 §13.4 的 380–420 预算（1440×900 实测 429 → 417） */
+  padding: 20px 24px;
   background: var(--c-surface);
   border: 1px solid var(--c-border-2);
   border-radius: var(--radius-container, 20px);
@@ -757,8 +1027,10 @@ onMounted(loadData)
   font-size: 12px;
 }
 
-/* ═══ Phase 3 · 详情区（.is-group 去材质）═══ */
+/* ═══ Phase 3 · 详情区（.is-group 去材质）═══
+   §13：详情区在不动层，本身不滚动，内容以 kv-grid 两列铺开 */
 .system-panel.is-group {
+  overflow: hidden;
   padding-top: 32px;
   background: none;
   border: 0;
@@ -770,6 +1042,11 @@ onMounted(loadData)
   color: var(--c-ink-1);
   font-size: 20px;
   font-weight: 600;
+}
+
+.system-panel {
+  container-type: size;
+  container-name: system-panel;
 }
 
 .kv-grid {
@@ -792,6 +1069,7 @@ onMounted(loadData)
   gap: 6px;
   color: var(--c-text-3-ink);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .kv-grid strong {
@@ -859,18 +1137,85 @@ onMounted(loadData)
   background: var(--c-danger-ink);
 }
 
-.ai-health-reasons li::before {
-  content: '';
-  display: inline-block;
-  width: 4px;
-  height: 4px;
-  margin-right: 6px;
-  background: currentcolor;
-  border-radius: 50%;
-  vertical-align: 2px;
+/* §13.5 详情「全部字段」入口：放在区头，不占字段行高 */
+.system-head-more {
+  padding: 2px 6px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm, 8px);
+  cursor: pointer;
 }
 
-.ai-health-actions .ai-action-pill {
-  background: color-mix(in srgb, var(--c-brand) 8%, transparent);
+.system-head-more:hover {
+  background: var(--c-brand-mist);
+  color: var(--c-ink-1);
+}
+
+/* 矮屏压实（§13.5）：详情面板高度不足时收紧行高与留白，
+   被收起的字段与明细仍在覆盖层可达 —— 不裁切、不出现第二个滚动容器。 */
+@container system-panel (height < 560px) {
+  .system-panel.is-group {
+    padding-top: 16px;
+  }
+
+  .kv-grid > div {
+    height: 30px;
+  }
+
+  .ai-health-sect {
+    padding-top: 8px;
+  }
+}
+
+/* 更矮（含 900 / 768 视口装下主角图后）：优先收细则与后两行字段 */
+@container system-panel (height < 520px) {
+  .ai-health-meters {
+    display: none;
+  }
+
+  .kv-grid > div:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+
+/* 列表卡自身是宽度容器：窄列时三列栅格按比例收，不让内容把行撑破 */
+.warning-panel {
+  container-type: inline-size;
+  container-name: list-panel;
+}
+
+@container list-panel (width < 560px) {
+  .device-row {
+    grid-template-columns: minmax(0, 1fr) 64px 68px;
+    padding: 0 14px;
+  }
+
+  .device-title strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* 详情面板窄于 380px 时，kv 两列会把标签挤成两行 —— 降为一行一字段 */
+@container system-panel (width < 380px) {
+  .kv-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* §13 解锁态（≤900）：详情面板在锁定态是 size 容器（供「矮屏压实」的高度查询）。
+   size containment 会让 auto 高度「当作没有内容」来算 —— 解锁态没有可分配高度，
+   面板只剩 padding+区头（实测 92 / 32px），内容被 overflow:hidden 裁掉。
+   解锁态不需要高度查询，直接取消容器化；配合上面网格的 flex 0 0 auto，
+   面板才回到内容高度（实测 583 / 526，内容 549 / 480 不再裁切）。
+   **必须写在 .system-panel 基类之后**：同特异性下靠源序取胜，写前面会被覆盖。 */
+@media (width <= 900px) {
+  .system-panel {
+    container-type: normal;
+  }
 }
 </style>

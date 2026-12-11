@@ -175,7 +175,9 @@ CREATE TABLE IF NOT EXISTS monitoring_device (
   api_key VARCHAR(128),
   geom geometry(Point, 4326),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  -- 'demo' = 演示数据集（scripts/demo/seed-demo.mjs 写入）；prod 启动时若查到即拒绝启动
+  source VARCHAR(32)
 );
 
 CREATE TABLE IF NOT EXISTS warning_rule (
@@ -272,7 +274,9 @@ CREATE TABLE IF NOT EXISTS ai_analysis_result (
   model_name VARCHAR(50),
   result_json TEXT NOT NULL,
   confidence DOUBLE PRECISION,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  -- 'demo' = 演示数据集；生产环境不得存在（DemoDataGuard 启动即拦）
+  source VARCHAR(32)
 );
 
 -- 设备上报的指标样本（位移/雨量/裂缝宽度/倾角等），供预警规则引擎消费
@@ -283,7 +287,9 @@ CREATE TABLE IF NOT EXISTS device_metric (
   metric_code VARCHAR(32) NOT NULL,
   value DOUBLE PRECISION NOT NULL,
   recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  raw_payload TEXT
+  raw_payload TEXT,
+  -- 'demo' = 演示数据集；生产环境不得存在（DemoDataGuard 启动即拦）
+  source VARCHAR(32)
 );
 
 -- =====================================================================
@@ -766,7 +772,9 @@ CREATE TABLE IF NOT EXISTS retrain_record (
   status VARCHAR(20),
   metrics JSON,
   started_at TIMESTAMPTZ,
-  finished_at TIMESTAMPTZ
+  finished_at TIMESTAMPTZ,
+  -- 'demo' = 演示数据集；生产环境不得存在（DemoDataGuard 启动即拦）
+  source VARCHAR(32)
 );
 CREATE INDEX IF NOT EXISTS idx_retrain_model ON retrain_record(model_id);
 
@@ -1129,7 +1137,9 @@ CREATE TABLE IF NOT EXISTS user_todo (
   -- PENDING / COMPLETED / CANCELLED / OVERDUE
   completed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  -- 'demo' = 演示数据集；生产环境不得存在（DemoDataGuard 启动即拦）
+  source VARCHAR(32)
 );
 CREATE INDEX IF NOT EXISTS idx_todo_user_status ON user_todo(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_todo_deadline ON user_todo(deadline) WHERE deadline IS NOT NULL;

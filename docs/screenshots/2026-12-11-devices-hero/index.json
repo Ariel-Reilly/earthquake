@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-11T10:11:40.004Z",
+  "shots": [
+    {
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-11-devices-hero\\devices.1440x900.png",
+      "vp": "1440x900",
+      "name": "devices",
+      "fixed": 413,
+      "list": 461,
+      "content": 1187,
+      "hero": 200,
+      "vw": 1440,
+      "vh": 900,
+      "detailClip": {
+        "clientHeight": 463,
+        "scrollHeight": 463
+      }
+    },
+    {
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-11-devices-hero\\warnings.1440x900.png",
+      "vp": "1440x900",
+      "name": "warnings",
+      "fixed": 450,
+      "list": 424,
+      "content": 424,
+      "hero": 200,
+      "vw": 1440,
+      "vh": 900,
+      "detailClip": {
+        "clientHeight": 426,
+        "scrollHeight": 426
+      }
+    },
+    {
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-11-devices-hero\\devices.1366x768.png",
+      "vp": "1366x768",
+      "name": "devices",
+      "fixed": 261,
+      "list": 481,
+      "content": 1187,
+      "hero": 48,
+      "vw": 1366,
+      "vh": 768,
+      "detailClip": {
+        "clientHeight": 483,
+        "scrollHeight": 483
+      }
+    },
+    {
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-11-devices-hero\\warnings.1366x768.png",
+      "vp": "1366x768",
+      "name": "warnings",
+      "fixed": 290,
+      "list": 452,
+      "content": 452,
+      "hero": 48,
+      "vw": 1366,
+      "vh": 768,
+      "detailClip": {
+        "clientHeight": 454,
+        "scrollHeight": 454
+      }
+    },
+    {
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-11-devices-hero\\devices.overlay.1440x900.png",
+      "vp": "1440x900",
+      "name": "devices.overlay",
+      "open": true,
+      "rows": 30,
+      "fixed": 413,
+      "panelH": 900,
+      "panelScroll": 1757,
+      "entry": "全部字段"
+    }
+  ]
+}

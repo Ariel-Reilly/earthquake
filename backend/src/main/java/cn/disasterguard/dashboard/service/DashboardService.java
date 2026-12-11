@@ -1,6 +1,7 @@
 package cn.disasterguard.dashboard.service;
 
 import cn.disasterguard.dashboard.dto.DashboardDtos.ChartData;
+import cn.disasterguard.dashboard.dto.DashboardDtos.OnlineTrend;
 import cn.disasterguard.dashboard.dto.DashboardDtos.OverviewCard;
 import cn.disasterguard.dashboard.dto.DashboardDtos.RegionRisk;
 import cn.disasterguard.dashboard.dto.DashboardDtos.RiskZone;
@@ -11,7 +12,9 @@ import cn.disasterguard.hazard.repository.HazardPointRepository;
 import cn.disasterguard.task.repository.InspectionTaskRepository;
 import cn.disasterguard.warning.repository.WarningEventRepository;
 import cn.disasterguard.warning.WarningStatus;
+import java.time.Instant;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -198,6 +201,24 @@ public class DashboardService {
       return sample.get(0).getOwner();
     }
     return regionCode;
+  }
+
+  /**
+   * 设备在线率趋势（整点序列）。
+   *
+   * <p>数据源是 {@code device_metric} 的按小时上报聚合 —— 设备表只有当前状态、
+   * 没有状态历史，「某小时有上报」是唯一可回溯的在线证据。分母用设备总数，
+   * 与概览页「在线/总数」口径保持一致。
+   *
+   * @param hours 窗口小时数，收敛到 1–168（1 周）
+   */
+  public OnlineTrend deviceOnlineTrend(int hours) {
+    int window = Math.min(168, Math.max(1, hours));
+    List<Object[]> buckets = metricRepository.countReportingDevicesByHour(window);
+    long total = deviceRepository.count();
+    long online = deviceRepository.countByOnlineStatus("在线");
+    return DeviceOnlineTrendAssembler.assemble(
+        buckets, total, online, window, Instant.now(), ZoneId.systemDefault());
   }
 
   /** 生成「最近 n 个月」由旧到新对齐的整型序列（缺失月份补 0）。 */

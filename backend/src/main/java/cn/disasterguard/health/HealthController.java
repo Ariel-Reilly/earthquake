@@ -1,6 +1,7 @@
 package cn.disasterguard.health;
 
 import cn.disasterguard.common.api.ApiResponse;
+import cn.disasterguard.config.DemoDataGuard;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.sql.DataSource;
@@ -32,6 +33,10 @@ public class HealthController {
   @Autowired(required = false)
   private DataSource dataSource;
 
+  /** 演示数据标记：前端据此显示「演示数据」角标，生产库永远为 false。 */
+  @Autowired(required = false)
+  private DemoDataGuard demoDataGuard;
+
   @Value("${tdengine.enabled:false}")
   private boolean tdengineEnabled;
 
@@ -62,6 +67,7 @@ public class HealthController {
 
     body.put("status", allOk ? "UP" : "DEGRADED");
     body.put("service", "disasterguard-backend");
+    body.put("demo", demoDataGuard != null && demoDataGuard.isDemoDataPresent());
     body.put("details", details);
     body.put("timestamp", java.time.OffsetDateTime.now().toString());
 

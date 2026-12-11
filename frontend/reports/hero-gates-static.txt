@@ -1,0 +1,38 @@
+=== eslint ===
+
+> disasterguard-frontend@1.0.0 lint
+> eslint src/
+
+
+E:\Projects\DisasterGuard\frontend\src\services\dashboardApi.js
+  383:26  error  Expected { after 'if' condition  curly
+
+✖ 1 problem (1 error, 0 warnings)
+  1 error and 0 warnings potentially fixable with the `--fix` option.
+
+ESLINT=1
+=== stylelint ===
+
+> disasterguard-frontend@1.0.0 lint:css
+> stylelint "src/**/*.{css,scss,vue}"
+
+
+src/views/device/DevicesPage.vue
+  [2m1134:1[22m  [31m[31m×[39m  Expected empty line before comment  [2mcomment-empty-line-before[22m
+
+src/views/warning/WarningsPage.vue
+  [2m2058:1[22m  [31m[31m×[39m  Expected empty line before comment  [2mcomment-empty-line-before[22m
+
+[31m×[39m 2 problems ([31m2 errors[39m, [33m0 warnings[39m)
+  2 errors potentially fixable with the "--fix" option.
+
+STYLELINT=2
+=== prettier ===
+
+> disasterguard-frontend@1.0.0 format:check
+> prettier --check "src/**/*.{js,css,scss,html,md,json}"
+
+Checking formatting...
+[[33mwarn[39m] src/services/dashboardApi.js
+[[33mwarn[39m] Code style issues found in the above file. Run Prettier with --write to fix.
+PRETTIER=1

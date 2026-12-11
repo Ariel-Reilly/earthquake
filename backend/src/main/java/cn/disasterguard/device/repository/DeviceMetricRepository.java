@@ -113,6 +113,25 @@ public interface DeviceMetricRepository extends JpaRepository<DeviceMetric, Long
                                 @Param("windowHours") int windowHours);
 
   /**
+   * 按小时聚合「该小时内有上报的设备数」，供仪表盘设备在线率趋势使用。
+   *
+   * <p>为什么用上报行为而不是 {@code online_status}：监控设备表只存当前状态，
+   * 没有状态历史表，无法回放 24 小时前的在线情况；「某小时内有没有数据上报」
+   * 是这份数据里唯一可回溯的在线证据，作为在线数的代理指标。
+   *
+   * @param hours 回溯窗口（小时）
+   * @return [bucket(timestamptz, 整点), count(distinct device_code)]
+   */
+  @Query(value = """
+      SELECT date_trunc('hour', recorded_at) AS bucket, COUNT(DISTINCT device_code) AS cnt
+      FROM device_metric
+      WHERE recorded_at >= NOW() - make_interval(hours => :hours)
+      GROUP BY 1
+      ORDER BY 1
+      """, nativeQuery = true)
+  List<Object[]> countReportingDevicesByHour(@Param("hours") int hours);
+
+  /**
    * 按月统计设备指标上报量：返回 [yyyy-mm, count]。
    * 直接在 DB 侧聚合，避免将全表加载到 JVM。
    */
