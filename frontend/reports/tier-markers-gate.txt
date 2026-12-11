@@ -1,0 +1,11 @@
+
+> disasterguard-frontend@1.0.0 check:tier-markers
+> node scripts/check-tier-markers.mjs --mode=gate
+
+═══ 静态材质标记一致性（markerMismatch gate）═══
+  扫描页面            51
+  带 data-tier 元素   13
+  markerMismatch      0
+  ⚠ data-tier 仅表示设计意图（自声明，未实测），不得作为材质实测值。
+
+✅ GATE PASS：模式 gate；markerMismatch 必须 = 0
