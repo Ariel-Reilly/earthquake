@@ -415,7 +415,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 待确认队列 -->
-    <section class="panel queue-panel">
+    <section class="panel queue-panel" data-tier="m2">
       <header class="panel-head">
         <div>
           <h2><ClipboardCheck :size="18" />待确认队列</h2>
@@ -491,7 +491,7 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- 详情 + 操作栏 -->
-    <section class="panel detail-panel" v-if="selected">
+    <section class="panel detail-panel is-group" v-if="selected">
       <header class="panel-head">
         <div>
           <h2><AlertTriangle :size="18" :class="severityColor(selected.level)" />AI 初筛证据链</h2>
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section v-else class="panel detail-panel placeholder">
+    <section v-else class="panel detail-panel is-group placeholder">
       <p>未选择事件</p>
     </section>
 
@@ -796,8 +796,8 @@ onBeforeUnmount(() => {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 540px;
-  overflow: auto;
+
+  /* 单滚动：不再限制高度/内滚，交由外层 .content-body 统一滚动 */
 }
 
 .queue-skeleton {
@@ -940,6 +940,9 @@ onBeforeUnmount(() => {
   text-align: center;
   padding: 50px 20px;
   color: var(--c-text-4-ink);
+
+  /* 队列容器去掉 max-height 后，空态用 min-height 兜底，避免高度塌陷 */
+  min-height: 540px;
 }
 
 .empty-state p {
