@@ -618,10 +618,10 @@ onBeforeUnmount(() => {
       <button type="button" class="text-btn" @click="reload()">重新加载</button>
     </div>
     <template v-else>
-      <div class="stats-grid">
-        <article v-for="card in statCards" :key="card.key" class="stat-card" :title="card.value == null ? `${card.label}：${card.note}` : undefined">
+      <div class="stats-grid" data-tier="m2" aria-label="预警统计">
+        <article v-for="card in statCards" :key="card.key" class="stat-card is-group" :title="card.value == null ? `${card.label}：${card.note}` : undefined">
           <span class="stat-icon">
-            <component :is="card.icon" :size="15" />
+            <component :is="card.icon" :size="20" />
           </span>
           <div class="stat-copy">
             <span class="stat-label">{{ card.label }}</span>
@@ -635,7 +635,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="content-grid">
-        <section class="panel warning-panel">
+        <section class="panel warning-panel" data-tier="m2">
           <div class="panel-header compact">
             <div>
               <h2>预警列表</h2>
@@ -737,7 +737,7 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <section class="panel system-panel">
+        <section class="panel system-panel is-group">
           <header class="panel-header compact system-head">
             <div class="system-head-title">
               <h2>预警处置</h2>
@@ -973,6 +973,9 @@ onBeforeUnmount(() => {
 .stats-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-md);
+
+  /* 与下方白色面板留出垂直间距，避免两张白卡贴在一起像重叠 */
+  margin-bottom: var(--space-md);
 }
 
 .stat-card {
@@ -997,16 +1000,21 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-sm);
 }
 
-/* 小图标：浅色底圈，颜色统一走 primary-soft */
+/* 图标语法 v1：20px、6px 圆角纯 tint（无描边），不再用圆形大底圈 */
 .stat-icon {
-  width: 28px;
-  height: 28px;
+  width: 20px;
+  height: 20px;
   flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
   background: var(--color-primary-soft);
   color: var(--color-primary);
+}
+
+.stat-icon :deep(svg) {
+  stroke-width: 1.75;
 }
 
 .stat-copy {
