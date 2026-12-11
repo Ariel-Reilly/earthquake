@@ -30,11 +30,15 @@ public class DeviceService {
   private final MonitoringDeviceRepository repository;
   private final HazardPointRepository hazardRepository;
   private final AiRiskEnricher aiEnricher;
+  private final cn.disasterguard.ai.repository.AiDeviceHealthRepository aiHealthRepository;
 
-  public DeviceService(MonitoringDeviceRepository repository, HazardPointRepository hazardRepository, AiRiskEnricher aiEnricher) {
+  public DeviceService(MonitoringDeviceRepository repository, HazardPointRepository hazardRepository,
+      AiRiskEnricher aiEnricher,
+      cn.disasterguard.ai.repository.AiDeviceHealthRepository aiHealthRepository) {
     this.repository = repository;
     this.hazardRepository = hazardRepository;
     this.aiEnricher = aiEnricher;
+    this.aiHealthRepository = aiHealthRepository;
   }
 
   public PageResponse<DeviceDto> page(int page, int size, String keyword, String state) {
@@ -72,6 +76,57 @@ public class DeviceService {
             Comparator.reverseOrder()
         ).thenComparing(DeviceDto::id))
         .toList();
+  }
+
+  /**
+   * 设备全量统计（KPI 指标带专用，非分页口径）。
+   * 前端分页列表只能反映当前页，用它做「在线/离线」计数会在 size=10 时把
+   * 全库 96 台显示成 5/5；这里直接对全表 count，保证指标带数字 = 真实全量。
+   */
+  public Map<String, Long> stats() {
+    long total = repository.count();
+    long online = repository.countByOnlineStatus("在线");
+    long offline = Math.max(0, total - online);
+    Map<String, Long> result = new java.util.LinkedHashMap<>();
+    result.put("total", total);
+    result.put("online", online);
+    result.put("offline", offline);
+    return result;
+  }
+
+  /**
+   * AI 健康分布（指标带专用，非分页口径）。
+   *
+   * <p>设备页的「AI 严重 / 需关注」两格以前数的是当前页 devices 数组，
+   * 按 AI 等级排序后第一页本来就集中了严重设备，数字看着"合理"但和全量无关。
+   * 读数来自 {@code ai_device_health} 全表分组，等级口径与前端 LEVEL_ORDER 一致：
+   * critical=CRITICAL，attention=WARN+ATTENTION，healthy=HEALTHY，其余进 other。
+   */
+  public Map<String, Long> aiHealthStats() {
+    long critical = 0;
+    long attention = 0;
+    long healthy = 0;
+    long total = 0;
+    for (Object[] row : aiHealthRepository.countGroupByHealthLevel()) {
+      String level = row[0] == null ? "" : String.valueOf(row[0]).trim().toUpperCase();
+      long count = ((Number) row[1]).longValue();
+      total += count;
+      switch (level) {
+        case "CRITICAL" -> critical += count;
+        case "WARN", "ATTENTION" -> attention += count;
+        case "HEALTHY" -> healthy += count;
+        default -> {
+          // 未知等级只计入 total，不冒充某一档
+        }
+      }
+    }
+    Map<String, Long> result = new java.util.LinkedHashMap<>();
+    result.put("total", total);
+    result.put("critical", critical);
+    result.put("attention", attention);
+    result.put("healthy", healthy);
+    result.put("scored", critical + attention + healthy);
+    return result;
   }
 
   /** 导出用：返回监测设备导出行。 */

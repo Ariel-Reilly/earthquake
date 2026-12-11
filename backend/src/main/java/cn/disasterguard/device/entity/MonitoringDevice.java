@@ -60,6 +60,17 @@ public class MonitoringDevice {
   @Column(name = "geom", columnDefinition = "geometry(Point,4326)")
   private Point geom;
 
+  /**
+   * 数据来源：{@code demo} = 演示种子（scripts/demo/seed-demo.mjs 写入），
+   * 其余（null / real / 业务写入）视为真实数据。
+   *
+   * <p>为什么实体要显式带上这一列：离线检查器只允许改真实设备的状态。
+   * 演示设备的在线/离线由 seed 决定，一旦被定时任务按「5 分钟未上报」打回离线，
+   * 答辩现场就会出现「96 台设备全离线」的假象——那是环境问题，不是功能问题。
+   */
+  @Column(name = "source", length = 32)
+  private String source;
+
   public Long getId() { return id; }
   public void setId(Long id) { this.id = id; }
   public String getDeviceCode() { return deviceCode; }
@@ -90,4 +101,6 @@ public class MonitoringDevice {
   public void setApiKey(String apiKey) { this.apiKey = apiKey; }
   public Point getGeom() { return geom; }
   public void setGeom(Point geom) { this.geom = geom; }
+  public String getSource() { return source; }
+  public void setSource(String source) { this.source = source; }
 }

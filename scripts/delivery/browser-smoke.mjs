@@ -631,11 +631,21 @@ async function main() {
   }))()`)
   log('SM-01 值班员可正常访问预警中心', Boolean(dutyLogin?.ok) && dutyAllowed.loaded && !dutyAllowed.forbidden, JSON.stringify(dutyAllowed))
   await cdp.navigate(`${APP}/dashboard/user-management`)
-  await cdp.waitFor(`location.pathname.includes('error/403') || !!document.querySelector('.main-layout')`, 25000)
+  // 2026-12：403 整页已移除。越权直达改为回落到角色首页并附一次提示，
+  // 这里断言"落回值班员首页 + 页面渲染正常 + 不再出现无权访问文案"。
+  await cdp.waitFor(`location.pathname === '/dashboard'`, 25000)
   await sleep(1200)
-  const dutyDenied = await cdp.eval(`(() => ({ path: location.pathname }))()`)
-  log('SM-01 值班员越权直达用户管理被 403 拦截', String(dutyDenied.path).includes('error/403'), JSON.stringify(dutyDenied))
-  await cdp.screenshot('17-role-guard-403.png')
+  const dutyDenied = await cdp.eval(`(() => ({
+    path: location.pathname,
+    loaded: !!document.querySelector('.main-layout'),
+    forbidden: document.body.innerText.includes('无权访问')
+  }))()`)
+  log(
+    'SM-01 值班员越权直达用户管理回落角色首页',
+    String(dutyDenied.path) === '/dashboard' && dutyDenied.loaded && !dutyDenied.forbidden,
+    JSON.stringify(dutyDenied),
+  )
+  await cdp.screenshot('17-role-guard-fallback.png')
 
   // 20) 登出
   await cdp.navigate(`${APP}/dashboard`)

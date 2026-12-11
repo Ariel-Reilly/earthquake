@@ -296,6 +296,17 @@ npm run dev
 
 访问 <http://localhost:5173>。
 
+**前端生产构建输出目录（唯一有效答案）**：`frontend/dist`。`npm run build` / `npx vite build`
+默认写入该目录，部署与归档只认这一份。`dist-closeout` 等带后缀目录只是一次性核验产物，
+不构成第二个有效目录；若沙箱阻止批量删除旧 `dist`（`SAFE_DELETE_BULK_CONFIRM_REQUIRED`），
+可用 `npx vite build --outDir dist-<tag>` 在新目录里完成验证，随后**仅删除该临时目录**：
+
+```powershell
+Remove-Item -LiteralPath "frontend/dist-<tag>" -Recurse -Force -Confirm:$false
+```
+
+清理规范：只删明确列出的构建输出目录，确认没有 dev server 正在写该目录；不要用宽泛通配符清理 `frontend/`。
+
 ### 6. 一键全栈（可选）
 
 ```powershell

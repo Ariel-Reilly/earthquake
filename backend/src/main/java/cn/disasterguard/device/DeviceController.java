@@ -49,6 +49,19 @@ public class DeviceController {
     return ApiResponse.success(deviceService.page(page, size, keyword, state));
   }
 
+  @GetMapping("/stats")
+  @PreAuthorize("hasAuthority('devices:view')")
+  public ApiResponse<Map<String, Long>> stats() {
+    return ApiResponse.success(deviceService.stats());
+  }
+
+  /** AI 健康分布（指标带用全量口径：与 /stats 同级，非分页）。 */
+  @GetMapping("/ai-health-stats")
+  @PreAuthorize("hasAuthority('devices:view')")
+  public ApiResponse<Map<String, Long>> aiHealthStats() {
+    return ApiResponse.success(deviceService.aiHealthStats());
+  }
+
   @GetMapping("/viewport")
   @PreAuthorize("hasAuthority('devices:view')")
   public ApiResponse<List<DeviceDto>> viewport(

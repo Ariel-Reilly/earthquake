@@ -15,4 +15,13 @@ public interface AiDeviceHealthRepository extends JpaRepository<AiDeviceHealth, 
   List<AiDeviceHealth> findByHealthLevelIn(List<String> healthLevels);
 
   long countByHealthLevel(String healthLevel);
+
+  /**
+   * 全表按健康等级分组计数（指标带专用）。
+   * 设备页的「AI 严重 / 需关注」两格过去是数当前页的 devices 数组，
+   * 分页一变数字就变；这里一次分组拿全量。
+   */
+  @org.springframework.data.jpa.repository.Query(
+      "SELECT h.healthLevel, COUNT(h) FROM AiDeviceHealth h GROUP BY h.healthLevel")
+  List<Object[]> countGroupByHealthLevel();
 }

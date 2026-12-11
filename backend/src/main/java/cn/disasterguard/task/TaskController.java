@@ -46,6 +46,12 @@ public class TaskController {
     return ApiResponse.success(taskService.page(page, size, keyword, status));
   }
 
+  @GetMapping("/stats")
+  @PreAuthorize("hasAuthority('tasks:view')")
+  public ApiResponse<Map<String, Object>> stats() {
+    return ApiResponse.success(taskService.statusStats());
+  }
+
   @GetMapping("/{id}")
   @PreAuthorize("hasAuthority('tasks:view')")
   public ApiResponse<Map<String, Object>> detail(@PathVariable Long id) {

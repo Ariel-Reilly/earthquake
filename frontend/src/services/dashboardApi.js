@@ -317,6 +317,18 @@ const dashboardApi = {
       pages: normalized.pages,
     }
   },
+  /** 巡检任务状态分布（全量口径，指标带专用；分页数组统计会在任务变多时显示错数）。 */
+  getTaskStats: async () => {
+    requireBackend('巡检任务统计')
+    const data = await request('/tasks/stats')
+    return {
+      total: Number(data?.total ?? 0),
+      pending: Number(data?.pending ?? 0),
+      inProgress: Number(data?.inProgress ?? 0),
+      done: Number(data?.done ?? 0),
+      byStatus: data?.byStatus ?? {},
+    }
+  },
   getTaskDetail: async (id) => {
     requireBackend('任务详情')
     return request(`/tasks/${id}`)
@@ -355,6 +367,53 @@ const dashboardApi = {
       pages: normalized.pages,
     }
   },
+  /**
+   * 设备在线率趋势（整点序列，默认 24h 窗口）—— DevicesPage 主角图数据。
+   *
+   * 契约：GET /api/dashboard/devices/online-trend?hours=24
+   * → { hours, source, points: [{ at, hour, onlineCount, totalDevices, onlineRate }] }
+   * source = metrics（按上报历史聚合）/ snapshot（窗口内无上报时用当前在线数兜底）。
+   *
+   * **不内建假数据**：接口失败或返回空序列时直接抛错，由页面显式报错。
+   * 之前那版按锚点正弦波生成的兜底曲线已删除 —— 拿它冒充真实趋势，
+   * 截图与验收都会变成自证。
+   */
+  getDeviceOnlineTrend: async ({ hours = 24 } = {}) => {
+    requireBackend('设备在线率趋势')
+    const data = await request(`/dashboard/devices/online-trend${withQuery({ hours })}`)
+    const points = Array.isArray(data) ? data : (data?.points ?? [])
+    if (!points.length) {
+      throw new Error('设备在线率趋势返回空序列')
+    }
+    // source 决定"全 0"怎么读：metrics = 真有上报（设备确实全离线）；
+    // snapshot = 窗口内无上报、用当前值兜底（此时画 0 线等于编造）。
+    return { source: Array.isArray(data) ? 'metrics' : (data?.source ?? 'metrics'), points }
+  },
+  getDeviceStats: async () => {
+    requireBackend('设备全量统计')
+    const data = await request('/devices/stats')
+    const total = Number(data?.total ?? 0)
+    const online = Number(data?.online ?? 0)
+    const offline = Number(data?.offline ?? Math.max(0, total - online))
+    return { total, online, offline }
+  },
+  /**
+   * AI 健康分布（全量口径）。
+   * 为什么不用设备列表自己数：列表是分页的，按 AI 等级排序后第一页本就集中了严重设备，
+   * 「AI 严重 N 台」会随分页大小变化，看着合理但和全量无关。
+   */
+  getAiHealthStats: async () => {
+    requireBackend('AI 健康分布')
+    const data = await request('/devices/ai-health-stats')
+    return {
+      total: Number(data?.total ?? 0),
+      critical: Number(data?.critical ?? 0),
+      attention: Number(data?.attention ?? 0),
+      healthy: Number(data?.healthy ?? 0),
+      scored: Number(data?.scored ?? 0),
+    }
+  },
+
   getDevicesByViewport: async ({ bbox, zoom, state, keyword } = {}) => {
     const params = { bbox, zoom, state, keyword }
     requireBackend('按视野查询设备')

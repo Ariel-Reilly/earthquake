@@ -13,11 +13,23 @@ public interface MonitoringDeviceRepository extends JpaRepository<MonitoringDevi
   MonitoringDevice findByDeviceCode(String deviceCode);
   /** 按灾害点查关联设备列表（用于 AI 融合因子聚合）。 */
   List<MonitoringDevice> findByHazardCode(String hazardCode);
-  /** 查找所有当前标记为在线但最后上报时间早于给定阈值或从未上报的设备（支持分页分批）。 */
-  @Query("SELECT d FROM MonitoringDevice d WHERE d.onlineStatus = :onlineStatus AND (d.lastReportAt IS NULL OR d.lastReportAt < :cutoff)")
+  /**
+   * 查找所有当前标记为在线但最后上报时间早于给定阈值或从未上报的设备（支持分页分批）。
+   *
+   * <p>2026-12-12：**排除 source='demo'**。演示设备的在线状态由 seed 决定，
+   * 定时任务不得改写——否则 seed 之后过了 5 分钟，65 台在线会被逐个打回离线，
+   * 演示现场看到「在线 0」会误判成功能没接数据。
+   */
+  @Query("SELECT d FROM MonitoringDevice d WHERE d.onlineStatus = :onlineStatus "
+      + "AND (d.source IS NULL OR d.source <> 'demo') "
+      + "AND (d.lastReportAt IS NULL OR d.lastReportAt < :cutoff)")
   List<MonitoringDevice> findOfflineCandidates(@org.springframework.data.repository.query.Param("onlineStatus") String onlineStatus,
                                                 @org.springframework.data.repository.query.Param("cutoff") OffsetDateTime cutoff,
                                                 Pageable pageable);
+
+  /** 演示设备的在线数（seed 基准校验用：口径必须与 seed 一致）。 */
+  @Query("SELECT COUNT(d) FROM MonitoringDevice d WHERE d.source = 'demo' AND d.onlineStatus = :onlineStatus")
+  long countDemoByOnlineStatus(@org.springframework.data.repository.query.Param("onlineStatus") String onlineStatus);
 
   /** 轻量查询：只投影 deviceCode 和 hazardCode 两列，避免全量实体加载。 */
   @Query("SELECT d.deviceCode, d.hazardCode FROM MonitoringDevice d")

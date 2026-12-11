@@ -75,6 +75,13 @@ async function loadTasks() {
     await waitForSkeleton(skeletonStart)
     loading.value = false
   }
+  // 指标带全量口径：任务超过 100 条时，上面那个分页数组数出来的「待执行」会少算
+  try {
+    taskStats.value = await dashboardApi.getTaskStats()
+  } catch (e) {
+    taskStats.value = { total: null, pending: null, inProgress: null, done: null }
+    console.error('[FieldInspection] 加载任务统计失败：', e)
+  }
 }
 
 // GPS Fence Demo
@@ -280,14 +287,16 @@ async function loadTrajectory(deviceCode) {
 const currentUser = ref('admin')
 
 // Stats
-const stats = computed(() => {
-  const total = tasks.value.length
-  const pending = tasks.value.filter((t) => (t.status ?? 'PENDING') === 'PENDING' || (t.status ?? '').includes('待')).length
-  const inProgress = tasks.value.filter((t) => (t.status ?? '').includes('进行') || (t.status ?? '') === 'IN_PROGRESS').length
-  const done = tasks.value.filter((t) => (t.status ?? '').includes('完成') || (t.status ?? '') === 'DONE').length
-  const abnormal = records.value.filter((r) => r.abnormalFlag).length
-  return { total, pending, inProgress, done, abnormal }
-})
+/**
+ * 指标带计数：任务数走 /api/tasks/stats（全量），不再数分页数组。
+ * 全为 null 表示接口没拿到 —— 模板显示「—」，不拿当前 100 条冒充全量。
+ */
+const taskStats = ref({ total: null, pending: null, inProgress: null, done: null })
+const stats = computed(() => ({
+  ...taskStats.value,
+  // 异常签到是「当前选中任务的巡检记录」维度，不是全库概念，保留在本地计算
+  abnormal: records.value.filter((r) => r.abnormalFlag).length,
+}))
 
 const TRAJECTORY_SVG = computed(() => {
   if (!trajectoryData.value?.length) return null
@@ -354,22 +363,22 @@ onMounted(() => {
       <div class="stat-item">
         <ClipboardCheck :size="20" class="stat-icon" />
         <span class="stat-label">总任务数</span>
-        <strong class="stat-value">{{ stats.total }}</strong>
+        <strong class="stat-value">{{ stats.total ?? '—' }}</strong>
       </div>
       <div class="stat-item">
         <Clock :size="20" class="stat-icon" />
         <span class="stat-label">待执行</span>
-        <strong class="stat-value">{{ stats.pending }}</strong>
+        <strong class="stat-value">{{ stats.pending ?? '—' }}</strong>
       </div>
       <div class="stat-item">
         <Play :size="20" class="stat-icon" />
         <span class="stat-label">进行中</span>
-        <strong class="stat-value">{{ stats.inProgress }}</strong>
+        <strong class="stat-value">{{ stats.inProgress ?? '—' }}</strong>
       </div>
       <div class="stat-item">
         <CheckCircle2 :size="20" class="stat-icon" />
         <span class="stat-label">已完成</span>
-        <strong class="stat-value">{{ stats.done }}</strong>
+        <strong class="stat-value">{{ stats.done ?? '—' }}</strong>
       </div>
       <div class="stat-item">
         <AlertTriangle :size="20" class="stat-icon" />

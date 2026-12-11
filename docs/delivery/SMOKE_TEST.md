@@ -8,7 +8,7 @@
 
 | 编号 | 用例 | 状态 |
 |---|---|---|
-| SM-01 | 6 角色菜单与权限 | ✅ **真实浏览器通过**：值班员（attendant）可进预警中心；直达 `/dashboard/user-management` 被 403 拦截（`/dashboard/error/403`）；接口级 6 角色 200/403 矩阵此前已实测 |
+| SM-01 | 6 角色菜单与权限 | ✅ **真实浏览器通过**：值班员（attendant）可进预警中心；直达 `/dashboard/user-management` 不再渲染 403 整页，而是回落角色首页并轻提示一次（2026-12 改）；接口级 6 角色 200/403 矩阵此前已实测 |
 | SM-02 | 综合态势首页 | ✅ **真实浏览器通过**：`.overview-page` 渲染、4 张统计卡、无加载失败/永久加载中；截图 `08-overview-page.png` |
 | SM-03 | 实时地图点位 | ✅ **真实浏览器通过**：`.real-time-map-shell` + OpenLayers canvas 渲染、无"地图加载失败"；截图 `09-realtime-map.png` |
 | SM-04 | 预警「确认 → 派发 → 解除」闭环 | ✅ **接口级通过**：待确认→已确认→处理中→已关闭；解除链路 200/已解除；页面按钮点击待人工复核 |
@@ -58,7 +58,7 @@
 
 **预期**
 - 角色名带下划线（`system_admin`）与连字符（`system-admin`）均能正确映射，不回落到 admin 菜单 → `auth.js:45-48 normalizeRole`。
-- 无路径权限 → 跳 `/dashboard/error/403`（`reason=no-path`）；有路径无权限码 → 跳 403（`reason=no-permission`，`frontend/src/router/index.js:547-589`；权限码映射 `:130-186`）。
+- 无路径权限 / 有路径无权限码 → 回落该角色首页并轻提示一次（`?denied=` 随即被清理）；角色不在矩阵内 → 清 session 回欢迎页并提示 `reason=role-unmapped`。403 整页已于 2026-12 移除（角色没有的入口在菜单层就不出现）。
 - 按钮级权限由 `hasPermission` 控制，无权限时按钮不显示或被 `PermissionButton` 拦截提示。
 - 后端接口层同样拒绝：`PermissionRegistry.permissionsOf(role)` 决定 `@PreAuthorize` 是否通过（`backend/.../common/security/PermissionRegistry.java`）。
 
@@ -328,7 +328,7 @@
    **不出现任何演示噪声图或由其计算的假差异图**；控制台无未捕获异常。
 3. 配置 CDSE/GEE 凭证或可访问公开 STAC 后重试：灾前图 / 灾后图 / 差异热力图三栏加载，
    变化率与 Top 热点列表有值，图片走同源 `/api/ai/sentinel/image/**`（网络面板确认不直连 8001）。
-4. 角色越权：非授权角色直接输旧书签地址 → 403 页；admin 正常进入。
+4. 角色越权：非授权角色直接输旧书签地址 → 回落角色首页并提示一次（不再是 403 整页）；admin 正常进入。
 5. 任务进行中点「取消」：回到空态且无残留轮询请求。
 
 > 口径：没有真实卫星影像属于外部数据源边界（C3 / L-04），不是功能未完成；

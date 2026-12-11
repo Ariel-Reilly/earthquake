@@ -34,6 +34,43 @@ public class TaskService {
     return repository;
   }
 
+  /**
+   * 巡检任务状态分布（指标带专用，非分页口径）。
+   *
+   * <p>分页列表 size=100 时用 {@code tasks.filter(...).length} 统计，任务一多就会把
+   * 「待处理 3」显示成当前页里的 3 条——这是典型的把分页数据当全量 KPI 用。
+   * 这里对全表 GROUP BY 一次，分类规则与前端字段语义保持一致：
+   * pending = PENDING / 含「待」；inProgress = 含「进行」/ IN_PROGRESS；done = 含「完成」/ DONE。
+   */
+  public java.util.Map<String, Object> statusStats() {
+    java.util.Map<String, Long> byStatus = new java.util.LinkedHashMap<>();
+    long total = 0;
+    long pending = 0;
+    long inProgress = 0;
+    long done = 0;
+    for (Object[] row : repository.countGroupByStatus()) {
+      String status = row[0] == null ? "未知" : String.valueOf(row[0]);
+      long count = ((Number) row[1]).longValue();
+      byStatus.put(status, count);
+      total += count;
+      String s = status.trim();
+      if ("PENDING".equalsIgnoreCase(s) || s.contains("待")) {
+        pending += count;
+      } else if (s.contains("进行") || s.contains("执行") || "IN_PROGRESS".equalsIgnoreCase(s)) {
+        inProgress += count;
+      } else if (s.contains("完成") || "DONE".equalsIgnoreCase(s)) {
+        done += count;
+      }
+    }
+    java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+    result.put("total", total);
+    result.put("pending", pending);
+    result.put("inProgress", inProgress);
+    result.put("done", done);
+    result.put("byStatus", byStatus);
+    return result;
+  }
+
   /** 根据 ID 查询实体（供 Controller 使用） */
   public InspectionTask findEntityById(Long id) {
     return repository.findById(id).orElse(null);

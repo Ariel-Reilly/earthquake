@@ -49,6 +49,7 @@ public class DeviceOnlineChecker {
     OffsetDateTime cutoff = OffsetDateTime.now().minus(offlineThresholdMinutes, ChronoUnit.MINUTES);
     int totalProcessed = 0;
     int totalMarkedOffline = 0;
+    int markedBeforeBatch = 0;
     // 游标式分批：每批处理完把设备置为离线，下一次查询会自然排除已处理设备，
     // 不依赖固定 offset 翻页（offset 翻页在数据变化时会跳过设备）。
     while (true) {
@@ -58,6 +59,11 @@ public class DeviceOnlineChecker {
         break;
       }
       for (MonitoringDevice device : stale) {
+        // 双保险：SQL 已经排除 source='demo'，这里再挡一次。
+        // 只靠 SQL 的话，一旦有人改查询条件（比如加新来源）演示设备又会被打回离线。
+        if (isDemo(device)) {
+          continue;
+        }
         // lastReportAt 为 NULL 表示从未上报，也计入离线（避免"假在线"）
         device.setOnlineStatus("离线");
         repository.save(device);
@@ -70,13 +76,23 @@ public class DeviceOnlineChecker {
         ));
       }
       totalProcessed += stale.size();
+      // 整批都是演示设备（没有一台被改）：再查还是同一批，必须退出，否则死循环
+      if (totalMarkedOffline == markedBeforeBatch) {
+        break;
+      }
+      markedBeforeBatch = totalMarkedOffline;
       if (stale.size() < BATCH_SIZE) {
         break;  // 最后一批
       }
     }
     if (totalProcessed > 0) {
-      log.info("离线检查完成：扫描 {} 台在线设备，{} 台被置为离线（阈值 {}min）",
+      log.info("离线检查完成：扫描 {} 台在线设备，{} 台被置为离线（阈值 {}min，演示设备不参与）",
           totalProcessed, totalMarkedOffline, offlineThresholdMinutes);
     }
+  }
+
+  /** 演示设备：状态由 seed 决定，离线检查器不得改写。 */
+  private static boolean isDemo(MonitoringDevice device) {
+    return "demo".equalsIgnoreCase(device.getSource());
   }
 }
