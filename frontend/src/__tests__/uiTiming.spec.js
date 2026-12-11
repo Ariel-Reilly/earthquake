@@ -17,7 +17,9 @@ describe('waitForSkeleton 时序契约', () => {
     await waitForSkeleton(t0)
     const elapsed = Date.now() - started
     expect(elapsed).toBeGreaterThanOrEqual(40)
-    expect(elapsed).toBeLessThan(160)
+    // 依据：SKELETON_MIN_MS=120，预支 50ms，理论剩余 70ms；CI 调度抖动曾实测 166ms，
+    // 原 160ms 上界过紧。放宽到 200ms 仍显著低于「退化成固定等 280ms」的回归阈值。
+    expect(elapsed).toBeLessThan(200)
   })
 
   it('已经超过最短展示时间时立即返回', async () => {

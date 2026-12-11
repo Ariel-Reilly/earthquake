@@ -1,0 +1,49 @@
+
+> disasterguard-frontend@1.0.0 verify:skeleton
+> node ../scripts/delivery/verify-skeleton-gate.mjs
+
+骨架门禁：APP=http://127.0.0.1:5173 CDP=http://127.0.0.1:9222
+PASS  TaskDetail 骨架出现
+PASS  TaskDetail role=status — role=status
+PASS  TaskDetail aria-label — label=任务详情加载中
+PASS  TaskDetail aria-busy=true — busy=true
+PASS  TaskDetail 两列 grid 同构 — cols=737.219px 379.766px
+PASS  DeviceDetail 骨架出现
+PASS  DeviceDetail role=status — role=status
+PASS  DeviceDetail aria-label — label=设备详情加载中
+PASS  DeviceDetail aria-busy=true — busy=true
+PASS  DeviceDetail 两列 grid 同构 — cols=743.812px 383.172px
+PASS  SkeletonTable 宽度序列稳定 — seq=90%|80%|70%|100%|90%|80%
+PASS  SkeletonTable 无 Math.random 调用
+PASS  慢提示默认 3000ms
+PASS  3s 提示受 <8s 守卫（不与兜底重复）
+PASS  8s 兜底提示存在
+PASS  所有整页骨架均接慢提示 — 16 个
+PASS  1440px 无横向溢出 — scrollW=1440 clientW=1440
+PASS  1024px 无横向溢出 — scrollW=1024 clientW=1024
+PASS  375px 无横向溢出 — scrollW=375 clientW=375
+PASS  OTA 接入 SkeletonTable(7 列)
+PASS  OTA 有持久错误态 role=alert
+PASS  OTA 错误态带重试按钮
+PASS  OTA loadAll 有 finally 收起 loading
+PASS  HazardDetail 接入局部骨架(三处 section)
+PASS  局部骨架只覆盖信息区(无地图容器)
+PASS  HazardDetail 保留错误态重试
+PASS  局部骨架 role/aria 契约
+PASS  OTA 表格骨架出现
+PASS  OTA 表格骨架 role=status — role=status
+PASS  OTA 表格骨架 aria-busy=true — busy=true
+PASS  OTA 加载结束不永久卡 — sk=false
+PASS  OTA 后端可用时不误报错误态 — err=false
+PASS  HazardDetail 局部骨架出现
+PASS  HazardDetail 局部骨架 role=status — role=status
+PASS  HazardDetail 局部骨架 aria-busy=true — busy=true
+PASS  ota @1440px 无横向溢出 — 1440/1440
+PASS  ota @1024px 无横向溢出 — 1024/1024
+PASS  ota @375px 无横向溢出 — 375/375
+PASS  h-001 @1440px 无横向溢出 — 1440/1440
+PASS  h-001 @1024px 无横向溢出 — 1024/1024
+PASS  h-001 @375px 无横向溢出 — 375/375
+
+===== 骨架门禁 41/41 PASS =====
+SKELETON=0

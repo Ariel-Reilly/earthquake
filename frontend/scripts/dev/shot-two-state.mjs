@@ -13,6 +13,7 @@ const OUT = process.env.SHOT_OUT || 'E:/Projects/DisasterGuard/docs/screenshots/
 mkdirSync(OUT, { recursive: true })
 
 const ALL = [
+  ['/dashboard/devices', 'devices'],
   ['/dashboard/warnings', 'warnings'],
   ['/dashboard/confirmation-workbench', 'confirmation-workbench'],
   ['/dashboard/emergency', 'emergency'],
@@ -82,10 +83,17 @@ for (const [route, name] of PAGES) {
       expression: `(() => {
         const err = document.querySelector('.warning-load-error,[class*=load-error]');
         const rows = document.querySelectorAll('.warning-item,.queue-row,.fip-row,.device-row,.kpi-cell,.stat-cell').length;
+        // band 口径：统计 DOM 中全部可见的 [data-tier="m2"] 元素，不是只数 .stat-strip。
+        // 指标带、列表卡、详情面板只要带 m2 都计入；弹窗 v-if=false 不渲染，故不计入。
+        // DevicesPage 的 band=2 = .stats-grid.stat-strip[data-tier="m2"]（指标带）
+        //                         + .panel.warning-panel[data-tier="m2"]（列表卡）。
         const band = document.querySelectorAll('[data-tier="m2"]').length;
         const skin = document.documentElement.getAttribute('data-skin');
         const login = document.body.innerText.includes('登录') && document.querySelector('input[type=password]');
-        return JSON.stringify({ err: !!err, rows, band, skin, login: !!login, title: document.title });
+        // 弹窗默认不渲染/不可见：证明它不构成页面同一时刻的第 4 个材质块。
+        const dialog = document.querySelector('.modal-card[data-tier="m2"]');
+        const dialogHidden = !dialog || dialog.getClientRects().length === 0;
+        return JSON.stringify({ err: !!err, rows, band, skin, login: !!login, dialogHidden, title: document.title });
       })()`,
       returnByValue: true,
     })
@@ -95,7 +103,7 @@ for (const [route, name] of PAGES) {
     writeFileSync(file, Buffer.from(shot.data, 'base64'))
     results.push({ route, name, skin, file, ...d })
     console.log(
-      `${(name + '/' + skin).padEnd(38)} rows=${String(d.rows).padEnd(3)} band=${String(d.band).padEnd(2)} skin=${String(d.skin).padEnd(5)} err=${d.err} login=${d.login}`,
+      `${(name + '/' + skin).padEnd(38)} rows=${String(d.rows).padEnd(3)} band=${String(d.band).padEnd(2)} skin=${String(d.skin).padEnd(5)} err=${d.err} login=${d.login} dialogHidden=${d.dialogHidden}`,
     )
   }
 }

@@ -1,0 +1,41 @@
+=== eslint ===
+
+> disasterguard-frontend@1.0.0 lint
+> eslint src/
+
+ESLINT=0
+=== stylelint ===
+
+> disasterguard-frontend@1.0.0 lint:css
+> stylelint "src/**/*.{css,scss,vue}"
+
+
+src/styles.css
+  [2m8575:8[22m  [31m[31m×[39m  Expected "context" media feature range notation  [2mmedia-feature-range-notation[22m
+
+src/layouts/MainLayout.vue
+  [2m761:8[22m  [31m[31m×[39m  Expected "context" media feature range notation  [2mmedia-feature-range-notation[22m
+
+src/components/layout/ContentArea.vue
+  [2m495:8[22m  [31m[31m×[39m  Expected "context" media feature range notation  [2mmedia-feature-range-notation[22m
+
+src/views/device/DevicesPage.vue
+  [2m469:8[22m  [31m[31m×[39m  Expected "context" media feature range notation                                 [2mmedia-feature-range-notation[22m
+  [2m832:1[22m  [31m[31m×[39m  Unexpected duplicate selector ".system-panel.is-group", first used at line 460  [2mno-duplicate-selectors[22m
+
+src/views/warning/WarningsPage.vue
+  [2m1069:8[22m  [31m[31m×[39m  Expected "context" media feature range notation                                  [2mmedia-feature-range-notation[22m
+  [2m1773:1[22m  [31m[31m×[39m  Unexpected duplicate selector ".system-panel.is-group", first used at line 1060  [2mno-duplicate-selectors[22m
+
+[31m×[39m 7 problems ([31m7 errors[39m, [33m0 warnings[39m)
+  5 errors potentially fixable with the "--fix" option.
+
+STYLELINT=2
+=== prettier ===
+
+> disasterguard-frontend@1.0.0 format:check
+> prettier --check "src/**/*.{js,css,scss,html,md,json}"
+
+Checking formatting...
+All matched files use Prettier code style!
+PRETTIER=0

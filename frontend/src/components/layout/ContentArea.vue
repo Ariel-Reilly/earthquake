@@ -187,6 +187,8 @@ function handleCreate() {
   flex-direction: column;
   width: 100%;
   height: 100%;
+  min-block-size: 0;
+  overflow: hidden;
   background: linear-gradient(180deg, rgb(255 255 255 / 62%), rgb(239 246 240 / 58%) 260px);
 }
 
@@ -196,7 +198,7 @@ function handleCreate() {
    连 sr-only h1 也不输出，避免双 h1。 */
 .content-page-head {
   display: flex;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   align-items: center;
   padding: 20px var(--sp-24, 24px) 0;
 }
@@ -367,11 +369,16 @@ function handleCreate() {
   box-shadow: var(--tech-accent-shadow-sm);
 }
 
-/* ── 【维度二·维度四】数据列表区：padding: 24px ── */
+/* ── 【维度二·维度四】数据列表区：padding: 24px ──
+   §13：这里不再滚动（旧 overflow:hidden auto 会和多级页面形成双滚动）；
+   滚动下沉到业务页唯一的 .dg-scroll 容器。 */
 .content-body {
+  display: flex;
+  flex-direction: column;
   flex: 1;
+  min-block-size: 0;
   padding: var(--sp-24, 24px);
-  overflow: hidden auto;
+  overflow: hidden;
 }
 
 /* 页头视觉隐藏后，把原页头自身的 padding-top（20px）折算回内容区，
@@ -425,7 +432,11 @@ function handleCreate() {
 
 /* ── 内容插槽 ── */
 .content-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
+  min-block-size: 0;
 
   /* 2K/超宽屏不再让卡片和图表无限拉伸；桌面上限 1600px，窄屏仍占满。 */
   max-width: 1600px;
@@ -477,6 +488,16 @@ function handleCreate() {
 
   .search-input-wrap {
     max-width: 300px;
+  }
+}
+
+/* §13 窄屏解锁：让 .content-body 恢复整页滚动，规则理由见 styles.css */
+@media (width <= 900px) {
+  .content-area,
+  .content-body {
+    block-size: auto;
+    min-block-size: 0;
+    overflow: visible;
   }
 }
 

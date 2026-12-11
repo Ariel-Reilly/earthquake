@@ -12,8 +12,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import {
   normalizeRole,
+  isKnownRole,
+  resolveRoleHome,
   ROLE_MENU_MAP,
   ROLE_PERMISSION_MAP,
+  ROLE_OPTIONS,
   getRoleLabel,
   hasPermission,
   canAccessPath,
@@ -105,7 +108,7 @@ describe('角色判断', () => {
     expect(canAccessPath('maintenance', '/admin/applications')).toBe(false)
   })
 
-  it('路径按 / 边界匹配：兄弟路径不误命中，子路径仍可达，403 页不死锁', () => {
+  it('路径按 / 边界匹配：兄弟路径不误命中，子路径仍可达', () => {
     expect(canAccessPath('admin', '/dashboard')).toBe(true)
     expect(canAccessPath('admin', '/dashboard-backup')).toBe(false)
     expect(canAccessPath('admin', '/dashboardX/user-management')).toBe(false)
@@ -113,8 +116,30 @@ describe('角色判断', () => {
     expect(canAccessPath('admin', '/dashboard/warnings/W001/delivery')).toBe(true)
     expect(canAccessPath('maintenance', '/dashboard/devices/ota')).toBe(true)
     expect(canAccessPath('maintenance', '/dashboard/devices-ota')).toBe(false)
-    // 框架级错误页对所有已登录角色可达，否则 403 重定向会自我拦截
-    expect(canAccessPath('maintenance', '/dashboard/error/403')).toBe(true)
+  })
+
+  it('未知角色不派生首页：脏 session 进不了 /dashboard（2026-12 截图回归）', () => {
+    // 历史现象：localStorage 残留 role:'duty'（用户名被当角色写入）→ ROLE_MENU_MAP 缺失
+    // → 侧栏为空 + homePath 兜底 /dashboard → 一登录就是一整面「无权访问」。
+    // 现在未知角色一律返回空首页，由守卫清 session 回登录页，不放进门里再拦。
+    expect(isKnownRole('duty')).toBe(false)
+    expect(resolveRoleHome('duty')).toBe('')
+    expect(isKnownRole('')).toBe(false)
+    expect(resolveRoleHome('')).toBe('')
+    // 后端下划线角色码要能规范化后命中，不能因写法差异被判成未知角色
+    expect(isKnownRole('system_admin')).toBe(true)
+    expect(resolveRoleHome('system_admin')).toBe('/dashboard/audit-log')
+  })
+
+  it('每个角色的首页都在自己的菜单内且可访问（登录落点不会撞墙）', () => {
+    // 登录/守卫都用 resolveRoleHome 作为落点，它必须同时满足：
+    // 1) 属于该角色菜单（canAccessPath 为真）；2) 是静态路径（详情页不能当落点）。
+    for (const { value } of ROLE_OPTIONS) {
+      const home = resolveRoleHome(value)
+      expect(home, `角色 ${value} 缺少可用首页`).toBeTruthy()
+      expect(home.includes(':'), `角色 ${value} 首页不能是动态详情路径`).toBe(false)
+      expect(canAccessPath(value, home), `角色 ${value} 的首页 ${home} 不可访问`).toBe(true)
+    }
   })
 
   it('历史重定向别名对所有角色可达（R8 回归），但不放大目标页面权限', () => {

@@ -269,6 +269,11 @@ export default defineConfig({
     },
   },
   build: {
+    // 产物固定落 dist（2026-12：曾为绕过沙箱批量删除保护派生 dist-verify/dist-tmp，
+    // 结果留下 16MB 垃圾并被误当成"可发布物"。沙箱场景改用 `npm run build:safe`，
+    // 它先逐文件清理再关掉 emptyOutDir，绝不派生新目录。
+    outDir: 'dist',
+    emptyOutDir: true,
     // rebuildCesium 模式下插件会注入 chunkSizeWarningLimit=5000（容忍 Cesium
     // 大 chunk），不再写一个会被覆盖的显式值。
     rollupOptions: {

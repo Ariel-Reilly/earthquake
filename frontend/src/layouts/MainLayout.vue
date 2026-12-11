@@ -140,7 +140,7 @@ const showPageTitle = computed(() => route.meta?.showPageTitle === true)
 
 /**
  * 当前激活的大类 ID。
- * 用 ref + watch 而非 computed：403、404 等兜底页不属于任何大类，
+ * 用 ref + watch 而非 computed：404 / 500 等兜底页不属于任何大类，
  * 此时应保持用户上一次所在的大类，避免顶栏和侧栏突然跳回第一个大类。
  */
 const activeGroupId = ref('')
@@ -345,6 +345,22 @@ function notify(message) {
   }, 2600)
 }
 
+/* ── 越权直达的反馈 ──────────────────────────────────────────
+   守卫把越权 URL 回落到角色首页时会附 ?denied=<原路径>。
+   这里提示一次并从地址栏抹掉：刷新不重复提示，用户也不会以为点了没反应。
+   （菜单按角色过滤后正常点击走不到这个分支，只有手输/旧书签会命中。） */
+watch(
+  () => route.query.denied,
+  (denied) => {
+    if (typeof denied !== 'string' || !denied) return
+    notify('该模块当前角色无权访问')
+    const nextQuery = { ...route.query }
+    delete nextQuery.denied
+    router.replace({ path: route.path, query: nextQuery })
+  },
+  { immediate: true },
+)
+
 const routeLoading = ref(false)
 let routeLoadingTimer = null
 let removeBeforeRoute = null
@@ -522,12 +538,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* ── 整体布局：100vh 高度，Flex 列方向 ── */
+/* ── 整体布局：视口锁定（§13）──
+   100dvh 而非 100vh：移动端浏览器地址栏收起时 vh 不变、dvh 跟随可视区，
+   桌面两端取值相同。外壳 overflow:hidden，页面内容不许把外壳顶高，
+   否则 document.scrollingElement 出现外层滚动条（check:viewport-lock 会拦）。 */
 .main-layout {
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100vh;
+  height: 100dvh;
+  min-block-size: 0;
   background: transparent;
   color: var(--text-main, #16291f);
   overflow: hidden;
@@ -538,6 +559,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1;
   min-height: 0;
+  min-block-size: 0;
   overflow: hidden;
 }
 
@@ -559,13 +581,17 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-/* ── 右侧内容区：flex:1，独立滚动 ── */
+/* ── 右侧内容区：flex:1，§13 起不再滚动 ──
+   旧实现这里是 overflow:hidden auto，与 ContentArea 的 .content-body 一起
+   形成两层滚动；现在滚动职责下沉到页面内唯一的 .dg-scroll 列表容器。 */
 .main-layout-content {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
-  overflow: hidden auto;
-  scrollbar-gutter: stable;
+  min-block-size: 0;
+  overflow: hidden;
   scroll-behavior: smooth;
 }
 
@@ -743,6 +769,18 @@ onBeforeUnmount(() => {
 
   .main-layout-content {
     width: 100%;
+  }
+}
+
+/* §13 窄屏（≤900px）解除视口锁定：恢复整页滚动，
+   理由见 styles.css 的 .dg-scroll 媒体查询注释（触屏手势 / 竖屏可视高度）。 */
+@media (width <= 900px) {
+  .main-layout,
+  .main-layout-body,
+  .main-layout-content {
+    block-size: auto;
+    min-block-size: 100dvh;
+    overflow: visible;
   }
 }
 

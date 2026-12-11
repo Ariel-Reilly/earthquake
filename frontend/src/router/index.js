@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import {
   canAccessPath,
+  clearAuthSession,
   getAuthRole,
   getAuthToken,
   getHomePathByRole,
@@ -8,6 +9,7 @@ import {
   isTokenExpired,
   redirectToLogin,
 } from '../stores/auth'
+import { recordPageNotFound, recordPermissionDenied } from '../utils/auditClient'
 // 首屏拆包（2026-12 流畅度专项）：
 // WelcomePage 与 MainLayout 原先 eager import，把欢迎页 ≈27.6 kB 与主布局树
 // （TopToolbar / SidebarNav / NotificationDrawer 等 ≈59 kB）全部压进入口 chunk。
@@ -112,19 +114,13 @@ const ProfilePage = () =>
   import(/* webpackChunkName: "settings" */ '../views/settings/ProfilePage.vue')
 const ConfirmationSignPage = () =>
   import(/* webpackChunkName: "hazard" */ '../views/hazard/ConfirmationSignPage.vue')
-const ForbiddenPage = () => import(/* webpackChunkName: "error" */ '../views/ForbiddenPage.vue')
+// 403 整页错误已移除（2026-12）：角色没有的入口在菜单层就不出现，
+// 手输越权 URL 由守卫回落角色首页并提示一次，不再渲染「无权访问」页。
 const ServerErrorPage = () => import(/* webpackChunkName: "error" */ '../views/ServerErrorPage.vue')
 
-// 404 组件（inline，避免单独建文件）
-const NotFoundPage = {
-  template: `
-    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:-apple-system,sans-serif;color:#4a5568;">
-      <div style="font-size:96px;font-weight:800;color:#cd927e;">404</div>
-      <div style="font-size:20px;margin-top:12px;">页面不存在</div>
-      <router-link to="/dashboard" style="margin-top:24px;padding:8px 20px;background:#2b6cb0;color:#fff;border-radius:6px;text-decoration:none;">返回首页</router-link>
-    </div>
-  `,
-}
+// 404 页面走 SFC（2026-12 修）：原先用 `{ template: '...' }` 内联对象，
+// Vue 3 运行时构建不含模板编译器 → 路由切过去了但页面空白（既有缺陷）。
+const NotFoundPage = () => import(/* webpackChunkName: "error" */ '../views/NotFoundPage.vue')
 
 /**
  * 首屏预取：WelcomePage / MainLayout 改为路由级懒加载后，入口 JS 解析完立即
@@ -617,12 +613,6 @@ const router = createRouter({
         },
         // 错误页
         {
-          path: 'error/403',
-          name: 'forbidden',
-          component: ForbiddenPage,
-          meta: { public: true, hidePageTitle: true }, // ForbiddenPage 自带 h1
-        },
-        {
           path: 'error/500',
           name: 'server-error',
           component: ServerErrorPage,
@@ -678,6 +668,13 @@ async function ensureRouteExtraAssets(to) {
 }
 
 router.beforeEach(async (to) => {
+  // 「地址不存在」与「存在但无权」是两件事：前者是手输/旧书签，后者是权限问题。
+  // 路由表里的 catch-all 会把前者带到 not-found（页面不存在），这里顺手留一条
+  // debug 记录，便于把 404 与越权在日志里分开看。
+  if (to.name === 'not-found') {
+    recordPageNotFound({ role: getAuthRole(), target: to.fullPath })
+  }
+
   if (to.meta.public) {
     const token = getAuthToken()
     if (to.path === '/') {
@@ -685,13 +682,24 @@ router.beforeEach(async (to) => {
         return true
       }
       if (token && !isTokenExpired()) {
-        return { path: getHomePathByRole(getAuthRole()) }
+        const home = getHomePathByRole(getAuthRole())
+        // 首页为空 = 角色未配置可访问模块或 session 残留脏角色，按未登录显示欢迎页
+        if (home) {
+          return { path: home }
+        }
+        clearAuthSession()
+        return true
       }
       // `/` 是带 Cesium 样式的公开页不会用到；保持直接返回，首屏不多拉任何资源
       return true
     }
     if (to.path === '/login' && token && !isTokenExpired()) {
-      return { path: getHomePathByRole(getAuthRole()) }
+      const home = getHomePathByRole(getAuthRole())
+      if (home) {
+        return { path: home }
+      }
+      clearAuthSession()
+      return true
     }
     await ensureRouteExtraAssets(to)
     return true
@@ -707,26 +715,52 @@ router.beforeEach(async (to) => {
   }
 
   const role = getAuthRole()
-  if (!canAccessPath(role, to.path)) {
-    // 角色完全无此模块路径权限：跳 403 而非静默回首页，便于用户感知被限制
-    if (to.path.startsWith('/dashboard/') && to.path !== getHomePathByRole(role)) {
-      console.warn('路由被拦截(角色无路径权限):', to.path, 'role =', role)
-      return { path: '/dashboard/error/403', query: { from: to.fullPath, reason: 'no-path' } }
-    }
+  const home = getHomePathByRole(role)
+
+  // 角色不在矩阵内（脏 session / 后端新增角色尚未同步到前端）或矩阵里没有任何
+  // 可访问页：清 session 回登录页重新认证，不再渲染「无权访问」整页错误。
+  if (!home) {
+    console.warn('路由被拦截(角色未配置可访问模块):', to.path, 'role =', role)
+    clearAuthSession()
+    return { path: '/', query: { login: 'true', reason: 'role-unmapped' } }
   }
 
+  const pathAllowed = canAccessPath(role, to.path)
   const routePermission = routePermissionMap[to.name]
-  if (routePermission && !hasPermission(role, routePermission)) {
-    // 角色有路径访问权但无操作权限：跳 403，告知具体原因
-    console.warn('路由被拦截(缺少权限码):', to.path, 'required =', routePermission, 'role =', role)
-    return {
-      path: '/dashboard/error/403',
-      query: { from: to.fullPath, reason: 'no-permission', required: routePermission, role },
-    }
+  const permissionAllowed = !routePermission || hasPermission(role, routePermission)
+
+  if (pathAllowed && permissionAllowed) {
+    await ensureRouteExtraAssets(to)
+    return true
   }
 
-  await ensureRouteExtraAssets(to)
-  return true
+  // 越权直达（手输 URL / 旧书签 / 收藏夹）：静默回落到角色首页并附一次提示。
+  // 菜单已按角色过滤，正常点击根本走不到这里；所以不再为它保留整页 403。
+  // 客户端留痕：角色 / 目标路由 / 回落地址 / 时间，console + 上报占位（见 auditClient.js）。
+  if (to.path !== home) {
+    recordPermissionDenied({
+      role,
+      target: to.fullPath,
+      fallback: home,
+      required: routePermission ?? null,
+    })
+    return { path: home, query: { denied: to.path } }
+  }
+
+  // 落在首页仍不通过 = 菜单 / 权限码 / 路由三处配置自相矛盾。
+  // 停在首页会每次刷新都撞墙，按配置错误处理：清 session 回登录页，并把线索打到控制台。
+  console.error(
+    '路由被拦截(角色首页配置矛盾):',
+    home,
+    'role =',
+    role,
+    'pathAllowed =',
+    pathAllowed,
+    'permission =',
+    routePermission
+  )
+  clearAuthSession()
+  return { path: '/', query: { login: 'true', reason: 'role-unmapped' } }
 })
 
 // ── 开发专用预览路由（Phase 2-A）──

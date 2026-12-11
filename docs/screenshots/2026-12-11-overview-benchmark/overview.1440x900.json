@@ -1,0 +1,11 @@
+{
+  "fixed": 505,
+  "listHeight": 371,
+  "hero": 200,
+  "scrollMarkers": 1,
+  "outer": [
+    900,
+    900
+  ],
+  "error": false
+}

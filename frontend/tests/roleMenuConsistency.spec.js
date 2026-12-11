@@ -13,9 +13,16 @@ vi.mock('../src/layouts/MainLayout.vue', () => ({ default: { name: 'MainLayout' 
 vi.mock('../src/views/WelcomePage.vue', () => ({ default: { name: 'WelcomePage' } }))
 
 const { default: router, routePermissionMap } = await import('../src/router/index.js')
-const { ROLE_MENU_MAP, ROLE_PERMISSION_MAP, canAccessPath, hasPermission } = await import(
-  '../src/stores/auth.js'
-)
+const {
+  ROLE_MENU_MAP,
+  ROLE_PERMISSION_MAP,
+  ROLE_HOME_MAP,
+  ROLE_OPTIONS,
+  canAccessPath,
+  hasPermission,
+  resolveRoleHome,
+  isKnownRole,
+} = await import('../src/stores/auth.js')
 
 /**
  * 角色菜单里不落在具体路由上的条目：
@@ -58,8 +65,7 @@ function readSource(relFromFrontend) {
   return fs.readFileSync(path.resolve(process.cwd(), relFromFrontend), 'utf8')
 }
 
-describe('角色菜单 × 路由权限码 一致性（防「菜单可点、进去 403」）', () => {
-  it('每个角色的每个菜单项都能通过 canAccessPath', () => {
+describe('角色菜单 × 路由权限码 一致性（防「菜单可点、进去 403」）', () => {  it('每个角色的每个菜单项都能通过 canAccessPath', () => {
     const failures = []
     for (const [role, paths] of Object.entries(ROLE_MENU_MAP)) {
       for (const path of paths) {
@@ -125,5 +131,49 @@ describe('角色菜单 × 路由权限码 一致性（防「菜单可点、进�
     expect(src).not.toContain('data.profile ??')
     expect(src).toContain('data.globalView')
     expect(src).toContain('isGlobalView')
+  })
+})
+
+/**
+ * 2026-12 截图回归：session 里 role='duty'（用户名被当角色写入）→ 角色不在矩阵内
+ * → 侧栏空白 + 守卫兜底 /dashboard → 整页「无权访问」。
+ * 约束：登录落点必须来自角色自己的菜单；矩阵外的角色不给首页，由守卫清 session。
+ */
+describe('登录落点与未知角色（防「登录即无权访问」）', () => {
+  it('三张表与 ROLE_OPTIONS 的键集合完全一致（不多不少）', () => {
+    const sorted = (list) => [...list].sort()
+    const roles = ROLE_OPTIONS.map((r) => r.value)
+    expect(sorted(Object.keys(ROLE_MENU_MAP))).toEqual(sorted(roles))
+    expect(sorted(Object.keys(ROLE_PERMISSION_MAP))).toEqual(sorted(roles))
+    expect(sorted(Object.keys(ROLE_HOME_MAP))).toEqual(sorted(roles))
+  })
+
+  it('每个角色都能派生出「落在自己菜单内」的静态首页', () => {
+    for (const { value: role } of ROLE_OPTIONS) {
+      const home = resolveRoleHome(role)
+      expect(home, `角色 ${role} 没有可用首页`).toBeTruthy()
+      expect(home.includes(':'), `角色 ${role} 首页不能是动态详情路径`).toBe(false)
+      expect(canAccessPath(role, home), `角色 ${role} 首页 ${home} 不在自己菜单内`).toBe(true)
+    }
+  })
+
+  it('矩阵外的角色（脏 session 里的 duty）不派生首页', () => {
+    expect(isKnownRole('duty')).toBe(false)
+    expect(resolveRoleHome('duty')).toBe('')
+    expect(isKnownRole('')).toBe(false)
+    // 后端下划线写法必须规范化后命中，不能因写法差异被判成未知角色
+    expect(isKnownRole('system_admin')).toBe(true)
+    expect(resolveRoleHome('system_admin')).toBe('/dashboard/audit-log')
+  })
+
+  it('403 整页已从路由表移除（越权改为回落角色首页）', () => {
+    const names = []
+    const walk = (routes) =>
+      routes.forEach((r) => {
+        if (r.name) names.push(r.name)
+        if (r.children) walk(r.children)
+      })
+    walk(router.options.routes)
+    expect(names).not.toContain('forbidden')
   })
 })

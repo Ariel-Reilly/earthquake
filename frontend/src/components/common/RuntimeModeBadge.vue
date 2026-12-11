@@ -22,8 +22,15 @@ const props = defineProps({
 })
 
 const runtimeMode = ref('unknown')
+/**
+ * 数据来源是否为演示数据集（后端 /api/system/health 的 `demo` 字段）。
+ * 只有后端确实查到 `source='demo'` 的行才为 true —— 生产库永远不显示这个角标，
+ * 也不靠构建期开关冒充。
+ */
+const demoData = ref(false)
 
 const label = computed(() => {
+  if (demoData.value) return '演示数据'
   switch (runtimeMode.value) {
     case 'backend': return '真实数据'
     case 'mock': return '演示模式'
@@ -34,13 +41,29 @@ const label = computed(() => {
 })
 
 const modeClass = computed(() => {
+  if (demoData.value) return 'mode-demo'
   if (runtimeMode.value === 'backend') return 'mode-backend'
   if (runtimeMode.value === 'mock') return 'mode-mock'
   return 'mode-unknown'
 })
 
-onMounted(() => {
+/** 后端在线时才探测；mock 模式与探测中都不发请求。 */
+async function probeDemoData() {
+  if (runtimeMode.value !== 'backend') return
+  try {
+    const base = import.meta.env.VITE_API_BASE_URL || '/api'
+    const res = await fetch(`${base}/system/health`)
+    if (!res.ok) return
+    const payload = await res.json()
+    demoData.value = payload?.data?.demo === true
+  } catch {
+    demoData.value = false
+  }
+}
+
+onMounted(async () => {
   runtimeMode.value = getRuntimeMode()
+  await probeDemoData()
 })
 </script>
 
@@ -135,6 +158,18 @@ onMounted(() => {
   background: var(--c-warning);
 }
 
+/* 演示数据：与「演示模式（后端不可达）」同色系但文案不同 —— 前者是有数据、
+   只是数据是造的；后者是根本没连上后端。 */
+.mode-demo {
+  background: #fff4e5;
+  color: #8a4500;
+  border: 1px dashed rgb(255 149 0 / 55%);
+}
+
+.mode-demo .mode-dot {
+  background: var(--c-warning);
+}
+
 .mode-unknown {
   background: #f2f2f4;
   color: #4a4a4f;
@@ -152,6 +187,11 @@ onMounted(() => {
 }
 
 :global(html.theme-dark) .mode-mock {
+  background: rgb(224 196 154 / 16%);
+  color: var(--color-warning-ink);
+}
+
+:global(html.theme-dark) .mode-demo {
   background: rgb(224 196 154 / 16%);
   color: var(--color-warning-ink);
 }

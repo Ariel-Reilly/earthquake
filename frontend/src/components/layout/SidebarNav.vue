@@ -248,8 +248,6 @@ function toggleMore() {
         </ul>
       </li>
     </ul>
-
-    <p v-else class="sidebar-empty">暂无可访问的菜单</p>
   </nav>
 </template>
 
@@ -482,13 +480,6 @@ function toggleMore() {
 
 .sidebar-subitem .sidebar-item-icon {
   opacity: 0.78;
-}
-
-.sidebar-empty {
-  margin: var(--sp-24, 24px) var(--sp-16, 16px);
-  color: var(--text-muted, #4c6354);
-  font-size: 13px;
-  text-align: center;
 }
 
 /* ── 键盘聚焦 ── */

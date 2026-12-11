@@ -1,0 +1,121 @@
+{
+  "base": "http://127.0.0.1:5199",
+  "at": "2026-12-11T16:05:43.161Z",
+  "results": [
+    {
+      "name": "duty 登录签发 role=attendant",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "role": "attendant"
+      }
+    },
+    {
+      "name": "A. duty 正常进入预警中心（无 403 整页）",
+      "ok": true,
+      "detail": {
+        "path": "/dashboard/warnings",
+        "search": "",
+        "layout": true,
+        "toast": "",
+        "forbiddenPage": false,
+        "notFoundPage": false,
+        "roleHint": false,
+        "storedUser": "{\"name\":\"duty\",\"role\":\"attendant\",\"username\":\"duty\"}"
+      }
+    },
+    {
+      "name": "A2. 不存在的地址显示「页面不存在」（不回落首页）",
+      "ok": true,
+      "detail": {
+        "path": "/dashboard/definitely-not-a-page",
+        "search": "",
+        "layout": false,
+        "toast": "",
+        "forbiddenPage": false,
+        "notFoundPage": true,
+        "roleHint": false,
+        "storedUser": "{\"name\":\"duty\",\"role\":\"attendant\",\"username\":\"duty\"}"
+      }
+    },
+    {
+      "name": "B. 越权直达回落到角色首页",
+      "ok": true,
+      "detail": {
+        "path": "/dashboard",
+        "search": "",
+        "layout": true,
+        "toast": "该模块当前角色无权访问",
+        "forbiddenPage": false,
+        "notFoundPage": false,
+        "roleHint": false,
+        "storedUser": "{\"name\":\"duty\",\"role\":\"attendant\",\"username\":\"duty\"}"
+      }
+    },
+    {
+      "name": "B. 一次性提示可见且 ?denied 已清理",
+      "ok": true,
+      "detail": {
+        "path": "/dashboard",
+        "search": "",
+        "layout": true,
+        "toast": "该模块当前角色无权访问",
+        "forbiddenPage": false,
+        "notFoundPage": false,
+        "roleHint": false,
+        "storedUser": "{\"name\":\"duty\",\"role\":\"attendant\",\"username\":\"duty\"}"
+      }
+    },
+    {
+      "name": "B. 越权写出前端审计记录",
+      "ok": true,
+      "detail": {
+        "lines": [
+          "[audit] 越权访问已回落角色首页"
+        ]
+      }
+    },
+    {
+      "name": "C. 脏角色被清 session 并回到欢迎页",
+      "ok": true,
+      "detail": {
+        "path": "/",
+        "search": "?login=true&reason=role-unmapped",
+        "layout": false,
+        "toast": "",
+        "forbiddenPage": false,
+        "notFoundPage": false,
+        "roleHint": true,
+        "storedUser": null
+      }
+    },
+    {
+      "name": "C. 欢迎页说明「未配置可访问模块」",
+      "ok": true,
+      "detail": {
+        "path": "/",
+        "search": "?login=true&reason=role-unmapped",
+        "layout": false,
+        "toast": "",
+        "forbiddenPage": false,
+        "notFoundPage": false,
+        "roleHint": true,
+        "storedUser": null
+      }
+    },
+    {
+      "name": "D. admin 正常进入综合态势（守卫未误伤）",
+      "ok": true,
+      "detail": {
+        "path": "/dashboard",
+        "search": "",
+        "layout": true,
+        "toast": "",
+        "forbiddenPage": false,
+        "notFoundPage": false,
+        "roleHint": false,
+        "storedUser": "{\"name\":\"admin\",\"role\":\"admin\",\"username\":\"admin\"}"
+      }
+    }
+  ]
+}

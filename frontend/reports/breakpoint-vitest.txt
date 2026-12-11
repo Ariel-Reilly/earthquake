@@ -1,0 +1,88 @@
+
+> disasterguard-frontend@1.0.0 pretest
+> npm run check:random
+
+
+> disasterguard-frontend@1.0.0 check:random
+> node ../scripts/audit/check-math-random.mjs
+
+== Math.random() 门禁 ==
+扫描文件 226 个；白名单文件 11 个；违规 0 处
+判定：PASS —— 动画 / mock 之外的业务代码无 Math.random() 调用。
+
+> disasterguard-frontend@1.0.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mE:/Projects/DisasterGuard/frontend[39m
+
+ [32m✓[39m tests/satelliteCompare.spec.js [2m([22m[2m12 tests[22m[2m)[22m[32m 42[2mms[22m[39m
+ [32m✓[39m tests/uiCopyLayoutContract.spec.js [2m([22m[2m7 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+ [32m✓[39m tests/alarmWarning.spec.js [2m([22m[2m23 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/__tests__/uiTiming.spec.js [2m([22m[2m4 tests[22m[2m)[22m[32m 214[2mms[22m[39m
+ [32m✓[39m tests/warningTime.spec.js [2m([22m[2m17 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+[90mstderr[2m | tests/useAlarmSound.spec.js[2m > [22m[2museAlarmSound[2m > [22m[2maudioContext 被 autoplay 拦截时标记 blocked，用户点击后 resume 能恢复
+[22m[39m[useAlarmSound] 浏览器拦截了警报音播放: NotAllowedError
+
+[90mstderr[2m | tests/useAlarmSound.spec.js[2m > [22m[2museAlarmSound[2m > [22m[2munlock 在用户手势中预热音频上下文，但不会开始发声
+[22m[39m[useAlarmSound] 音频预热失败: NotAllowedError
+
+ [32m✓[39m tests/useAlarmSound.spec.js [2m([22m[2m6 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m src/__tests__/apiPagedContract.spec.js [2m([22m[2m76 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/__tests__/normalizePage.spec.js [2m([22m[2m15 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/__tests__/runtimeLiveBinding.spec.js [2m([22m[2m1 test[22m[2m)[22m[33m 437[2mms[22m[39m
+   [32m✓[39m runtime 模式切换对 USE_BACKEND 的可见性 [2m(1)[22m
+     [33m[2m✓[22m[39m mock 降级 → 后端恢复后，导入方读到的值同步更新[33m 429[2mms[22m[39m
+ [32m✓[39m src/__tests__/auth.spec.js [2m([22m[2m10 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m src/__tests__/routePrefetch.spec.js [2m([22m[2m5 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/__tests__/warningLevel.spec.js [2m([22m[2m9 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/__tests__/deviceMarkerVisual.spec.js [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m tests/deviceMapFallback.spec.js [2m([22m[2m7 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/wsUrl.spec.js [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/__tests__/hazardTypes.spec.js [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/__tests__/driftLevelMapping.spec.js [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/__tests__/visibilityPolling.spec.js [2m([22m[2m5 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/errorReporter.spec.js [2m([22m[2m8 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m src/__tests__/dateText.spec.js [2m([22m[2m11 tests[22m[2m)[22m[32m 37[2mms[22m[39m
+[90mstderr[2m | src/__tests__/routerChunkPrefetch.spec.js[2m > [22m[2mrouter 模块加载期不得依赖已安装的 Pinia（P8 白屏回归）[2m > [22m[2m预取函数在无 Pinia 时被提前调用也只能跳过，不得抛错
+[22m[39m[prefetch] 首屏 chunk 预取已跳过: [🍍]: "getActivePinia()" was called but there was no active Pinia. Are you trying to use a store before calling "app.use(pinia)"?
+See https://pinia.vuejs.org/core-concepts/outside-component-usage.html for help.
+This will fail in production.
+
+ [32m✓[39m src/__tests__/runtimeModeBadge.spec.js [2m([22m[2m4 tests[22m[2m)[22m[32m 40[2mms[22m[39m
+ [32m✓[39m src/__tests__/routerChunkPrefetch.spec.js [2m([22m[2m3 tests[22m[2m)[22m[32m 75[2mms[22m[39m
+ [32m✓[39m tests/roleMenuConsistency.spec.js [2m([22m[2m8 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/warningAnalysisDetail.spec.js [2m([22m[2m5 tests[22m[2m)[22m[32m 99[2mms[22m[39m
+ [32m✓[39m tests/globalAlarmModal.spec.js [2m([22m[2m7 tests[22m[2m)[22m[32m 96[2mms[22m[39m
+ [32m✓[39m src/__tests__/todoCenterTab.spec.js [2m([22m[2m6 tests[22m[2m)[22m[32m 95[2mms[22m[39m
+ [32m✓[39m src/__tests__/settingsPage.spec.js [2m([22m[2m6 tests[22m[2m)[22m[32m 112[2mms[22m[39m
+ [32m✓[39m src/__tests__/noticeTemplatePage.spec.js [2m([22m[2m6 tests[22m[2m)[22m[32m 135[2mms[22m[39m
+ [32m✓[39m tests/accountSecurityRender.spec.js [2m([22m[2m3 tests[22m[2m)[22m[32m 137[2mms[22m[39m
+ [32m✓[39m src/__tests__/warningDeliveryTab.spec.js [2m([22m[2m5 tests[22m[2m)[22m[32m 135[2mms[22m[39m
+ [32m✓[39m tests/systemMonitorRender.spec.js [2m([22m[2m4 tests[22m[2m)[22m[32m 139[2mms[22m[39m
+ [32m✓[39m src/__tests__/personnelManagePage.spec.js [2m([22m[2m5 tests[22m[2m)[22m[32m 177[2mms[22m[39m
+ [32m✓[39m src/__tests__/dataCatalogPage.spec.js [2m([22m[2m7 tests[22m[2m)[22m[32m 192[2mms[22m[39m
+ [32m✓[39m src/__tests__/disasterForecastLogic.spec.js [2m([22m[2m3 tests[22m[2m)[22m[32m 206[2mms[22m[39m
+ [32m✓[39m src/__tests__/modelManagePage.spec.js [2m([22m[2m7 tests[22m[2m)[22m[32m 190[2mms[22m[39m
+ [32m✓[39m src/__tests__/otaManagePage.spec.js [2m([22m[2m4 tests[22m[2m)[22m[33m 1456[2mms[22m[39m
+   [32m✓[39m OtaManagePage 三类数据源的返回形态 [2m(4)[22m
+     [33m[2m✓[22m[39m 固件=records、任务=items：两个 Tab 都能渲染（同时覆盖两种形态）[33m 421[2mms[22m[39m
+     [33m[2m✓[22m[39m 固件=list、设备=裸数组：固件 Tab 仍渲染 1 行[33m 350[2mms[22m[39m
+     [33m[2m✓[22m[39m 固件为空 records 时显示空态文案[33m 337[2mms[22m[39m
+     [33m[2m✓[22m[39m 接口抛错时显示可重试错误态并 emit notify[33m 345[2mms[22m[39m
+ [32m✓[39m src/__tests__/dataSyncPage.spec.js [2m([22m[2m6 tests[22m[2m)[22m[33m 2133[2mms[22m[39m
+   [32m✓[39m DataSyncPage 分页形态渲染 [2m(4)[22m
+     [33m[2m✓[22m[39m records 形态（PageResponse）渲染列表[33m 383[2mms[22m[39m
+     [33m[2m✓[22m[39m items 形态渲染列表[33m 366[2mms[22m[39m
+     [33m[2m✓[22m[39m list 形态渲染列表[33m 355[2mms[22m[39m
+     [33m[2m✓[22m[39m 裸数组形态渲染列表[33m 344[2mms[22m[39m
+   [32m✓[39m DataSyncPage 异常与空态 [2m(2)[22m
+     [33m[2m✓[22m[39m payload 为 null 时走空态而不是错误态[33m 342[2mms[22m[39m
+     [33m[2m✓[22m[39m 接口抛错时显示错误态并 emit notify[33m 341[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m37 passed[39m[22m[90m (37)[39m
+[2m      Tests [22m [1m[32m328 passed[39m[22m[90m (328)[39m
+[2m   Start at [22m 18:32:11
+[2m   Duration [22m 4.38s[2m (environment 69%, tests 15%, import 13%, transform 3%, worker 1%)[22m
+
+VITEST=0

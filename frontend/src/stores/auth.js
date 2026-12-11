@@ -77,6 +77,41 @@ export function normalizeRole(role) {
   return String(role).trim().toLowerCase().replace(/_/g, '-')
 }
 
+/**
+ * 角色是否存在于矩阵中。
+ *
+ * 后端 sys_role 只有 7 个 role_code，但 session 里可能残留任意值：旧版本曾把
+ * 用户名当角色写入 localStorage（例如 username=duty 的账号存成 role:'duty'）。
+ * 这类角色不该被当成「菜单恰好为空的合法角色」——那会渲染空白侧栏 + 无权访问整页
+ * （2026-12 截图问题）。统一判为未知，交给登录/守卫清理，而不是给它兜底菜单。
+ */
+export function isKnownRole(role) {
+  const normalized = normalizeRole(role)
+  return Boolean(normalized) && Object.prototype.hasOwnProperty.call(ROLE_MENU_MAP, normalized)
+}
+
+/**
+ * 角色首页（登录落点 / 越权回落目标）。
+ *
+ * 不用 `ROLE_HOME_MAP[role] ?? '/dashboard'` 硬兜底：`/dashboard` 需要 overview:view，
+ * 没这个权限的角色一登录就撞权限墙。改为「配置首页可访问则用它，否则退到该角色
+ * 菜单里第一个可访问的静态路径」；角色未知或菜单为空时返回 ''，由调用方决定
+ * 是拒绝登录还是清 session 回登录页——绝不返回一个进不去的地址。
+ */
+export function resolveRoleHome(role) {
+  const normalized = normalizeRole(role)
+  if (!isKnownRole(normalized)) {
+    return ''
+  }
+  const menu = ROLE_MENU_MAP[normalized] ?? []
+  const configured = ROLE_HOME_MAP[normalized]
+  if (configured && hasPathAccess(menu, configured)) {
+    return configured
+  }
+  // 跳过带动态段（:id）的详情路径：它们不是可停靠的落地页
+  return menu.find((p) => !p.includes(':')) ?? ''
+}
+
 export const ROLE_MENU_MAP = {
   admin: [
     '/dashboard',
@@ -697,15 +732,15 @@ export const ROLE_PERMISSION_MAP = {
  *    这类兄弟路径误判为可访问。
  * 2) `/dashboard` 是**所有角色菜单共有的命名空间根**，只做精确匹配、不展开子路径；
  *    否则任意角色都能靠这一条拿到全部 `/dashboard/*` 页面（R4 P1-17）。
- * 3) 错误页等框架级路径不属于任何角色菜单，但对所有已登录用户可达，
- *    防止守卫跳到 403 页后又被 403 页自身拦截形成重定向死循环。
+ * 3) 错误页（404 catch-all / 500）在路由表里是 meta.public，由守卫的公开分支放行，
+ *    不需要在这里额外开口子——2026-12 移除 403 页后，已没有「守卫跳错误页
+ *    又被错误页自身拦截」的死循环风险，故不再维护 FRAMEWORK_PATHS 白名单。
  */
 const SHARED_NAMESPACE_ROOT = '/dashboard'
-const FRAMEWORK_PATHS = ['/dashboard/error/403', '/dashboard/error/404', '/dashboard/error/500']
 
 // router/index.js 仍保留的历史重定向别名（/dashboard/<alias> -> 真实页面）。
 // 它们从来不属于角色菜单；收紧 /dashboard 根节点的前缀放行后，旧书签/旧链接
-// 会被守卫判成「无权限」跳 403，而不是按路由表 redirect 到新页面（R8 回归）。
+// 会被守卫判成「越权」回落角色首页，而不是按路由表 redirect 到新页面（R8 回归）。
 // 放行别名本身不扩大权限：redirect 落地后的目标页面会再过一次同样的守卫判断。
 // B1（2026-11-13）：satellite-compare 已是真实页面，从别名表移除，
 // 改由 ROLE_MENU_MAP 按角色放行，避免未授权角色绕过菜单直达页面。
@@ -729,7 +764,7 @@ function matchesMenuPath(path, menuPath) {
 }
 
 function hasPathAccess(allowedPaths, path) {
-  if (FRAMEWORK_PATHS.includes(path) || LEGACY_REDIRECT_PATHS.includes(path)) {
+  if (LEGACY_REDIRECT_PATHS.includes(path)) {
     return true
   }
   return allowedPaths.some((p) => matchesMenuPath(path, p))
@@ -763,7 +798,11 @@ export const useAuthStore = defineStore('auth', {
     // 原实现 `?? 'admin'` 会让任意未知角色直接获得管理员全部菜单与权限。
     role: (state) => normalizeRole(state.user?.role),
     homePath() {
-      return ROLE_HOME_MAP[this.role] ?? '/dashboard'
+      // 见 resolveRoleHome：进不去的首页不返回，未知角色返回空串
+      return resolveRoleHome(this.role)
+    },
+    hasHome() {
+      return this.homePath !== ''
     },
     allowedPaths() {
       return ROLE_MENU_MAP[this.role] ?? []

@@ -36,7 +36,7 @@ import {
 import BrandMascot from "../components/BrandMascot.vue";
 import AnimatedLoginBackground from "../components/AnimatedLoginBackground.vue";
 import { loginRequest } from "../services/dashboardApi";
-import { getHomePathByRole, setAuthSession } from "../stores/auth";
+import { resolveRoleHome, setAuthSession } from "../stores/auth";
 
 const router = useRouter();
 const route = useRoute();
@@ -229,6 +229,11 @@ watch(
     if (query.login === "true") {
       showLoginModal.value = true;
     }
+    // 守卫清掉脏 session（角色未配置可访问模块）后会带着原因回到这里：
+    // 直接告诉用户为什么没进去，而不是让他对着一面权限墙自己猜。
+    if (query.reason === "role-unmapped") {
+      loginError.value = "当前账号未配置可访问模块，请联系管理员开通权限";
+    }
   },
   { immediate: true }
 );
@@ -271,6 +276,14 @@ const submitLogin = async () => {
       password: loginForm.password,
       role: loginForm.role,
     });
+
+    // 登录落点必须在写 session 前算：没有可访问模块的角色不发放登录态，
+    // 否则进去就是空白菜单 + 403。配置问题要在门口挡住，不是放进去再拦。
+    const home = resolveRoleHome(session.user?.role);
+    if (!home) {
+      loginError.value = "当前账号未配置可访问模块，请联系管理员开通权限";
+      return;
+    }
     setAuthSession(session);
 
     if (remember.value) {
@@ -282,12 +295,12 @@ const submitLogin = async () => {
     // 关闭弹窗并清除 query
     closeLogin();
 
-    // 如果有重定向地址，跳转到目标页面；否则跳转到角色首页
+    // 如果有重定向地址，跳转到目标页面；否则跳转到角色首页（上面已校验可达）
     const redirect = route.query.redirect;
     if (redirect && redirect.startsWith("/") && !redirect.startsWith("//") && !redirect.includes("\\")) {
       router.push(redirect);
     } else {
-      router.push(getHomePathByRole(session.user.role));
+      router.push(home);
     }
   } catch (err) {
     loginError.value = err instanceof Error ? err.message : "登录失败，请稍后重试";
