@@ -1,0 +1,24 @@
+# Phase 13 门禁原始结果（2026-12-12 00:09 CST）
+
+## eslint src/
+0 error / 0 warning
+
+## stylelint src/**/*.{css,scss,vue}
+0 problem
+
+## vitest run
+Test Files  40 passed (40)
+Tests  349 passed (349)
+
+## vite build (npm run build:safe)
+✓ built in 11.36s（dist 已重建，未派生 dist-*）
+
+## 骨架门禁
+===== 骨架门禁 41/41 PASS =====
+
+## 真库核验 verify-role-guard
+9/9 PASS（含 A2 404 区分、B 越权审计记录）
+
+## Devices 阶梯几何 shot-devices-hero
+{"hasSvg":true,"pointCount":47,"horizontalSegments":23,"headText":"24h 在线率 截至 00:00 · 当前 100%"}
+（47 = 2×24-1，23 个水平段 → step-after 成立）
