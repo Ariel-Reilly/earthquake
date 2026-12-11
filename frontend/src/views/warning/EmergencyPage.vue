@@ -192,7 +192,7 @@ onMounted(loadData)
   <div>
     <EmergencySkeleton v-if="loading" />
     <template v-else>
-      <div class="stats-grid">
+      <div class="stats-grid" data-tier="m2" aria-label="应急统计">
         <StatCard
           :icon="ShieldCheck"
           label="处置中的事件"
@@ -263,7 +263,7 @@ onMounted(loadData)
       </div>
 
       <div class="content-grid">
-        <section class="panel warning-panel">
+        <section class="panel warning-panel" data-tier="m2">
           <div class="panel-header compact">
             <div>
               <h2>处置工单</h2>
@@ -289,7 +289,7 @@ onMounted(loadData)
           </div>
         </section>
 
-        <section class="panel system-panel">
+        <section class="panel system-panel is-group">
           <div class="panel-header compact">
             <div>
               <h2>应急步骤</h2>
