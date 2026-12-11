@@ -8,6 +8,8 @@
 > 并指出 3 处规格缺陷（卡型配额 vs 材质预算矛盾 / 网格"只在无材质区可见"物理不可行 / 圆角令牌命名撞车）；
 > 本轮为**规范修订**（仍只改 markdown），因未进入 Phase 1 故用次版本号 v5.1 而非 v6。8 项裁定与缺陷修复见 §13。
 >
+> **v5.4 说明（2026-12-11）：** 新增 §12.3「破除自证式审计」——`data-tier` 仅表示设计意图、不是实测值，静态 markerMismatch 进 gate（Phase 5 每批必须 0），报告凡以标记为唯一依据的数字须标注「自声明，未实测」。
+>
 > **v5.3 说明（2026-12-11）：** 人类批准 `data-tier` 标记约定；材质预算由类名启发式改为「标记优先 + computed 双验证」（§12.2）。Phase 3 三澄清四修已落文（§5.10 / §10.3 / §12）。
 >
 > **v5 适用边界：** v5 是「前端视觉重构总纲」`VISUAL-REFACTOR-PLAN.md` 的 **Phase 0 规范落库**，
@@ -1069,7 +1071,8 @@ html[data-skin="glass"] .panel.is-bare {
 |---|---|---|
 | `check:skin` | `data-skin` 单源：除 `useGlassSkin.js` 外出现赋值即 exit 1；覆盖 `setAttribute` / `dataset[...]` / 模板字符串拼接三类绕过 | 任何第二写入点 |
 | `verify-token-integrity` | ① 本层 `var()` 必须命中 tokens；② `!important` 只允许 `html[data-skin` 前缀内；③ **深色四组对比度**（基底取最亮深色斑，阈值 **4.5 / 4.5 / 3.0 / 3.0**） | 任一计数非 0 / 对比度不足 |
-| `check-card-budget` | 按 per-route 配置校验：**M2 实例 ≤3 且占位符合 §8.2 槽位优先序**（槽 1 Hero 必占、槽 2 仅条件列表、槽 3 指标带）；**第四类内容占 M2 槽即不合格**；M1/4/5 按 §8.2 配额；豁免名单仅 `.modal-*` 与 `.skeleton-*`，豁免项只打印不判定；**M2 计数按 §12.2：data-tier 优先、未标记类名兜底并单列** | 实例 >3 / 槽位越级 / 第四类占槽 |
+| `check-card-budget` | 按 per-route 配置校验：**M2 实例 ≤3 且占位符合 §8.2 槽位优先序**（槽 1 Hero 必占、槽 2 仅条件列表、槽 3 指标带）；**第四类内容占 M2 槽即不合格**；M1/4/5 按 §8.2 配额；豁免名单仅 `.modal-*` 与 `.skeleton-*`，豁免项只打印不判定；**M2 计数按 §12.2：data-tier 优先、未标记类名兜底并单列（§12.3 标注「自声明，未实测」）；§12.3 静态 markerMismatch 计入违规** | 实例 >3 / 槽位越级 / 第四类占槽 / markerMismatch |
+| `check:tier-markers` | §12.3 静态 markerMismatch 专项闸门（无需后端，复用 `card-scan`）：`data-tier="m2"` 同时带 `is-group`/`is-bare` 即违规；Phase 5 每批必须为 0 | markerMismatch > 0 |
 | `check-card-variety` | 结构指纹聚类：同页相同指纹 ≥3 次 exit 1；同型等宽相邻 exit 1；全页无 Hero exit 1；**新增报警：第四类内容占用 M2 槽位**（与 check-card-budget 交叉验证） | 任一条命中 |
 | `check:design` | hex / rgba / 内联色数量**不得劣化**；**排除 `src/dev/**` 但报告单列 dev 计数**（不得静默剔除）；基线：hex **404** / rgba **448** / inline **106** / radius **45** / shadow **230** / noToken **3**；**旧圆角令牌引用数**（全站扫描、基线 **185**）：每次提交单调下降，Phase 5 收尾 = 0 | 任一计数上升 / dev 未单列 / 旧圆角引用数未下降 |
 | `build` | 必须**真跑通**，附完整输出原文 | 构建失败 |
@@ -1104,6 +1107,21 @@ html[data-skin="glass"] .panel.is-bare {
 | 证据边界 | 计算式审计需真实渲染的浏览器页面；后端（PostgreSQL/Redis）未启动时页面只渲染错误态，此时数字只能记为「未验证」，不得代替实测 |
 
 > 与 §5.10 两态回退不冲突：移除 `data-skin` 后标记仍在 DOM 上，但 computed 材质由 CSS 决定，审计按 computed 判定而非只看标记。
+
+### 12.3 破除自证式审计：标记的语义边界（v5.4 · 人类 2026-12-11）
+
+> **铁律：`data-tier` 只表示「设计意图」，不是材质实测值。** 它描述作者希望该元素承载哪一级材质，
+> 不证明浏览器真的渲染出了材质。任何以 `data-tier` 为唯一依据的统计，报告里必须标注
+> **「自声明，未实测」**，不得写成「实测材质数」。
+
+| 规则 | 约定 | 闸门 |
+|---|---|---|
+| 静态 markerMismatch | 同一元素**同时**带 `data-tier="m2"` 与 `is-group`/`is-bare` → 设计意图要材质、样式却去材质，属自相矛盾，报 `markerMismatch`。**Phase 5 每批必须为 0** | `check:tier-markers`（`--mode=gate`，无需后端，复用 `card-scan`）；`check-card-budget` 同步列违规 |
+| 标记 ≠ 实测 | `data-tier` 是意图声明；材质是否真实存在，只能由 computed 审计（`background-color` 非 transparent + `border-radius` > 0 + 未被 `is-*` 扣除）判定 | `audit:material`（需浏览器渲染）；后端未起时记「未验证」 |
+| 报告口径 | 凡「M2 实例数 / 材质分布 / 已标记覆盖率」等以 `data-tier` 为唯一依据的数字，标题或脚注必须写「自声明，未实测」；与 computed 实测数字分两栏陈列，不得混用 | 人工评审 + 报告模板 |
+
+> 与 §12.2 的关系：§12.2 建立「标记优先 + computed 双验证」，本节堵住「只看标记就自证达标」的漏洞——
+> 标记与 `is-*` 冲突时静态即拦截，标记单独存在时报告不得越权声称「实测」。
 
 ---
 

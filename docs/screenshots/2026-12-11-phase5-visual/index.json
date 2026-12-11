@@ -1,0 +1,24 @@
+[
+  {
+    "route": "/dashboard/system-monitor",
+    "name": "system-monitor",
+    "skin": "glass",
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-phase5-visual/system-monitor.glass-on.png",
+    "err": false,
+    "rows": 4,
+    "band": 1,
+    "login": false,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "route": "/dashboard/system-monitor",
+    "name": "system-monitor",
+    "skin": null,
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-phase5-visual/system-monitor.glass-off.png",
+    "err": false,
+    "rows": 4,
+    "band": 1,
+    "login": false,
+    "title": "御灾智巡 · DisasterGuard"
+  }
+]

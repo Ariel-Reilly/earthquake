@@ -23,6 +23,7 @@
     "check:tokens": "node scripts/verify-token-integrity.mjs",
     "check:skin": "node scripts/verify-skin-scope.mjs",
     "check:card-budget": "node scripts/check-card-budget.mjs --mode=report",
+    "check:tier-markers": "node scripts/check-tier-markers.mjs --mode=gate",
     "check:card-variety": "node scripts/check-card-variety.mjs --mode=report",
     "check:spec": "node scripts/check-spec-consistency.mjs",
     "check:sfc": "node scripts/verify-sfc-integrity.mjs",

@@ -223,15 +223,21 @@ export function scanPage(file) {
         fingerprint: fingerprintOf(template, m.index, tag, classes),
       })
     }
+    // §12.3 静态 markerMismatch：data-tier="m2"（设计意图=要材质）却同时带
+    // is-group/is-bare（样式=去材质）属自相矛盾，gate 必须为 0。
+    const markerMismatch = tier === 'm2' && excluded
+    const line = markerMismatch ? template.slice(0, m.index).split('\n').length : null
     materialElements.push({
       tag,
       classes,
       index: m.index,
+      line,
       tier: tier ?? 'legacy',
       marked: Boolean(tier),
       excluded,
       // m1/m4/m5 也承载材质，但预算只约束 M2；这里记录以便运行时双验证。
       material: !excluded,
+      markerMismatch,
     })
   }
 
@@ -276,6 +282,8 @@ export function scanPage(file) {
       unmarked: materialElements.filter((e) => e.material && !e.marked).length,
     },
     markedCount: materialElements.filter((e) => e.marked).length,
+    /** §12.3 静态自证式审计防护：标记要材质却显式去材质，gate 必须为 0 */
+    markerMismatches: materialElements.filter((e) => e.markerMismatch),
     types: {
       hero: cards.filter((c) => c.type === 'hero').length,
       data: cards.filter((c) => c.type === 'data').length,

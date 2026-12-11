@@ -1,0 +1,14 @@
+=== 全站互斥密度分档（自声明脚本口径）===
+  高: 4 页 / 21 实例
+  中: 3 页 / 19 实例
+  低: 23 页 / 99 实例
+  合计 30 页 / 139 实例
+
+=== 高/中档明细 ===
+  [中]  4 src/views/ai/DamageAssessmentPage.vue {activeTab:1}
+  [中]  8 src/views/ai/ModelManagePage.vue {activeTab:1, driftNotComparable:1}
+  [高]  7 src/views/ai/SatelliteComparePage.vue {phase:4}
+  [高]  7 src/views/hazard/FieldInspectionPage.vue {errorMsg:1, activeTab:4, fenceLoading:1}
+  [高]  2 src/views/hazard/HazardsListPage.vue {currentTab:2}
+  [高]  5 src/views/settings/SettingsPage.vue {activeTab:5}
+  [中]  7 src/views/warning/WarningDetailPage.vue {activeTab:1}

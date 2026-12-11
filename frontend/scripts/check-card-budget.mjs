@@ -35,11 +35,21 @@ for (const p of pages) {
   if (p.m2 > 3 && p.usedSlotCount >= 3) {
     violations.push({ page: p.rel, kind: '第四类占 M2 槽', detail: `已占满 Hero/List/指标带三槽仍有 ${p.m2} 个 M2 实例` })
   }
+  // §12.3 静态 markerMismatch（无需后端）：同一元素同时带 data-tier="m2" 与
+  // is-group/is-bare —— 设计意图标 M2、样式却去材质，属自证式审计，gate 必须为 0。
+  for (const e of p.markerMismatches ?? []) {
+    violations.push({
+      page: p.rel,
+      kind: 'markerMismatch',
+      detail: `L${e.line ?? '?'} <${e.tag} class="${e.classes.join(' ')}" data-tier="${e.tier}"> 同时带 is-group/is-bare`,
+    })
+  }
 }
 
 const over = violations.filter((v) => v.kind === 'M2 超预算').length
 const noHero = violations.filter((v) => v.kind === '槽 1 空置').length
 const fourth = violations.filter((v) => v.kind === '第四类占 M2 槽').length
+const mismatch = violations.filter((v) => v.kind === 'markerMismatch').length
 
 const tierTotals = pages.reduce(
   (a, p) => {
@@ -57,6 +67,9 @@ console.log(`  其他材质 M1/M4/M5   ${tierTotals.m1} / ${tierTotals.m4} / ${t
 console.log(`  M2 超预算页         ${over}`)
 console.log(`  槽 1 空置页         ${noHero}`)
 console.log(`  第四类占 M2 槽页    ${fourth}`)
+console.log(`  markerMismatch      ${mismatch}  (data-tier=m2 却 is-group/is-bare，gate 必须为 0)`)
+console.log(`  ⚠ 口径声明：data-tier 仅为设计意图自声明，M2 统计未做 computed 实测；`)
+console.log(`     以 data-tier 为唯一依据的计数须在报告中标注「自声明，未实测」。`)
 
 console.log('\n── 全站 M2 分布（每页：已标记 / 未标记兜底 = 合计）──')
 for (const p of pages) {
@@ -74,6 +87,7 @@ const show = (title, arr) => {
 show('M2 超预算', violations.filter((v) => v.kind === 'M2 超预算'))
 show('槽 1 空置', violations.filter((v) => v.kind === '槽 1 空置'))
 show('第四类占 M2 槽', violations.filter((v) => v.kind === '第四类占 M2 槽'))
+show('markerMismatch（静态自证式审计）', violations.filter((v) => v.kind === 'markerMismatch'))
 
 console.log(`\n统计：违规 ${violations.length} 项；模式 ${MODE}（report 不阻断，gate 阻断）`)
 console.log(
