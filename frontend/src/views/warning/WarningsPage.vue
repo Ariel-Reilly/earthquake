@@ -618,20 +618,22 @@ onBeforeUnmount(() => {
       <button type="button" class="text-btn" @click="reload()">重新加载</button>
     </div>
     <template v-else>
-      <div class="stats-grid" data-tier="m2" aria-label="预警统计">
-        <article v-for="card in statCards" :key="card.key" class="stat-card is-group" :title="card.value == null ? `${card.label}：${card.note}` : undefined">
-          <span class="stat-icon">
-            <component :is="card.icon" :size="20" />
+      <!-- 槽 3：四联指标合并为一条连续 M2 材质带（4 格 + 1px 竖分隔线，非独立白卡） -->
+      <div class="stats-grid stat-strip panel" data-tier="m2" aria-label="预警统计">
+        <div v-for="card in statCards" :key="card.key" class="stat-cell" :title="card.value == null ? `${card.label}：${card.note}` : undefined">
+          <span class="stat-cell-head">
+            <component :is="card.icon" :size="14" />
+            {{ card.label }}
           </span>
-          <div class="stat-copy">
-            <span class="stat-label">{{ card.label }}</span>
-            <strong :class="{ 'is-empty': card.value === 0 || card.value == null, 'is-unavailable': card.value == null }">
-              <template v-if="card.value == null">未接入</template>
-              <template v-else>{{ card.value }}<small>{{ card.unit }}</small></template>
-            </strong>
-          </div>
+          <strong
+            class="stat-value"
+            :class="{ 'is-empty': card.value === 0 || card.value == null, 'is-unavailable': card.value == null }"
+          >
+            <template v-if="card.value == null">未接入</template>
+            <template v-else>{{ card.value }}<small>{{ card.unit }}</small></template>
+          </strong>
           <em class="stat-note">{{ card.note }}</em>
-        </article>
+        </div>
       </div>
 
       <div class="content-grid">
@@ -968,108 +970,82 @@ onBeforeUnmount(() => {
 }
 
 /* ═══════════════════════════════════════════════════════════
-   1. 顶部统计卡片（压扁版）
+   1. 槽 3：四联指标合并为一条连续 M2 材质带
+   （4 格 + 1px 竖分隔线；不产生裸块，glass 开/关两态均为整带）
    ═══════════════════════════════════════════════════════════ */
-.stats-grid {
+.stats-grid.stat-strip {
+  display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-md);
-
-  /* 与下方白色面板留出垂直间距，避免两张白卡贴在一起像重叠 */
+  gap: 0;
+  min-height: 84px;
+  padding: 18px 24px;
   margin-bottom: var(--space-md);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--radius-container, 20px);
 }
 
-.stat-card {
-  min-height: 0;
-  padding: var(--space-md) var(--space-lg);
+.stat-cell {
   display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-card);
-  box-shadow: var(--shadow-xs);
-  transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 24px;
+  border-left: 1px solid var(--c-border-2);
 }
 
-.stat-card:hover {
-  transform: none;
-  top: 0;
-  border-color: var(--color-border-hover);
-  box-shadow: var(--shadow-sm);
+.stat-cell:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
-/* 图标语法 v1：20px、6px 圆角纯 tint（无描边），不再用圆形大底圈 */
-.stat-icon {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
+.stat-cell-head {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-
-.stat-icon :deep(svg) {
-  stroke-width: 1.75;
-}
-
-.stat-copy {
-  min-width: 0;
-}
-
-.stat-copy .stat-label {
-  display: block;
-  color: var(--color-muted-foreground);
+  gap: 6px;
+  color: var(--c-text-3-ink);
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.stat-copy strong {
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-  margin-top: 2px;
-  color: var(--color-foreground);
-  font-size: var(--text-3xl);
-  font-weight: var(--font-bold);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+.stat-cell-head :deep(svg) {
+  color: var(--color-primary);
+  stroke-width: 1.75;
+}
+
+/* 数值统一 30px tabular-nums（§5.10 / §10.3 KPI 口径） */
+.stat-value {
+  color: var(--c-ink-1);
+  font-size: 30px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
-/* 数值单位：跟着字号缩小，不抢主数字 */
-.stat-copy strong small {
-  margin-left: 0;
+.stat-value small {
+  margin-left: 4px;
   color: var(--c-text-3-ink);
-  font-size: var(--text-xs);
-  font-weight: var(--font-medium);
+  font-size: 12px;
+  font-weight: 400;
 }
 
-/* 0 或「—」时降级为弱化色，避免大号数字抢戏 */
-.stat-copy strong.is-empty {
+.stat-value.is-empty {
   color: var(--color-muted-foreground);
 }
 
-/* 未接入的指标用较小字号，避免被误读为「加载失败的空白值」 */
-.stat-copy strong.is-unavailable {
+.stat-value.is-unavailable {
   font-size: var(--text-base);
   font-weight: 600;
 }
 
 .stat-note {
-  margin-left: auto;
-  padding-left: var(--space-sm);
   color: var(--c-text-3-ink);
   font-size: var(--text-xs);
   font-style: normal;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1206,7 +1182,9 @@ onBeforeUnmount(() => {
 
 .warning-item {
   display: flex;
+  align-items: center;
   gap: var(--space-md);
+  min-height: 68px; /* 行高统一：状态列/分值列固定宽后不再因内容抖动 */
 
   /* 左侧留 3px 给选中态边框，padding 相应减去 3px 保证文字对齐不跳动 */
   padding: var(--space-md) var(--space-sm) var(--space-md) calc(var(--space-md) - 3px);
@@ -1313,8 +1291,10 @@ onBeforeUnmount(() => {
 .level-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  flex: 0 0 auto;
+  flex: 0 0 64px; /* 状态列固定宽：不同等级不挤动标题与分值 */
+  width: 64px;
   padding: 1px 8px;
   border-radius: var(--radius-full);
   font-size: var(--text-xs);
@@ -1376,8 +1356,10 @@ onBeforeUnmount(() => {
 .ai-priority-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 3px;
-  flex: 0 0 auto;
+  flex: 0 0 52px; /* 分值列固定宽：AI 分 0~100 不挤动其余列 */
+  width: 52px;
   padding: 1px 8px;
   border-radius: var(--radius-full);
   background: var(--color-surface-2);
@@ -1596,15 +1578,30 @@ onBeforeUnmount(() => {
   color: var(--c-warning-ink);
 }
 
-/* 基础信息：两栏紧凑网格
-   右栏在双栏布局下最窄只有 280px，固定两栏会把「触发点位 / 触发时间 /
-   AI 综合评分」压成省略号；用容器查询按面板自身宽度降为一栏，
-   而单栏布局时面板很宽，仍保持两栏不拉伸 */
+/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（glass 开/关两态一致） */
+.system-panel.is-group {
+  padding-top: 32px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.system-panel.is-group .system-head-title h2 {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
+}
+
 .system-panel {
   container-type: inline-size;
   container-name: system-panel;
 }
 
+/* 基础信息：两栏紧凑网格
+   右栏在双栏布局下最窄只有 280px，固定两栏会把「触发点位 / 触发时间 /
+   AI 综合评分」压成省略号；用容器查询按面板自身宽度降为一栏，
+   而单栏布局时面板很宽，仍保持两栏不拉伸 */
 .system-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
