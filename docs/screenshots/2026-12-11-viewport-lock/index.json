@@ -1,0 +1,50 @@
+[
+  {
+    "route": "/dashboard/devices",
+    "name": "devices",
+    "skin": "glass",
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-viewport-lock/devices.glass-on.png",
+    "err": false,
+    "rows": 16,
+    "band": 2,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "route": "/dashboard/devices",
+    "name": "devices",
+    "skin": null,
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-viewport-lock/devices.glass-off.png",
+    "err": false,
+    "rows": 16,
+    "band": 2,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "route": "/dashboard/warnings",
+    "name": "warnings",
+    "skin": "glass",
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-viewport-lock/warnings.glass-on.png",
+    "err": false,
+    "rows": 7,
+    "band": 2,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "route": "/dashboard/warnings",
+    "name": "warnings",
+    "skin": null,
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-viewport-lock/warnings.glass-off.png",
+    "err": false,
+    "rows": 7,
+    "band": 2,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  }
+]

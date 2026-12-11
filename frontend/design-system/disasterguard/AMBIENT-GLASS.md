@@ -8,6 +8,36 @@
 > 并指出 3 处规格缺陷（卡型配额 vs 材质预算矛盾 / 网格"只在无材质区可见"物理不可行 / 圆角令牌命名撞车）；
 > 本轮为**规范修订**（仍只改 markdown），因未进入 Phase 1 故用次版本号 v5.1 而非 v6。8 项裁定与缺陷修复见 §13。
 >
+> **v5.12 说明（2026-12-12 运行时自适应）：** 新增 §13.8.5——量级判定从「设计期否决」改为
+> `<HeroChart>` 运行时选形态（阈值常量表 + 单测）；配 `seed:demo` 演示数据集（`source='demo'`，
+> prod 由 `DemoDataGuard` 拒绝启动）验证「数据变多自动升级」。
+>
+> **v5.11 说明（2026-12-11 量级选型）：** 新增 §13.8「按真实数据量级的图形选型」——点位 <20 禁用热力/分布图、
+> 分类 <3 禁用占比/桑基、小时级非零样本 <12 禁用平滑折线；附真库实测量级（5 点位 / 8 设备全离线 / 10 预警 /
+> 待办状态仅 1 类）与逐页重判结论（`reports/phase13-chart-typology.md`）。
+>
+> **v5.10 说明（2026-12-11 减法约束与无源硬规则）：** 新增 §12.4「减法约束」（实例可减、语义类名不可删、
+> 每个被减实例必须有信息去向、无处可去则降为 `.is-bare`）；§13.7 补「无数据源不得画趋势/分布图」硬规则；
+> Overview 作为 B1 单页标杆纳入 `check:viewport-lock`。
+>
+> **v5.9 说明（2026-12-11 断点与无主角页）：** 新增 §13.6「锁定看视口、列数看容器」——
+> 单列判定从视口断点改为 `@container page (width < 660px)`，删除 901–1180 中间补丁；
+> 新增 §13.7「无主角页的四种处置」并写入四页裁定（暂缓 / 合并 / 降为视图 / 换形态）。
+>
+> **v5.8 说明（2026-12-11 主角补齐）：** Devices 补 24h 在线率主角图（与 Warnings 同规格同令牌，
+> 样式抽到 `styles.css` 单一来源）；`check:viewport-lock` 增 1024×768 与
+> 「详情无横向溢出」断言（四视口 × 两页 = 8 组）；§13.2 增第 5 条：901–1180 锁定区间必须保持双列。
+>
+> **v5.7 说明（2026-12-11 矮屏收口）：** 新增 §13.4 固定栈高度预算（`clamp()` 档位 + 容器查询降级，不写三套断点）
+> 与 §13.5 详情字段 8 行上限 /「查看全部」L4 覆盖层；§13.1 由三层扩为四类容器（新增 L4 覆盖层）；
+> `check:viewport-lock` 判据改为「恰好 1 个 `[data-scroll=main]`」，并新增三视口、固定栈预算、详情不裁切三条断言。
+>
+> **v5.6 说明（2026-12-11 布局层）：** 新增 §13「视口锁定与滚动分层」——四类容器 + 五条硬约束 +
+> `check:viewport-lock` 三断言；computed 材质判据升级为三选二，旧 computed=8 基线作废。
+> 原 §13「Phase 0 裁定记录」顺延为 §14（历史变更记录中的 §13 仍指该节）。
+>
+> **v5.5 说明（2026-12-11 收口）：** 新增 `.is-cell` 带内格语义（§9.1 三者边界），`check:tier-markers` 增 `cellOrphan` 规则；恢复「弹窗不计入页面预算」口径并指定 DevicesPage 为参考实现（§12.3）；SystemMonitor 的 `kpi-card` 作为测试契约类保留。
+>
 > **v5.4 说明（2026-12-11）：** 新增 §12.3「破除自证式审计」——`data-tier` 仅表示设计意图、不是实测值，静态 markerMismatch 进 gate（Phase 5 每批必须 0），报告凡以标记为唯一依据的数字须标注「自声明，未实测」。
 >
 > **v5.3 说明（2026-12-11）：** 人类批准 `data-tier` 标记约定；材质预算由类名启发式改为「标记优先 + computed 双验证」（§12.2）。Phase 3 三澄清四修已落文（§5.10 / §10.3 / §12）。
@@ -886,24 +916,34 @@ A+ 依赖「同特异性 + 同为 `!important` 时后加载者胜出」：`ambie
 
 > 依据：总纲 §1 工程硬约束 1。**去材质一律用修饰类，不删原类名**，否则回退承诺与 `git diff` 断言都会失效。
 
-### 9.1 四个修饰类
+### 9.1 修饰类
 
 | 修饰类 | 语义 | 材质处理 | 允许的圆角 |
 |---|---|---|---|
-| `.is-bare` | 彻底去装饰 | 去**填充 / 描边 / 圆角 / 阴影**，只留排版与间距 | `--radius-inner`（内元素）或无圆角 |
-| `.is-group` | 降为无材质组 | 去材质层（背景/发丝边/模糊/阴影），保留语义类与内容结构 | 无圆角（靠留白分组） |
+| `.is-bare` | 原位去材质 | 去**填充 / 描边 / 圆角 / 阴影**，只留排版与间距 | `--radius-inner`（内元素）或无圆角 |
+| `.is-group` | 独立无材质组 | 去材质层（背景/发丝边/模糊/阴影），保留语义类与内容结构 | 无圆角（靠留白分组） |
+| `.is-cell` | 带内单元格 | 自身两态无材质/无圆角/无阴影，材质由父级带提供；靠 1px 分隔线分区 | 0 |
 | `.is-hero` | 主卡 | 保留/使用 M2（或 M4），**每页唯一** | `--radius-container`（20px） |
 | `.is-data` | 数据卡 | **不占材质**（只能作指标带内的"格"或挂组内），必须满足 ≥36px 锚点门槛 | `--radius-container`（20px） |
+
+**三者边界（v5.5，各一例）**：
+
+| 修饰类 | 边界判据 | 示例 |
+|---|---|---|
+| `.is-cell` | **带内**：必须有 `.panel` 或 `data-tier="m2"` 祖先，不能独立成块；相邻格用 1px 左分隔线 | `SystemMonitorPage` 的 `<div class="kpi-cell kpi-card is-cell">`，父级是 `<section class="kpi-grid stat-strip panel" data-tier="m2">` |
+| `.is-group` | **独立组**：槽外独立面板，靠留白与区头分组，不依附材质带 | `DevicesPage` 的 `<section class="panel system-panel is-group">` 详情区 |
+| `.is-bare` | **原位去材质**：元素留在原位置原结构，仅抽掉填充/描边/圆角/阴影 | `class="panel is-bare"` 的信息条（原位保留 panel 语义类） |
 
 ### 9.2 硬约束
 
 1. **不得删除原语义类名**：`.panel` / `.stat-card` / `.system-panel` / `.fip-card` / `.kpi-card` 等一律保留；
    模板 diff 中"被删除的语义类名计数"必须为 **0**（Phase 0 自检项）。
 2. 去材质**只用修饰类**：`class="panel is-bare"`，而不是删掉 `panel`、另造一个无材质类。
-3. **修饰类的材质重置只在 `html[data-skin="glass"]` 下生效**；`data-skin` 移除后页面回到改动前外观（总纲回退承诺）。
+3. **`.is-group` / `.is-bare` 的材质重置只在 `html[data-skin="glass"]` 下生效**；`data-skin` 移除后页面回到改动前外观（总纲回退承诺）。
+   **例外 `.is-cell`**：它是带内格而非独立卡，两态都必须无材质（否则闭皮肤时带内冒出四张卡），且必须有 `.panel` / `data-tier="m2"` 祖先。
 4. 材质重置仍遵守 `!important` 收敛规则：所有 `!important` 必须在 `html[data-skin` 前缀选择器内；前缀外 0 处。
 5. 同页不得混用圆角口径（见 §3.5）：要么全旧 `--radius-*`，要么全新 `--radius-container/--radius-inner`。
-6. **`is-*` 只承载样式，禁止当 JS 钩子**：不得在 `.vue` 中把 `is-bare / is-group / is-hero / is-data` 用作
+6. **`is-*` 只承载样式，禁止当 JS 钩子**：不得在 `.vue` 中把 `is-bare / is-group / is-cell / is-hero / is-data` 用作
    JS 选择器（`querySelector`）、`v-if` / `v-show` 条件、事件委托依据、权限或状态判断；状态一律走数据状态与语义类名。
    `is-*` 是"呈现层开关"，删掉它页面逻辑必须不受影响。
 
@@ -924,6 +964,10 @@ html[data-skin="glass"] .panel.is-bare {
   box-shadow: none;
   border-radius: 0;
 }
+
+/* 带内格：两态无材质，父级带提供材质，1px 左分隔线分区 */
+.is-cell { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.is-cell + .is-cell { border-left: 1px solid var(--c-border-2); }
 ```
 
 ---
@@ -1102,8 +1146,8 @@ html[data-skin="glass"] .panel.is-bare {
 |---|---|
 | 标记 | 承载材质的元素写 `data-tier="m2|m1|m4|m5"`，**只承载样式**，不得作为 JS 钩子 / `v-if` 条件 / 事件委托依据（同 `is-*` 硬约束） |
 | 静态预算 | `check-card-budget` 先读 `data-tier`：只统计 `m2` 为 M2；未标记元素仍按旧类名兜底，并在报告「未标记兜底」列单列，**不得静默当作 0** |
-| 运行时审计 | `/__dev/material-audit` + `audit-computed-material.mjs` 用 computed `background-color` 非 transparent、`border-radius` 非 0、且未被 `.is-bare/.is-group` 扣除做双验证；标记与 computed 冲突（标 m2 却无材质 / 有材质却未标记）列入 `markerMismatch` 人工复核 |
-| 已落标记 | `DevicesPage` 的指标带 / 列表卡 / 弹窗，`FieldInspectionPage` 与 `ResourceDispatchPage` 的指标带；其余未迁移页保持类名兜底，Phase 5 逐批补标记 |
+| 运行时审计 | `/__dev/material-audit` + `audit-computed-material.mjs` 用 computed `background-color` 非 transparent、`border-radius` 非 0、且未被 `.is-bare/.is-group/.is-cell` 扣除做双验证；标记与 computed 冲突（标 m2 却无材质 / 有材质却未标记）列入 `markerMismatch` 人工复核 |
+| 已落标记 | `DevicesPage` 的指标带 / 列表卡 / 弹窗（**弹窗按 §12.3 排除页面预算，标记仍在，供弹窗自身材质审计**），`FieldInspectionPage` 与 `ResourceDispatchPage` 的指标带；其余未迁移页保持类名兜底，Phase 5 逐批补标记 |
 | 证据边界 | 计算式审计需真实渲染的浏览器页面；后端（PostgreSQL/Redis）未启动时页面只渲染错误态，此时数字只能记为「未验证」，不得代替实测 |
 
 > 与 §5.10 两态回退不冲突：移除 `data-skin` 后标记仍在 DOM 上，但 computed 材质由 CSS 决定，审计按 computed 判定而非只看标记。
@@ -1116,7 +1160,10 @@ html[data-skin="glass"] .panel.is-bare {
 
 | 规则 | 约定 | 闸门 |
 |---|---|---|
-| 静态 markerMismatch | 同一元素**同时**带 `data-tier="m2"` 与 `is-group`/`is-bare` → 设计意图要材质、样式却去材质，属自相矛盾，报 `markerMismatch`。**Phase 5 每批必须为 0** | `check:tier-markers`（`--mode=gate`，无需后端，复用 `card-scan`）；`check-card-budget` 同步列违规 |
+| 静态 markerMismatch | 同一元素**同时**带 `data-tier="m2"` 与 `is-group`/`is-bare`/`is-cell` → 设计意图要材质、样式却去材质，属自相矛盾，报 `markerMismatch`。**Phase 5 每批必须为 0** | `check:tier-markers`（`--mode=gate`，无需后端，复用 `card-scan`）；`check-card-budget` 同步列违规 |
+| 静态 cellOrphan | `.is-cell` 无 `.panel` 或 `data-tier="m2"` 祖先 → 带内格被滥用成新的裸块，报 `cellOrphan`，**gate 必须为 0**（模板归属判断，非 computed 实测） | `check:tier-markers`（`--mode=gate`） |
+| 弹窗排除页面预算 | 预算统计对象是「同一时刻可见的页面材质块」；`modal-card/dialog/drawer` 交互触发、默认不可见，**不计入页面 M2 预算**，弹窗打开时单独评估 | `card-scan.mjs` 头注释 + `OVERLAY_CLASS_RE`；`check-card-budget` 输出「弹窗排除」计数 |
+| 参考实现 | **DevicesPage**（`src/views/device/DevicesPage.vue`）：指标带 + 列表卡为 m2，详情区 `is-group` 去材质，新增弹窗已从页面预算排除，两态截图在 `docs/screenshots/2026-12-11-phase5-closeout/`；后续页照此实现，不要把弹窗重新计成第 4 块 | 人工评审 + 截图证据 |
 | 标记 ≠ 实测 | `data-tier` 是意图声明；材质是否真实存在，只能由 computed 审计（`background-color` 非 transparent + `border-radius` > 0 + 未被 `is-*` 扣除）判定 | `audit:material`（需浏览器渲染）；后端未起时记「未验证」 |
 | 报告口径 | 凡「M2 实例数 / 材质分布 / 已标记覆盖率」等以 `data-tier` 为唯一依据的数字，标题或脚注必须写「自声明，未实测」；与 computed 实测数字分两栏陈列，不得混用 | 人工评审 + 报告模板 |
 
@@ -1125,7 +1172,211 @@ html[data-skin="glass"] .panel.is-bare {
 
 ---
 
-## 13. Phase 0 裁定记录（v5.1 · Lead 2026-12-10，已裁定，不再待确认）
+### 12.4 减法约束（v5.10 · B4 前置，本轮只写不执行）
+
+> 背景：材质预算要降下来，正路是「减实例」而不是「删语义」。以下三条同时成立才允许删一个卡实例。
+
+1. **实例可减，语义类名不可删。** 去掉的是多出来的材质容器（`.panel` / 白底 / 圆角 / 阴影），
+   `.stat-card` / `.warning-panel` / `.system-panel` 这类语义类名保留 —— 它们承载测试选择器、
+   §12.3 的槽位判定与后续容器查询。
+2. **每个被减掉的实例必须登记「信息去向」**：合并进哪张卡 / 哪个 tab / 哪个 L4 覆盖层。
+   报告里逐条写明，缺去向即视为信息丢失。
+3. **信息无处可去时，实例保留，降级为 `.is-bare`**（去填充/描边/圆角/阴影，只留排版与间距），
+   不做删除。宁可留一个无材质块，也不为了数字好看牺牲一条信息。
+
+配套：`check:card-budget` 仍为 report 模式；减法执行后以 `data-tier` 计数（自声明）+
+`audit-computed-six-pages` 的 computed 实测双列核对，两者不一致必须归因。
+
+## 13. 视口锁定与滚动分层（v5.9 · 人类 2026-12-11 定稿）
+
+> 本节只约束**布局层**：不改卡型、不改材质、不引入图片。先落地两页（Devices / Warnings）跑通契约，
+> 其余页面待人类确认滚动体验后再逐批铺开。历史变更记录中的「§13 裁定记录」指下节（原 §13 → §14）。
+
+### 13.1 四类容器契约（L1–L4）
+
+| 层 | 容器 | 规则 |
+|---|---|---|
+| L1 不动层 | `.main-layout` / 顶栏 / 侧栏 / 页标题行 / 指标带 / 主角图形区 | 外壳 `100dvh`（`100vh` 兜底）+ `overflow:hidden`；外壳永不高过视口，`document.scrollingElement` 不得出现滚动；固定层总高受 §13.4 预算约束 |
+| L2 唯一滚动层 | 页面内列表卡 `.dg-scroll[data-scroll="main"]` | `min-block-size:0` + `overflow-y:auto`；**滚动契约由 `data-scroll="main"` 声明**，每页恰好 1 个，不再靠"谁在溢出"推断 |
+| L3 次级滚动 | 详情抽屉 / 弹窗内长内容 | 每页最多 1 个；出现第三层必须改分页或「加载更多」 |
+| L4 覆盖层 | 「查看全部」抽屉（`DetailOverlay`）等 `position:fixed` + `Teleport to="body"` 的浮层 | 不进入页面滚动容器、不计入 L2/L3 计数；自身允许滚动，关闭后页面滚动位置不变 |
+
+### 13.2 五条硬约束
+
+1. **链上 `min-block-size:0` 不可漏**：`.main-layout` → `.main-layout-body` → `.main-layout-content` →
+   `.content-area` → `.content-body` → `.content-slot` → `.page-shell` → `.content-grid` → 面板。
+   任一 flex/grid 子项缺失都会出现「滚不动」或「被裁切」；`img / svg / canvas / 图表容器` 一律 `min-width:0`。
+2. **滚动条只走令牌**：`scrollbar-width:thin` + `scrollbar-gutter:stable` + `scrollbar-color: var(--scroll-thumb) var(--scroll-track)`；
+   `--scroll-*` 定义在 `tokens.css`，WebKit 伪元素同步使用；禁止系统默认皮肤。
+3. **sticky 限定在所属滚动容器内**：表头 / 筛选条 / 分页条 `position:sticky`，上下锚点 `top:0` / `bottom:0`，
+   带不透明底色，避免滚动内容透出；弹窗 `Teleport to="body"` 或 `position:fixed`，不得进入滚动容器。
+4. **≤900px 解除锁定**：外壳与 `.dg-scroll` 恢复 `block-size:auto` / `overflow:visible` / 整页滚动。
+   理由：触屏地址栏收起/展开会与内层滚动抢手势；竖屏下不动层会吃掉大半屏，列表只剩几十像素不可操作。
+   桌面 ≥901px 才启用视口锁定。
+5. **901–1180 必须保持双列**：全局 `@media (width<=1180)` 的 `grid-template-columns:1fr` 只适用于
+   已解除锁定的 ≤900 区间；在锁定区间里套用它，列表与详情会抢同一行高度，1024×768 实测详情面板
+   被压到 16px（属裁切，不是降级）。两页各自用 `@media (901px <= width <= 1180px)` 覆盖回双列。
+
+### 13.3 闸门与判据
+
+`npm run check:viewport-lock`（`scripts/check-viewport-lock.mjs`，复用 CDP 通道、无需后端/数据库，
+前置 fixture :8080 + dev :5199）在 **1920×1080 / 1440×900 / 1366×768 / 1024×768** 四视口逐页断言：
+
+- a) `document.scrollingElement.scrollHeight <= clientHeight`；
+- b) **恰好 1 个 `[data-scroll="main"]` 容器**；该容器之外不得有实际溢出的 `overflow-y:auto` 容器；
+  数据未触发溢出时仍 PASS，只提示「当前数据未触发溢出」（判据从"谁在溢出"改为"标记声明"）；
+- c) 该容器内有 `position:sticky` 的表头或筛选条；
+- d) §13.4 固定栈预算：固定层实测高度 ≤ 视口高 − 240px，且列表可视高度 ≥ 240px；超出时输出实测值与差值；
+- e) 详情区不裁切：详情面板 `scrollHeight <= clientHeight`（`overflow:hidden` 下超出的部分就是被裁掉的内容）；
+- f) 详情无横向溢出：详情面板 `scrollWidth <= clientWidth`（1024×768 起内容区会贴近单列，横向溢出必须为 0）。
+
+任一失败 exit=1 并输出元素选择器路径，证据写 `reports/viewport-lock.json`。
+
+**材质判据同步升级（v5.6）**：computed 材质从旧「背景非透明 && 圆角非 0 && 阴影非 none」改为
+「(背景 alpha>0.02 或 background-image 非 none) && 圆角≥8 && (backdrop-filter 非 none 或上边框 alpha>0)」，
+即 §12.3 的三选二口径；旧判据下 computed=8 的基线作废，新基线见 `reports/computed-material-six.txt`。
+
+### 13.4 固定栈高度预算（v5.7）
+
+| 项 | 规则 |
+|---|---|
+| 预算 | 固定层（顶栏 + 标题行 + 指标带 + 主角图）总高 **≤ 视口高 − 240px** |
+| 下限 | 列表可视区在任何视口 **≥ 240px**（≈4–5 行），由 `.content-grid { min-block-size: var(--stack-gutter) }` 兜底 |
+| 主角图档位 | `--hero-h: clamp(160px, 100dvh - 700px, 240px)` → 1080p=240 / 900=200 / 768=160，**一条 clamp 覆盖全部高度，不写三套断点** |
+| 矮屏降级 | 页面容器可用高度 < 700px（⇔ 视口高 < ~832px）时，主角图压到 **48px 趋势条**：保留折线，隐藏面积与刻度，标题收成左侧单行标签 |
+| 单一来源 | 主角图样式集中在 `src/styles.css` 的 `.hero-chart*`（Devices 24h 在线率 / Warnings 24h 告警趋势共用），页面只写数据与 aria-label，**不允许各页复制一份尺寸/降级规则** |
+| 实现方式 | `.page-shell` 为 `container-type: size` 的高度容器；档位用 `clamp()`，降级用**容器查询**（不是视口宽度断点） |
+
+实测（`npm run check:viewport-lock`，glass；v5.8 起两页都有主角图）：
+
+| 视口 | Devices 固定层 / 列表可视 | Warnings 固定层 / 列表可视 |
+|---|---:|---:|
+| 1920×1080 | 453 / 601 | 490 / 564 |
+| 1440×900 | **413** / 461 | 450 / 424 |
+| 1366×768 | 261 / 481 | 290 / 452 |
+| 1024×768 | 253 / 497 | 259 / 491 |
+
+Devices 的主角图数据（24h 在线率）来自 `GET /api/dashboard/devices/online-trend`
+（`DashboardController` → `DashboardService.deviceOnlineTrend` → `DeviceOnlineTrendAssembler`），
+按小时聚合 `device_metric` 的有上报设备数；窗口内无上报时返回 `source=snapshot` 的水平线。
+前端**不内建兜底序列**，接口失败即显式报错（§13.7「无数据源不画图」）。
+
+### 13.5 详情区字段上限与「查看全部」覆盖层（v5.7）
+
+1. 详情区**最多内联 8 行字段**；超出部分**不裁切、不在详情区滚动**，改由「查看全部」入口打开 L4 覆盖层。
+2. 入口位置：两页都放在详情区头（Devices「全部字段」/ Warnings「全部字段」），不额外占用字段行高。
+3. 矮屏（详情列高 < 560px）把字段从「卡片」压成「行」；窄列且更矮（宽度 ≤360px 且高 < 520px）再逐级减少内联行，
+   被收起的行始终在覆盖层里可达 —— 面板 `scrollHeight` 必须等于 `clientHeight`（闸门 e 断言）。
+4. 覆盖层 = `components/common/DetailOverlay.vue`：`Teleport to="body"` + `position:fixed` + `--z-modal`，
+   不进入页面滚动容器，因此不受 L2「恰好 1 个滚动层」约束。
+5. 验证夹具：`scripts/dev/warning-fixture-server.mjs` 给默认选中的设备挂 **20 条**研判记录；实测
+   入口显示「查看全部（26 条）」、覆盖层列出 30 行，固定层仍为 213px，详情面板 `663/663` 不裁切。
+
+### 13.6 断点语义：锁定看视口，列数看容器（v5.9）
+
+| 判定对象 | 用什么判 | 阈值 | 为什么 |
+|---|---|---|---|
+| 是否锁定 / 是否整页滚动 | `@media (width <= 900px)` | 900 | 「锁定」取决于输入方式与竖屏可视高度（触屏地址栏），只有视口知道 |
+| 内容区单列 / 双列 | `@container page (width < 660px)` | 660（**可用宽度**） | 侧栏 260px + 内容内边距 48px 会吃掉视口宽度，视口断点 ≠ 内容宽度 |
+
+- `.content-grid` 声明 `container-type: inline-size; container-name: content`；但**容器查询不能作用于容器自身**，
+  列切换因此声明在等宽的父容器 `.page-shell`（`container-name: page`）上 —— 两者 inline-size 相同，语义等价。
+- 基准双列写在 `.page-shell > .content-grid` 上（特异性高于全局 `.content-grid`），所以全局
+  `@media (width<=1180)` / `(width<=1024)` 的 `1fr` 对已迁移页不生效 —— **不需要 901–1180 的中间补丁层**。
+- 迁移后只剩两个布局状态：**≤900 解锁单列（全宽）** / **>900 锁定且可用宽度 ≥660 时双列**。
+  901–1000 之间侧栏吃掉 260px 后可用宽度不足 660，自动单列 —— 这是内容驱动，不是补丁。
+- 其余 8 个使用 `.content-grid` 的页面仍依赖全局 1180 规则，依赖清单见
+  `reports/breakpoint-dependencies.md`；未迁移前不动，迁移时同步换成同一套容器查询。
+
+### 13.7 无主角页的四种处置（v5.9）
+
+原则：**无数据源不画图**。主角图必须有可解释的数据来源与分母；宁可换形态，也不画一条没有来源的曲线。
+
+| 处置 | 适用 | 具体做法 |
+|---|---|---|
+| 暂缓（空态） | 主角依赖尚不存在的素材 / 数据 | 保留路由入口与 h1，只做空态 + 一句「待接入影像源」，不投入设计工时，也不并入别的页 |
+| 合并入口（tab） | 两页同构、只有图层不同 | 单入口 + tab；**tab 只切图层不切布局**，两 tab 的固定栈高度必须一致，底图 / 图例 / 缩放共用 |
+| 降为视图 | 一页是另一页的子集 | 只保留最小内容集（如班组列表），**不带指标带、不设主角**；两页不得各有一套 KPI |
+| 换形态 | 有摘要数据但没有时序 | 摘要 + 第三方外链，不硬造折线 |
+
+**硬规则（v5.10 补强）**：**无数据源的页面不得画趋势图 / 分布图**，只允许两种输出 ——
+① 空态说明（一句话 + 入口或「待接入 XX」）；② 外部数据跳转（第三方链接，标注来源与打开时间）。
+判定「无数据源」看两件事：有没有可调用的聚合接口，或能不能从已加载列表里**不臆造**地派生。
+
+已裁定（2026-12-11）：`SatelliteComparePage` = 暂缓空态；`DeviceMapPage` + `RealTimeMapPage` = 合并入口「地图」；
+`PersonnelManagePage` = `ResourceDispatchPage` 的班组视图；`WeatherPage` = 预警摘要 + 第三方外链。
+
+### 13.8 按真实数据量级的图形选型（v5.11 · 人类 2026-12-11 定稿）
+
+§13.7 判「有没有数据源」，本节判「这点数据量配不配这种图」。
+图不是越密越好：**量级不够时，密度型图形会把随机抖动画成趋势、把单例画成占比。**
+
+#### 13.8.1 三条阈值（硬规则）
+
+| # | 判据 | 不满足时禁止 | 替代方案 |
+|---|---|---|---|
+| A | 地理点位 ≥ 20 | 热力图 / 点位分布图 / 聚类气泡 | 时间趋势，或「分类 × 计数」条形 |
+| B | 分类数 ≥ 3 | 占比图（饼 / 环）、桑基图、堆叠占比 | 单值 + 一句文字（"共 N 条，M 类"），或分类条形 |
+| C | 小时级**非零**样本 ≥ 12 | 平滑折线（含面积折线） | 阶梯线（step），或按小时取峰值后再画 |
+
+口径：
+
+- **点位**指有坐标的业务对象（灾害点 / 设备 / 事件），不是图表里的数据点数。
+- **分类数**指该维度实际出现的取值数（`count(distinct …)`），不是设计稿预设档位数。
+- **小时级样本**只数「有观测」的小时：24 个桶里只有 2 个非零，按 2 计，不按 24 计。
+- 三条可叠加否决；叠加时直接退到「单值 + 文字」，不要用另一种图硬凑。
+
+#### 13.8.2 真库实测量级（2026-12-11 23:50 · `disasterguard_verify`）
+
+| 维度 | 实测 | 对选型的含义 |
+|---|---|---|
+| 灾害点 | 5（5 类各 1） | A 否决点位热力/分布；B 满足但每类 1 个 → 条形≈清单，优先列表 |
+| 监测设备 | 8（8 类各 1，在线 0） | A 否决设备分布图；分类 8 但每类 1 个 → 不画堆叠占比 |
+| 预警事件 | 10（橙 5 / 红 4 / 黄 1；待确认 2 / 已解除 8） | B 满足（3 级）→ 等级分布可画；24h 内仅 2 条 → C 否决平滑折线，改阶梯 |
+| 待办 | 4（状态全 `PENDING`；优先级 HIGH 2 / MEDIUM 2） | B 否决状态结构条（1 类）；优先级仅 2 类 → 单值 + 文字 |
+| AI 分析结果 | 0 | 无数据 → 只能空态（§13.7） |
+| 设备指标 | 13 行，24h 内 0 个非零小时桶 | C 否决折线：有观测画阶梯，无观测显示空态而非 0 线 |
+| 巡检任务 | 5（完成率 20%） | 单值 + 文字；7d 折线不成立 |
+| OTA 批次 | 2（COMPLETED / IN_PROGRESS） | B 否决「按状态堆叠进度条」，改单值进度 + 批次列表 |
+| 会签 / 事件 | 0 / 5（全 `HAZARD`） | 0 → 空态；5 同质 → 不画分类占比 |
+
+采集口径：上述表 `count(*)` 与 `count(distinct …)`；SQL 与原始输出见 `reports/phase13-chart-typology.md` §1。
+
+#### 13.8.3 与 §13.7 的关系
+
+- §13.7 判「能不能画」，§13.8 判「画哪种」；两者都过才允许出现主角图。
+- 量级否决 ≠ 无数据：数据在，但密度不足以支撑该图形的解释力。**否决必须在报告里写替代方案**，不允许"先画上再说"。
+- 阈值是下限不是目标：数据量涨过阈值后可复议升级（例：点位 ≥20 再考虑热力）。
+- 阶梯线不是降级：它表达的是「整点采样保持」这一语义，比平滑折线更诚实（见 13.8.4 案例）。
+
+#### 13.8.4 应用案例：Devices 在线率
+
+真库当前 8 台设备全部离线，24h 内无指标观测；旧实现画平滑折线 + 面积，
+`0→8→0` 的插值看起来像"设备反复掉线又恢复"，实际是"整点快照不连续"。
+按规则 C 改为：**按小时取峰值聚合 + 阶梯线**，并在无观测窗口显示空态。
+
+#### 13.8.5 运行时自适应（v5.12 · 2026-12-12）
+
+**否决不再写死在页面里。** 数据量级会随环境变化（真库 5 个点、演示库 96 台设备），
+设计期否决等于让同一份代码只在一个量级下正确。因此把 13.8.1 的三条阈值做成**运行时判定**：
+
+| 项 | 落地 |
+|---|---|
+| 唯一入口 | `<HeroChart :series :aria-label>`（`src/components/chart/HeroChart.vue`） |
+| 阈值常量 | `HERO_THRESHOLDS = { densePoints: 20, minCategories: 3, minObservedBuckets: 12 }` |
+| 判定表 | `HERO_RULES`（`src/utils/heroForm.js`）：empty → step → heat → bar → trend → single，先命中先用 |
+| 形态 | `empty` 空态 / `single` 单值 / `bar` 分类条 / `step` 阶梯 / `trend` 平滑 / `heat` 热力 |
+| 单测 | `src/__tests__/heroForm.spec.js`（四种量级各一条 + 规则顺序 + 阈值同源） |
+
+判定顺序刻意把 **step 放在 heat 之前**：24 小时里只有 2 个非零桶时，热力会得到一张
+95% 空白的格子图，比阶梯线更难读。热力只在「点位 ≥20 且分类 ≥3 且非零桶 ≥12」时出现。
+
+配套：`scripts/demo/seed-demo.mjs` 提供**可隔离**的演示数据集（`source='demo'`，
+prod 启动由 `DemoDataGuard` 拒绝），用于验证「同一页面在数据变多时自动升级形态」。
+
+---
+
+## 14. Phase 0 裁定记录（原 §13 · v5.1 · Lead 2026-12-10，已裁定，不再待确认）
 
 > 8 项待确认项已全部裁定（7 项同意、1 项改名），另有 3 处规格缺陷同步修复；本记录为 Phase 1 的开工依据。
 

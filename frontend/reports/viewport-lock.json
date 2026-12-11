@@ -1,0 +1,624 @@
+{
+  "generatedAt": "2026-12-11T17:59:50.285Z",
+  "viewports": [
+    "1920x1080",
+    "1440x900",
+    "1366x768",
+    "1024x768"
+  ],
+  "stackGutter": 240,
+  "results": [
+    {
+      "outer": {
+        "scrollHeight": 1080,
+        "clientHeight": 1080,
+        "path": ""
+      },
+      "viewport": "1920x1080",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 291,
+        "clientHeight": 763,
+        "scrollHeight": 1011,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 291,
+      "heroHeight": 78,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 765,
+        "scrollHeight": 765,
+        "clientWidth": 542,
+        "scrollWidth": 542
+      },
+      "rows": {
+        "device": 10,
+        "warning": 0
+      },
+      "name": "DevicesPage",
+      "route": "/dashboard/devices",
+      "budget": 840,
+      "delta": -549,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 1080,
+        "clientHeight": 1080,
+        "path": ""
+      },
+      "viewport": "1920x1080",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 320,
+        "clientHeight": 734,
+        "scrollHeight": 734,
+        "overflowing": false,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 320,
+      "heroHeight": 78,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 736,
+        "scrollHeight": 736,
+        "clientWidth": 542,
+        "scrollWidth": 542
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "WarningsPage",
+      "route": "/dashboard/warnings",
+      "budget": 840,
+      "delta": -520,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 1080,
+        "clientHeight": 1080,
+        "path": ""
+      },
+      "viewport": "1920x1080",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll",
+        "top": 545,
+        "clientHeight": 511,
+        "scrollHeight": 1010,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.content-grid > section.panel.map-panel.is-bare > div.panel-header",
+          "cls": "panel-header"
+        }
+      ],
+      "fixedStack": 545,
+      "heroHeight": 240,
+      "detail": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.bottom-grid > section.panel.system-panel.is-group",
+        "clientHeight": 321,
+        "scrollHeight": 321,
+        "clientWidth": 527,
+        "scrollWidth": 527
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "OverviewPage",
+      "route": "/dashboard",
+      "budget": 840,
+      "delta": -295,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 900,
+        "clientHeight": 900,
+        "path": ""
+      },
+      "viewport": "1440x900",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 291,
+        "clientHeight": 583,
+        "scrollHeight": 1011,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 291,
+      "heroHeight": 78,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 585,
+        "scrollHeight": 585,
+        "clientWidth": 383,
+        "scrollWidth": 383
+      },
+      "rows": {
+        "device": 10,
+        "warning": 0
+      },
+      "name": "DevicesPage",
+      "route": "/dashboard/devices",
+      "budget": 660,
+      "delta": -369,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 900,
+        "clientHeight": 900,
+        "path": ""
+      },
+      "viewport": "1440x900",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 320,
+        "clientHeight": 554,
+        "scrollHeight": 554,
+        "overflowing": false,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 320,
+      "heroHeight": 78,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 556,
+        "scrollHeight": 556,
+        "clientWidth": 383,
+        "scrollWidth": 383
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "WarningsPage",
+      "route": "/dashboard/warnings",
+      "budget": 660,
+      "delta": -340,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 900,
+        "clientHeight": 900,
+        "path": ""
+      },
+      "viewport": "1440x900",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll",
+        "top": 505,
+        "clientHeight": 371,
+        "scrollHeight": 1166,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.content-grid > section.panel.map-panel.is-bare > div.panel-header",
+          "cls": "panel-header"
+        }
+      ],
+      "fixedStack": 505,
+      "heroHeight": 200,
+      "detail": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.bottom-grid > section.panel.system-panel.is-group",
+        "clientHeight": 476,
+        "scrollHeight": 476,
+        "clientWidth": 371,
+        "scrollWidth": 371
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "OverviewPage",
+      "route": "/dashboard",
+      "budget": 660,
+      "delta": -155,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 768,
+        "clientHeight": 768,
+        "path": ""
+      },
+      "viewport": "1366x768",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 261,
+        "clientHeight": 481,
+        "scrollHeight": 1011,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 261,
+      "heroHeight": 48,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 483,
+        "scrollHeight": 483,
+        "clientWidth": 358,
+        "scrollWidth": 358
+      },
+      "rows": {
+        "device": 10,
+        "warning": 0
+      },
+      "name": "DevicesPage",
+      "route": "/dashboard/devices",
+      "budget": 528,
+      "delta": -267,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 768,
+        "clientHeight": 768,
+        "path": ""
+      },
+      "viewport": "1366x768",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 290,
+        "clientHeight": 452,
+        "scrollHeight": 452,
+        "overflowing": false,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 290,
+      "heroHeight": 48,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 454,
+        "scrollHeight": 454,
+        "clientWidth": 358,
+        "scrollWidth": 358
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "WarningsPage",
+      "route": "/dashboard/warnings",
+      "budget": 528,
+      "delta": -238,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 768,
+        "clientHeight": 768,
+        "path": ""
+      },
+      "viewport": "1366x768",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll",
+        "top": 437,
+        "clientHeight": 307,
+        "scrollHeight": 1166,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.content-grid > section.panel.map-panel.is-bare > div.panel-header",
+          "cls": "panel-header"
+        }
+      ],
+      "fixedStack": 437,
+      "heroHeight": 132,
+      "detail": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.bottom-grid > section.panel.system-panel.is-group",
+        "clientHeight": 476,
+        "scrollHeight": 476,
+        "clientWidth": 347,
+        "scrollWidth": 347
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "OverviewPage",
+      "route": "/dashboard",
+      "budget": 528,
+      "delta": -91,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 768,
+        "clientHeight": 768,
+        "path": ""
+      },
+      "viewport": "1024x768",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 253,
+        "clientHeight": 497,
+        "scrollHeight": 1011,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 253,
+      "heroHeight": 48,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 499,
+        "scrollHeight": 499,
+        "clientWidth": 280,
+        "scrollWidth": 280
+      },
+      "rows": {
+        "device": 10,
+        "warning": 0
+      },
+      "name": "DevicesPage",
+      "route": "/dashboard/devices",
+      "budget": 528,
+      "delta": -275,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 768,
+        "clientHeight": 768,
+        "path": ""
+      },
+      "viewport": "1024x768",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll",
+        "top": 259,
+        "clientHeight": 491,
+        "scrollHeight": 491,
+        "overflowing": false,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.warning-panel.dg-scroll > div.panel-header.compact",
+          "cls": "panel-header compact"
+        }
+      ],
+      "fixedStack": 259,
+      "heroHeight": 48,
+      "detail": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell > div.content-grid > section.panel.system-panel.is-group",
+        "clientHeight": 493,
+        "scrollHeight": 493,
+        "clientWidth": 280,
+        "scrollWidth": 280
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "WarningsPage",
+      "route": "/dashboard/warnings",
+      "budget": 528,
+      "delta": -269,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "outer": {
+        "scrollHeight": 768,
+        "clientHeight": 768,
+        "path": ""
+      },
+      "viewport": "1024x768",
+      "mainCount": 1,
+      "main": {
+        "path": "div.main-layout-body > main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll",
+        "top": 429,
+        "clientHeight": 323,
+        "scrollHeight": 1867,
+        "overflowing": true,
+        "scrollbarWidth": "thin",
+        "scrollbarGutter": "stable"
+      },
+      "strays": [],
+      "sticky": [
+        {
+          "path": "div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.content-grid > section.panel.map-panel.is-bare > div.panel-header",
+          "cls": "panel-header"
+        }
+      ],
+      "fixedStack": 429,
+      "heroHeight": 132,
+      "detail": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.overview-page.page-shell > div.overview-view > div.dash-scroll.dg-scroll > div.bottom-grid > section.panel.system-panel.is-group",
+        "clientHeight": 73,
+        "scrollHeight": 73,
+        "clientWidth": 762,
+        "scrollWidth": 762
+      },
+      "rows": {
+        "device": 0,
+        "warning": 3
+      },
+      "name": "OverviewPage",
+      "route": "/dashboard",
+      "budget": 528,
+      "delta": -99,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    }
+  ]
+}
