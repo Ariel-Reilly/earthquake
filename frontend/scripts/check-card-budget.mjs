@@ -36,12 +36,12 @@ for (const p of pages) {
     violations.push({ page: p.rel, kind: '第四类占 M2 槽', detail: `已占满 Hero/List/指标带三槽仍有 ${p.m2} 个 M2 实例` })
   }
   // §12.3 静态 markerMismatch（无需后端）：同一元素同时带 data-tier="m2" 与
-  // is-group/is-bare —— 设计意图标 M2、样式却去材质，属自证式审计，gate 必须为 0。
+  // is-group/is-bare/is-cell —— 设计意图标 M2、样式却去材质，属自证式审计，gate 必须为 0。
   for (const e of p.markerMismatches ?? []) {
     violations.push({
       page: p.rel,
       kind: 'markerMismatch',
-      detail: `L${e.line ?? '?'} <${e.tag} class="${e.classes.join(' ')}" data-tier="${e.tier}"> 同时带 is-group/is-bare`,
+      detail: `L${e.line ?? '?'} <${e.tag} class="${e.classes.join(' ')}" data-tier="${e.tier}"> 同时带 is-group/is-bare/is-cell`,
     })
   }
 }
@@ -67,7 +67,10 @@ console.log(`  其他材质 M1/M4/M5   ${tierTotals.m1} / ${tierTotals.m4} / ${t
 console.log(`  M2 超预算页         ${over}`)
 console.log(`  槽 1 空置页         ${noHero}`)
 console.log(`  第四类占 M2 槽页    ${fourth}`)
-console.log(`  markerMismatch      ${mismatch}  (data-tier=m2 却 is-group/is-bare，gate 必须为 0)`)
+console.log(`  markerMismatch      ${mismatch}  (data-tier=m2 却 is-group/is-bare/is-cell，gate 必须为 0)`)
+console.log(
+  `  弹窗排除（不计入页面预算） ${pages.reduce((a, p) => a + (p.overlayElements?.length ?? 0), 0)} 个 overlay 元素`,
+)
 console.log(`  ⚠ 口径声明：data-tier 仅为设计意图自声明，M2 统计未做 computed 实测；`)
 console.log(`     以 data-tier 为唯一依据的计数须在报告中标注「自声明，未实测」。`)
 

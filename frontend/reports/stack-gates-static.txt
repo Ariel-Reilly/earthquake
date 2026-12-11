@@ -1,0 +1,27 @@
+=== eslint ===
+
+> disasterguard-frontend@1.0.0 lint
+> eslint src/
+
+ESLINT=0
+=== stylelint ===
+
+> disasterguard-frontend@1.0.0 lint:css
+> stylelint "src/**/*.{css,scss,vue}"
+
+
+src/views/warning/WarningsPage.vue
+  [2m1059:3[22m  [31m[31m×[39m  Unexpected empty line before declaration  [2mdeclaration-empty-line-before[22m
+
+[31m×[39m 1 problem ([31m1 error[39m, [33m0 warnings[39m)
+  1 error potentially fixable with the "--fix" option.
+
+STYLELINT=2
+=== prettier ===
+
+> disasterguard-frontend@1.0.0 format:check
+> prettier --check "src/**/*.{js,css,scss,html,md,json}"
+
+Checking formatting...
+All matched files use Prettier code style!
+PRETTIER=0

@@ -1,0 +1,519 @@
+{
+  "generatedAt": "2026-12-11T18:00:24.521Z",
+  "skin": "glass",
+  "criterion": "(bg-alpha>0.02 || bg-image!=none) && radius>=8 && (backdrop-filter!=none || border-top-alpha>0)",
+  "criterionVersion": "v2 (2026-12-11 三选二；旧 shadow 必要条件判据作废)",
+  "results": [
+    {
+      "route": "/dashboard",
+      "name": "OverviewPage",
+      "file": "src/views/OverviewPage.vue",
+      "staticCount": 2,
+      "declared": 2,
+      "computed": 3,
+      "candidates": 3,
+      "rows": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-"
+        }
+      ],
+      "rowsAll": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        }
+      ]
+    },
+    {
+      "route": "/dashboard/devices",
+      "name": "DevicesPage",
+      "file": "src/views/device/DevicesPage.vue",
+      "staticCount": 3,
+      "declared": 2,
+      "computed": 3,
+      "candidates": 3,
+      "rows": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-"
+        }
+      ],
+      "rowsAll": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        }
+      ]
+    },
+    {
+      "route": "/dashboard/warnings",
+      "name": "WarningsPage",
+      "file": "src/views/warning/WarningsPage.vue",
+      "staticCount": 3,
+      "declared": 2,
+      "computed": 3,
+      "candidates": 3,
+      "rows": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-"
+        }
+      ],
+      "rowsAll": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        }
+      ]
+    },
+    {
+      "route": "/dashboard/confirmation-workbench",
+      "name": "ConfirmationWorkbench",
+      "file": "src/views/hazard/ConfirmationWorkbenchPage.vue",
+      "staticCount": 1,
+      "declared": 1,
+      "computed": 3,
+      "candidates": 3,
+      "rows": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-"
+        }
+      ],
+      "rowsAll": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        }
+      ]
+    },
+    {
+      "route": "/dashboard/emergency",
+      "name": "EmergencyPage",
+      "file": "src/views/warning/EmergencyPage.vue",
+      "staticCount": 2,
+      "declared": 2,
+      "computed": 3,
+      "candidates": 3,
+      "rows": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-"
+        }
+      ],
+      "rowsAll": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        }
+      ]
+    },
+    {
+      "route": "/dashboard/system-monitor",
+      "name": "SystemMonitor",
+      "file": "src/views/system/SystemMonitorPage.vue",
+      "staticCount": 1,
+      "declared": 1,
+      "computed": 3,
+      "candidates": 3,
+      "rows": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-"
+        }
+      ],
+      "rowsAll": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        }
+      ]
+    },
+    {
+      "route": "/dashboard/hazards",
+      "name": "HazardsListPage",
+      "file": "src/views/hazard/HazardsListPage.vue",
+      "staticCount": 2,
+      "declared": 2,
+      "computed": 3,
+      "candidates": 3,
+      "rows": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-"
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-"
+        }
+      ],
+      "rowsAll": [
+        {
+          "tag": "article",
+          "cls": "card reveal green",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal purple",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        },
+        {
+          "tag": "article",
+          "cls": "card reveal",
+          "tier": "-",
+          "bg": "rgba(0, 0, 0, 0)",
+          "bgImage": "linear-gradient(color(srgb 1 1 1 / 0.95), rgba(255, 255, 255, 0.85))",
+          "radius": "20px",
+          "shadow": "rgba(27, 65, 45, 0.08) 0px 4px 10px 0px",
+          "backdrop": "blur(20px) saturate(1.8)",
+          "topAlpha": 1,
+          "bgOk": true,
+          "radiusOk": true,
+          "edgeOk": true,
+          "material": true
+        }
+      ]
+    }
+  ]
+}

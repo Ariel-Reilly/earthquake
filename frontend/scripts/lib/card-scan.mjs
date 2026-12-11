@@ -7,7 +7,10 @@
  * 口径（与 AMBIENT-GLASS v5.2 §8 / §12.1 对齐）：
  *   · 页面 = src/views/**\/*.vue（含大写 Page 与子目录页面），一个文件算一页；
  *   · 卡实例 = 模板中 class 命中 CARD_CLASSES 的元素（嵌套卡各算各的，不做合并）；
- *   · M2 实例数 = 卡实例数（当前全站尚未迁移，白色卡按 M2 计；迁移后由 `is-bare/is-group` 修正）；
+ *   · M2 实例数 = 卡实例数（当前全站尚未迁移，白色卡按 M2 计；迁移后由 `is-bare/is-group/is-cell` 修正）；
+ *   · 弹窗排除页面预算口径（Phase 5 收口恢复）：预算约束的对象是「同一时刻可见的页面材质块」，
+ *     modal/dialog/drawer 由交互触发、默认不渲染或不可见，不计入页面 M2 预算；弹窗打开时单独评估其材质。
+ *     DevicesPage 的第 4 块即 `modal-card data-tier="m2"`，曾因 Phase 3 挂标记被重新计入，故显式排除；
  *   · 槽位 = Hero / List / 指标带 / Toolbar 四类启发式占位；
  *   · 结构指纹 = 标签 + 归一化卡片类（页面前缀、材质词折叠为 card）+ 一级子元素标签/类签名；
  *   · 重复度 = 该页卡片中与全站其它页共享同一 fingerprint 的实例数（原始计数）；
@@ -78,7 +81,9 @@ const CLASS_ATTR_RE = /\bclass\s*=\s*"([^"]*)"/i
 /** Phase 3 口径澄清 1：材质元素显式标记。审计「标记优先 + computed 双验证」，不再靠类名启发式。 */
 const TIER_ATTR_RE = /\bdata-tier\s*=\s*["']([^"']+)["']/i
 const VALID_TIERS = new Set(['m2', 'm1', 'm4', 'm5'])
-const BARE_CLASSES = new Set(['is-bare', 'is-group'])
+const BARE_CLASSES = new Set(['is-bare', 'is-group', 'is-cell'])
+/** 弹窗类容器：交互触发、默认不可见，不计入页面同一时刻的 M2 预算（见文件头口径说明）。 */
+const OVERLAY_CLASS_RE = /(?:^|\s)(?:modal-card|modal-mask|dialog|el-dialog|el-drawer|drawer)(?:$|\s)/i
 
 function tierOf(attrs) {
   const m = TIER_ATTR_RE.exec(attrs)
@@ -122,6 +127,32 @@ export function normalizeClass(token) {
   if (MATERIAL_WORDS.has(base)) return 'card'
   if (/^(?:map|chart|list|queue|detail|stat|kpi|metric|fip|dap|compare|overview|system|people|task|weather|hazard|warning|layer|report|load|panel)-/.test(base)) return base
   return base
+}
+
+/**
+ * 元素所在祖先链（静态扫描，供 is-cell 归属校验用）。
+ * 只解析标签配对，不执行 Vue 条件；因此这里的结论是「模板归属」而非运行时可见性。
+ */
+const ANY_TAG_RE = /<\/?([a-zA-Z][\w-]*)\b([^>]*)>/g
+function ancestryAt(template, index) {
+  const stack = []
+  ANY_TAG_RE.lastIndex = 0
+  let m
+  while ((m = ANY_TAG_RE.exec(template)) && m.index < index) {
+    if (m[0].startsWith('</')) {
+      const tag = m[1].toLowerCase()
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        if (stack[i].tag === tag) {
+          stack.length = i
+          break
+        }
+      }
+      continue
+    }
+    if (m[0].endsWith('/>')) continue
+    stack.push({ tag: m[1].toLowerCase(), classes: classesOf(m[2]), tier: tierOf(m[2]) })
+  }
+  return stack
 }
 
 /** 找到卡片元素的匹配闭合位置（简单同名标签计数，不处理自闭合细节） */
@@ -200,6 +231,8 @@ export function scanPage(file) {
   const template = readTemplate(text)
   const cards = []
   const materialElements = []
+  const overlayElements = []
+  const cellOrphans = []
   let m
   TAG_RE.lastIndex = 0
   while ((m = TAG_RE.exec(template))) {
@@ -209,7 +242,9 @@ export function scanPage(file) {
     const classes = classesOf(attrs)
     const tier = tierOf(attrs)
     const legacy = classes.some((c) => CARD_CLASSES.has(c))
-    if (!legacy && !tier) continue
+    const isCell = classes.includes('is-cell')
+    // is-cell 单独出现也要进入扫描，否则「裸 is-cell」会被早期 continue 漏掉，gate 形同虚设。
+    if (!legacy && !tier && !isCell) continue
     const excluded = classes.some((c) => BARE_CLASSES.has(c))
     // 结构指纹/variety 仍沿用旧卡实例口径，避免更改报告的历史可比性；
     // 预算口径只看 materialElements（标记优先，未标记则旧类名兜底并单列）。
@@ -223,8 +258,26 @@ export function scanPage(file) {
         fingerprint: fingerprintOf(template, m.index, tag, classes),
       })
     }
+    // 弹窗排除：保留在 cards（结构指纹口径不变），但不进入 materialElements/M2 预算。
+    // 这样 data-tier="m2" 的 modal-card 不会被重新计成第 4 个页面材质块。
+    if (OVERLAY_CLASS_RE.test(classes.join(' '))) {
+      overlayElements.push({ tag, classes, index: m.index, tier: tier ?? 'legacy' })
+      continue
+    }
+    // is-cell 归属校验（§9.2）：带内格必须落在 .panel 或 data-tier="m2" 容器内，
+    // 否则就是新的裸块。归属看模板祖先链，不是运行时 computed 实测。
+    if (isCell) {
+      const ancestors = ancestryAt(template, m.index)
+      if (!ancestors.some((a) => a.classes.includes('panel') || a.tier === 'm2')) {
+        cellOrphans.push({
+          tag,
+          classes,
+          line: template.slice(0, m.index).split('\n').length,
+        })
+      }
+    }
     // §12.3 静态 markerMismatch：data-tier="m2"（设计意图=要材质）却同时带
-    // is-group/is-bare（样式=去材质）属自相矛盾，gate 必须为 0。
+    // is-group/is-bare/is-cell（样式=去材质）属自相矛盾，gate 必须为 0。
     const markerMismatch = tier === 'm2' && excluded
     const line = markerMismatch ? template.slice(0, m.index).split('\n').length : null
     materialElements.push({
@@ -284,6 +337,10 @@ export function scanPage(file) {
     markedCount: materialElements.filter((e) => e.marked).length,
     /** §12.3 静态自证式审计防护：标记要材质却显式去材质，gate 必须为 0 */
     markerMismatches: materialElements.filter((e) => e.markerMismatch),
+    /** 弹窗排除审计：被排除出页面预算的 overlay 元素（结构指纹口径仍保留） */
+    overlayElements,
+    /** §9.2 is-cell 归属违规：没有 .panel / data-tier="m2" 祖先，gate 必须为 0 */
+    cellOrphans,
     types: {
       hero: cards.filter((c) => c.type === 'hero').length,
       data: cards.filter((c) => c.type === 'data').length,

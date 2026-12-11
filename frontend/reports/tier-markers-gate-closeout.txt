@@ -1,0 +1,32 @@
+=== PROBE: bare is-cell inserted into DevicesPage ===
+
+> disasterguard-frontend@1.0.0 check:tier-markers
+> node scripts/check-tier-markers.mjs --mode=gate
+
+═══ 静态材质标记一致性（markerMismatch gate）═══
+  扫描页面            51
+  带 data-tier 元素   12
+  markerMismatch      0
+  cellOrphan          1
+  ⚠ data-tier 仅表示设计意图（自声明，未实测），不得作为材质实测值。
+
+── cellOrphan 明细（is-cell 无 .panel / data-tier=m2 祖先）──
+  src/views/device/DevicesPage.vue:L2  <div class="is-cell">
+
+❌ GATE FAIL：模式 gate；markerMismatch / cellOrphan 均必须 = 0
+PROBE_GATE_EXIT=1
+
+=== BASELINE: probe removed ===
+
+> disasterguard-frontend@1.0.0 check:tier-markers
+> node scripts/check-tier-markers.mjs --mode=gate
+
+═══ 静态材质标记一致性（markerMismatch gate）═══
+  扫描页面            51
+  带 data-tier 元素   12
+  markerMismatch      0
+  cellOrphan          0
+  ⚠ data-tier 仅表示设计意图（自声明，未实测），不得作为材质实测值。
+
+✅ GATE PASS：模式 gate；markerMismatch / cellOrphan 均必须 = 0
+BASE_GATE_EXIT=0

@@ -1,0 +1,9 @@
+DevicesPage              静态=3  自声明=2  computed=2  候选=3
+WarningsPage             静态=3  自声明=2  computed=2  候选=3
+ConfirmationWorkbench    静态=1  自声明=1  computed=1  候选=2
+EmergencyPage            静态=2  自声明=2  computed=2  候选=7
+SystemMonitor            静态=1  自声明=1  computed=1  候选=5
+HazardsListPage          静态=2  自声明=2  computed=1  候选=2
+
+判据 v2：(bg-alpha>0.02 || bg-image!=none) && radius>=8 && (backdrop!=none || border-top-alpha>0)；旧 shadow 判据作废
+合计：静态=12 自声明=10 computed=9；JSON=reports\computed-material-six.json

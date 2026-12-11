@@ -1,0 +1,50 @@
+[
+  {
+    "route": "/dashboard/devices",
+    "name": "devices",
+    "skin": "glass",
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-phase5-closeout/devices.glass-on.png",
+    "err": false,
+    "rows": 8,
+    "band": 2,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "route": "/dashboard/devices",
+    "name": "devices",
+    "skin": null,
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-phase5-closeout/devices.glass-off.png",
+    "err": false,
+    "rows": 8,
+    "band": 2,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "route": "/dashboard/system-monitor",
+    "name": "system-monitor",
+    "skin": "glass",
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-phase5-closeout/system-monitor.glass-on.png",
+    "err": false,
+    "rows": 4,
+    "band": 1,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  },
+  {
+    "route": "/dashboard/system-monitor",
+    "name": "system-monitor",
+    "skin": null,
+    "file": "E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-phase5-closeout/system-monitor.glass-off.png",
+    "err": false,
+    "rows": 4,
+    "band": 1,
+    "login": false,
+    "dialogHidden": true,
+    "title": "御灾智巡 · DisasterGuard"
+  }
+]
