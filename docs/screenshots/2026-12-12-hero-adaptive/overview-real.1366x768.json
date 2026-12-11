@@ -1,0 +1,11 @@
+{
+  "form": "step",
+  "head": "24h 新增预警",
+  "note": "",
+  "heatRows": 0,
+  "heatCells": 0,
+  "bars": 0,
+  "svgPoints": 47,
+  "badge": "真实数据",
+  "overflowX": false
+}

@@ -10,7 +10,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { AlertTriangle, Archive, ArchiveRestore, ArrowRight, Bell, Check, Download, FileText, Layers3, MapPin, MessageSquareText, ShieldCheck, UsersRound, Send, CheckCircle2, RotateCcw, ShieldAlert, Inbox, Zap } from 'lucide-vue-next'
 import PermissionButton from '../../components/PermissionButton.vue'
 import WarningsSkeleton from '../../components/common/WarningsSkeleton.vue'
+import HeroChart from '../../components/chart/HeroChart.vue'
 import WarningCreateModal from '../../components/WarningCreateModal.vue'
+import DetailOverlay from '../../components/common/DetailOverlay.vue'
 import { dashboardApi } from '../../services/dashboardApi'
 import { invalidateRequestCache } from '../../api/cacheControl'
 import { warningLevelRank, warningLevelTone } from '../../utils/warningLevel'
@@ -25,6 +27,10 @@ const router = useRouter()
 const route = useRoute()
 const realtimeStore = useRealtimeStore()
 const warnings = ref([])
+/** 主角图专用窗口数据（size=200，按时间覆盖近 24h），与列表分页解耦 */
+const heroWarnings = ref([])
+/** 全量统计（GET /api/warnings/stats）：指标带「未闭环/已确认」必须取全量，而非分页列表（size=50） */
+const warningStats = ref(null)
 /** 拉取失败原因：失败时显示错误态，绝不能把"取数失败"渲染成"态势平稳" */
 const loadError = ref('')
 const selectedWarningId = ref(null)
@@ -115,6 +121,38 @@ function toneOf(warning) {
 /** 当前选中预警关联的 AI 综合评分（右侧面板用） */
 const aiInfo = computed(() => getAiForHazard(selectedWarning.value?.hazardCode) ?? null)
 
+/* ── §13.5 详情区字段上限 ──
+   详情区最多 8 行字段；超出部分不裁切、不在详情区滚动，统一收进「查看全部」覆盖层
+   （DetailOverlay，§13 第四类：覆盖层）。字段随数据增减，模板不写死行数。 */
+const DETAIL_ROW_CAP = 8
+const detailOverlayOpen = ref(false)
+
+const detailFields = computed(() => {
+  const w = selectedWarning.value
+  if (!w) return []
+  const rows = [
+    { key: 'level', label: '预警等级', value: w.level ?? '—', tone: toneOf(w), icon: AlertTriangle },
+    { key: 'point', label: '触发点位', value: w.point ?? '—', icon: MapPin },
+    { key: 'time', label: '触发时间', value: formatWarningTime(w), isTime: true, icon: MessageSquareText },
+    { key: 'status', label: '当前状态', value: w.status ?? '—', icon: FileText },
+    { key: 'bizNo', label: '预警编号', value: w.bizNo ?? '—', icon: FileText },
+    { key: 'hazard', label: '隐患编号', value: w.hazardCode ?? '—', icon: Layers3 },
+  ]
+  if (aiInfo.value) {
+    rows.push({
+      key: 'ai',
+      label: 'AI 综合评分',
+      value: `${(aiInfo.value.riskScore ?? 0).toFixed(1)} 分 · ${translateLevel(aiInfo.value.riskLevel)}`,
+      icon: ShieldAlert,
+    })
+  }
+  if (w.closeReason) rows.push({ key: 'close', label: '关闭原因', value: w.closeReason, wide: true, icon: RotateCcw })
+  if (w.closedAt) rows.push({ key: 'closedAt', label: '关闭时间', value: formatTimelineTime(w.closedAt), icon: RotateCcw })
+  return rows
+})
+
+const detailVisibleFields = computed(() => detailFields.value.slice(0, DETAIL_ROW_CAP))
+
 /* ===================== KPI 计算（无真实数据时显示 —） ===================== */
 
 /** 消息通知送达率：优先取 warning 上的 notificationRate/notifyRate/deliveryRate 字段求平均，否则显示 — */
@@ -173,11 +211,59 @@ const disposalProgress = computed(() => {
 })
 
 /**
+/**
+ * 主角图数据：近 24h 新增预警（按小时单序列）。
+ *
+ * 2026-12-12：手写 SVG 换成 <HeroChart>，形态交给量级规则决定——
+ * 稀疏（<12 个非零小时）走阶梯，禁止把「2 起事件」连成一条平滑曲线；
+ * 稠密走平滑趋势。矮屏（1366/1024）由 §13.4 与二维降级统一处理，页面不再自己画。
+ */
+const heroSeries = computed(() => {
+  const end = new Date()
+  end.setMinutes(0, 0, 0)
+  const startMs = end.getTime() - 23 * 3600 * 1000
+  const labels = []
+  for (let i = 0; i < 24; i += 1) {
+    labels.push(`${String(new Date(startMs + i * 3600 * 1000).getHours()).padStart(2, '0')}:00`)
+  }
+  const counts = new Array(24).fill(0)
+  let total = 0
+  for (const warning of heroWarnings.value) {
+    const raw = warning?.triggeredAt ?? warning?.updatedAt ?? warning?.discoveredAt
+    if (!raw) continue
+    const time = new Date(raw).getTime()
+    if (Number.isNaN(time)) continue
+    const index = Math.floor((time - startMs) / 3600000)
+    if (index < 0 || index >= 24) continue
+    counts[index] += 1
+    total += 1
+  }
+  return { labels, counts, total }
+})
+
+const heroData = computed(() => {
+  const { labels, counts } = heroSeries.value
+  return labels.map((label, i) => ({ label, value: counts[i] }))
+})
+
+const heroSummary = computed(() => {
+  const { labels, counts, total } = heroSeries.value
+  if (!total) return ''
+  return `截至 ${labels[labels.length - 1]} · 共 ${total} 起 · 峰值 ${Math.max(...counts)} 起/小时`
+})
+
+/**
  * 顶部四张统计卡片（数据驱动）。
  * 模板里只保留一段 v-for，条件判断集中在这里，避免四段硬编码各写一遍。
  */
 const statCards = computed(() => {
-  const confirmedCount = warnings.value.filter((w) => w.status === '已确认').length
+  // 全量口径：未闭环 = stats.pending，已确认 = stats.byStatus['已确认']
+  // （分页列表 size=50 时 filter(...).length 会把全库 588 条显示成 50 条内的计数）
+  const stats = warningStats.value
+  const activeCount = stats?.pending != null ? Number(stats.pending) : activeWarnings.value.length
+  const confirmedCount = stats?.byStatus?.['已确认'] != null
+    ? Number(stats.byStatus['已确认'])
+    : warnings.value.filter((w) => w.status === '已确认').length
   const notifyRate = notificationRateDisplay.value
   const deptCount = deptCountDisplay.value
   return [
@@ -185,7 +271,7 @@ const statCards = computed(() => {
       key: 'active',
       label: '未闭环预警',
       icon: Bell,
-      value: activeWarnings.value.length,
+      value: activeCount,
       unit: '起',
       note: '需快速处置',
     },
@@ -253,13 +339,23 @@ async function loadData(page = 1) {
     // size 显式放大：活跃/归档是前端拆分，默认 10 条会让"归档"页签几乎永远为空。
     // 预警列表与 AI 综合分互不依赖 → 并发发出：首屏等待从"两次串行往返之和"
     // 降为"两者中最慢的一个"，与 cache:false / SWR 命中配合可进一步接近零等待。
-    const [warningsResult, aiResult] = await Promise.allSettled([
+    const [warningsResult, aiResult, statsResult, heroResult] = await Promise.allSettled([
       dashboardApi.getWarnings({ page, size: 50 }),
       dashboardApi.getAiComprehensiveAll(),
+      dashboardApi.getWarningStats(),
+      // 主角图窗口数据：列表页 50 条按等级排序，第一页几乎全是 7 天前的尖峰记录，
+      // 拿它算「近 24h」会得到 0（真实数据里有 77 起）。趋势必须按窗口取，不按页取。
+      dashboardApi.getWarnings({ page: 1, size: 200 }),
     ])
     // 列表失败必须显式报错（错误态语义不变），AI 分失败只降级不阻塞列表
     if (warningsResult.status === 'rejected') {
       throw warningsResult.reason
+    }
+    // 全量统计失败只降级（指标带回落分页计数），不阻塞列表
+    if (statsResult.status === 'fulfilled' && statsResult.value) {
+      warningStats.value = statsResult.value
+    } else {
+      warningStats.value = null
     }
     const data = warningsResult.value
     const aiList = aiResult.status === 'fulfilled' ? aiResult.value ?? [] : []
@@ -285,6 +381,9 @@ async function loadData(page = 1) {
     })
 
     warnings.value = enriched
+    // 主角图数据与列表分开：窗口取数失败就退回当前列表（宁少勿假），不影响列表本身
+    heroWarnings.value =
+      heroResult.status === 'fulfilled' ? (heroResult.value?.list ?? []) : (data.list ?? [])
     paging.value = { page: data.page ?? page, size: data.size ?? paging.value.size, total: data.total ?? enriched.length, pages: data.pages ?? 1 }
     // 右侧处置面板必须跟随当前 Tab：不能因为整表第一条是归档记录，
     // 就让「活跃」Tab 右侧显示一条「已解除」预警。
@@ -609,7 +708,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <!-- §13 视口锁定：指标带 / 主角图形 / 详情在不动层，列表卡是唯一滚动容器 -->
+  <div class="page-shell">
     <WarningsSkeleton v-if="loading" />
     <!-- 取数失败必须显式报错，绝不能把"加载失败"渲染成"态势平稳"（安全误导） -->
     <div v-else-if="loadError" class="panel warning-load-error">
@@ -636,8 +736,19 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <!-- 主角图形：近 24h 新增预警。形态（阶梯/趋势）由 HeroChart 按量级自动选，
+           页面不再自己画 SVG、也不再自己决定平滑与否 -->
+      <HeroChart
+        :series="heroData"
+        :title="'24h 告警趋势'"
+        :summary="heroSummary"
+        :aria-label="'近24小时新增预警趋势'"
+        :value-suffix="'起'"
+        :empty-text="'近 24h 暂无新增预警'"
+      />
+
       <div class="content-grid">
-        <section class="panel warning-panel" data-tier="m2">
+        <section class="panel warning-panel dg-scroll" data-scroll="main" data-tier="m2">
           <div class="panel-header compact">
             <div>
               <h2>预警列表</h2>
@@ -746,6 +857,12 @@ onBeforeUnmount(() => {
             </div>
             <div class="system-head-tools">
               <span class="health-label"><i></i>{{ selectedWarning?.status ?? '—' }}</span>
+              <button
+                v-if="selectedWarning"
+                type="button"
+                class="system-head-more"
+                @click="detailOverlayOpen = true"
+              >全部字段</button>
               <span class="icon-btn-slot">
                 <PermissionButton
                   permission="warnings:export"
@@ -776,37 +893,23 @@ onBeforeUnmount(() => {
               <p class="dispatch-hint"><Zap :size="13" />{{ escalationHint }}</p>
             </div>
 
-            <!-- 基础信息：两栏紧凑网格 -->
+            <!-- 基础信息：两栏紧凑网格；行数受 §13.5 的 8 行上限约束，超出走覆盖层 -->
             <div class="system-grid">
-              <div class="system-item">
-                <span class="system-item-label"><Bell :size="13" />预警等级</span>
-                <strong class="system-item-value" :class="`tone-${toneOf(selectedWarning)}`">
-                  <i class="level-dot"></i>{{ selectedWarning.level }}
+              <div
+                v-for="f in detailVisibleFields"
+                :key="f.key"
+                class="system-item"
+                :class="{ 'is-wide': f.wide }"
+              >
+                <span class="system-item-label"><component :is="f.icon" :size="13" />{{ f.label }}</span>
+                <strong class="system-item-value" :class="[{ 'is-time': f.isTime }, f.tone ? `tone-${f.tone}` : '']">
+                  <i v-if="f.tone" class="level-dot"></i>{{ f.value }}
                 </strong>
-              </div>
-              <div class="system-item">
-                <span class="system-item-label"><Layers3 :size="13" />触发点位</span>
-                <strong class="system-item-value">{{ selectedWarning.point }}</strong>
-              </div>
-              <div class="system-item">
-                <span class="system-item-label"><AlertTriangle :size="13" />触发时间</span>
-                <strong class="system-item-value is-time">{{ formatWarningTime(selectedWarning) }}</strong>
-              </div>
-              <div class="system-item">
-                <span class="system-item-label"><FileText :size="13" />当前状态</span>
-                <strong class="system-item-value">{{ selectedWarning.status }}</strong>
-              </div>
-              <div v-if="aiInfo" class="system-item">
-                <span class="system-item-label"><ShieldAlert :size="13" />AI 综合评分</span>
-                <strong class="system-item-value">
-                  {{ (aiInfo.riskScore ?? 0).toFixed(1) }} 分 · {{ translateLevel(aiInfo.riskLevel) }}
-                </strong>
-              </div>
-              <div v-if="selectedWarning.closeReason" class="system-item is-wide">
-                <span class="system-item-label"><RotateCcw :size="13" />关闭原因</span>
-                <strong class="system-item-value">{{ selectedWarning.closeReason }}</strong>
               </div>
             </div>
+
+            <!-- §13.5：入口放在区头（不占字段行高），被矮屏压实收起的行始终可达 -->
+
           </div>
 
           <div v-else class="system-empty">
@@ -876,6 +979,8 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- ============== 解除归档 / 关闭原因弹窗 ============== -->
+      <!-- §13：portal 到 body，避免 fixed 弹层落在滚动容器内 -->
+      <Teleport to="body">
       <div v-if="closeDialog.open" class="close-dialog-mask" @click.self="cancelCloseDialog">
         <div class="close-dialog" role="dialog" aria-modal="true">
           <div class="close-dialog-head">
@@ -921,6 +1026,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
+      </Teleport>
 
       <!-- ============== 预警创建弹窗 ============== -->
       <WarningCreateModal
@@ -930,6 +1036,15 @@ onBeforeUnmount(() => {
         @close="closeCreateModal"
       />
     </template>
+
+    <!-- §13 第四类「覆盖层」：详情字段超 8 项的部分在此展开，不进页面滚动容器 -->
+    <DetailOverlay
+      :open="detailOverlayOpen"
+      title="预警全部字段"
+      :subtitle="selectedWarning?.title ?? ''"
+      :fields="detailFields"
+      @close="detailOverlayOpen = false"
+    />
   </div>
 </template>
 
@@ -940,6 +1055,108 @@ onBeforeUnmount(() => {
    规则：小字一律 --color-foreground / --color-muted-foreground；
         莫兰迪色调只落在图形（图标 / 底色 / 描边）上，避免浅底文字对比度不足。
    ═══════════════════════════════════════════════════════════ */
+
+/* §13 视口锁定：指标带 + 主角图形 + 详情在不动层，列表卡唯一滚动。
+   同时是本页的高度容器：主角图档位与矮屏降级都按「可用高度」判定，
+   而不是按视口宽度写三套断点。 */
+.page-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+  container-type: size;
+  container-name: page;
+}
+
+.page-shell > .stat-strip,
+.page-shell > .hero-chart,
+.page-shell > .loading-container,
+.page-shell > .warning-load-error {
+  flex: 0 0 auto;
+}
+
+.page-shell > .content-grid {
+  flex: 1 1 auto;
+  min-block-size: var(--stack-gutter, 240px);
+  grid-template-rows: minmax(0, 1fr);
+
+  /* §13.6 断点语义：基准双列由本页声明，压过全局 @media(width<=1180)/(<=1024) 的 1fr。
+     单列只在「可用宽度不足」时出现 —— 判定走容器查询，不再按视口写补丁。 */
+  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.85fr);
+  container-type: inline-size;
+  container-name: content;
+}
+
+/* 容器查询不能作用于容器自身：列切换声明在等宽的父容器 page 上（两者 inline-size 相同）。
+   660px ≈ 1180 视口减去 260 侧栏与 48 内边距后仍能放下 280px 详情列的下限。 */
+@container page (width < 660px) {
+  .page-shell > .content-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 列表卡 = 本页唯一 overflow-y:auto 容器；状态 tab + 分页条 sticky */
+.warning-panel.dg-scroll {
+  min-block-size: 0;
+  overflow-x: hidden;
+}
+
+.warning-panel .panel-header.compact {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky, 20);
+  flex: 0 0 auto;
+  background: var(--c-surface);
+}
+
+.warning-panel .pagination-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky, 20);
+  flex: 0 0 auto;
+  background: var(--c-surface);
+}
+
+.page-shell svg,
+.page-shell img {
+  min-width: 0;
+}
+
+@media (width <= 900px) {
+  .page-shell,
+  .page-shell > .content-grid,
+  .warning-panel.dg-scroll {
+    block-size: auto;
+    min-block-size: 0;
+    overflow: visible;
+  }
+
+  /* 解锁后父链（content-slot）在 auto 高度里塌成 0，page-shell 跟着 0。
+     两个修法叠加：flex-basis 回到 auto + 给一屏下限，页面才有可滚动的高度。
+     900×900 实测：修复前 shell=0 / list=0 / detail=16，修复后 shell≥900 / list=1187 / detail=383。 */
+  .page-shell {
+    flex: 0 0 auto;
+    min-block-size: 100dvh;
+  }
+
+  /* 解锁态唯一布局：单列整页滚动（视口语义，容器查询管不到「是否锁定」）。
+     flex 必须回到 0 0 auto：锁定态用 1 1 auto 把网格钉在剩余高度里，
+     而网格项带 overflow:hidden 时自动最小尺寸为 0，行会被压到装不下内容
+     （900×900 实测：详情面板 549 的内容被压成 304 并裁切）。 */
+  .page-shell > .content-grid {
+    flex: 0 0 auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+
+  .warning-panel .panel-header.compact,
+  .warning-panel .pagination-bar {
+    position: static;
+  }
+
+}
 
 .loading-container {
   padding: var(--space-lg);
@@ -968,6 +1185,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   color: var(--text-main, #16291f);
 }
+
 
 /* ═══════════════════════════════════════════════════════════
    1. 槽 3：四联指标合并为一条连续 M2 材质带
@@ -1014,10 +1232,10 @@ onBeforeUnmount(() => {
   stroke-width: 1.75;
 }
 
-/* 数值统一 30px tabular-nums（§5.10 / §10.3 KPI 口径） */
+/* 指标让位给唯一的图形主角：保留 4 个数字，降到 24px tabular-nums */
 .stat-value {
   color: var(--c-ink-1);
-  font-size: 30px;
+  font-size: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -1578,8 +1796,10 @@ onBeforeUnmount(() => {
   color: var(--c-warning-ink);
 }
 
-/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（glass 开/关两态一致） */
+/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（glass 开/关两态一致）
+   §13：详情区在不动层，本身不滚动 */
 .system-panel.is-group {
+  overflow: hidden;
   padding-top: 32px;
   background: none;
   border: 0;
@@ -1594,7 +1814,7 @@ onBeforeUnmount(() => {
 }
 
 .system-panel {
-  container-type: inline-size;
+  container-type: size;
   container-name: system-panel;
 }
 
@@ -1614,6 +1834,23 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 }
+
+/* §13.5 详情「全部字段」入口：放在区头，不占字段行高（矮屏下不挤压列表/字段） */
+.system-head-more {
+  padding: 2px 6px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm, 8px);
+  cursor: pointer;
+}
+
+.system-head-more:hover {
+  background: var(--c-brand-mist);
+  color: var(--c-ink-1);
+}
+
 
 .system-item {
   display: flex;
@@ -1731,12 +1968,8 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  /* 内容区实际宽度约 780~920：预警列表与处置面板改为上下排列，
-     标题栏允许 Tab 换行，Tab 文案不竖排。 */
-  .content-grid {
-    grid-template-columns: 1fr;
-  }
-
+  /* 列数不在这里定：改用 @container page 按可用宽度判定（§13.6）。
+     本块只处理「窄列下」的排版细节 —— Tab 换行、文案不竖排、数值格两列。 */
   .stats-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -1771,6 +2004,145 @@ onBeforeUnmount(() => {
   .warning-time {
     margin-left: 0;
     padding-left: 0;
+  }
+}
+
+/* 矮屏压实（§13.5）：详情列高度不足（1440×900 / 1366×768 都会触发）时，
+   字段从「卡片」压成「行」，辅助块收紧；列数仍由上方宽度查询决定
+   （宽列 2 列 → 8 项 4 行；窄列 1 列 → 逐级减少内联行数）。
+   被收起的行全部由「查看全部」覆盖层承载 —— 不裁切，也不新增第二个滚动容器。 */
+@container system-panel (height < 560px) {
+  /* 真实数据比 fixture 多一行（关闭原因/等级说明），426 装 428 差 2px 会裁切：
+     收掉详情区底部内边距，给行内容留余量 */
+  .system-body {
+    padding-bottom: 0;
+  }
+
+  .dispatch-overview {
+    padding: 10px 12px;
+  }
+
+  .dispatch-desc {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .dispatch-progress {
+    margin-top: 8px;
+  }
+
+  .dispatch-hint {
+    display: none;
+  }
+
+  .system-grid {
+    gap: 0;
+    margin-top: 4px;
+  }
+
+  .system-item {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+  }
+
+  /* 行式排布下标签与值各占一半：值收 12px 并允许显示完整编号（不再被省略号截断） */
+  .system-item-label {
+    flex: 0 0 auto;
+    font-size: 11px;
+  }
+
+  .system-item-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: visible;
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .system-item.is-wide {
+    grid-column: auto;
+  }
+
+  .system-actions {
+    gap: 6px;
+    padding: 6px 12px;
+  }
+
+  .system-actions .action-primary,
+  .system-actions .secondary-btn,
+  .system-actions .action-secondary,
+  .system-actions .action-danger {
+    height: 26px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+
+}
+
+/* 再矮一档（详情列 < 420px：1366×768 实测 332px、1024×768 实测 371px）：
+   操作区在 356px 宽会折成两行（4 个按钮 + 主按钮 margin-left:auto），
+   光靠收内边距不够；字段再收一行，把高度真正让出来。
+   收起的行都在「全部字段」覆盖层（DetailOverlay）里，不丢信息。 */
+@container system-panel (height < 420px) {
+  .system-head {
+    padding-block: 4px;
+  }
+
+  .system-item:nth-child(n + 4) {
+    display: none;
+  }
+
+  /* 概要块再收一圈：1366×768 实测收到 335/332 还差 3px，
+     压内边距比再砍一行字段更划算（少丢信息） */
+  .dispatch-overview {
+    padding: 8px 10px;
+  }
+
+  .dispatch-progress {
+    margin-top: 6px;
+  }
+}
+
+/* 窄列 + 更矮（1366×768 的详情列）：内联字段收到 5 行，其余进覆盖层 */
+@container system-panel (width <= 360px) and (height < 520px) {
+  .system-item:nth-child(n + 6) {
+    display: none;
+  }
+}
+
+/* 再矮一档（960–1024 锁定双列，详情列 280px）：5 行仍差 10px，再收一行；
+   实测 960×900 详情 473 > 463 会裁切，收掉第 5 行后 443 < 463。 */
+@container system-panel (width <= 360px) and (height < 500px) {
+  .system-item:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+/* 容器不能样式化自己：详情区上留白改由页面级容器（.page-shell）判定 */
+@container page (height < 700px) {
+  .system-panel.is-group {
+    padding-top: 16px;
+  }
+}
+
+/* §13 解锁态（≤900）：详情面板在锁定态是 size 容器（供「矮屏压实」的高度查询）。
+   size containment 会让 auto 高度「当作没有内容」来算 —— 解锁态没有可分配高度，
+   面板只剩 padding+区头（实测 92 / 32px），内容被 overflow:hidden 裁掉。
+   解锁态不需要高度查询，直接取消容器化；配合上面网格的 flex 0 0 auto，
+   面板才回到内容高度（实测 583 / 526，内容 549 / 480 不再裁切）。
+   **必须写在 .system-panel 基类之后**：同特异性下靠源序取胜，写前面会被覆盖。 */
+@media (width <= 900px) {
+  .system-panel {
+    container-type: normal;
   }
 }
 </style>

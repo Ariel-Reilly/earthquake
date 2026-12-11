@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>WarningsPage 主角假设 · 加图前 / 加图后</title>
+  <style>
+    body { margin: 0; background: #eef1ee; color: #1f2d24; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header { padding: 14px 20px; font-size: 14px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 12px 20px; }
+    figure { margin: 0; background: #fff; border: 1px solid #d7dfd8; }
+    figcaption { padding: 8px 12px; font-size: 13px; font-weight: 600; border-bottom: 1px solid #d7dfd8; }
+    img { display: block; width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <header>同一视口 1440×900 · 同一 skin（glass on）· 同一 fixture 数据（7 行预警）</header>
+  <div class="pair">
+    <figure>
+      <figcaption>加图前</figcaption>
+      <img src="./warnings.before.glass-on.png" alt="加图前：指标带下方直接是预警列表卡" />
+    </figure>
+    <figure>
+      <figcaption>加图后</figcaption>
+      <img src="./warnings.after.glass-on.png" alt="加图后：指标带与列表卡之间出现24小时告警趋势" />
+    </figure>
+  </div>
+</body>
+</html>

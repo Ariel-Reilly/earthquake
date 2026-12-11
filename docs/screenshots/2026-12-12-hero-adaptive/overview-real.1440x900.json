@@ -1,0 +1,11 @@
+{
+  "form": "step",
+  "head": "24h 新增预警\n共 4 起 · 峰值 2 起/小时",
+  "note": "",
+  "heatRows": 0,
+  "heatCells": 0,
+  "bars": 0,
+  "svgPoints": 47,
+  "badge": "真实数据",
+  "overflowX": false
+}

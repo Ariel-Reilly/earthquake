@@ -1,0 +1,11 @@
+{
+  "form": "heat",
+  "head": "24h 新增预警\n共 77 起 · 峰值 14 起/小时",
+  "note": "",
+  "heatRows": 4,
+  "heatCells": 96,
+  "bars": 0,
+  "svgPoints": 0,
+  "badge": "演示数据",
+  "overflowX": false
+}

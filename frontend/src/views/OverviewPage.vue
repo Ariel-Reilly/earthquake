@@ -1,5 +1,6 @@
 <script setup>
 import SegmentControl from "../components/ui/SegmentControl.vue";
+import HeroChart from "../components/chart/HeroChart.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ArrowDownRight, ArrowUpRight, BarChart3, ChevronDown, ChevronRight, CloudRain, Crosshair, Database, Download, Gauge, GitCompareArrows, Landmark, Layers, ListChecks, Loader2, MapPin, Printer, Radar, Radio, RefreshCw, Route, Search, ShieldAlert, SlidersHorizontal, UsersRound, Waves, X } from "lucide-vue-next";
@@ -100,6 +101,9 @@ function restoreUserLocation() {
 }
 
 const overviewStats = ref([]);
+/** 全量统计（KPI 口径）：设备在线/离线、预警未闭环必须取全量，而非 size=200 截断后的数组 */
+const deviceStats = ref({ total: 0, online: 0, offline: 0 });
+const warningStats = ref(null);
 const healthStats = ref([]);
 const warnings = ref([]);
 const hazards = ref([]);
@@ -122,6 +126,73 @@ const activeWarnings = computed(() =>
 );
 const selectedPoint = ref(null);
 const showAllWarnings = ref(false);
+
+/**
+ * 主角图数据：近 24h 新增预警，**按小时 × 等级**给到 HeroChart。
+ *
+ * 为什么带等级这一维（规范 §13.8）：只有一条总量曲线时，5 个灾害点与
+ * 800 条预警画出来长得一样；带上等级后，数据稠密时组件会自动升级成
+ * 「等级 × 小时」热力矩阵，稀疏时仍退回阶梯线。形态由量级决定，页面不做判断。
+ *
+ * 数据源 = 已加载的 warnings[].triggeredAt / level（GET /api/warnings），前端派生。
+ * 零事件返回空数组，由组件走空态，不画一条没有语义的平线。
+ */
+const HERO_LEVEL_ORDER = ['红色预警', '橙色预警', '黄色预警', '蓝色预警']
+
+const heroBuckets = computed(() => {
+  const end = new Date()
+  end.setMinutes(0, 0, 0)
+  const startMs = end.getTime() - 23 * 3600 * 1000
+  /** label -> level -> count（只保留窗口内的） */
+  const buckets = new Map()
+  const hourLabels = []
+  for (let i = 0; i < 24; i += 1) {
+    const hour = new Date(startMs + i * 3600 * 1000).getHours()
+    hourLabels.push(`${String(hour).padStart(2, '0')}:00`)
+  }
+  const seenLevels = new Set()
+  for (const warning of warnings.value) {
+    const iso = warning?.triggeredAt
+    if (!iso) continue
+    const time = new Date(iso).getTime()
+    if (Number.isNaN(time)) continue
+    const index = Math.floor((time - startMs) / 3600000)
+    if (index < 0 || index >= 24) continue
+    const label = hourLabels[index]
+    const level = String(warning.level ?? warning.warningLevel ?? '未分级')
+    seenLevels.add(level)
+    if (!buckets.has(label)) buckets.set(label, new Map())
+    const row = buckets.get(label)
+    row.set(level, (row.get(level) ?? 0) + 1)
+  }
+  return { hourLabels, buckets, levels: [...seenLevels] }
+})
+
+const heroSeries = computed(() => {
+  const { hourLabels, buckets, levels } = heroBuckets.value
+  if (!levels.length) return []
+  const ordered = [
+    ...HERO_LEVEL_ORDER.filter((level) => levels.includes(level)),
+    ...levels.filter((level) => !HERO_LEVEL_ORDER.includes(level)),
+  ]
+  const out = []
+  for (const label of hourLabels) {
+    const row = buckets.get(label)
+    for (const level of ordered) {
+      out.push({ label, category: level, value: row?.get(level) ?? 0 })
+    }
+  }
+  return out
+})
+
+const heroSummary = computed(() => {
+  const { buckets } = heroBuckets.value
+  let total = 0
+  for (const row of buckets.values()) for (const n of row.values()) total += n
+  if (total === 0) return ''
+  const perHour = [...buckets.values()].map((row) => [...row.values()].reduce((a, b) => a + b, 0))
+  return `共 ${total} 起 · 峰值 ${Math.max(...perHour)} 起/小时`
+})
 const weather = ref(null);
 const weatherLoading = ref(true);
 const weatherError = ref("");
@@ -304,9 +375,10 @@ const dutyTeamStats = computed(() => {
 
 const roleOverview = computed(() => {
   if (props.userRole === "maintenance") {
-    const total = devices.value.length;
-    const online = devices.value.filter((device) => device.state === "在线").length;
-    const offline = Math.max(0, total - online);
+    // 全量口径：用 /api/devices/stats，而非 size=200 截断后的 devices 数组
+    const total = deviceStats.value.total;
+    const online = deviceStats.value.online;
+    const offline = deviceStats.value.offline;
     return [
       {
         label: "在线监测设备",
@@ -339,14 +411,18 @@ const roleOverview = computed(() => {
     ];
   }
   if (props.userRole === "attendant") {
-    const hazardCount = hazards.value.length;
-    const warningCount = activeWarnings.value.length;
+    // 全量口径：灾害点取后端 overview 卡片 / 预警取 warningStats.pending，而非截断数组
+    const hazardValue = overviewStats.value.find((c) => c.label === "监测灾害点")?.value;
+    const hazardTotal = hazardValue != null ? Number(String(hazardValue).replace(/[^\d]/g, "") || 0) : hazards.value.length;
+    const warningCount = warningStats.value?.pending != null
+      ? Number(warningStats.value.pending)
+      : activeWarnings.value.length;
     return [
       {
         label: "监测灾害点",
-        value: dataLoaded.value ? String(hazardCount).padStart(3, "0") : "—",
+        value: dataLoaded.value ? String(hazardTotal).padStart(3, "0") : "—",
         suffix: "处",
-        change: dataLoaded.value ? `共 ${hazardCount} 处` : "加载中",
+        change: dataLoaded.value ? `共 ${hazardTotal} 处` : "加载中",
         color: "teal",
       },
       {
@@ -732,13 +808,15 @@ async function loadData() {
   let loaded = false;
   try {
     // 分页显式传 size：后端默认 size=10，不传的话首屏地图/预警只能看到前 10 条
-    const [overview, hazardData, deviceData, warningData, taskData] = await Promise.all([
+    const [overview, hazardData, deviceData, warningData, taskData, deviceStatsData, warningStatsData] = await Promise.all([
       dashboardApi.getOverview(),
       dashboardApi.getHazards({ page: 1, size: 200 }),
       dashboardApi.getDevices({ page: 1, size: 200 }),
       dashboardApi.getWarnings({ page: 1, size: 200 }),
       // 任务接口在部分角色下可能 403（权限修复前）→ 单独降级，不影响整页
       dashboardApi.getTasks({ page: 1, size: 200 }).catch(() => null),
+      dashboardApi.getDeviceStats().catch(() => null),
+      dashboardApi.getWarningStats().catch(() => null),
     ]);
     overviewStats.value = overview?.overviewStats ?? overview ?? [];
     healthStats.value = overview?.healthStats ?? [];
@@ -746,6 +824,8 @@ async function loadData() {
     hazards.value = hazardData.list ?? hazardData.records ?? [];
     devices.value = deviceData.list ?? deviceData.records ?? [];
     tasks.value = taskData?.list ?? taskData?.records ?? [];
+    if (deviceStatsData) deviceStats.value = deviceStatsData;
+    if (warningStatsData) warningStats.value = warningStatsData;
     selectedPoint.value = hazards.value[0] ?? null;
     dataLoaded.value = true;
     loaded = true;
@@ -1632,9 +1712,9 @@ function toggleCompareLegend(which) {
 </script>
 
 <template>
-  <div class="overview-page">
+  <div class="overview-page page-shell">
     <OverviewSkeleton v-if="loading" />
-    <div v-else-if="loadError" class="panel overview-load-error">
+    <div v-else-if="loadError" class="panel overview-load-error is-bare">
       <p class="overview-load-error-title">态势数据加载失败 · 不代表无预警</p>
       <p class="overview-load-error-desc">{{ loadError }}</p>
       <button type="button" class="text-btn" @click="loadData">重新加载</button>
@@ -1650,9 +1730,9 @@ function toggleCompareLegend(which) {
         />
       </div>
 
-      <div v-show="activeCompareTab === 'overview'">
-        <div class="stats-grid">
-        <div v-for="stat in roleOverview" :key="stat.label" class="stat-card">
+      <div v-show="activeCompareTab === 'overview'" class="overview-view">
+        <div class="stats-grid stat-strip panel" data-tier="m2">
+        <div v-for="stat in roleOverview" :key="stat.label" class="stat-card is-cell">
           <div class="stat-icon" :class="stat.color">
             <component
               :is="
@@ -1680,8 +1760,21 @@ function toggleCompareLegend(which) {
         </div>
       </div>
 
+      <!-- 主角图：近 24h 新增预警（按小时 × 等级）。形态由 HeroChart 按量级自动选：
+           稀疏 → 阶梯线；稠密 → 等级 × 小时热力。无 panel / 无 data-tier / 无材质 -->
+      <HeroChart
+        :series="heroSeries"
+        :title="'24h 新增预警'"
+        :summary="heroSummary"
+        :aria-label="'近24小时新增预警趋势'"
+        :value-suffix="'起'"
+        :empty-text="'近 24h 暂无新增预警'"
+      />
+
+      <!-- 唯一主滚动容器：地图 / 列表 / 底部面板都在这里滚动 -->
+      <div class="dash-scroll dg-scroll" data-scroll="main">
       <div class="content-grid">
-        <section class="panel map-panel">
+        <section class="panel map-panel is-bare">
           <div class="panel-header">
             <div>
               <h2>风险态势总览</h2>
@@ -1946,7 +2039,7 @@ function toggleCompareLegend(which) {
         </section>
 
         <section class="side-column">
-          <div class="panel warning-panel">
+          <div class="panel warning-panel" data-tier="m2">
             <div class="panel-header compact">
               <div>
                 <h2>实时预警</h2>
@@ -1986,7 +2079,7 @@ function toggleCompareLegend(which) {
             </div>
           </div>
 
-          <div class="panel weather-panel">
+          <div class="panel weather-panel is-bare">
             <div class="panel-header compact">
               <div>
                 <h2>区域环境</h2>
@@ -2079,7 +2172,7 @@ function toggleCompareLegend(which) {
       </div>
 
       <div class="bottom-grid">
-        <section class="panel tasks-panel">
+        <section class="panel tasks-panel is-group">
           <div class="panel-header compact">
             <div>
               <h2>巡检任务进度</h2>
@@ -2116,7 +2209,7 @@ function toggleCompareLegend(which) {
           </div>
         </section>
 
-        <section class="panel system-panel">
+        <section class="panel system-panel is-group">
           <div class="panel-header compact">
             <div>
               <h2>系统运行状态</h2>
@@ -2134,7 +2227,7 @@ function toggleCompareLegend(which) {
           </div>
         </section>
 
-        <section class="panel people-panel">
+        <section class="panel people-panel is-group">
           <div class="panel-header compact">
             <div>
               <h2>值班与响应</h2>
@@ -2224,11 +2317,12 @@ function toggleCompareLegend(which) {
         </section>
       </div>
       </div>
+      </div>
 
       <!-- PRD 1.4：多时相对比 Tab 内容（顶部控制条 + KPI 矩阵 + 双图对比 + 差异分析） -->
-      <div v-show="activeCompareTab === 'compare'" class="compare-tab-pane">
+      <div v-show="activeCompareTab === 'compare'" class="compare-tab-pane dg-scroll">
         <!-- 顶部控制条 -->
-        <section class="chart-card compare-toolbar g-card">
+        <section class="chart-card compare-toolbar g-card is-bare">
           <div class="compare-toolbar-grid">
             <div class="compare-toolbar-group">
               <label class="compare-toolbar-label">基准时段</label>
@@ -2328,6 +2422,7 @@ function toggleCompareLegend(which) {
             v-for="card in compareKpiCards"
             :key="card.key"
             class="compare-kpi-card g-tile"
+            data-tier="m5"
           >
             <header class="compare-kpi-head">
               <span class="compare-kpi-label">{{ card.label }}</span>
@@ -2388,7 +2483,7 @@ function toggleCompareLegend(which) {
         <!-- 双图对比 -->
         <section v-if="compareData" class="compare-charts-grid">
           <!-- 事件趋势 -->
-          <article class="chart-card compare-chart-card g-card">
+          <article class="chart-card compare-chart-card g-card is-bare">
             <header class="panel-header compact">
               <div>
                 <h2>事件趋势对比</h2>
@@ -2479,7 +2574,7 @@ function toggleCompareLegend(which) {
           </article>
 
           <!-- 灾种分布 -->
-          <article class="chart-card compare-chart-card g-card">
+          <article class="chart-card compare-chart-card g-card is-bare">
             <header class="panel-header compact">
               <div>
                 <h2>灾种分布对比</h2>
@@ -2520,7 +2615,7 @@ function toggleCompareLegend(which) {
           </article>
 
           <!-- 区域分布 -->
-          <article class="chart-card compare-chart-card g-card">
+          <article class="chart-card compare-chart-card g-card is-bare">
             <header class="panel-header compact">
               <div>
                 <h2>区域分布对比</h2>
@@ -2559,7 +2654,7 @@ function toggleCompareLegend(which) {
           </article>
 
           <!-- KPI 差异率 -->
-          <article class="chart-card compare-chart-card g-card">
+          <article class="chart-card compare-chart-card g-card is-bare">
             <header class="panel-header compact">
               <div>
                 <h2>KPI 差异率</h2>
@@ -2590,7 +2685,7 @@ function toggleCompareLegend(which) {
             </div>
           </header>
           <div class="compare-diff-cards">
-            <article v-for="card in compareTopDiffs" :key="card.key" class="compare-diff-card g-tile">
+            <article v-for="card in compareTopDiffs" :key="card.key" class="compare-diff-card g-tile" data-tier="m5">
               <header>
                 <strong>{{ card.label }}</strong>
                 <em :class="`compare-tone-${card.tone}`">
@@ -2705,8 +2800,101 @@ function toggleCompareLegend(which) {
 </template>
 
 <style scoped>
+/* §13 视口锁定：固定栈（视图切换 + 指标带 + 主角图）+ 唯一主滚动层。
+   本页是地图型，列切换阈值取 980（地图与侧栏都需要宽度），仍只有「双列 / 单列」两态。 */
 .overview-page {
-  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+  container-type: size;
+  container-name: page;
+}
+
+/* v-show 的视图容器：占满剩余高度，内部再分「固定」「滚动」两段 */
+.overview-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* 唯一主滚动容器：地图 / 列表 / 底部面板都在这里滚动 */
+.dash-scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 槽 3：四联指标合并为一条连续 M2 材质带；格内无材质，只靠 1px 分隔线分区 */
+.overview-page .stats-grid.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.overview-page .stats-grid.stat-strip .stat-card.is-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.overview-page .stats-grid.stat-strip .stat-card.is-cell + .stat-card.is-cell {
+  border-left: 1px solid var(--c-border-2);
+}
+
+.overview-page .stats-grid.stat-strip .stat-card strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 主角图固定在滚动层之上 */
+.overview-page .overview-view > .hero-chart {
+  flex: 0 0 auto;
+  margin-bottom: var(--space-sm, 12px);
+}
+
+/* 概览页的视图切换与指标带同属固定层：都在滚动层之外 */
+.overview-page .overview-tab-bar {
+  flex: 0 0 auto;
+}
+
+/* 滚动层内的 sticky 表头：滚动时地图卡标题与刷新保持可见 */
+.dash-scroll .map-panel > .panel-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky, 20);
+  background: var(--c-surface);
+}
+
+/* §13 解锁态（≤900）：整页滚动、单列；size 容器在 auto 高度下会「当作没内容」算高度 */
+@media (width <= 900px) {
+  .overview-page {
+    block-size: auto;
+    min-block-size: 100dvh;
+    overflow: visible;
+    container-type: inline-size;
+  }
+
+  .overview-view,
+  .dash-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .dash-scroll .map-panel > .panel-header {
+    position: static;
+  }
 }
 
 /* 「实时预警」全部关闭时的空态，边框/底色沿用全局 .panel-empty */
@@ -2750,7 +2938,7 @@ function toggleCompareLegend(which) {
   color: var(--text-main, #16291f);
 }
 
-@container (max-width: 980px) {
+@container page (width < 980px) {
   .overview-page .content-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2801,11 +2989,14 @@ function toggleCompareLegend(which) {
  * 颜色基调与 .chart-card / .panel 一致,采用 var(--c-brand) / var(--c-brand-hover) 作为强调色
  * ===================================================================== */
 
-/* Tab 内容容器 */
+/* Tab 内容容器：与态势 tab 互斥挂载，任一时刻只有一层在滚 */
 .compare-tab-pane {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 16px;
+  min-block-size: 0;
+  overflow-y: auto;
 }
 
 /* 顶部控制条:继承自 .chart-card,这里只补内部布局 */

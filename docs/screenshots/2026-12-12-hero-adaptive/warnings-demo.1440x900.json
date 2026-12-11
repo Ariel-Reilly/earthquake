@@ -1,0 +1,11 @@
+{
+  "form": "trend",
+  "head": "24h 告警趋势\n截至 01:00 · 共 21 起 · 峰值 4 起/小时",
+  "note": "",
+  "heatRows": 0,
+  "heatCells": 0,
+  "bars": 0,
+  "svgPoints": 24,
+  "badge": "演示数据",
+  "overflowX": false
+}

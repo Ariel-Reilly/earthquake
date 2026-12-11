@@ -405,6 +405,8 @@ html[data-skin='glass'] .fip-kpi:hover {
    Phase 3 · 修饰类材质重置层（§9：保留语义类名，去材质用修饰类）
    ───────────────────────────────────────────────────────────────────
    · .is-group / .is-bare 必须真正清掉材质（此前只有类名、没有规则）。
+   · .is-cell 是带内格：材质由父级 .panel[data-tier="m2"] 提供，自身两态无材质，
+     1px 分隔线由 styles.css 的 div.is-cell + div.is-cell 负责；不加入下面的 border: 0 重置组。
    · 已改造页的卡片圆角必须落两档：容器 20px（--radius-container）。
    · 全部 !important 收敛在 html[data-skin='glass'] 前缀内（§1 硬约束 2）。
    ═══════════════════════════════════════════════════════════════════ */

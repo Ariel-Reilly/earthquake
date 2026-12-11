@@ -94,6 +94,10 @@
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
   --focus-ring: 0 0 0 3px rgb(79 212 47 / 28%);
 
+  /* §13 滚动条在深色下反相，仍走 --scroll-* 令牌 */
+  --scroll-thumb: rgb(200 224 205 / 26%);
+  --scroll-thumb-hover: rgb(200 224 205 / 42%);
+
   color-scheme: dark;
 }
 
@@ -8504,22 +8508,214 @@ body,
   font-family: var(--font-ios);
 }
 
-/* ── 14. 滚动条:iOS 纤细风格 ── */
+/* ── 14. 滚动条:iOS 纤细风格 ──
+   §13：唯一滚动容器统一用 .dg-scroll，颜色只走 --scroll-* 令牌。
+   旧 .page-content/.panel 规则保留给未迁移页，不再新增系统默认滚动条。 */
 .page-content ::-webkit-scrollbar,
-.panel ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+.panel ::-webkit-scrollbar,
+.dg-scroll::-webkit-scrollbar {
+  width: var(--scroll-width);
+  height: var(--scroll-width);
 }
 
 .page-content ::-webkit-scrollbar-thumb,
-.panel ::-webkit-scrollbar-thumb {
-  background: var(--c-border);
+.panel ::-webkit-scrollbar-thumb,
+.dg-scroll::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
   border-radius: var(--r-pill);
 }
 
+.dg-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
 .page-content ::-webkit-scrollbar-track,
-.panel ::-webkit-scrollbar-track {
+.panel ::-webkit-scrollbar-track,
+.dg-scroll::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+}
+
+/* §13 唯一滚动容器契约：细滚动条 + 稳定 gutter，避免内容随滚动条出现横向跳动 */
+.dg-scroll {
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+  scrollbar-gutter: stable;
+}
+
+/* §13 视口锁定链：外壳 100dvh + overflow:hidden，内容区是唯一主滚动容器。
+   flex/grid 子项缺 min-block-size:0 会导致内层滚不动或被父级裁切；
+   图片/SVG/图表容器缺 min-width:0 会撑破 grid 列。 */
+.main-layout,
+.main-layout-body,
+.main-layout-sidebar,
+.main-layout-content,
+.content-area,
+.content-body,
+.content-slot,
+.page-shell,
+.content-grid,
+.warning-panel,
+.system-panel {
+  min-block-size: 0;
+}
+
+img,
+svg,
+canvas,
+.hero-chart,
+.hero-chart-svg {
+  min-width: 0;
+}
+
+/* 图表令牌兜底（2026-12-12）
+   ─────────────────────────────────────────────────────────
+   --chart-1 / --chart-axis-label / --chart-grid / --chart-line-w 此前**只在**
+   `html[data-skin='glass']` 下定义。玻璃皮肤关掉时这些变量不存在，
+   `stroke: var(--chart-1)` 于 computed 阶段算成 `none`，主角图只剩空框
+   （本轮 1024 截图实测：预警页「24h 告警趋势」标题下有 48px 空白，看不到线）。
+   这里给基底值（跟随主色/正文辅助色），玻璃皮肤仍用自己的值覆盖。 */
+:root {
+  --chart-1: var(--primary, #2c7a3f);
+  --chart-axis-label: var(--c-text-3-ink, #5f6f66);
+  --chart-grid: color-mix(in srgb, var(--primary, #2c7a3f) 8%, transparent);
+  --chart-area-from: 0.18;
+  --chart-line-w: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   主角图形区（Devices 24h 在线率 / Warnings 24h 告警趋势共用，单一来源）
+   无材质 / 无圆角 / 无阴影 / 无轴线 / 无纵网格；面积填充 18% 取自 --chart-area-from。
+   高度走 --hero-h 档位，矮屏由页面容器查询降级为 48px 趋势条（见 tokens.css §13.4）。
+   ═══════════════════════════════════════════════════════════ */
+.hero-chart {
+  width: 100%;
+
+  /* 档位来自令牌（clamp 连续插值）：768→160 / 900→200 / 1080→240 */
+  height: var(--hero-h, 200px);
+  margin-bottom: var(--space-md);
   background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.hero-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 30px;
+}
+
+.hero-chart-head strong {
+  color: var(--c-ink-1);
+  font-size: var(--text-base);
+  font-weight: var(--fw-semibold, 600);
+}
+
+.hero-chart-head span,
+.hero-tick {
+  color: var(--chart-axis-label);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-chart-svg {
+  display: block;
+  width: 100%;
+  height: calc(var(--hero-h, 200px) - 30px);
+  overflow: visible;
+}
+
+/* 矮屏降级（§13.4）：**只对单序列折线**压成 48px 趋势条——保留折线，隐藏面积与刻度，
+   标题收成左侧 1 行标签。多行图形（bar / heat）不适用这条：4 行分类条塞进 48px
+   只会互相重叠、标签被裁（1366×768 实测过，属于「闸门测不出的可读性」），
+   因此它们保底 132px（≈4 行 × 25px + 30px 标题），仍低于 160px 常规档位。 */
+@container page (height < 700px) {
+  .hero-chart[data-hero-form='trend'],
+  .hero-chart[data-hero-form='step'] {
+    --hero-h: 48px;
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-md);
+    margin-bottom: var(--space-sm);
+  }
+
+  .hero-chart[data-hero-form='trend'] .hero-chart-head,
+  .hero-chart[data-hero-form='step'] .hero-chart-head {
+    height: auto;
+  }
+
+  .hero-chart[data-hero-form='trend'] .hero-chart-head span,
+  .hero-chart[data-hero-form='step'] .hero-chart-head span {
+    display: none;
+  }
+
+  .hero-chart[data-hero-form='trend'] .hero-chart-svg,
+  .hero-chart[data-hero-form='step'] .hero-chart-svg {
+    height: 40px;
+  }
+
+  .hero-chart[data-hero-form='trend'] .hero-area,
+  .hero-chart[data-hero-form='step'] .hero-area,
+  .hero-chart[data-hero-form='trend'] .hero-tick,
+  .hero-chart[data-hero-form='step'] .hero-tick {
+    display: none;
+  }
+
+  /* 多行图形：保底高度按行数给，绝不压到不可读 */
+  .hero-chart[data-hero-form='bar'],
+  .hero-chart[data-hero-form='heat'] {
+    --hero-h: 132px;
+  }
+
+  .hero-chart[data-hero-form='bar'] .hero-bars,
+  .hero-chart[data-hero-form='heat'] .hero-heat {
+    height: calc(var(--hero-h) - 30px);
+  }
+}
+
+.hero-area-stop {
+  stop-color: var(--chart-1);
+  stop-opacity: var(--chart-area-from);
+}
+
+.hero-area-stop-end {
+  stop-color: var(--chart-1);
+  stop-opacity: 0;
+}
+
+/* §13 窄屏解除视口锁定：触屏需要浏览器地址栏收起/展开时整页跟随，
+   锁定 + 内部嵌套滚动会与系统手势抢滚动，且 4 寸屏上标题/指标带/主角
+   会吃掉大半屏，只剩几十像素列表。恢复整页滚动是唯一可用方案。 */
+@media (width <= 900px) {
+  .main-layout,
+  .main-layout-body,
+  .main-layout-content,
+  .content-area,
+  .content-body,
+  .page-shell {
+    block-size: auto;
+    min-block-size: 100dvh;
+    overflow: visible;
+  }
+
+  .content-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dg-scroll {
+    overflow-y: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .dg-scroll .panel-header,
+  .dg-scroll .panel-footer {
+    position: static;
+  }
 }
 
 /* ── 15. 响应式:小屏进一步贴近 iPhone ── */
@@ -8602,6 +8798,26 @@ div.kpi-card {
   box-shadow:
     0 1px 2px rgb(44 61 51 / 4%),
     0 8px 24px rgb(44 61 51 / 5%) !important;
+}
+
+/* is-cell：带内单元格（指标带内部的格），不是独立卡。
+   材质由父级 .panel[data-tier="m2"] 提供；自身两态都无材质、无圆角、无阴影，
+   只用 1px 左分隔线分区。!important 用于覆盖上面 kpi-card 等历史材质的 !important；
+   与 is-group/is-bare 不同，is-cell 是带内语义，不受 data-skin 开关影响。 */
+.is-cell,
+div.kpi-card.is-cell,
+div.stat-card.is-cell,
+div.metric-card.is-cell {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 提高权重盖过 div.kpi-card.is-cell 的 border: 0 */
+div.is-cell + div.is-cell {
+  border-left: 1px solid var(--c-border-2) !important;
 }
 
 .kpi-num {

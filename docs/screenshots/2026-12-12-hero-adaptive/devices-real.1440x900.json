@@ -1,0 +1,11 @@
+{
+  "form": "empty",
+  "head": "24h 在线率\n24h 无在线率上报",
+  "note": "24h 无在线率上报",
+  "heatRows": 0,
+  "heatCells": 0,
+  "bars": 0,
+  "svgPoints": 0,
+  "badge": "真实数据",
+  "overflowX": false
+}

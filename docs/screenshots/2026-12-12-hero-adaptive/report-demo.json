@@ -1,0 +1,43 @@
+{
+  "set": "demo",
+  "backendDemo": true,
+  "viewport": "1440x900",
+  "pages": {
+    "overview": {
+      "form": "heat",
+      "head": "24h 新增预警\n共 77 起 · 峰值 14 起/小时",
+      "note": "",
+      "heatRows": 4,
+      "heatCells": 96,
+      "bars": 0,
+      "svgPoints": 0,
+      "badge": "演示数据",
+      "overflowX": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-hero-adaptive\\overview-demo.1440x900.png"
+    },
+    "devices": {
+      "form": "trend",
+      "head": "24h 在线率\n截至 01:00 · 当前 62.5%",
+      "note": "",
+      "heatRows": 0,
+      "heatCells": 0,
+      "bars": 0,
+      "svgPoints": 24,
+      "badge": "演示数据",
+      "overflowX": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-hero-adaptive\\devices-demo.1440x900.png"
+    },
+    "warnings": {
+      "form": "trend",
+      "head": "24h 告警趋势\n截至 01:00 · 共 21 起 · 峰值 4 起/小时",
+      "note": "",
+      "heatRows": 0,
+      "heatCells": 0,
+      "bars": 0,
+      "svgPoints": 24,
+      "badge": "演示数据",
+      "overflowX": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-hero-adaptive\\warnings-demo.1440x900.png"
+    }
+  }
+}

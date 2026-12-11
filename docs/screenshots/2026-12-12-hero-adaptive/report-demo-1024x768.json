@@ -1,0 +1,19 @@
+{
+  "set": "demo",
+  "backendDemo": true,
+  "viewport": "1024x768",
+  "pages": {
+    "warnings": {
+      "form": "trend",
+      "head": "24h 告警趋势",
+      "note": "",
+      "heatRows": 0,
+      "heatCells": 0,
+      "bars": 0,
+      "svgPoints": 24,
+      "badge": "演示数据",
+      "overflowX": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-hero-adaptive\\warnings-demo.1024x768.png"
+    }
+  }
+}

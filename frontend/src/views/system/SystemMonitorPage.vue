@@ -3,6 +3,9 @@
  * 系统监控（独立页面 /dashboard/system-monitor）。
  *
  * 服务健康、API 调用、存储、CPU/GPU、实时告警 —— 30 秒自动刷新。
+ *
+ * 测试契约：KPI 单元格保留 `kpi-card` 类，勿改名；改名前须同步更新 __tests__ 选择器。
+ * 长期债务：测试应断言语义（[data-kpi]）而非具体类名，本轮不做。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import {
@@ -168,14 +171,16 @@ const levelColor = {
       </section>
 
       <section class="kpi-grid stat-strip panel" data-tier="m2" aria-label="系统指标带">
-        <div class="kpi-cell kpi-card is-group">
+        <!-- is-cell：带内格，材质由父级 .panel[data-tier="m2"] 提供；kpi-card 为测试契约类，勿改名 -->
+        <div class="kpi-cell kpi-card is-cell">
           <Wifi :size="18" color="#6f9e7f" />
           <strong v-if="apiCallsAvailable">{{ data.apiCalls24h.total.toLocaleString() }}</strong>
           <strong v-else>—</strong>
           <span>API 调用 (24h)</span>
           <small v-if="apiCallsAvailable">成功 {{ apiSuccessRate }} · 失败 {{ data.apiCalls24h.failed }}</small>
         </div>
-        <div class="kpi-cell kpi-card is-group">
+        <!-- is-cell：带内格，材质由父级 .panel[data-tier="m2"] 提供；kpi-card 为测试契约类，勿改名 -->
+        <div class="kpi-cell kpi-card is-cell">
           <HardDrive :size="18" color="#9b761e" />
           <strong v-if="storageAvailable">{{ data.storage.pg.used }} / {{ data.storage.pg.total }} GB</strong>
           <strong v-else>—</strong>
@@ -184,7 +189,8 @@ const levelColor = {
             <div class="fill" :style="{ width: (data.storage.pg.used / data.storage.pg.total) * 100 + '%' }"></div>
           </div>
         </div>
-        <div class="kpi-cell kpi-card is-group">
+        <!-- is-cell：带内格，材质由父级 .panel[data-tier="m2"] 提供；kpi-card 为测试契约类，勿改名 -->
+        <div class="kpi-cell kpi-card is-cell">
           <DatabaseIcon :size="18" color="#2c7a3f" />
           <strong v-if="storageAvailable && data.storage.td">{{ data.storage.td.used }} / {{ data.storage.td.total }} GB</strong>
           <strong v-else>—</strong>
@@ -193,7 +199,8 @@ const levelColor = {
             <div class="fill" :style="{ width: (data.storage.td.used / data.storage.td.total) * 100 + '%', background: '#2c7a3f' }"></div>
           </div>
         </div>
-        <div class="kpi-cell kpi-card is-group">
+        <!-- is-cell：带内格，材质由父级 .panel[data-tier="m2"] 提供；kpi-card 为测试契约类，勿改名 -->
+        <div class="kpi-cell kpi-card is-cell">
           <DatabaseIcon :size="18" color="#6f9e7f" />
           <strong v-if="storageAvailable && data.storage.minio">{{ data.storage.minio.used }} / {{ data.storage.minio.total }} GB</strong>
           <strong v-else>—</strong>
