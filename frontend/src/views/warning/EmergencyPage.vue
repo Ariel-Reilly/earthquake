@@ -192,7 +192,8 @@ onMounted(loadData)
   <div>
     <EmergencySkeleton v-if="loading" />
     <template v-else>
-      <div class="stats-grid" data-tier="m2" aria-label="应急统计">
+      <!-- 槽 3：四联指标合并为一条连续 M2 材质带（4 格 1px 分隔，强制去子元素独立材质） -->
+      <div class="stats-grid stat-strip panel" data-tier="m2" aria-label="应急统计">
         <StatCard
           :icon="ShieldCheck"
           label="处置中的事件"
@@ -469,6 +470,34 @@ onMounted(loadData)
   opacity: 0.5;
   cursor: not-allowed;
   pointer-events: none;
+}
+
+/* 列表行高统一 + 状态列固定宽（分值列本页无 AI 分数，仅状态） */
+.warning-list .warning-item {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+}
+
+.warning-title > span {
+  flex: 0 0 72px;
+  width: 72px;
+  text-align: center;
+}
+
+/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（两态一致） */
+.system-panel.is-group {
+  padding-top: 32px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.system-panel.is-group .panel-header h2 {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
 }
 
 /* ──────────────────────────────────────────────────────────
@@ -927,11 +956,41 @@ onMounted(loadData)
 }
 
 /* 统计卡片网格 */
-.stats-grid {
+.stats-grid.stat-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--space-md);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  min-height: 84px;
+  padding: 18px 24px;
   margin-bottom: var(--space-lg);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--radius-container, 20px);
+}
+
+/* StatCard 子组件在带内退化为单元格：去自身材质/圆角/阴影，仅留 1px 竖分隔 */
+.stats-grid.stat-strip :deep(.stat-card) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--c-border-2);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stats-grid.stat-strip :deep(.stat-card:first-child) {
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* 数值统一 30px tabular-nums（§10.3 KPI 口径） */
+.stats-grid.stat-strip :deep(.stat-count) {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 /* 双列内容网格 */

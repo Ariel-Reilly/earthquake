@@ -42,6 +42,27 @@ http
       return send(res, { records: WARNINGS, total: WARNINGS.length, page: 1, size: 50, pages: 1 })
     if (u.pathname === '/api/ai/comprehensive-analysis') return send(res, AI)
     if (u.pathname === '/api/ai/comprehensive-analysis/all') return send(res, AI)
+    if (u.pathname === '/api/system/monitor')
+      return send(res, {
+        apiCalls24h: { total: 128430, failed: 12, successRate: 99.99, available: true },
+        cpuUsage: 34.2,
+        memoryUsage: 58.7,
+        storage: {
+          available: true,
+          pg: { used: 42, total: 100 },
+          td: { used: 18, total: 50 },
+          minio: { used: 7, total: 20 },
+        },
+        trends: {
+          available: true,
+          cpu: [30, 35, 28, 42, 38, 33, 36],
+          mem: [55, 58, 57, 60, 59, 58, 59],
+          gpu: [22, 25, 24, 28, 26, 23, 24],
+        },
+        services: [],
+        alerts: [],
+      })
+    if (u.pathname.startsWith('/api/client-errors')) return send(res, { items: [], total: 0 })
     return send(res, [])
   })
   .listen(8080, '127.0.0.1', () => console.log('fixture :8080 ready (Vite /api proxy target)'))

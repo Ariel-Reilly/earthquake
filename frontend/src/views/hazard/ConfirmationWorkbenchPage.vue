@@ -822,6 +822,10 @@ onBeforeUnmount(() => {
   border-radius: var(--r-md);
   padding: 10px 12px;
   margin-bottom: 8px;
+  min-height: 92px; /* 行高统一 */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   cursor: pointer;
   transition:
     border-color 0.2s,
@@ -838,7 +842,8 @@ onBeforeUnmount(() => {
 }
 
 .queue-row1 {
-  display: flex;
+  display: grid;
+  grid-template-columns: 8px 1fr 64px; /* 状态列（等级）固定 64px */
   align-items: center;
   gap: 7px;
   margin-bottom: 4px;
@@ -857,6 +862,9 @@ onBeforeUnmount(() => {
 }
 
 .level-tag {
+  justify-self: end;
+  width: 64px; /* 状态列固定宽 */
+  text-align: center;
   font-size: 10px;
   padding: 2px 7px;
   border-radius: var(--r-pill);
@@ -907,6 +915,8 @@ onBeforeUnmount(() => {
   border-radius: var(--r-xs);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 64px; /* 分值列固定宽，不随位数抖动 */
   gap: 3px;
   font-weight: 600;
 }
@@ -950,8 +960,20 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-.detail-panel {
-  padding-bottom: 0;
+/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（两态一致） */
+.detail-panel.is-group {
+  padding-top: 32px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.detail-panel.is-group .panel-header h2,
+.detail-panel.is-group .detail-head h2 {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .detail-grid {

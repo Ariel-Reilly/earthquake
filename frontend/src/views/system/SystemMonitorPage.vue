@@ -167,15 +167,15 @@ const levelColor = {
         </article>
       </section>
 
-      <section class="kpi-grid" data-tier="m2" aria-label="系统指标带">
-        <div class="kpi-card is-group">
+      <section class="kpi-grid stat-strip panel" data-tier="m2" aria-label="系统指标带">
+        <div class="kpi-cell">
           <Wifi :size="18" color="#6f9e7f" />
           <strong v-if="apiCallsAvailable">{{ data.apiCalls24h.total.toLocaleString() }}</strong>
           <strong v-else>—</strong>
           <span>API 调用 (24h)</span>
           <small v-if="apiCallsAvailable">成功 {{ apiSuccessRate }} · 失败 {{ data.apiCalls24h.failed }}</small>
         </div>
-        <div class="kpi-card is-group">
+        <div class="kpi-cell">
           <HardDrive :size="18" color="#9b761e" />
           <strong v-if="storageAvailable">{{ data.storage.pg.used }} / {{ data.storage.pg.total }} GB</strong>
           <strong v-else>—</strong>
@@ -184,7 +184,7 @@ const levelColor = {
             <div class="fill" :style="{ width: (data.storage.pg.used / data.storage.pg.total) * 100 + '%' }"></div>
           </div>
         </div>
-        <div class="kpi-card is-group">
+        <div class="kpi-cell">
           <DatabaseIcon :size="18" color="#2c7a3f" />
           <strong v-if="storageAvailable && data.storage.td">{{ data.storage.td.used }} / {{ data.storage.td.total }} GB</strong>
           <strong v-else>—</strong>
@@ -193,7 +193,7 @@ const levelColor = {
             <div class="fill" :style="{ width: (data.storage.td.used / data.storage.td.total) * 100 + '%', background: '#2c7a3f' }"></div>
           </div>
         </div>
-        <div class="kpi-card is-group">
+        <div class="kpi-cell">
           <DatabaseIcon :size="18" color="#6f9e7f" />
           <strong v-if="storageAvailable && data.storage.minio">{{ data.storage.minio.used }} / {{ data.storage.minio.total }} GB</strong>
           <strong v-else>—</strong>
@@ -437,34 +437,46 @@ const levelColor = {
   color: var(--c-text-2);
 }
 
-.kpi-grid {
+/* 槽 3：四联 KPI 合并为一条连续 M2 材质带（4 格 + 1px 竖分隔） */
+.kpi-grid.stat-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  min-height: 84px;
+  padding: 18px 24px;
   margin-bottom: 18px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--radius-container, 20px);
 }
 
-.kpi-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  padding: 14px 16px;
+.kpi-cell {
+  padding: 0 20px;
+  border-left: 1px solid var(--c-border-2);
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.kpi-card strong {
-  font-size: 18px;
+.kpi-cell:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* 数值统一 30px tabular-nums（§10.3 KPI 口径） */
+.kpi-cell strong {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   color: var(--c-text);
 }
 
-.kpi-card span {
+.kpi-cell span {
   color: var(--c-brand-deep);
   font-size: 12px;
 }
 
-.kpi-card small {
+.kpi-cell small {
   color: var(--c-text-3-ink);
   font-size: 11px;
 }

@@ -1181,7 +1181,9 @@ onBeforeUnmount(() => {
 
 .warning-item {
   display: flex;
+  align-items: center;
   gap: 12px;
+  min-height: 72px; /* 行高统一 */
   padding: 12px;
   border: 1px solid var(--c-separator);
   border-radius: var(--r-md);
@@ -1280,7 +1282,9 @@ onBeforeUnmount(() => {
 .ai-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
+  min-width: 64px; /* 分值列固定宽 */
   padding: 2px 7px;
   background: var(--c-warning-bg);
   color: var(--c-warning-ink);
@@ -1665,6 +1669,10 @@ onBeforeUnmount(() => {
   border-radius: var(--r-md);
   padding: 10px 12px;
   margin-bottom: 8px;
+  min-height: 92px; /* 行高统一 */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   cursor: pointer;
   transition:
     border-color 0.2s,
@@ -1681,7 +1689,8 @@ onBeforeUnmount(() => {
 }
 
 .queue-row1 {
-  display: flex;
+  display: grid;
+  grid-template-columns: 8px 1fr 64px; /* 状态列固定 64px */
   align-items: center;
   gap: 7px;
   margin-bottom: 4px;
@@ -1769,8 +1778,22 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-.detail-panel {
+/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（两态一致，含 system-panel 详情） */
+.system-panel.is-group,
+.detail-panel.is-group {
+  padding-top: 32px;
   padding-bottom: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.system-panel.is-group .panel-header h2,
+.detail-panel.is-group .panel-head h2 {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .detail-grid {
