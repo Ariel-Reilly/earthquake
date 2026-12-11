@@ -167,15 +167,15 @@ const levelColor = {
         </article>
       </section>
 
-      <section class="kpi-grid">
-        <div class="kpi-card">
+      <section class="kpi-grid" data-tier="m2" aria-label="系统指标带">
+        <div class="kpi-card is-group">
           <Wifi :size="18" color="#6f9e7f" />
           <strong v-if="apiCallsAvailable">{{ data.apiCalls24h.total.toLocaleString() }}</strong>
           <strong v-else>—</strong>
           <span>API 调用 (24h)</span>
           <small v-if="apiCallsAvailable">成功 {{ apiSuccessRate }} · 失败 {{ data.apiCalls24h.failed }}</small>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card is-group">
           <HardDrive :size="18" color="#9b761e" />
           <strong v-if="storageAvailable">{{ data.storage.pg.used }} / {{ data.storage.pg.total }} GB</strong>
           <strong v-else>—</strong>
@@ -184,7 +184,7 @@ const levelColor = {
             <div class="fill" :style="{ width: (data.storage.pg.used / data.storage.pg.total) * 100 + '%' }"></div>
           </div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card is-group">
           <DatabaseIcon :size="18" color="#2c7a3f" />
           <strong v-if="storageAvailable && data.storage.td">{{ data.storage.td.used }} / {{ data.storage.td.total }} GB</strong>
           <strong v-else>—</strong>
@@ -193,7 +193,7 @@ const levelColor = {
             <div class="fill" :style="{ width: (data.storage.td.used / data.storage.td.total) * 100 + '%', background: '#2c7a3f' }"></div>
           </div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card is-group">
           <DatabaseIcon :size="18" color="#6f9e7f" />
           <strong v-if="storageAvailable && data.storage.minio">{{ data.storage.minio.used }} / {{ data.storage.minio.total }} GB</strong>
           <strong v-else>—</strong>
