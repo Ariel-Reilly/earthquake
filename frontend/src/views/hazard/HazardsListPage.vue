@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
     <!-- 全部灾害 Tab -->
     <template v-if="currentTab === 'all' || currentTab === 'ai-monitor'">
       <div class="content-grid">
-        <section class="panel warning-panel">
+        <section class="panel warning-panel" data-tier="m2">
           <div class="panel-header compact">
             <div>
               <h2>灾害点列表</h2>
@@ -627,7 +627,7 @@ onBeforeUnmount(() => {
           </template>
         </section>
 
-        <section class="panel system-panel">
+        <section class="panel system-panel is-group">
           <div class="panel-header compact">
             <div>
               <h2>灾害点详情</h2>
@@ -704,7 +704,7 @@ onBeforeUnmount(() => {
     <!-- 待确认 Tab -->
     <template v-else-if="currentTab === 'pending'">
       <div class="workbench-shell">
-        <section class="panel queue-panel">
+        <section class="panel queue-panel" data-tier="m2">
           <header class="panel-head">
             <div>
               <h2><ClipboardCheck :size="18" />待确认队列</h2>
@@ -776,7 +776,7 @@ onBeforeUnmount(() => {
           </footer>
         </section>
 
-        <section class="panel detail-panel" v-if="confirmationState.selected">
+        <section class="panel detail-panel is-group" v-if="confirmationState.selected">
           <header class="panel-head">
             <div>
               <h2><AlertTriangle :size="18" :class="severityColor(confirmationState.selected.level)" />AI 初筛证据链</h2>
@@ -912,7 +912,7 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <section v-else class="panel detail-panel placeholder">
+        <section v-else class="panel detail-panel placeholder is-group">
           <p>未选择事件</p>
         </section>
 
@@ -1177,10 +1177,7 @@ onBeforeUnmount(() => {
   color: var(--c-warning-ink);
 }
 
-.warning-list {
-  max-height: 540px;
-  overflow-y: auto;
-}
+/* 单滚动：.warning-list 不再限制高度/内滚，交由外层 .content-body 统一滚动 */
 
 .warning-item {
   display: flex;
@@ -1659,8 +1656,8 @@ onBeforeUnmount(() => {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 540px;
-  overflow: auto;
+
+  /* 单滚动：不再限制高度/内滚，空态由 .placeholder 的 min-height 兜底 */
 }
 
 .queue-list li {
