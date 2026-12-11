@@ -1036,7 +1036,7 @@ watch(() => props.warningId, () => loadData());
   height: 46px;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-inner);
   color: var(--color-primary);
   background: var(--color-primary-soft);
 }

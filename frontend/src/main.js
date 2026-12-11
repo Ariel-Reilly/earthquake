@@ -10,6 +10,9 @@ import './styles/visual-refresh.css'
 import './styles/reference-patterns.css'
 // 高级/科技感层（浅色玻璃 + 深色指挥模式），必须最后加载
 import './styles/premium-tech.css'
+import './styles/ambient-glass.css'
+// 构图层 v1：等高线纹理工具类（纯 SVG data-URI，全局可用）
+import './styles/contour.css'
 import { reportError } from './utils/errorReporter.js'
 
 /**

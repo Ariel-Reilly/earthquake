@@ -631,7 +631,7 @@ export default { components: { ClipboardCheckIcon } }
   background: var(--c-brand);
   color: var(--c-on-brand);
   padding: 0 8px;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   font-size: 11px;
   font-weight: 700;
 }

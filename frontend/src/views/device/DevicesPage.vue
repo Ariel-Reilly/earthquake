@@ -4,6 +4,11 @@ import { useRouter } from 'vue-router'
 import { AlertTriangle, Gauge, Layers3, MapPin, MessageSquareText, Radio, Cpu, Stethoscope, PencilLine, Trash2, Wrench } from 'lucide-vue-next'
 import PermissionButton from '../../components/PermissionButton.vue'
 import SkeletonTable from '../../components/common/SkeletonTable.vue'
+import SignalBars from '../../components/ui/SignalBars.vue'
+import BatteryRing from '../../components/ui/BatteryRing.vue'
+import AiHealthMatrix from '../../components/ui/AiHealthMatrix.vue'
+import IconDisasterGateway from '../../components/icons/IconDisasterGateway.vue'
+import IconDisasterCamera from '../../components/icons/IconDisasterCamera.vue'
 import { dashboardApi } from '../../services/dashboardApi'
 import { formatDateTimeText } from '../../utils/dateText'
 
@@ -35,6 +40,40 @@ function aiHealthLabel(level) {
 }
 function aiHealthClass(level) {
   return { HEALTHY: 'teal', ATTENTION: 'blue', WARN: 'yellow', CRITICAL: 'orange' }[level] || 'blue'
+}
+
+/** 信号值（可能为 "85%" / "85"）→ SignalBars 三格等级 0–3；无值返回 null 走组件回落 */
+function signalLevel(device) {
+  const n = Number(String(device.signal ?? '').replace(/[^\d.]/g, ''))
+  if (!Number.isFinite(n)) return null
+  return n >= 80 ? 3 : n >= 60 ? 2 : n >= 30 ? 1 : 0
+}
+
+/** AI 健康分完整文本（含小数与分母），点阵旁必须可见 */
+function scoreText(device) {
+  const n = Number(device?.aiHealthScore)
+  return Number.isFinite(n) ? `${n.toFixed(1)}/100` : '--'
+}
+
+/** 状态色点 + 文字双编码 */
+function stateClass(device) {
+  return device.state === '在线' ? 'is-online' : 'is-offline'
+}
+
+/** 统一 fallback 图标：仅「网关」类型先用真实类型图标，其余下行用色点占位（便于占位/就位同屏对照） */
+function iconFor(device) {
+  // Phase 3 占位/就位对照：已接入真实类型图标的两种类型先上线，其余仍用色点占位。
+  // 图标定稿后只需扩这张映射表，不动布局与结构。
+  const text = String(device.type ?? '').toLowerCase()
+  if (text.includes('gateway') || text.includes('网关')) return IconDisasterGateway
+  if (text.includes('camera') || text.includes('摄像头')) return IconDisasterCamera
+  return null
+}
+
+/** AI 指标细轨色调（只用语义 class，不写死颜色） */
+function meterTone(score) {
+  const n = Number(score)
+  return n > 50 ? 'is-high' : n > 20 ? 'is-mid' : 'is-low'
 }
 
 async function loadData(page = 1) {
@@ -163,15 +202,28 @@ onMounted(loadData)
       <SkeletonTable :rows="5" :columns="6" />
     </div>
     <template v-else>
-      <div class="stats-grid">
-        <div class="stat-card"><div class="stat-icon teal"><Radio :size="19" /></div><div class="stat-copy"><span>在线设备</span><strong>{{ onlineCount }} <small>台</small></strong></div></div>
-        <div class="stat-card"><div class="stat-icon orange"><AlertTriangle :size="19" /></div><div class="stat-copy"><span>离线设备</span><strong>{{ offlineCount }} <small>台</small></strong></div></div>
-        <div class="stat-card"><div class="stat-icon red" v-if="aiCriticalCount" :style="{ background: 'linear-gradient(135deg, #c75d5d, #e08c8c)' }"><AlertTriangle :size="19" /></div><div class="stat-icon orange" v-else><Cpu :size="19" /></div><div class="stat-copy"><span>AI 标严重</span><strong>{{ aiCriticalCount }} <small>台</small></strong></div></div>
-        <div class="stat-card"><div class="stat-icon yellow"><Stethoscope :size="19" /></div><div class="stat-copy"><span>AI 关注</span><strong>{{ aiAttentionCount }} <small>台</small></strong></div></div>
+      <!-- 槽 3：四联指标合并为一条连续材质带（4 格 + 1px 竖分隔线） -->
+      <div class="stats-grid stat-strip" data-tier="m2" aria-label="设备统计">
+        <div class="stat-cell">
+          <span class="stat-cell-head"><i class="kpi-dot is-teal"></i>在线设备</span>
+          <strong class="stat-value">{{ onlineCount }}<small>台</small></strong>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell-head"><i class="kpi-dot is-orange"></i>离线设备</span>
+          <strong class="stat-value">{{ offlineCount }}<small>台</small></strong>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell-head"><i class="kpi-dot is-red"></i>AI 标严重</span>
+          <strong class="stat-value">{{ aiCriticalCount }}<small>台</small></strong>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell-head"><i class="kpi-dot is-yellow"></i>AI 关注</span>
+          <strong class="stat-value">{{ aiAttentionCount }}<small>台</small></strong>
+        </div>
       </div>
 
       <div class="content-grid">
-        <section class="panel warning-panel">
+        <section class="panel warning-panel" data-tier="m2">
           <div class="panel-header compact">
             <div>
               <h2>设备列表（按 AI 健康分）</h2>
@@ -191,23 +243,39 @@ onMounted(loadData)
               <PermissionButton permission="devices:create" :icon="PencilLine" @click="({ allowed, reason }) => allowed ? openNewDialog() : emit('notify', reason)">新增</PermissionButton>
             </div>
           </div>
-          <div class="warning-list">
-            <article v-for="device in devices" :key="device.id" class="warning-item" @click="openDetail">
-              <div class="warning-symbol" :class="device.state === '在线' ? 'blue' : 'orange'">{{ device.state === '在线' ? '✓' : '!' }}</div>
-              <div class="warning-body">
-                <div class="warning-title">
-                  <strong>{{ device.name }}</strong>
-                  <span :class="device.state === '在线' ? 'blue' : 'orange'">{{ device.state }}</span>
-                  <span
-                    v-if="device.aiHealthLevel"
-                    :class="`ai-tag ai-tag-${(device.aiHealthLevel || '').toLowerCase()}`"
-                    :title="`AI 健康分 ${(device.aiHealthScore ?? 0).toFixed(1)} / 100`"
-                  >
-                    <Cpu :size="10" />AI {{ aiHealthLabel(device.aiHealthLevel) }} {{ device.aiHealthScore != null ? Number(device.aiHealthScore).toFixed(0) : '' }}
-                  </span>
+          <!-- 槽 2：全页唯一材质卡 + 三列固定栅格（身份 min320 / 状态 88 / 分值 96 右对齐） -->
+          <div class="device-rows">
+            <article
+              v-for="device in devices"
+              :key="device.id"
+              class="device-row"
+              :class="{ 'is-selected': selectedDevice?.id === device.id }"
+              @click="openDetail(device)"
+            >
+              <div class="device-identity">
+                <span class="device-glyph" :class="{ 'is-fallback': !iconFor(device) }" aria-hidden="true">
+                  <component v-if="iconFor(device)" :is="iconFor(device)" :size="20" />
+                  <span v-else class="glyph-dot"></span>
+                </span>
+                <div class="device-copy">
+                  <div class="device-title">
+                    <strong>{{ device.name }}</strong>
+                    <span class="device-type">{{ device.type }}</span>
+                  </div>
+                  <p>
+                    {{ device.point }} · {{ device.last }}
+                    <span class="battery-inline"><BatteryRing :value="device.battery" /><small>{{ device.battery }}%</small></span>
+                  </p>
                 </div>
-                <p>{{ device.type }} · {{ device.point }} · 信号 {{ device.signal }}</p>
-                <small><Gauge :size="12" />电量 {{ device.battery }}% · {{ device.last }}</small>
+              </div>
+              <div class="device-status">
+                <SignalBars :value="signalLevel(device)" />
+                <i class="state-dot" :class="stateClass(device)"></i>
+                <span>{{ device.state }}</span>
+              </div>
+              <div class="device-score">
+                <strong>{{ device.aiHealthScore != null ? Number(device.aiHealthScore).toFixed(1) : '—' }}</strong>
+                <small>AI 分</small>
               </div>
             </article>
           </div>
@@ -220,41 +288,54 @@ onMounted(loadData)
           </div>
         </section>
 
-        <section class="panel system-panel">
+        <!-- 槽外：详情区恒为组（`.is-group` 去材质，区头 20/600 + 上留白 32） -->
+        <section class="panel system-panel is-group">
           <div class="panel-header compact">
             <div>
               <h2>设备详情</h2>
             </div>
-            <span class="health-label"><i></i>{{ selectedDevice?.state }}</span>
+            <span class="health-label"><i class="state-dot" :class="selectedDevice ? stateClass(selectedDevice) : 'is-offline'"></i>{{ selectedDevice?.state }}</span>
           </div>
-          <div v-if="selectedDevice" class="system-list">
+          <div v-if="selectedDevice" class="system-list kv-grid">
             <div><span><Radio :size="16" />设备编号</span><strong>{{ selectedDevice.name }}</strong></div>
             <div><span><Layers3 :size="16" />设备类型</span><strong>{{ selectedDevice.type }}</strong></div>
             <div><span><MapPin :size="16" />绑定点位</span><strong>{{ selectedDevice.point }}</strong></div>
             <div><span><MessageSquareText :size="16" />最近上报</span><strong>{{ selectedDevice.last }}</strong></div>
           </div>
 
-          <!-- AI 设备健康研判 -->
-          <div v-if="selectedDevice" class="ai-health-card" :class="`ai-card ai-card-${(selectedDevice.aiHealthLevel || 'unknown').toLowerCase()}`">
+          <!-- AI 设备健康研判：无底无框 + 左 3px 色条 + 2px 细轨 + 圆点理由 -->
+          <div v-if="selectedDevice" class="ai-health-card ai-health-sect">
             <div class="ai-card-head">
-              <div>
+              <div class="ai-head-main">
                 <small><Cpu :size="12" />AI 设备健康研判</small>
-                <strong v-if="selectedDevice.aiHealthScore != null" :class="`ai-tag ai-tag-${(selectedDevice.aiHealthLevel || '').toLowerCase()}`">
-                  {{ aiHealthLabel(selectedDevice.aiHealthLevel) }} · {{ Number(selectedDevice.aiHealthScore).toFixed(1) }} / 100
-                </strong>
-                <strong v-else style="color: var(--c-text-2)" aria-label="AI 暂未评分" title="AI 暂未评分">—</strong>
+                <div class="ai-score-row">
+                  <AiHealthMatrix
+                    v-if="selectedDevice.aiHealthScore != null"
+                    :value="scoreText(selectedDevice)"
+                    class="detail-matrix"
+                    style="width: 120px"
+                  />
+                  <strong v-if="selectedDevice.aiHealthScore != null" class="ai-tag ai-tag-alpha">
+                    {{ aiHealthLabel(selectedDevice.aiHealthLevel) }}
+                  </strong>
+                  <strong v-else class="ai-no-score" aria-label="AI 暂未评分">—</strong>
+                </div>
               </div>
               <span v-if="selectedDevice.aiAnalyzedAt" class="ai-card-time">{{ formatDateTimeText(selectedDevice.aiAnalyzedAt) }}</span>
             </div>
             <div v-if="selectedDevice.aiAnomalyScore != null" class="ai-health-meters">
               <div class="ai-meter">
                 <small>异常分</small>
-                <div class="ai-bar-track"><i :style="{ width: selectedDevice.aiAnomalyScore + '%', background: selectedDevice.aiAnomalyScore > 50 ? '#c4836f' : selectedDevice.aiAnomalyScore > 20 ? '#bda06a' : '#4c8b87' }"></i></div>
+                <div class="ai-bar-track">
+                  <i :class="meterTone(selectedDevice.aiAnomalyScore)" :style="{ width: selectedDevice.aiAnomalyScore + '%' }"></i>
+                </div>
                 <strong>{{ Number(selectedDevice.aiAnomalyScore).toFixed(1) }}</strong>
               </div>
               <div class="ai-meter">
                 <small>预测风险</small>
-                <div class="ai-bar-track"><i :style="{ width: selectedDevice.aiForecastRisk + '%', background: selectedDevice.aiForecastRisk > 50 ? '#c4836f' : selectedDevice.aiForecastRisk > 20 ? '#bda06a' : '#4c8b87' }"></i></div>
+                <div class="ai-bar-track">
+                  <i :class="meterTone(selectedDevice.aiForecastRisk)" :style="{ width: selectedDevice.aiForecastRisk + '%' }"></i>
+                </div>
                 <strong>{{ Number(selectedDevice.aiForecastRisk).toFixed(1) }}</strong>
               </div>
             </div>
@@ -264,15 +345,6 @@ onMounted(loadData)
             <div v-if="selectedDevice.aiSuggestedActions?.length" class="ai-health-actions">
               <small>建议：</small>
               <span v-for="(a, i) in selectedDevice.aiSuggestedActions.slice(0, 2)" :key="i" class="ai-action-pill">{{ a }}</span>
-            </div>
-          </div>
-
-          <div v-if="selectedDevice" class="task-summary">
-            <div class="progress-ring"><span>{{ selectedDevice.battery }}<small>%</small></span></div>
-            <div class="task-overview">
-              <strong>电量</strong>
-              <span>信号：{{ selectedDevice.signal }}</span>
-              <div class="task-bars"><i :style="{ width: `${selectedDevice.battery}%` }"></i></div>
             </div>
           </div>
           <div class="heading-actions" style="padding: 0 20px 18px; justify-content: flex-end;">
@@ -292,7 +364,7 @@ onMounted(loadData)
 
     <!-- 新增设备弹窗 -->
     <div v-if="newDialog && newForm" class="modal-mask" @click.self="newDialog = false">
-      <div class="modal-card">
+      <div class="modal-card" data-tier="m2">
         <h3><PencilLine :size="16" />新增设备</h3>
         <div class="modal-row">
           <label>设备编码 <span class="required">*</span>
@@ -354,7 +426,7 @@ onMounted(loadData)
 .modal-card {
   width: min(480px, 92vw);
   background: var(--c-surface);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   padding: 22px;
   box-shadow: 0 24px 60px rgb(0 0 0 / 24%);
 }
@@ -383,7 +455,7 @@ onMounted(loadData)
   margin-top: 6px;
   padding: 8px 10px;
   border: 1px solid rgb(60 60 67 / 10%);
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-inner);
   background: var(--c-surface-2);
   color: var(--c-ink-1);
   font-size: 12px;
@@ -426,7 +498,7 @@ onMounted(loadData)
   border: 1px solid rgb(60 60 67 / 10%);
   background: var(--c-surface);
   color: var(--c-brand-deep);
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-inner);
   cursor: pointer;
   font-size: 12px;
   transition: background 0.2s;
@@ -449,7 +521,7 @@ onMounted(loadData)
   border: 0;
   background: var(--c-brand);
   color: var(--c-on-brand);
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-inner);
   cursor: pointer;
   font-size: 12px;
   transition: background 0.2s;
@@ -482,5 +554,323 @@ onMounted(loadData)
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ═══ Phase 3 · 槽 3：四联 KPI 合并为一条连续材质带 ═══ */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-height: 60px;
+  padding: 24px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--radius-container, 20px);
+}
+
+.stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 24px;
+  border-left: 1px solid var(--c-border-2);
+}
+
+.stat-cell:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.stat-cell-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+.kpi-dot {
+  width: 6px;
+  height: 6px;
+  background: currentcolor;
+  border-radius: 50%;
+}
+
+.kpi-dot.is-teal {
+  color: var(--c-brand);
+}
+
+.kpi-dot.is-orange {
+  color: var(--c-warning-ink);
+}
+
+.kpi-dot.is-red {
+  color: var(--c-danger-ink);
+}
+
+.kpi-dot.is-yellow {
+  color: var(--c-warning-strong);
+}
+
+.stat-value {
+  color: var(--c-ink-1);
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.stat-value small {
+  margin-left: 4px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* ═══ Phase 3 · 槽 2：全页唯一材质卡（列表）═══ */
+.device-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.device-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) 88px 96px;
+  align-items: center;
+  min-height: 88px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--c-border-2);
+  cursor: pointer;
+}
+
+.device-row:first-child {
+  border-top: 1px solid var(--c-border-2);
+}
+
+.device-row:hover {
+  background: var(--c-brand-mist);
+}
+
+.device-row.is-selected {
+  box-shadow: inset 3px 0 0 var(--c-brand);
+}
+
+.device-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.device-glyph {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text-3-ink);
+}
+
+.glyph-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--c-text-3-ink);
+  border-radius: 50%;
+}
+
+.device-copy {
+  min-width: 0;
+}
+
+.device-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.device-title strong {
+  color: var(--c-ink-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.device-type {
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+.device-copy p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0 0;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+.battery-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+/* 状态贴状态列左缘；色点 + 文字双编码 */
+.device-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+.state-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.state-dot.is-online {
+  background: var(--c-brand);
+}
+
+.state-dot.is-offline {
+  background: var(--c-warning-ink);
+}
+
+.device-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.device-score strong {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.device-score small {
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+/* ═══ Phase 3 · 详情区（.is-group 去材质）═══ */
+.system-panel.is-group {
+  padding-top: 32px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.system-panel.is-group h2 {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+}
+
+.kv-grid > div {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+}
+
+.kv-grid span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+.kv-grid strong {
+  color: var(--c-ink-1);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* AI 研判块：无底无框 + 左 3px 色条 + 2px 细轨 + 圆点理由 */
+.ai-health-sect {
+  padding: 24px 0 0 20px;
+  background: none;
+  border: 0;
+  border-left: 3px solid var(--c-brand);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ai-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-score-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ai-tag-alpha {
+  padding: 2px 8px;
+  border-radius: var(--radius-inner, 10px);
+  background: color-mix(in srgb, var(--c-brand) 8%, transparent);
+  color: var(--c-brand-deep);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ai-no-score {
+  color: var(--c-text-3-ink);
+}
+
+.ai-bar-track {
+  height: 2px;
+  background: var(--c-border-2);
+  border-radius: 0;
+}
+
+.ai-bar-track i {
+  display: block;
+  height: 2px;
+}
+
+.ai-bar-track i.is-low {
+  background: var(--c-brand);
+}
+
+.ai-bar-track i.is-mid {
+  background: var(--c-warning-ink);
+}
+
+.ai-bar-track i.is-high {
+  background: var(--c-danger-ink);
+}
+
+.ai-health-reasons li::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 6px;
+  background: currentcolor;
+  border-radius: 50%;
+  vertical-align: 2px;
+}
+
+.ai-health-actions .ai-action-pill {
+  background: color-mix(in srgb, var(--c-brand) 8%, transparent);
 }
 </style>

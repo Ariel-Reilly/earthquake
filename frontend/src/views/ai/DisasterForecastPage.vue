@@ -1088,7 +1088,7 @@ onBeforeUnmount(() => {
 .dfp-risk-tag {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   font-size: 11px;
   font-weight: 600;
 }

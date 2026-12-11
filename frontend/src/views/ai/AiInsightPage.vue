@@ -198,24 +198,26 @@ function fmtTime(iso) {
           <button class="retry-btn" @click="loadHazards">重试</button>
         </div>
 
-        <!-- 灾害点列表 -->
+        <!-- 灾害点列表：构图层 v1 · rows 行列表（56px、发丝线、选中左 3px 色条） -->
         <div v-else class="hazard-list">
           <button
             v-for="h in hazards"
             :key="h.hazardCode"
             class="hazard-row"
-            :class="{ active: h.hazardCode === selectedCode }"
+            :class="{ 'is-active': h.hazardCode === selectedCode }"
             @click="selectHazard(h.hazardCode)"
           >
+            <span class="hazard-row-glyph" aria-hidden="true">
+              <MapPin :size="20" />
+            </span>
             <div class="hazard-row-main">
               <strong>{{ h.name }}</strong>
               <span class="hazard-type">{{ h.type }} · {{ h.level }}</span>
               <small>
-                <MapPin size="11" />{{ h.owner }} ·
-                <span class="hazard-status">{{ h.status }}</span>
+                <span class="hazard-status">{{ h.status }}</span> · {{ h.owner }}
               </small>
             </div>
-            <ChevronRight size="14" class="hazard-row-arrow" />
+            <span class="hazard-row-level">{{ h.level }}</span>
           </button>
         </div>
       </aside>
@@ -426,35 +428,66 @@ function fmtTime(iso) {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px;
+  border-top: 1px solid var(--c-border-2);
 }
 
 .hazard-row {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border: 1px solid transparent;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--c-border-2);
+  border-radius: 0;
   background: transparent;
-  border-radius: var(--r-sm);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
   text-align: left;
   color: var(--c-text);
   font-size: 12px;
-  flex: 1;
-  min-width: 0;
+}
+
+.hazard-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: transparent;
 }
 
 .hazard-row:hover {
-  background: var(--c-surface-2);
+  background: var(--c-brand-mist);
 }
 
-.hazard-row.active {
-  background: var(--c-brand-light);
-  border-color: var(--c-brand);
-  color: var(--c-text);
+.hazard-row.is-active::before {
+  background: var(--c-brand);
+}
+
+.hazard-row-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text-3-ink);
+}
+
+.hazard-row-glyph :deep(svg) {
+  stroke-width: 1.75;
+}
+
+.hazard-row.is-active .hazard-row-glyph {
+  color: var(--c-brand);
+}
+
+.hazard-row-level {
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .hazard-row-main {

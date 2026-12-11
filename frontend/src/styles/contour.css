@@ -1,0 +1,16 @@
+/* ═══════════════════════════════════════════════════════════════════
+   CONTOUR-BACKDROP · 构图层 v1 的等高线纹理（纯 SVG data-URI，无位图）
+   ───────────────────────────────────────────────────────────────────
+   用途：给「一屏唯一重卡」（M2 玻璃 / 深绿 HUD / 综合评估块）做视觉锚点，
+   不新增图片资源；颜色只用白 / 品牌绿的低透明度描边，随底色自然融合。
+   约束：本工具只定义背景纹理，不承载文字；卡片内容对比度由自身令牌保证。
+   ═══════════════════════════════════════════════════════════════════ */
+
+.contour-backdrop {
+  position: relative;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='280' viewBox='0 0 420 280'%3E%3Cg fill='none' stroke-width='1'%3E%3Cpath d='M-20 210C60 170 120 235 190 205S310 140 370 175S430 240 460 200' stroke='rgb(255 255 255)' stroke-opacity='0.06'/%3E%3Cpath d='M-30 250C50 215 130 270 205 238S330 175 395 212S445 268 470 236' stroke='rgb(255 255 255)' stroke-opacity='0.05'/%3E%3Cpath d='M-15 150C65 112 135 175 205 148S320 90 385 122S440 180 470 150' stroke='rgb(48 189 25)' stroke-opacity='0.10'/%3E%3Cpath d='M-25 96C55 60 125 118 200 92S315 42 380 70S438 128 468 96' stroke='rgb(48 189 25)' stroke-opacity='0.08'/%3E%3Cpath d='M-10 44C70 14 140 66 210 44S325 4 390 28S445 76 470 48' stroke='rgb(255 255 255)' stroke-opacity='0.04'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-blend-mode: normal;
+}

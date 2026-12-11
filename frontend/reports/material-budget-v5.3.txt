@@ -1,0 +1,78 @@
+
+> disasterguard-frontend@1.0.0 check:card-budget
+> node scripts/check-card-budget.mjs --mode=report
+
+═══ 卡面材质预算（标记优先 + 类名兜底）═══
+  扫描页面            51
+  卡片实例总数        148
+  已标记 M2 / 未标记兜底 5 / 143
+  其他材质 M1/M4/M5   0 / 0 / 0
+  M2 超预算页         20
+  槽 1 空置页         4
+  第四类占 M2 槽页    1
+
+── 全站 M2 分布（每页：已标记 / 未标记兜底 = 合计）──
+  src/views/ai/AiResultsPage.vue  0 / 4 = 4
+  src/views/ai/DamageAssessmentPage.vue  0 / 4 = 4
+  src/views/ai/ModelManagePage.vue  0 / 8 = 8
+  src/views/ai/SatelliteComparePage.vue  0 / 7 = 7
+  src/views/data/AnalyticsPage.vue  0 / 16 = 16
+  src/views/data/DataCatalogPage.vue  0 / 6 = 6
+  src/views/data/DataSourcesPage.vue  0 / 4 = 4
+  src/views/device/DeviceDetailPage.vue  0 / 2 = 2
+  src/views/device/DevicesPage.vue  3 / 1 = 4
+  src/views/device/OtaManagePage.vue  0 / 1 = 1
+  src/views/hazard/ConfirmationSignPage.vue  0 / 2 = 2
+  src/views/hazard/ConfirmationWorkbenchPage.vue  0 / 3 = 3
+  src/views/hazard/FieldInspectionPage.vue  1 / 6 = 7
+  src/views/hazard/HazardDetailPage.vue  0 / 5 = 5
+  src/views/hazard/HazardsListPage.vue  0 / 5 = 5
+  src/views/hazard/TaskDetailPage.vue  0 / 7 = 7
+  src/views/mobile/MobileCommandPage.vue  0 / 4 = 4
+  src/views/monitor/WeatherPage.vue  0 / 3 = 3
+  src/views/monitor/ZoneDashboardPage.vue  0 / 8 = 8
+  src/views/OverviewPage.vue  0 / 15 = 15
+  src/views/settings/SettingsPage.vue  0 / 5 = 5
+  src/views/system/EventCenterPage.vue  0 / 2 = 2
+  src/views/system/SystemMonitorPage.vue  0 / 4 = 4
+  src/views/system/WorkbenchPage.vue  0 / 4 = 4
+  src/views/warning/EmergencyPage.vue  0 / 2 = 2
+  src/views/warning/ResourceDispatchPage.vue  1 / 0 = 1
+  src/views/warning/RoutePlanningPage.vue  0 / 3 = 3
+  src/views/warning/WarningDetailPage.vue  0 / 7 = 7
+  src/views/warning/WarningsPage.vue  0 / 4 = 4
+  src/views/WelcomePage.vue  0 / 1 = 1
+
+── M2 超预算 ──
+  src/views/ai/AiResultsPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=1 List=0 Band=1）
+  src/views/ai/DamageAssessmentPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=1 List=0 Band=0）
+  src/views/ai/ModelManagePage.vue  [M2 超预算]  M2 实例 8 > 3（槽位：Hero=1 List=0 Band=1）
+  src/views/ai/SatelliteComparePage.vue  [M2 超预算]  M2 实例 7 > 3（槽位：Hero=1 List=0 Band=0）
+  src/views/data/AnalyticsPage.vue  [M2 超预算]  M2 实例 16 > 3（槽位：Hero=1 List=0 Band=1）
+  src/views/data/DataCatalogPage.vue  [M2 超预算]  M2 实例 6 > 3（槽位：Hero=0 List=0 Band=1）
+  src/views/data/DataSourcesPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=0 List=0 Band=1）
+  src/views/device/DevicesPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=1 List=0 Band=1）
+  src/views/hazard/FieldInspectionPage.vue  [M2 超预算]  M2 实例 7 > 3（槽位：Hero=1 List=1 Band=1）
+  src/views/hazard/HazardDetailPage.vue  [M2 超预算]  M2 实例 5 > 3（槽位：Hero=1 List=0 Band=0）
+  src/views/hazard/HazardsListPage.vue  [M2 超预算]  M2 实例 5 > 3（槽位：Hero=1 List=1 Band=0）
+  src/views/hazard/TaskDetailPage.vue  [M2 超预算]  M2 实例 7 > 3（槽位：Hero=1 List=0 Band=0）
+  src/views/mobile/MobileCommandPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=0 List=0 Band=1）
+  src/views/monitor/ZoneDashboardPage.vue  [M2 超预算]  M2 实例 8 > 3（槽位：Hero=1 List=0 Band=1）
+  src/views/OverviewPage.vue  [M2 超预算]  M2 实例 15 > 3（槽位：Hero=1 List=0 Band=1）
+  src/views/settings/SettingsPage.vue  [M2 超预算]  M2 实例 5 > 3（槽位：Hero=0 List=0 Band=0）
+  src/views/system/SystemMonitorPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=1 List=0 Band=1）
+  src/views/system/WorkbenchPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=1 List=0 Band=0）
+  src/views/warning/WarningDetailPage.vue  [M2 超预算]  M2 实例 7 > 3（槽位：Hero=1 List=0 Band=0）
+  src/views/warning/WarningsPage.vue  [M2 超预算]  M2 实例 4 > 3（槽位：Hero=1 List=0 Band=1）
+
+── 槽 1 空置 ──
+  src/views/data/DataCatalogPage.vue  [槽 1 空置]  存在 6 个 M2 实例但无 Hero 载体
+  src/views/data/DataSourcesPage.vue  [槽 1 空置]  存在 4 个 M2 实例但无 Hero 载体
+  src/views/mobile/MobileCommandPage.vue  [槽 1 空置]  存在 4 个 M2 实例但无 Hero 载体
+  src/views/settings/SettingsPage.vue  [槽 1 空置]  存在 5 个 M2 实例但无 Hero 载体
+
+── 第四类占 M2 槽 ──
+  src/views/hazard/FieldInspectionPage.vue  [第四类占 M2 槽]  已占满 Hero/List/指标带三槽仍有 7 个 M2 实例
+
+统计：违规 25 项；模式 report（report 不阻断，gate 阻断）
+ℹ REPORT：仅报告，不阻断（Phase 3 起 CI 切 --mode=gate）

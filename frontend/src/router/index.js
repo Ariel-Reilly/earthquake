@@ -291,7 +291,8 @@ const router = createRouter({
       path: '/',
       name: 'welcome',
       component: WelcomePage,
-      meta: { public: true },
+      // WelcomePage 自带 h1（.hero-title）：禁止布局层再输出 sr-only h1
+      meta: { public: true, hidePageTitle: true },
     },
     {
       path: '/screen',
@@ -322,7 +323,8 @@ const router = createRouter({
       path: '/register',
       name: 'register',
       component: RegisterPage,
-      meta: { public: true },
+      // RegisterPage 自带 h1（申请账号 / 申请已提交）
+      meta: { public: true, hidePageTitle: true },
     },
     {
       path: '/dashboard',
@@ -330,7 +332,9 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         // 监测与态势
-        { path: '', name: 'overview', component: OverviewPage },
+        // meta.skin 是氛围玻璃皮肤的唯一开关（裁定 1a）：目前只给 overview 开。
+        // 写入由 composables/useGlassSkin.js 统一负责，页面/组件不得自己写 data-skin。
+        { path: '', name: 'overview', component: OverviewPage, meta: { skin: 'glass' } },
         { path: 'overview', redirect: { name: 'overview' } },
         {
           path: 'real-time-map',
@@ -360,6 +364,7 @@ const router = createRouter({
           path: 'ai-insight',
           name: 'ai-insight',
           component: AiInsightPage,
+          meta: { hidePageTitle: true }, // AiInsightPage 自带 h1
         },
         {
           path: 'hazards',
@@ -387,7 +392,8 @@ const router = createRouter({
               name: 'confirmation-detail',
               component: HazardDetailPage,
               props: true,
-              meta: { showAiAssistant: true }, // AI 助手在确认详情页显示
+              // 复用 HazardDetailPage（自带 h1），同样禁止布局层再出 sr-only h1
+              meta: { showAiAssistant: true, hidePageTitle: true }, // AI 助手在确认详情页显示
             },
           ],
         },
@@ -419,7 +425,8 @@ const router = createRouter({
         {
           path: 'devices',
           children: [
-            { path: '', name: 'devices-list', component: DevicesPage },
+            // Phase 3 样板页：与 overview 同样启用玻璃皮肤（唯一来源 useGlassSkin 统一写入）
+            { path: '', name: 'devices-list', component: DevicesPage, meta: { skin: 'glass' } },
             {
               path: ':id',
               name: 'device-detail',
@@ -444,7 +451,8 @@ const router = createRouter({
           name: 'data-sync',
           component: DataSyncPage,
         },
-        { path: 'weather', name: 'weather', component: WeatherPage },
+        // WeatherPage 自带 h1
+        { path: 'weather', name: 'weather', component: WeatherPage, meta: { hidePageTitle: true } },
         { path: 'analytics', name: 'analytics', component: AnalyticsPage },
         // 以下路由已废弃，重定向到新地址
         { path: 'history-hazards', redirect: '/dashboard/analytics' },
@@ -543,6 +551,7 @@ const router = createRouter({
           path: 'device-map',
           name: 'device-map',
           component: DeviceMapPage,
+          meta: { hidePageTitle: true }, // DeviceMapPage 自带 h1
         },
         // P0 阶段新增路由
         {
@@ -578,6 +587,7 @@ const router = createRouter({
           path: 'disaster-forecast',
           name: 'disaster-forecast',
           component: DisasterForecastPage,
+          meta: { hidePageTitle: true }, // DisasterForecastPage 自带 h1
         },
         {
           path: 'damage-assessment',
@@ -610,13 +620,13 @@ const router = createRouter({
           path: 'error/403',
           name: 'forbidden',
           component: ForbiddenPage,
-          meta: { public: true },
+          meta: { public: true, hidePageTitle: true }, // ForbiddenPage 自带 h1
         },
         {
           path: 'error/500',
           name: 'server-error',
           component: ServerErrorPage,
-          meta: { public: true },
+          meta: { public: true, hidePageTitle: true }, // ServerErrorPage 自带 h1
         },
       ],
     },
@@ -718,5 +728,36 @@ router.beforeEach(async (to) => {
   await ensureRouteExtraAssets(to)
   return true
 })
+
+// ── 开发专用预览路由（Phase 2-A）──
+// import.meta.env.DEV 门控：生产构建时该分支被静态替换为 false 并摇树移除，
+// 两个 dev 预览页不会进入 dist；也不注册进生产菜单。
+if (import.meta.env.DEV) {
+  router.addRoute({
+    path: '/__dev/iconkit',
+    name: 'dev-iconkit',
+    component: () => import('../dev/IconKitPreview.vue'),
+  })
+  router.addRoute({
+    path: '/__dev/blind-icons',
+    name: 'dev-blind-icons',
+    component: () => import('../dev/BlindIconTest.vue'),
+  })
+  router.addRoute({
+    path: '/__dev/material-audit',
+    name: 'dev-material-audit',
+    component: () => import('../dev/MaterialAudit.vue'),
+  })
+  router.addRoute({
+    path: '/__dev/blind-quiz',
+    name: 'dev-blind-quiz',
+    component: () => import('../dev/BlindQuiz.vue'),
+  })
+  router.addRoute({
+    path: '/__dev/material-audit-batch',
+    name: 'dev-material-audit-batch',
+    component: () => import('../dev/MaterialAuditBatch.vue'),
+  })
+}
 
 export default router

@@ -1103,7 +1103,7 @@ onMounted(async () => {
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   flex: 0 0 auto;
 }
 

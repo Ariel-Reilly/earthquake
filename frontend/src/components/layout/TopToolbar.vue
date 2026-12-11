@@ -512,7 +512,7 @@ onBeforeUnmount(() => {
   height: 38px;
   padding: 0 50px 0 calc(16px + var(--sp-12, 12px) + var(--sp-8, 8px));
   border: 1px solid var(--border-color, #c6dacb);
-  border-radius: var(--r-lg, 12px);
+  border-radius: var(--radius-inner, 12px);
   background: var(--bg-page, #eff6f0);
   color: var(--text-main, #16291f);
   font-size: 13px;
@@ -627,7 +627,7 @@ onBeforeUnmount(() => {
   width: 38px;
   height: 38px;
   border: 0;
-  border-radius: var(--r-lg, 12px);
+  border-radius: var(--radius-inner, 12px);
   background: transparent;
   color: var(--text-main, #16291f);
   cursor: pointer;

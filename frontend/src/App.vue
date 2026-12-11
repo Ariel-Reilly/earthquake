@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, defineComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
 import RuntimeModeBadge from './components/common/RuntimeModeBadge.vue'
+import { useGlassSkin } from './composables/useGlassSkin'
 
 /**
  * AI 助手懒加载（P8-2 首屏瘦身）。
@@ -36,6 +37,9 @@ const AiAssistant = defineAsyncComponent({
 })
 
 const route = useRoute()
+
+// 氛围玻璃皮肤：data-skin 的唯一写入点（跟随路由 meta.skin，见 router/index.js）。
+useGlassSkin()
 
 // 根据路由 meta 控制 AI 助手显隐
 const showAiAssistant = computed(() => route.meta?.showAiAssistant === true)

@@ -13,6 +13,7 @@ import ConfirmDialog from '../common/ConfirmDialog.vue'
 import AiHealthBadge from '../AiHealthBadge.vue'
 import SkeletonBar from '../common/SkeletonBar.vue'
 import SkeletonSlowHint from '../common/SkeletonSlowHint.vue'
+import MiniSpark from '../ui/MiniSpark.vue'
 import { HazardSelector, createDebouncedHazardSelector } from '../../utils/hazardEventBus'
 import { safeMax } from '../../utils/safeMinMax'
 import { aiApi } from '../../services/aiApi'
@@ -182,6 +183,14 @@ const geographicDim = computed(() => dimensions.value.geographic ?? {})
 const precipDim = computed(() => dimensions.value.precipitation ?? {})
 const weatherDim = computed(() => dimensions.value.meteorology ?? {})
 const deviceDim = computed(() => dimensions.value.device ?? {})
+
+/** 构图层 v1：综合评估卡的迷你趋势 —— 用既有三维评分（地理/气象/设备）作序列，无则渲染基线 */
+const overallTrend = computed(() =>
+  [geographicDim.value?.score, precipDim.value?.score, deviceDim.value?.score]
+    .map((v) => Number(v))
+    .filter((v) => Number.isFinite(v)),
+)
+
 /** 缓存评分不代表当前气象实况；降雨字段缺失时不能把 0.0 当成真实值展示。 */
 const weatherAvailable = computed(() => {
   if (cacheStale.value) return false
@@ -519,8 +528,8 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>实时研判结果</template>
       </div>
-      <!-- 综合风险卡片 -->
-      <div class="overall-card" :class="`level-${overallLevel.color}`">
+      <!-- 综合风险卡片：构图层 v1 —— 本页唯一“重卡”，等高线纹理作视觉锚点 -->
+      <div class="overall-card contour-backdrop" :class="`level-${overallLevel.color}`">
         <div class="card-header">
           <ShieldAlert />
           <div>
@@ -535,11 +544,15 @@ onBeforeUnmount(() => {
           <div class="risk-info">
             <div class="risk-label">{{ overallLevel.label }}</div>
             <div class="concern-badge" :class="`level-${concernBadge.color}`">
-              {{ concernBadge.icon }} {{ report.overall?.concernLabel }}
+              {{ report.overall?.concernLabel }}
             </div>
             <div class="disaster-type" :class="`type-${disasterTypeBadge.color}`">
               {{ disasterTypeBadge.label }}
             </div>
+          </div>
+          <!-- 迷你趋势：用既有三维评分序列，空序列渲染基线 -->
+          <div class="risk-spark">
+            <MiniSpark :points="overallTrend" tone="brand" />
           </div>
           <button
             v-if="!publishing"
@@ -554,12 +567,12 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 三维度评估 -->
+      <!-- 三维度评估：构图层 v1 —— 无卡 .sect 数据块（大分数 + 英文副标题 + hairline 键值行） -->
       <div class="dimensions-grid">
         <!-- 地理因素 -->
-        <div class="dim-card level-teal">
+        <section class="dim-sect level-teal">
           <header>
-            <MapPin size="16" />
+            <MapPin :size="20" />
             <div>
               <h3>地理因素</h3>
               <small>Geo Score</small>
@@ -580,12 +593,12 @@ onBeforeUnmount(() => {
               <span>地质等级</span> <strong>{{ geographicDim.geology_grade }}</strong>
             </li>
           </ul>
-        </div>
+        </section>
 
         <!-- 气象因素 -->
-        <div class="dim-card level-blue">
+        <section class="dim-sect level-blue">
           <header>
-            <CloudRain size="16" />
+            <CloudRain :size="20" />
             <div>
               <h3>气象因素</h3>
               <small>Precipitation Score</small>
@@ -620,12 +633,12 @@ onBeforeUnmount(() => {
           <p v-else class="dim-empty">
             旧缓存评估，等待实时研判
           </p>
-        </div>
+        </section>
 
         <!-- 设备告警 -->
-        <div v-if="deviceDim && Object.keys(deviceDim).length > 0" class="dim-card level-orange">
+        <section v-if="deviceDim && Object.keys(deviceDim).length > 0" class="dim-sect level-orange">
           <header>
-            <Cpu size="16" />
+            <Cpu :size="20" />
             <div>
               <h3>设备告警</h3>
               <small>Device Alert Score</small>
@@ -646,7 +659,7 @@ onBeforeUnmount(() => {
               <span>可用性</span> <strong>{{ deviceDim.device_available ? '有' : '无' }}</strong>
             </li>
           </ul>
-        </div>
+        </section>
       </div>
 
       <!-- 特征贡献度 -->
@@ -916,11 +929,20 @@ onBeforeUnmount(() => {
 }
 
 .overall-card {
-  padding: 14px 16px;
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px;
   border: 1px solid var(--c-brand-soft);
   border-radius: var(--r-lg);
   background: var(--c-surface);
   border-left: 4px solid;
+}
+
+/* 综合评估卡的迷你趋势（构图层 v1 视觉锚点之一） */
+.risk-spark {
+  margin-left: auto;
+  color: var(--c-brand);
+  flex-shrink: 0;
 }
 
 .overall-card.level-teal {
@@ -997,12 +1019,24 @@ onBeforeUnmount(() => {
 
 .concern-badge,
 .disaster-type {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 4px 8px;
   border-radius: var(--r-sm);
   font-size: 11px;
   font-weight: 500;
   width: fit-content;
+}
+
+/* 构图层规则：不用 emoji 当图标；语义色点由 CSS currentColor 生成 */
+.concern-badge::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentcolor;
+  flex-shrink: 0;
 }
 
 .concern-badge.level-teal {
@@ -1078,51 +1112,74 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
-/* 三维度卡片 */
+/* 三维度数据块（构图层 v1 · 无卡 .sect：靠留白 + 发丝键值行分组） */
 .dimensions-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+  align-items: stretch;
 }
 
-.dim-card {
-  padding: 12px;
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  border-left: 3px solid;
+.dim-sect {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 0 8px;
+
+  /* 无背景 / 无描边 / 无阴影：与卡片形成层级差 */
+  background: none;
+  border: 0;
+  border-radius: 0;
 }
 
-.dim-card header {
+.dim-sect header {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--c-border-2);
 }
 
-.dim-card header svg {
-  color: var(--c-brand);
+/* 图标语法 v1：20px 无底 glyph（不再套装饰气泡），stroke 1.75 */
+.dim-sect header svg {
+  display: inline-block;
   flex-shrink: 0;
+  stroke-width: 1.75;
 }
 
-.dim-card h3 {
+.dim-sect.level-teal header svg {
+  color: var(--c-brand);
+}
+
+.dim-sect.level-blue header svg {
+  color: var(--sys-blue);
+}
+
+.dim-sect.level-orange header svg {
+  color: var(--c-warning-strong);
+}
+
+.dim-sect h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--c-text);
+  color: var(--c-ink-1);
 }
 
-.dim-card small {
-  font-size: 10px;
+.dim-sect small {
+  font-size: 12px;
   color: var(--c-text-3-ink);
 }
 
 .dim-score {
   font-family: "JetBrains Mono", monospace;
-  font-size: 18px;
+  font-size: 28px;
   font-weight: 700;
-  color: var(--c-text);
-  margin-bottom: 8px;
+  line-height: 1.1;
+  color: var(--c-ink-1);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 10px;
 }
 
 .dim-score.is-unavailable {
@@ -1132,7 +1189,7 @@ onBeforeUnmount(() => {
 .dim-empty {
   margin: 0;
   color: var(--c-warning-ink-deep);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -1140,21 +1197,26 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 4px;
-  font-size: 11px;
+  display: flex;
+  flex-direction: column;
 }
 
 .dim-meta li {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  color: var(--c-text-2);
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--c-border-2);
+  color: var(--c-text-3-ink);
+  font-size: 12px;
 }
 
 .dim-meta strong {
-  color: var(--c-text);
+  color: var(--c-ink-1);
+  font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 特征贡献度卡片 */

@@ -711,7 +711,7 @@ async function toggleTask(taskId, currentStatus) {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;

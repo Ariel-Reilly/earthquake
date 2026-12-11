@@ -87,31 +87,46 @@ for (const file of listVue()) {
   rows.push({ file: path.relative(ROOT, file), hex, rgba, inline, radius, shadow, noToken })
 }
 
-const sum = (k) => rows.reduce((a, r) => a + r[k], 0)
+const sum = (k, list = rows) => list.reduce((a, r) => a + r[k], 0)
+// Phase 3：全局计数排除 src/dev/**（预览/盲测页），但 dev 计数单列输出，不得静默剔除
+const globalRows = rows.filter((r) => !r.file.split(path.sep).join('/').startsWith('src/dev/'))
+const devRows = rows.filter((r) => r.file.split(path.sep).join('/').startsWith('src/dev/'))
 const summary = {
-  files: rows.length,
-  hex: sum('hex'),
-  rgba: sum('rgba'),
-  inline: sum('inline'),
-  radius: sum('radius'),
-  shadow: sum('shadow'),
-  noToken: rows.filter((r) => r.noToken).length,
+  files: globalRows.length,
+  hex: sum('hex', globalRows),
+  rgba: sum('rgba', globalRows),
+  inline: sum('inline', globalRows),
+  radius: sum('radius', globalRows),
+  shadow: sum('shadow', globalRows),
+  noToken: globalRows.filter((r) => r.noToken).length,
+}
+const devSummary = {
+  files: devRows.length,
+  hex: sum('hex', devRows),
+  rgba: sum('rgba', devRows),
+  inline: sum('inline', devRows),
+  radius: sum('radius', devRows),
+  shadow: sum('shadow', devRows),
+  noToken: devRows.filter((r) => r.noToken).length,
 }
 
 if (AS_JSON) {
-  console.log(JSON.stringify({ summary, worst: rows.sort((a, b) => b.hex + b.rgba - (a.hex + a.rgba)).slice(0, TOP || 20) }, null, 2))
+  console.log(JSON.stringify({ summary, dev: devSummary, worst: globalRows.sort((a, b) => b.hex + b.rgba - (a.hex + a.rgba)).slice(0, TOP || 20) }, null, 2))
 } else {
   console.log('═══ 设计一致性体检 ═══')
-  console.log(`  扫描 .vue 文件          ${summary.files}`)
+  console.log(`  扫描 .vue 文件          ${summary.files}（全局；src/dev/** 单列）`)
   console.log(`  写死 hex 色值           ${summary.hex}`)
   console.log(`  写死 rgba/hsl           ${summary.rgba}`)
   console.log(`  模板内联颜色样式        ${summary.inline}`)
   console.log(`  写死圆角(>3px)          ${summary.radius}`)
   console.log(`  写死阴影                ${summary.shadow}`)
   console.log(`  有 <style> 但无 token   ${summary.noToken}`)
+  console.log(
+    `  dev 页单列（不计全局）  files=${devSummary.files} hex=${devSummary.hex} rgba=${devSummary.rgba} inline=${devSummary.inline} radius=${devSummary.radius} shadow=${devSummary.shadow} noToken=${devSummary.noToken}`,
+  )
   if (TOP) {
     console.log(`\n─── 最需处理的 ${TOP} 个文件 ───`)
-    const worst = [...rows].sort((a, b) => (b.hex + b.rgba + b.inline * 2) - (a.hex + a.rgba + a.inline * 2))
+    const worst = [...globalRows].sort((a, b) => (b.hex + b.rgba + b.inline * 2) - (a.hex + a.rgba + a.inline * 2))
     for (const r of worst.slice(0, TOP)) {
       console.log(
         `  ${String(r.hex).padStart(4)}hex ${String(r.rgba).padStart(3)}rgba ${String(r.inline).padStart(3)}inline ${String(r.radius).padStart(3)}r ${String(r.shadow).padStart(3)}sh  ${r.file}`,

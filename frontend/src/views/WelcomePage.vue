@@ -1529,7 +1529,7 @@ onBeforeUnmount(() => {
   place-items: center;
   color: var(--c-on-brand);
   background: linear-gradient(135deg, var(--c-brand-deep) 0%, var(--c-brand) 50%, var(--c-brand-hover) 100%);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   box-shadow:
     0 8px 24px color-mix(in srgb, var(--c-brand) 35%, transparent),
     inset 0 1px 0 rgb(255 255 255 / 30%); /* = 原 rgba 111,158,127/.35 */
@@ -1541,7 +1541,7 @@ onBeforeUnmount(() => {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background: linear-gradient(135deg, transparent 50%, rgb(255 255 255 / 15%) 100%);
   pointer-events: none;
 }
@@ -1871,7 +1871,7 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   color: var(--mega-brand-deep);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background:
     linear-gradient(var(--c-brand-mist) 1px, transparent 1px) 0 0 / 22px 22px,
     linear-gradient(90deg, var(--c-brand-mist) 1px, transparent 1px) 0 0 / 22px 22px,
@@ -1919,7 +1919,7 @@ onBeforeUnmount(() => {
   color: #fff;
   text-align: left;
   border: 0;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background-color: #1b412d;
   background-image: linear-gradient(145deg, var(--mega-brand-deep), var(--mega-brand));
   cursor: pointer;
@@ -2346,7 +2346,7 @@ onBeforeUnmount(() => {
 .preview-kpi {
   padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background: color-mix(in srgb, var(--c-surface) 85%, transparent) /* = rgba 255,255,255/0.85 */;
   box-shadow: 0 1px 3px rgb(15 34 24 / 4%);
 }
@@ -2380,7 +2380,7 @@ onBeforeUnmount(() => {
   position: relative;
   height: 240px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   overflow: hidden;
   background:
     radial-gradient(ellipse at 30% 40%, var(--c-brand-light), transparent 50%),
@@ -2537,7 +2537,7 @@ onBeforeUnmount(() => {
 .preview-chart {
   padding: 16px 18px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background: color-mix(in srgb, var(--c-surface) 85%, transparent) /* = rgba 255,255,255/0.85 */;
 }
 
@@ -2657,7 +2657,7 @@ onBeforeUnmount(() => {
   width: 48px;
   height: 48px;
   color: var(--c-on-brand);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   background: linear-gradient(135deg, var(--c-brand-deep) 0%, var(--c-brand) 100%);
   margin-bottom: 20px;
   box-shadow: 0 8px 20px color-mix(in srgb, var(--c-brand) 30%, transparent) /* = rgba 111,158,127/.3 */;
@@ -2764,7 +2764,7 @@ onBeforeUnmount(() => {
   width: 56px;
   height: 56px;
   color: var(--c-on-brand);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   background: linear-gradient(135deg, var(--c-brand-deep) 0%, var(--c-brand) 100%);
   margin-bottom: 20px;
   box-shadow: 0 10px 24px color-mix(in srgb, var(--c-brand) 30%, transparent) /* = rgba 111,158,127/.3 */;
@@ -2879,7 +2879,7 @@ onBeforeUnmount(() => {
   position: relative;
   height: 320px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   overflow: hidden;
   background:
     radial-gradient(
@@ -3004,7 +3004,7 @@ onBeforeUnmount(() => {
   height: 220px;
   padding: 10px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--c-surface-2) 80%, transparent),
@@ -3079,7 +3079,7 @@ onBeforeUnmount(() => {
   gap: 14px;
   padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background: color-mix(in srgb, var(--c-surface) 92%, transparent) /* = rgba 255,255,255/.92 */;
   transition:
     border-color 0.2s,
@@ -3360,7 +3360,7 @@ onBeforeUnmount(() => {
   width: 52px;
   height: 52px;
   color: var(--c-on-brand);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   background: linear-gradient(135deg, currentcolor, currentcolor);
   margin-bottom: 16px;
   box-shadow: 0 8px 20px currentcolor;
@@ -3460,7 +3460,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   padding: 32px 28px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 8%, transparent) /* = rgba 15,34,24/.08 */;
-  border-radius: var(--r-2xl);
+  border-radius: var(--radius-container);
   background: linear-gradient(180deg, var(--c-surface) 0%, var(--c-surface-3) 100%);
   box-shadow: var(--shadow-md);
   transition:
@@ -3654,7 +3654,7 @@ onBeforeUnmount(() => {
 
 .faq-item {
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 6%, transparent) /* = rgba 15,34,24/.06 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background: linear-gradient(180deg, var(--c-surface), var(--c-surface-3));
   box-shadow: 0 2px 8px rgb(15 34 24 / 4%);
   overflow: hidden;
@@ -3750,7 +3750,7 @@ onBeforeUnmount(() => {
 .cta-card {
   position: relative;
   border: 1px solid color-mix(in srgb, var(--c-brand) 25%, transparent) /* = rgba 111,158,127/.25 */;
-  border-radius: var(--r-2xl);
+  border-radius: var(--radius-container);
   background:
     radial-gradient(
       ellipse at top left,
@@ -4662,7 +4662,7 @@ onBeforeUnmount(() => {
   font: inherit;
   color: var(--c-text-2);
   border: 1px solid var(--border-color);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-container);
   background: var(--c-surface);
   cursor: pointer;
   transition:
@@ -5139,7 +5139,7 @@ onBeforeUnmount(() => {
     flex-direction: column;
     padding: 12px;
     border: 1px solid color-mix(in srgb, var(--c-ink-1) 8%, transparent) /* = rgba 15,34,24/.08 */;
-    border-radius: var(--r-lg);
+    border-radius: var(--radius-container);
     background: var(--c-surface);
     box-shadow: var(--shadow-xl);
     display: none;
@@ -5293,7 +5293,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   padding: 40px 36px;
   border: 1px solid color-mix(in srgb, var(--c-ink-1) 8%, transparent) /* = rgba 15,34,24/.08 */;
-  border-radius: var(--r-2xl);
+  border-radius: var(--radius-container);
   background: linear-gradient(180deg, var(--c-surface) 0%, var(--c-surface-3) 100%);
   box-shadow:
     0 40px 100px -20px rgb(15 34 24 / 35%),
@@ -5358,7 +5358,7 @@ onBeforeUnmount(() => {
   margin-top: 8px;
   padding: 0 16px;
   border: 1.5px solid color-mix(in srgb, var(--c-ink-1) 12%, transparent) /* = rgba 15,34,24/.12 */;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   background: color-mix(in srgb, var(--c-surface) 82%, transparent) /* = rgba 255,255,255/.82 */;
   color: var(--c-ink-1);
   transition:

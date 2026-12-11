@@ -1,6 +1,12 @@
 <script setup>
 /**
- * 左侧二级导航（平铺列表，无折叠）。
+ * 左侧二级导航（平铺列表）。
+ *
+ * 桌面（>1024px）可由父级把 `collapsed` 置真折叠成图标窄栏：
+ * 分组标题隐藏、图标居中、标签用 sr-only 视觉隐藏（读屏仍可读）、
+ * 徽标缩成 8px 圆点但保留数量；折叠状态本身由 MainLayout 的
+ * useSidebarCollapse 单一来源维护，本组件只通过 prop 消费，
+ * 「更多功能」在折叠态点击会 emit request-expand 先展开侧栏。
  *
  * 只渲染父布局传入的"当前一级大类"：大类切换由顶部一级导航负责，
  * 侧栏专注于该大类下的页面，同一时刻只有一层需要扫读。
@@ -42,8 +48,13 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  /** 是否折叠成图标窄栏（仅桌面 >1024px 生效；≤1024px 父级不传 true） */
+  collapsed: {
+    type: Boolean,
+    default: false,
+  },
 })
-const emit = defineEmits(['navigate'])
+const emit = defineEmits(['navigate', 'request-expand'])
 const { prefetch, prefetchNow, cancel } = useRoutePrefetch()
 
 // 图标映射：键名与 dashboardMenu 里的 icon 字段一一对应
@@ -130,12 +141,31 @@ function badgeTone(item) {
 function navigateTo(path) {
   emit('navigate', path)
 }
+
+/**
+ * 「更多功能」开关：
+ * 折叠态下无法直接展开二级列表，先请求父级把侧栏展开（request-expand），
+ * 再打开子列表 —— 保证二级菜单永远可达。
+ */
+function toggleMore() {
+  if (props.collapsed) {
+    emit('request-expand')
+    moreOpen.value = true
+    return
+  }
+  moreOpen.value = !moreOpen.value
+}
 </script>
 
 <template>
-  <nav class="sidebar-nav" role="navigation" aria-label="侧边栏导航">
-    <!-- 当前大类标题：只做上下文提示，不可点击、不可折叠 -->
-    <h2 v-if="group" class="sidebar-title">
+  <nav
+    class="sidebar-nav"
+    :class="{ 'is-collapsed': collapsed }"
+    role="navigation"
+    aria-label="侧边栏导航"
+  >
+    <!-- 当前大类标题：只做上下文提示，不可点击、不可折叠；折叠态下隐藏 -->
+    <h2 v-if="group && !collapsed" class="sidebar-title">
       <component :is="getIcon(group.icon)" :size="16" class="sidebar-title-icon" aria-hidden="true" />
       <span>{{ group.label }}</span>
     </h2>
@@ -147,6 +177,7 @@ function navigateTo(path) {
           class="sidebar-item"
           :class="{ 'is-active': isActive(item.path) }"
           :aria-current="isActive(item.path) ? 'page' : undefined"
+          :title="collapsed ? item.label : undefined"
           @mouseenter="prefetch(item.path)"
           @mouseleave="cancel"
           @focus="prefetch(item.path)"
@@ -155,13 +186,17 @@ function navigateTo(path) {
           @click="navigateTo(item.path)"
         >
           <span class="sidebar-item-indicator" aria-hidden="true" />
-          <component :is="getIcon(item.icon)" :size="16" class="sidebar-item-icon" />
-          <span class="sidebar-item-label">{{ item.label }}</span>
+          <component :is="getIcon(item.icon)" :size="18" class="sidebar-item-icon" />
+          <span class="sidebar-item-label" :class="{ 'sr-only': collapsed }">{{ item.label }}</span>
           <span
             v-if="getBadgeCount(item.path) > 0"
             class="sidebar-item-badge"
-            :class="`badge-${badgeTone(item)}`"
-          >{{ formatBadge(getBadgeCount(item.path)) }}</span>
+            :class="[`badge-${badgeTone(item)}`, { 'is-dot': collapsed }]"
+            :aria-label="collapsed ? `待处理 ${formatBadge(getBadgeCount(item.path))} 条` : undefined"
+            :title="collapsed ? `待处理 ${formatBadge(getBadgeCount(item.path))} 条` : undefined"
+          >
+            <span :class="{ 'sr-only': collapsed }">{{ formatBadge(getBadgeCount(item.path)) }}</span>
+          </span>
         </button>
       </li>
 
@@ -171,22 +206,24 @@ function navigateTo(path) {
           class="sidebar-item sidebar-more-toggle"
           :aria-expanded="moreOpen"
           aria-controls="sidebar-more-list"
-          @click="moreOpen = !moreOpen"
+          :title="collapsed ? '更多功能' : undefined"
+          @click="toggleMore"
         >
           <span class="sidebar-item-indicator" aria-hidden="true" />
-          <Ellipsis :size="16" class="sidebar-item-icon" />
-          <span class="sidebar-item-label">更多功能</span>
+          <Ellipsis :size="18" class="sidebar-item-icon" />
+          <span class="sidebar-item-label" :class="{ 'sr-only': collapsed }">更多功能</span>
           <span class="sidebar-more-count">{{ secondaryItems.length }}</span>
-          <ChevronDown :size="14" class="sidebar-more-chevron" :class="{ 'is-open': moreOpen }" />
+          <ChevronDown :size="16" class="sidebar-more-chevron" :class="{ 'is-open': moreOpen }" />
         </button>
 
-        <ul v-show="moreOpen" id="sidebar-more-list" class="sidebar-sublist">
+        <ul v-show="moreOpen && !collapsed" id="sidebar-more-list" class="sidebar-sublist">
           <li v-for="item in secondaryItems" :key="item.path">
             <button
               type="button"
               class="sidebar-item sidebar-subitem"
               :class="{ 'is-active': isActive(item.path) }"
               :aria-current="isActive(item.path) ? 'page' : undefined"
+              :title="collapsed ? item.label : undefined"
               @mouseenter="prefetch(item.path)"
               @mouseleave="cancel"
               @focus="prefetch(item.path)"
@@ -195,13 +232,17 @@ function navigateTo(path) {
               @click="navigateTo(item.path)"
             >
               <span class="sidebar-item-indicator" aria-hidden="true" />
-              <component :is="getIcon(item.icon)" :size="15" class="sidebar-item-icon" />
-              <span class="sidebar-item-label">{{ item.label }}</span>
+              <component :is="getIcon(item.icon)" :size="16" class="sidebar-item-icon" />
+              <span class="sidebar-item-label" :class="{ 'sr-only': collapsed }">{{ item.label }}</span>
               <span
                 v-if="getBadgeCount(item.path) > 0"
                 class="sidebar-item-badge"
-                :class="`badge-${badgeTone(item)}`"
-              >{{ formatBadge(getBadgeCount(item.path)) }}</span>
+                :class="[`badge-${badgeTone(item)}`, { 'is-dot': collapsed }]"
+                :aria-label="collapsed ? `待处理 ${formatBadge(getBadgeCount(item.path))} 条` : undefined"
+                :title="collapsed ? `待处理 ${formatBadge(getBadgeCount(item.path))} 条` : undefined"
+              >
+                <span :class="{ 'sr-only': collapsed }">{{ formatBadge(getBadgeCount(item.path)) }}</span>
+              </span>
             </button>
           </li>
         </ul>
@@ -261,7 +302,8 @@ function navigateTo(path) {
 
 .sidebar-title-icon {
   flex-shrink: 0;
-  color: var(--primary, #2c7a3f);
+  color: var(--shell-text-2, #f2f8f3);
+  stroke-width: 1.75;
 }
 
 .sidebar-list {
@@ -413,6 +455,8 @@ function navigateTo(path) {
 
 .sidebar-more-chevron {
   flex-shrink: 0;
+  color: var(--shell-text-2);
+  stroke-width: 1.75;
   transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -460,24 +504,20 @@ function navigateTo(path) {
   }
 }
 
-/* ── 侧栏外壳补充（2026-12）：圆形玻璃图标 + 语义角标反色 ── */
+/* ── 图标语法 v1（2026-12 修订）：图标直接落在深绿外壳上 ──
+   禁止「圆形底 + 1px 描边 + 半透明背景」装饰气泡；尺寸 18px、stroke 1.75，
+   默认 --shell-text-2，激活只变亮（不加底、不加边）。 */
 .sidebar-item-icon {
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 5px;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 8%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
   color: var(--shell-text-2, #f2f8f3);
+  stroke-width: 1.75;
 }
 
 .sidebar-item.is-active .sidebar-item-icon {
-  background: rgb(48 189 25 / 22%);
-  border-color: rgb(48 189 25 / 38%);
-  color: #c9f2b9;
+  color: var(--shell-text, #f2f8f3);
 }
 
 .sidebar-item-badge,
@@ -504,5 +544,35 @@ function navigateTo(path) {
 .sidebar-more-count {
   background: rgb(255 255 255 / 10%);
   color: var(--shell-text-2, #f2f8f3);
+}
+
+/* ── 折叠态（仅桌面 >1024px，宽度由 MainLayout 的 aside 驱动）──
+   图标居中、组标题由模板隐藏、标签走 sr-only（读屏仍可读，不用 display:none）、
+   徽标缩成 8px 圆点但保留文字与 aria-label 的数量。 */
+.sidebar-nav.is-collapsed .sidebar-list {
+  gap: var(--sp-8, 8px);
+}
+
+.sidebar-nav.is-collapsed .sidebar-item {
+  justify-content: center;
+  gap: 0;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.sidebar-nav.is-collapsed .sidebar-item-badge.is-dot {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  min-width: 0;
+  padding: 0;
+  border-radius: var(--r-pill, 9999px);
+}
+
+.sidebar-nav.is-collapsed .sidebar-more-count,
+.sidebar-nav.is-collapsed .sidebar-more-chevron {
+  display: none;
 }
 </style>

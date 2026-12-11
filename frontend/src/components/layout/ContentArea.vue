@@ -1,19 +1,19 @@
+<script setup>
 /**
  * 右侧主内容区组件（参考 GitHub Issues 页）
- * 
+ *
  * 【维度二】排版要求：
  * - 顶部工具栏：64px 高度，Flex 布局，底部 1px 分割线
  * - 数据列表：padding: 24px，行高 ≥50px，1px 行分割
  * - 空状态：居中显示灰色图标 + 主标题 + 次级描述
- * 
+ *
  * 【维度四】间距系统：
  * - 工具栏间距：var(--sp-16)
  * - 列表外层：padding: var(--sp-24)
  * - 列表行间距：var(--sp-12)
- * 
+ *
  * @component
  */
-<script setup>
 import { ref, computed } from 'vue'
 import { Search, Filter, Plus, Inbox } from 'lucide-vue-next'
 
@@ -63,6 +63,15 @@ const props = defineProps({
     type: String,
     default: '当前列表为空，请尝试其他筛选条件',
   },
+  /**
+   * 是否让全局页头「视觉可见」。
+   * 默认 false：页头保留在 DOM 里（含唯一 h1 语义），但用 .sr-only 视觉隐藏；
+   * 仅当路由 meta.showPageTitle === true 的单页恢复显示。
+   */
+  showPageTitle: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['search', 'filter', 'create'])
@@ -72,6 +81,9 @@ const searchKeyword = ref('')
 
 /** 只要任一工具按钮可见就渲染工具栏；全关闭时不渲染，避免空占 64px */
 const showToolbar = computed(() => props.showSearch || props.showFilter || props.showCreate)
+
+/** 页头存在但被视觉隐藏时，内容区需要补回顶部呼吸，避免贴住顶栏/工具栏 */
+const hiddenPageHead = computed(() => Boolean(props.title) && !props.showPageTitle)
 
 /**
  * 处理搜索
@@ -97,8 +109,10 @@ function handleCreate() {
 
 <template>
   <div class="content-area">
-    <!-- 全局页面头：由 MainLayout 按当前路由菜单名传入；带自有 h1 的详情页可隐藏 -->
-    <header v-if="title" class="content-page-head">
+    <!-- 全局页面头：由 MainLayout 按当前路由菜单名传入。
+         默认视觉隐藏（.sr-only），但保留唯一 h1 语义给读屏；
+         仅 route.meta.showPageTitle === true 的单页恢复可见。 -->
+    <header v-if="title" class="content-page-head" :class="{ 'sr-only': !showPageTitle }">
       <div class="content-page-copy">
         <p v-if="pageGroup" class="content-page-crumb">{{ pageGroup }}</p>
         <h1 class="content-page-title">{{ title }}</h1>
@@ -146,7 +160,7 @@ function handleCreate() {
     </header>
 
     <!-- 【维度二】数据列表区 -->
-    <div class="content-body">
+    <div class="content-body" :class="{ 'content-body--no-head': hiddenPageHead }">
       <!-- 空状态 -->
       <div v-if="isEmpty" class="empty-state">
         <div class="empty-icon-wrap">
@@ -173,16 +187,13 @@ function handleCreate() {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  background: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 62%),
-    rgb(239 246 240 / 58%) 260px
-  );
+  background: linear-gradient(180deg, rgb(255 255 255 / 62%), rgb(239 246 240 / 58%) 260px);
 }
 
-/* ── 全局页面头：统一全站“我在哪 / 这是什么页” ──
-   22px 标题 + 24px 左对齐；内容区底部仍有 24px 内边距，页面自带标题的详情页通过
-   route.meta.hidePageTitle 隐藏本头，避免双标题。 */
+/* ── 全局页面头：默认视觉隐藏（.sr-only），只保留 h1 语义 ──
+   视觉上不再出现「分组小字 + 页面大标题」；route.meta.showPageTitle === true 的单页
+   才恢复可见。自带 h1 的页面通过 route.meta.hidePageTitle 让 MainLayout 不传 title，
+   连 sr-only h1 也不输出，避免双 h1。 */
 .content-page-head {
   display: flex;
   flex-shrink: 0;
@@ -218,11 +229,7 @@ function handleCreate() {
    页面标题/返回链接对比度掉到 2:1 左右（P2-7）。 */
 :global(html[data-theme='dark']) .content-area,
 :global(html.theme-dark) .content-area {
-  background: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 4%),
-    transparent 260px
-  );
+  background: linear-gradient(180deg, rgb(255 255 255 / 4%), transparent 260px);
 }
 
 :global(html[data-theme='dark']) .content-toolbar,
@@ -290,7 +297,7 @@ function handleCreate() {
   height: 38px;
   padding: 0 var(--sp-12, 12px) 0 calc(var(--sp-12, 12px) + 16px + var(--sp-8, 8px));
   border: 1px solid var(--border-color, #c6dacb);
-  border-radius: var(--r-lg, 12px);
+  border-radius: var(--radius-inner, 12px);
   background: var(--bg-page, #eff6f0);
   color: var(--text-main, #16291f);
   font-size: 13px;
@@ -320,7 +327,7 @@ function handleCreate() {
   height: 38px;
   padding: 0 var(--sp-16, 16px);
   border: 0;
-  border-radius: var(--r-lg, 12px);
+  border-radius: var(--radius-inner, 12px);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -367,6 +374,12 @@ function handleCreate() {
   overflow: hidden auto;
 }
 
+/* 页头视觉隐藏后，把原页头自身的 padding-top（20px）折算回内容区，
+   保证内容仍有与隐藏前一致的顶部呼吸，不贴住顶栏。 */
+.content-body--no-head {
+  padding-top: calc(var(--sp-24, 24px) + 20px);
+}
+
 /* ── 【维度二】空状态：居中显示 ── */
 .empty-state {
   display: flex;
@@ -385,7 +398,7 @@ function handleCreate() {
   width: 96px;
   height: 96px;
   margin-bottom: var(--sp-24, 24px);
-  border-radius: var(--r-2xl, 24px);
+  border-radius: var(--radius-inner, 24px);
   background: var(--bg-page, #eff6f0);
 }
 
@@ -456,6 +469,10 @@ function handleCreate() {
 
   .content-body {
     padding: var(--sp-16, 16px);
+  }
+
+  .content-body--no-head {
+    padding-top: calc(var(--sp-16, 16px) + 20px);
   }
 
   .search-input-wrap {

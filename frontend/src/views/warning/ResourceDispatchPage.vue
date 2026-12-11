@@ -259,9 +259,7 @@ onMounted(() => loadResources())
 <template>
   <div class="resource-dispatch-shell">
     <header class="page-header">
-      <div>
-      </div>
-      <div class="actions">
+      <div class="page-tabs" role="group" aria-label="调度视图切换">
         <button class="op-btn" :class="{ active: !routeTabActive }" @click="routeTabActive = false">
           <Truck :size="14" />资源调度
         </button>
@@ -273,22 +271,26 @@ onMounted(() => loadResources())
 
     <!-- 资源调度 Tab -->
     <template v-if="!routeTabActive">
-      <section class="stat-grid">
-        <div class="stat-card">
-          <UsersRound :size="18" color="#6f9e7f" />
-          <strong>{{ stats.team }}</strong><span>救援队伍</span>
+      <section class="stat-strip" data-tier="m2" aria-label="资源统计">
+        <div class="stat-item">
+          <UsersRound :size="16" class="stat-icon" />
+          <span class="stat-label">救援队伍</span>
+          <strong class="stat-value">{{ stats.team }}</strong>
         </div>
-        <div class="stat-card">
-          <Package :size="18" color="#9b761e" />
-          <strong>{{ stats.material }}</strong><span>应急物资</span>
+        <div class="stat-item">
+          <Package :size="16" class="stat-icon" />
+          <span class="stat-label">应急物资</span>
+          <strong class="stat-value">{{ stats.material }}</strong>
         </div>
-        <div class="stat-card">
-          <MapPin :size="18" color="#2c7a3f" />
-          <strong>{{ stats.shelter }}</strong><span>避难场所</span>
+        <div class="stat-item">
+          <MapPin :size="16" class="stat-icon" />
+          <span class="stat-label">避难场所</span>
+          <strong class="stat-value">{{ stats.shelter }}</strong>
         </div>
-        <div class="stat-card">
-          <Send :size="18" color="#c7553b" />
-          <strong>{{ stats.dispatched }}</strong><span>已派出</span>
+        <div class="stat-item">
+          <Send :size="16" class="stat-icon" />
+          <span class="stat-label">已派出</span>
+          <strong class="stat-value">{{ stats.dispatched }}</strong>
         </div>
       </section>
 
@@ -444,26 +446,17 @@ onMounted(() => loadResources())
   padding: 24px 28px;
 }
 
+/* 顶部：全局页头隐藏后，两个 Tab 不再靠右悬空 —— 左对齐成一排段控件 */
 .page-header {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   margin-bottom: 18px;
 }
 
-.page-header h2 {
-  margin: 0;
+.page-tabs {
   display: flex;
-  gap: 8px;
   align-items: center;
-  font-size: 18px;
-  color: var(--c-text);
-}
-
-.page-header p {
-  margin: 4px 0 0;
-  color: var(--c-text-2);
-  font-size: 12px;
+  gap: var(--sp-sm, 8px);
 }
 
 .op-btn {
@@ -489,36 +482,74 @@ onMounted(() => loadResources())
   background: color-mix(in srgb, var(--c-brand) 8%, transparent);
 }
 
-.stat-grid {
+/* 四格统计合并为一条横向信息条（不是四张卡）：
+   单层底 + 1px 细描边 + 小圆角，4 段等分、段间 1px 竖分隔线，整条高 60px。 */
+.stat-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-height: 60px;
   margin-bottom: 18px;
-}
-
-.stat-card {
-  padding: 14px 16px;
+  padding: var(--sp-md, 16px) var(--sp-lg, 24px);
   background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--radius-md);
+}
+
+.stat-item {
   display: flex;
-  gap: 10px;
-  align-items: center;
+  align-items: baseline;
+  gap: var(--sp-sm, 8px);
+  min-width: 0;
+  padding-left: var(--sp-lg, 24px);
+  border-left: 1px solid var(--c-border-2);
 }
 
-.stat-card strong {
-  font-size: 22px;
-  color: var(--c-text);
+.stat-item:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
-.stat-card span {
+.stat-icon {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--c-text-3-ink);
+}
+
+.stat-label {
   color: var(--c-text-2);
   font-size: 12px;
+  white-space: nowrap;
 }
 
-.stat-card > strong,
-.stat-card > span {
-  display: block;
+.stat-value {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 窄屏：2×2，不出现横向滚动；分隔线改为「左 + 上」 */
+@media (width <= 768px) {
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--sp-sm, 8px);
+    padding: var(--sp-md, 16px);
+  }
+
+  .stat-item {
+    padding-left: var(--sp-md, 16px);
+  }
+
+  .stat-item:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .stat-item:nth-child(n + 3) {
+    padding-top: var(--sp-sm, 8px);
+    border-top: 1px solid var(--c-border-2);
+  }
 }
 
 .filter-bar {

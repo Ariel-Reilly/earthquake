@@ -349,27 +349,32 @@ onMounted(() => {
       {{ errorMsg }}
     </div>
 
-    <!-- KPI -->
-    <div class="fip-kpis">
-      <div class="fip-kpi">
-        <div class="fip-kpi-label">总任务数</div>
-        <div class="fip-kpi-value">{{ stats.total }}</div>
+    <!-- 计数指标：构图层 v1 · 一条横向 strip（非卡承载体），5 段等分 -->
+    <div class="stat-strip" data-tier="m2" aria-label="巡检统计">
+      <div class="stat-item">
+        <ClipboardCheck :size="20" class="stat-icon" />
+        <span class="stat-label">总任务数</span>
+        <strong class="stat-value">{{ stats.total }}</strong>
       </div>
-      <div class="fip-kpi kpi-pending">
-        <div class="fip-kpi-label"><Clock :size="11" /> 待执行</div>
-        <div class="fip-kpi-value">{{ stats.pending }}</div>
+      <div class="stat-item">
+        <Clock :size="20" class="stat-icon" />
+        <span class="stat-label">待执行</span>
+        <strong class="stat-value">{{ stats.pending }}</strong>
       </div>
-      <div class="fip-kpi kpi-active">
-        <div class="fip-kpi-label"><Play :size="11" /> 进行中</div>
-        <div class="fip-kpi-value">{{ stats.inProgress }}</div>
+      <div class="stat-item">
+        <Play :size="20" class="stat-icon" />
+        <span class="stat-label">进行中</span>
+        <strong class="stat-value">{{ stats.inProgress }}</strong>
       </div>
-      <div class="fip-kpi kpi-done">
-        <div class="fip-kpi-label"><CheckCircle2 :size="11" /> 已完成</div>
-        <div class="fip-kpi-value">{{ stats.done }}</div>
+      <div class="stat-item">
+        <CheckCircle2 :size="20" class="stat-icon" />
+        <span class="stat-label">已完成</span>
+        <strong class="stat-value">{{ stats.done }}</strong>
       </div>
-      <div class="fip-kpi kpi-abnormal">
-        <div class="fip-kpi-label"><AlertTriangle :size="11" /> 异常签到</div>
-        <div class="fip-kpi-value">{{ stats.abnormal }}</div>
+      <div class="stat-item">
+        <AlertTriangle :size="20" class="stat-icon" />
+        <span class="stat-label">异常签到</span>
+        <strong class="stat-value">{{ stats.abnormal }}</strong>
       </div>
     </div>
 
@@ -396,67 +401,76 @@ onMounted(() => {
     <div v-if="activeTab === 'tasks'" class="fip-section">
       <InspectionSkeleton v-if="loading" />
       <div v-else-if="tasks.length === 0" class="fip-empty">
-        <ClipboardCheck :size="40" style="color:#c8d5d5" />
+        <ClipboardCheck :size="40" class="fip-empty-icon" />
         <p>暂无巡检任务</p>
       </div>
-      <div v-else class="fip-tasks-grid">
+      <div v-else class="fip-rows">
         <article
           v-for="t in tasks"
           :key="t.taskCode ?? t.code"
-          class="fip-task-card"
-          :class="{ active: selectedTaskCode === (t.taskCode ?? t.code) }"
+          class="fip-row"
+          :class="{
+            'is-active': selectedTaskCode === (t.taskCode ?? t.code),
+            'is-progress':
+              (t.status ?? '').includes('进行') || t.status === 'IN_PROGRESS',
+          }"
           @click="selectedTaskCode = t.taskCode ?? t.code"
         >
-          <div class="fip-task-head">
-            <div class="fip-task-code">{{ t.taskCode ?? t.code }}</div>
-            <span
-              class="fip-status-tag"
-              :class="{
-                pending: t.status === 'PENDING' || (t.status ?? '').includes('待'),
-                progress: (t.status ?? '').includes('进行') || t.status === 'IN_PROGRESS',
-                done: (t.status ?? '').includes('完成') || t.status === 'DONE',
-              }"
-            >{{ t.status ?? '待执行' }}</span>
+          <span class="fip-row-glyph" aria-hidden="true">
+            <ClipboardCheck :size="20" />
+          </span>
+          <div class="fip-row-main">
+            <div class="fip-row-title">
+              <span class="fip-row-name">{{ t.name ?? '巡检任务' }}</span>
+              <span
+                class="fip-status-tag"
+                :class="{
+                  pending: t.status === 'PENDING' || (t.status ?? '').includes('待'),
+                  progress: (t.status ?? '').includes('进行') || t.status === 'IN_PROGRESS',
+                  done: (t.status ?? '').includes('完成') || t.status === 'DONE',
+                }"
+              >{{ t.status ?? '待执行' }}</span>
+            </div>
+            <div class="fip-row-meta">
+              <span class="fip-row-code">{{ t.taskCode ?? t.code }}</span>
+              <span><MapPin :size="12" /> {{ t.hazardCode ?? t.relatedHazardCode ?? '—' }}</span>
+              <span><HardHat :size="12" /> {{ t.executor ?? t.inspector ?? '未分配' }}</span>
+              <span><Clock :size="12" /> {{ t.scheduledAt ? formatDateTimeText(t.scheduledAt).slice(0, 16) : t.dueDate ?? '未排期' }}</span>
+            </div>
           </div>
-          <div class="fip-task-name">{{ t.name ?? '巡检任务' }}</div>
-          <div class="fip-task-meta">
-            <span><MapPin :size="11" /> {{ t.hazardCode ?? t.relatedHazardCode ?? '—' }}</span>
-            <span><HardHat :size="11" /> {{ t.executor ?? t.inspector ?? '未分配' }}</span>
-          </div>
-          <div class="fip-task-time">
-            <Clock :size="11" />
-            {{ t.scheduledAt ? formatDateTimeText(t.scheduledAt).slice(0, 16) : t.dueDate ?? '未排期' }}
-          </div>
-          <button class="fip-task-go" @click.stop="() => { activeTab = 'fence'; fillFenceFromTask() }">
-            <Gauge :size="12" /> 去定位
+          <button class="fip-row-action" @click.stop="() => { activeTab = 'fence'; fillFenceFromTask() }">
+            <Gauge :size="13" /> 去定位
           </button>
         </article>
       </div>
 
-      <!-- 选中任务摘要：把“选中后去哪操作”收敛到当前页，减少跨 Tab 查找 -->
-      <section v-if="selectedTask" class="fip-task-detail">
-        <div class="fip-task-detail-main">
-          <div class="fip-task-detail-head">
-            <span class="fip-task-detail-badge">当前任务</span>
-            <strong>{{ selectedTask.name ?? '巡检任务' }}</strong>
-            <span class="fip-task-detail-code">{{ selectedTask.taskCode ?? selectedTask.code }}</span>
+      <!-- 选中任务摘要：构图层 v1 · 无边框 .sect 分区（不再套卡片） -->
+      <section v-if="selectedTask" class="fip-sect fip-current-task">
+        <h3 class="fip-sect-title">当前任务</h3>
+        <div class="fip-task-detail">
+          <div class="fip-task-detail-main">
+            <div class="fip-task-detail-head">
+              <span class="fip-task-detail-badge">当前任务</span>
+              <strong>{{ selectedTask.name ?? '巡检任务' }}</strong>
+              <span class="fip-task-detail-code">{{ selectedTask.taskCode ?? selectedTask.code }}</span>
+            </div>
+            <div class="fip-task-detail-meta">
+              <span><MapPin :size="12" />{{ selectedTask.hazardCode ?? selectedTask.relatedHazardCode ?? '—' }}</span>
+              <span><HardHat :size="12" />{{ selectedTask.executor ?? selectedTask.inspector ?? '未分配' }}</span>
+              <span><Clock :size="12" />{{ selectedTask.scheduledAt ? formatDateTimeText(selectedTask.scheduledAt).slice(0, 16) : selectedTask.dueDate ?? '未排期' }}</span>
+            </div>
           </div>
-          <div class="fip-task-detail-meta">
-            <span><MapPin :size="12" />{{ selectedTask.hazardCode ?? selectedTask.relatedHazardCode ?? '—' }}</span>
-            <span><HardHat :size="12" />{{ selectedTask.executor ?? selectedTask.inspector ?? '未分配' }}</span>
-            <span><Clock :size="12" />{{ selectedTask.scheduledAt ? formatDateTimeText(selectedTask.scheduledAt).slice(0, 16) : selectedTask.dueDate ?? '未排期' }}</span>
+          <div class="fip-task-detail-actions">
+            <button class="fip-task-detail-btn" @click="activeTab = 'fence'; fillFenceFromTask()">
+              <Gauge :size="13" />GPS 围栏
+            </button>
+            <button class="fip-task-detail-btn" @click="activeTab = 'record'; loadRecords(selectedTaskCode)">
+              <PencilLine :size="13" />上报记录
+            </button>
+            <button class="fip-task-detail-btn" @click="activeTab = 'trajectory'">
+              <Navigation :size="13" />轨迹回放
+            </button>
           </div>
-        </div>
-        <div class="fip-task-detail-actions">
-          <button class="fip-task-detail-btn" @click="activeTab = 'fence'; fillFenceFromTask()">
-            <Gauge :size="13" />GPS 围栏
-          </button>
-          <button class="fip-task-detail-btn" @click="activeTab = 'record'; loadRecords(selectedTaskCode)">
-            <PencilLine :size="13" />上报记录
-          </button>
-          <button class="fip-task-detail-btn" @click="activeTab = 'trajectory'">
-            <Navigation :size="13" />轨迹回放
-          </button>
         </div>
       </section>
     </div>
@@ -532,7 +546,7 @@ onMounted(() => {
             </div>
           </div>
           <div v-else class="fip-empty">
-            <Ruler :size="36" style="color:#c8d5d5" />
+            <Ruler :size="36" class="fip-empty-icon" />
             <p>填写参数后点击「开始 GPS 围栏校验」</p>
           </div>
         </div>
@@ -633,11 +647,11 @@ onMounted(() => {
             <Loader2 :size="18" class="spin" />
           </div>
           <div v-else-if="!selectedTaskCode" class="fip-empty">
-            <Info :size="36" style="color:#c8d5d5" />
+            <Info :size="36" class="fip-empty-icon" />
             <p>先选择一个巡检任务</p>
           </div>
           <div v-else-if="records.length === 0" class="fip-empty">
-            <FileText :size="36" style="color:#c8d5d5" />
+            <FileText :size="36" class="fip-empty-icon" />
             <p>该任务暂无巡检记录</p>
           </div>
           <div v-else class="fip-records-list">
@@ -699,7 +713,7 @@ onMounted(() => {
 
         <div v-if="trajectoryLoading" class="fip-loading"><Loader2 :size="20" class="spin" /></div>
         <div v-else-if="!TRAJECTORY_SVG" class="fip-empty">
-          <Navigation :size="40" style="color:#c8d5d5" />
+          <Navigation :size="40" class="fip-empty-icon" />
           <p>暂无轨迹数据</p>
         </div>
         <div v-else class="fip-trajectory-content">
@@ -719,10 +733,10 @@ onMounted(() => {
               :y2="TRAJECTORY_SVG.PAD.top + ((TRAJECTORY_SVG.H - TRAJECTORY_SVG.PAD.top - TRAJECTORY_SVG.PAD.bottom) / 4) * (i - 1)"
               stroke="rgba(111,158,127,.1)" stroke-width="1"
             />
-            <path :d="TRAJECTORY_SVG.path" fill="none" stroke="#6f9e7f" stroke-width="2" stroke-linejoin="round" />
-            <circle :cx="TRAJECTORY_SVG.start.x" :cy="TRAJECTORY_SVG.start.y" r="6" fill="#6f9e7f" />
+            <path :d="TRAJECTORY_SVG.path" fill="none" stroke="var(--c-brand)" stroke-width="2" stroke-linejoin="round" />
+            <circle :cx="TRAJECTORY_SVG.start.x" :cy="TRAJECTORY_SVG.start.y" r="6" fill="var(--c-brand)" />
             <text :x="TRAJECTORY_SVG.start.x" :y="TRAJECTORY_SVG.start.y - 10" text-anchor="middle" class="fip-traj-label">起点</text>
-            <circle :cx="TRAJECTORY_SVG.end.x" :cy="TRAJECTORY_SVG.end.y" r="6" fill="#e06060" />
+            <circle :cx="TRAJECTORY_SVG.end.x" :cy="TRAJECTORY_SVG.end.y" r="6" fill="var(--c-danger-ink)" />
             <text :x="TRAJECTORY_SVG.end.x" :y="TRAJECTORY_SVG.end.y + 18" text-anchor="middle" class="fip-traj-label">终点</text>
             <circle
               v-for="(p, i) in TRAJECTORY_SVG.points"
@@ -730,7 +744,7 @@ onMounted(() => {
               :cx="p.x"
               :cy="p.y"
               r="3"
-              fill="#6f9e7f"
+              fill="var(--c-brand)"
               opacity="0.5"
             />
           </svg>
@@ -820,54 +834,196 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
-/* KPIs */
-.fip-kpis {
+/* ── 构图层 v1 · strip：5 项计数合并为一条横向指标条（非卡承载体）──
+   复用资源调度页的承载方式：单层底 + 1px 细描边 + 小圆角，5 段等分、
+   段间 1px 竖分隔线、整条 60px 高（56–64 区间）。 */
+.stat-strip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.fip-kpi {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-height: 60px;
+  margin-bottom: var(--space-md);
+  padding: var(--sp-md, 16px) var(--sp-lg, 24px);
   background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-left: 3px solid var(--c-brand);
-  border-radius: var(--r-md);
-  padding: 12px 16px;
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--radius-md);
 }
 
-.fip-kpi-label {
-  font-size: 11px;
-  color: var(--c-text-2);
-  text-transform: uppercase;
-  font-weight: 600;
-  margin-bottom: 4px;
+.stat-item {
   display: flex;
+  align-items: baseline;
+  gap: var(--sp-sm, 8px);
+  min-width: 0;
+  padding-left: var(--sp-lg, 24px);
+  border-left: 1px solid var(--c-border-2);
+}
+
+.stat-item:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.stat-icon {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--c-text-3-ink);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.stat-value {
+  color: var(--c-ink-1);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 构图层 v1 · rows：任务列表（56px 行高、发丝线分隔、选中左侧 3px 色条）── */
+.fip-rows {
+  border-top: 1px solid var(--c-border-2);
+}
+
+.fip-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 4px 8px 12px;
+  border-bottom: 1px solid var(--c-border-2);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease-standard);
+}
+
+.fip-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: transparent;
+}
+
+.fip-row:hover {
+  background: var(--c-brand-mist);
+}
+
+.fip-row.is-progress::before {
+  background: var(--c-warning-ink);
+}
+
+.fip-row.is-active::before {
+  background: var(--c-brand);
+}
+
+.fip-row-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text-3-ink);
+}
+
+.fip-row-glyph :deep(svg) {
+  stroke-width: 1.75;
+}
+
+/* 进行中有语义色、但仍不加底不加描边 */
+.fip-row.is-progress .fip-row-glyph {
+  color: var(--c-warning-ink);
+}
+
+.fip-row.is-active .fip-row-glyph {
+  color: var(--c-brand);
+}
+
+.fip-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fip-row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fip-row-name {
+  overflow: hidden;
+  color: var(--c-ink-1);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fip-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+.fip-row-meta span {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.fip-kpi-value {
-  font-size: 24px;
-  font-weight: 800;
-  color: var(--c-text);
-  line-height: 1.1;
+.fip-row-code {
+  font-family: monospace;
 }
 
-.kpi-pending {
-  border-left-color: var(--c-warning);
+.fip-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--c-separator);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: 12px;
+  cursor: pointer;
 }
 
-.kpi-active {
-  border-left-color: var(--c-brand);
+.fip-row-action:hover {
+  border-color: var(--c-brand);
+  color: var(--c-brand-deep);
 }
 
-.kpi-done {
-  border-left-color: var(--c-success);
+/* ── 构图层 v1 · sect：无边框分区（只靠留白 + 发丝下划线分组）── */
+.fip-sect {
+  margin-top: var(--space-lg);
 }
 
-.kpi-abnormal {
-  border-left-color: var(--c-danger);
+.fip-sect-title {
+  margin: 0 0 var(--space-sm);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--c-border-2);
+  color: var(--c-ink-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 当前任务：保留内容与操作，只去掉卡片外观 */
+.fip-task-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 0;
+  padding: 8px 0 0;
 }
 
 /* Tabs */
@@ -930,6 +1086,12 @@ onMounted(() => {
   color: var(--c-brand-deep);
 }
 
+/* 空态图标：统一走令牌色（不再逐处内联写死色值） */
+.fip-empty-icon {
+  color: var(--c-text-3-ink);
+  opacity: 0.5;
+}
+
 .fip-empty-sub {
   font-size: 12px;
   color: var(--c-text-4-ink);
@@ -943,44 +1105,6 @@ onMounted(() => {
   to {
     transform: rotate(360deg);
   }
-}
-
-/* Tasks grid */
-.fip-tasks-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-}
-
-.fip-task-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-lg);
-  padding: 14px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.fip-task-card:hover {
-  border-color: var(--c-brand);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 5%);
-}
-
-.fip-task-card.active {
-  border-color: var(--c-brand);
-  background: var(--c-surface-2);
-}
-
-.fip-task-detail {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  margin-top: 14px;
-  padding: 14px 16px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-lg);
 }
 
 .fip-task-detail-head {
@@ -1062,23 +1186,10 @@ onMounted(() => {
   }
 }
 
-.fip-task-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
-.fip-task-code {
-  font-family: monospace;
-  font-size: 11px;
-  color: var(--c-text-2);
-}
-
 .fip-status-tag {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   font-size: 11px;
   font-weight: 600;
   background: var(--c-brand-soft);
@@ -1103,53 +1214,6 @@ onMounted(() => {
 .fip-status-tag.abnormal {
   background: var(--c-danger-bg);
   color: var(--c-danger-strong);
-}
-
-.fip-task-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--c-text);
-  margin-bottom: 8px;
-}
-
-.fip-task-meta {
-  display: flex;
-  gap: 12px;
-  font-size: 11px;
-  color: var(--c-text-2);
-  margin-bottom: 4px;
-}
-
-.fip-task-meta span {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.fip-task-time {
-  font-size: 11px;
-  color: var(--c-brand-deep);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 10px;
-}
-
-.fip-task-go {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  background: var(--c-brand-mist);
-  border: 1px solid var(--c-brand-tint);
-  border-radius: var(--r-sm);
-  font-size: 11px;
-  cursor: pointer;
-  color: var(--c-brand);
-}
-
-.fip-task-go:hover {
-  background: var(--c-brand-mist);
 }
 
 /* Cards */
@@ -1181,7 +1245,7 @@ onMounted(() => {
   background: var(--c-brand);
   color: var(--c-on-brand);
   padding: 0 8px;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   font-size: 11px;
   font-weight: 700;
 }
@@ -1557,8 +1621,36 @@ onMounted(() => {
     padding: 12px;
   }
 
-  .fip-kpis {
-    grid-template-columns: repeat(2, 1fr);
+  /* strip 窄屏折 2 列，分隔线改「左 + 上」，避免横向滚动 */
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--sp-sm, 8px);
+    padding: var(--sp-md, 16px);
+  }
+
+  .stat-item {
+    padding-left: var(--sp-md, 16px);
+  }
+
+  .stat-item:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .stat-item:nth-child(n + 3) {
+    padding-top: var(--sp-sm, 8px);
+    border-top: 1px solid var(--c-border-2);
+  }
+
+  /* rows 窄屏：glyph + 主文一行，操作按钮落到第二行 */
+  .fip-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .fip-row-action {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 4px;
   }
 
   .fip-form-grid {

@@ -301,7 +301,7 @@ function confirm() {
   width: 100%;
   padding: 10px 14px;
   border: 0.5px solid var(--c-border-2);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   background: var(--c-surface);
   color: var(--c-text);
   font-size: 15px;

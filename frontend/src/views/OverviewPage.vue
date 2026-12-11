@@ -908,6 +908,8 @@ function selectPoint(point) {
 async function refreshMapData() {
   await loadData();
   emit("notify", "地图与点位数据已刷新");
+  // 原工具栏「刷新卫星影像」按钮已并入「刷新」：一并重载卫星瓦片，不丢能力。
+  startSentinelCompose();
 }
 
 function toggleMapMode() {
@@ -1223,13 +1225,23 @@ watch(selectedPoint, (point) => {
 });
 
 // PRD 1.4 多时相对比 Tab
-// 取与 OverviewPage 当前口径一致的色板，避免视觉割裂。
-const COMPARE_COLOR_BASE = "#6f9e7f";
-const COMPARE_COLOR_COMPARE = "#cbaa76";
-const COMPARE_COLOR_RISE = "#e06060";
-const COMPARE_COLOR_FALL = "#87b096";
-const COMPARE_COLOR_NEUTRAL = "#d9c040";
-const COMPARE_COLOR_MUTE = "#76847a";
+// 图元色一律走图表令牌（--chart-*）：浅/深主题与图元语义由令牌层统一裁决，
+// 页面不再持有 hex 色值。形状（线宽 / 虚线 / 圆帽）仍按规范 §2.4 写在样式里。
+const COMPARE_COLOR_BASE = "var(--chart-1)";
+const COMPARE_COLOR_COMPARE = "var(--chart-2)";
+const COMPARE_COLOR_RISE = "var(--chart-5)";
+const COMPARE_COLOR_FALL = "var(--chart-1)";
+const COMPARE_COLOR_NEUTRAL = "var(--chart-4)";
+const COMPARE_COLOR_MUTE = "var(--chart-6)";
+// 通用序列色板（灾种饼图 conic-gradient 与图例共用），顺序即取值顺序。
+const COMPARE_SLICE_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+];
 const COMPARE_KPI_DEFS = [
   { key: "incidentTotal", label: "事件总数", unit: "起", higherIsBetter: false, nice: 0 },
   { key: "disposalRate", label: "处置率", unit: "%", higherIsBetter: true, nice: 1 },
@@ -1402,14 +1414,47 @@ const compareTrendPoints = computed(() => {
     basePath: toPath(base),
     comparePath: toPath(cmp),
     xAxisCount: base.length,
+    // 基线：取接口 GET /analytics/compare 返回体字段 `data.series.base`
+    // （页面内路径 compareData.series.base）的算术均值，不是常量；
+    // 按同一坐标映射落到 SVG 纵坐标（规范 §2.4.3 阈值/基线）。
+    baselineY: base.length
+      ? (
+          height -
+          ((base.reduce((sum, value) => sum + Number(value), 0) / base.length - min) / range) * height
+        ).toFixed(2)
+      : null,
   };
 });
+
+// 折线 tooltip：按鼠标横坐标吸附到最近的数据点，展示该段两序列读数。
+// 数据来源：dashboardApi.getTimeRangeComparison 的 series.base / series.compare。
+const compareTrendHover = ref(null);
+
+function handleCompareTrendMove(event) {
+  const base = compareData.value?.series?.base ?? [];
+  const cmp = compareData.value?.series?.compare ?? [];
+  const length = Math.max(base.length, cmp.length);
+  const rect = event.currentTarget.getBoundingClientRect();
+  if (!length || !rect.width) return;
+  const ratio = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
+  const index = Math.round(ratio * (length - 1));
+  compareTrendHover.value = {
+    left: length > 1 ? (index / (length - 1)) * 100 : 50,
+    index,
+    base: base[index] ?? null,
+    compare: cmp[index] ?? null,
+  };
+}
+
+function handleCompareTrendLeave() {
+  compareTrendHover.value = null;
+}
 
 function buildConicGradient(slices) {
   // 把分类占比转成 CSS conic-gradient，前端纯 CSS 实现"饼图"。
   const total = slices.reduce((sum, s) => sum + (Number(s.value) || 0), 0);
   if (total <= 0) return "conic-gradient(var(--c-separator) 0deg 360deg)";
-  const palette = ["#6f9e7f", "#cbaa76", "#d9c040", "#87b096", "#76847a", "#b27f9a"];
+  const palette = COMPARE_SLICE_COLORS;
   let cursor = 0;
   const parts = [];
   slices.forEach((slice, idx) => {
@@ -1459,14 +1504,15 @@ const compareDiffRates = computed(() => {
         Math.abs(diff) < 0.05
           ? null
           : (diff > 0 && def?.higherIsBetter) || (diff < 0 && !def?.higherIsBetter);
-      const color = good === null ? COMPARE_COLOR_NEUTRAL : good ? COMPARE_COLOR_FALL : COMPARE_COLOR_RISE;
+      // 语义 tone 交给样式类（class + 令牌），模板不再内联颜色
+      const tone = good === null ? "flat" : good ? "good" : "bad";
       return {
         key: kpi.key,
         label: kpi.label,
         base,
         compare: cmp,
         diff,
-        color,
+        tone,
         nice: def?.nice ?? 1,
         unit: kpi.unit,
       };
@@ -1618,7 +1664,7 @@ function toggleCompareLegend(which) {
                       ? ShieldAlert
                       : ListChecks
               "
-              :size="19"
+              :size="20"
             />
           </div>
           <div class="stat-copy">
@@ -1631,7 +1677,6 @@ function toggleCompareLegend(which) {
               <i>{{ stat.change.split(" ").slice(1).join(" ") }}</i></em
             >
           </div>
-          <div class="sparkline" :class="`${stat.color}-line`"></div>
         </div>
       </div>
 
@@ -1662,10 +1707,7 @@ function toggleCompareLegend(which) {
               >
                 <Loader2 v-if="locating" :size="14" class="spin" />
                 <Crosshair v-else :size="14" />
-                <span v-if="userLocation && !locating" class="loc-grade-pill" :class="`grade-${userLocation.grade?.color || 'amber'}`">
-                  {{ userLocation.grade?.label || '定位' }}
-                </span>
-                <span v-else>{{ locating ? "定位中" : "我的位置" }}</span>
+                <span>{{ locating ? "定位中" : "我的位置" }}</span>
               </button>
               <button
                 v-if="userLocation"
@@ -1679,14 +1721,6 @@ function toggleCompareLegend(which) {
                 <Landmark :size="14" />{{
                   mapMode === "vector" ? "切换纯影像" : "切换注记"
                 }}
-              </button>
-              <button
-                class="filter-btn"
-                title="重新加载合规卫星影像瓦片（无合成任务，无境外数据源）"
-                @click="startSentinelCompose"
-              >
-                <Layers :size="14" />
-                <span>刷新卫星影像</span>
               </button>
               <button class="square-btn" type="button" aria-label="刷新实时天气" title="刷新实时天气" @click="refreshWeather">
                 <CloudRain :size="17" />
@@ -2057,9 +2091,7 @@ function toggleCompareLegend(which) {
           <div class="task-summary">
             <div
               class="progress-ring"
-              :style="{
-                background: `conic-gradient(#6f9e7f 0 ${taskProgress.percent ?? 0}%, #eef2ee ${taskProgress.percent ?? 0}% 100%)`,
-              }"
+              :style="{ '--task-progress': (taskProgress.percent ?? 0) + '%' }"
             >
               <span>{{ taskProgress.percent ?? "—" }}<small v-if="taskProgress.percent !== null">%</small></span>
             </div>
@@ -2196,7 +2228,7 @@ function toggleCompareLegend(which) {
       <!-- PRD 1.4：多时相对比 Tab 内容（顶部控制条 + KPI 矩阵 + 双图对比 + 差异分析） -->
       <div v-show="activeCompareTab === 'compare'" class="compare-tab-pane">
         <!-- 顶部控制条 -->
-        <section class="chart-card compare-toolbar">
+        <section class="chart-card compare-toolbar g-card">
           <div class="compare-toolbar-grid">
             <div class="compare-toolbar-group">
               <label class="compare-toolbar-label">基准时段</label>
@@ -2295,7 +2327,7 @@ function toggleCompareLegend(which) {
           <article
             v-for="card in compareKpiCards"
             :key="card.key"
-            class="compare-kpi-card"
+            class="compare-kpi-card g-tile"
           >
             <header class="compare-kpi-head">
               <span class="compare-kpi-label">{{ card.label }}</span>
@@ -2356,7 +2388,7 @@ function toggleCompareLegend(which) {
         <!-- 双图对比 -->
         <section v-if="compareData" class="compare-charts-grid">
           <!-- 事件趋势 -->
-          <article class="chart-card compare-chart-card">
+          <article class="chart-card compare-chart-card g-card">
             <header class="panel-header compact">
               <div>
                 <h2>事件趋势对比</h2>
@@ -2380,36 +2412,64 @@ function toggleCompareLegend(which) {
                 </button>
               </div>
             </header>
-            <div class="compare-trend-chart">
+            <div
+              class="compare-trend-chart"
+              @mousemove="handleCompareTrendMove"
+              @mouseleave="handleCompareTrendLeave"
+            >
               <svg
                 viewBox="0 0 100 60"
                 preserveAspectRatio="none"
                 aria-label="事件趋势对比折线"
               >
-                <line x1="0" y1="60" x2="100" y2="60" stroke="var(--c-separator)" stroke-width="0.5" />
-                <line x1="0" y1="45" x2="100" y2="45" stroke="rgba(60,60,67,.06)" stroke-width="0.4" stroke-dasharray="2 2" />
-                <line x1="0" y1="30" x2="100" y2="30" stroke="rgba(60,60,67,.06)" stroke-width="0.4" stroke-dasharray="2 2" />
-                <line x1="0" y1="15" x2="100" y2="15" stroke="rgba(60,60,67,.06)" stroke-width="0.4" stroke-dasharray="2 2" />
+                <!-- 仅水平网格线：--chart-grid + 虚线只留给网格；不画轴线 / 纵网格 / 外框 -->
+                <line class="compare-trend-grid" x1="0" y1="45" x2="100" y2="45" />
+                <line class="compare-trend-grid" x1="0" y1="30" x2="100" y2="30" />
+                <line class="compare-trend-grid" x1="0" y1="15" x2="100" y2="15" />
+                <!-- 基线：100% 不透明 + 1px 实线 + 两端圆帽（--chart-threshold） -->
+                <line
+                  v-if="compareTrendPoints.baselineY"
+                  class="compare-trend-baseline"
+                  x1="0"
+                  :y1="compareTrendPoints.baselineY"
+                  x2="100"
+                  :y2="compareTrendPoints.baselineY"
+                />
                 <polyline
                   v-if="compareTrendPoints.comparePath && compareLegendVisible.compare"
                   :points="compareTrendPoints.comparePath"
                   fill="none"
                   :stroke="COMPARE_COLOR_COMPARE"
-                  stroke-width="1.4"
-                  stroke-dasharray="3 3"
+                  stroke-width="2"
                   stroke-linecap="round"
                   stroke-linejoin="round"
+                  vector-effect="non-scaling-stroke"
                 />
                 <polyline
                   v-if="compareTrendPoints.basePath && compareLegendVisible.base"
                   :points="compareTrendPoints.basePath"
                   fill="none"
                   :stroke="COMPARE_COLOR_BASE"
-                  stroke-width="1.6"
+                  stroke-width="2"
                   stroke-linecap="round"
                   stroke-linejoin="round"
+                  vector-effect="non-scaling-stroke"
                 />
               </svg>
+              <!-- 图表 tooltip：--chart-tooltip-blur 局部模糊，底色 --chart-tooltip-bg（≤900px 实色） -->
+              <div
+                v-if="compareTrendHover"
+                class="compare-chart-tooltip"
+                :style="{ left: compareTrendHover.left + '%' }"
+              >
+                <span>第 {{ compareTrendHover.index + 1 }} 段</span>
+                <strong v-if="compareTrendHover.base !== null">
+                  基准 {{ compareTrendHover.base }} 起
+                </strong>
+                <strong v-if="compareTrendHover.compare !== null">
+                  对比 {{ compareTrendHover.compare }} 起
+                </strong>
+              </div>
               <div class="compare-trend-axis">
                 <span>起始</span>
                 <span>中段</span>
@@ -2419,7 +2479,7 @@ function toggleCompareLegend(which) {
           </article>
 
           <!-- 灾种分布 -->
-          <article class="chart-card compare-chart-card">
+          <article class="chart-card compare-chart-card g-card">
             <header class="panel-header compact">
               <div>
                 <h2>灾种分布对比</h2>
@@ -2430,12 +2490,12 @@ function toggleCompareLegend(which) {
                 <h4>基准时段</h4>
                 <div
                   class="compare-pie"
-                  :style="{ background: compareCategorySlices.base }"
+                  :style="{ '--pie-fill': compareCategorySlices.base }"
                   aria-label="基准时段灾种分布"
                 ></div>
                 <ul class="compare-pie-legend">
                   <li v-for="(c, idx) in compareCategorySlices.legend" :key="`b-${c.key}`">
-                    <span class="dot" :style="{ background: ['var(--c-brand)','var(--c-warning)','var(--c-warning-strong)','var(--c-brand-hover)','var(--c-text-2)','#b27f9a'][idx % 6] }"></span>
+                    <span class="dot"></span>
                     <em>{{ c.label }}</em>
                     <strong>{{ c.base }}</strong>
                   </li>
@@ -2445,12 +2505,12 @@ function toggleCompareLegend(which) {
                 <h4>对比时段</h4>
                 <div
                   class="compare-pie"
-                  :style="{ background: compareCategorySlices.compare }"
+                  :style="{ '--pie-fill': compareCategorySlices.compare }"
                   aria-label="对比时段灾种分布"
                 ></div>
                 <ul class="compare-pie-legend">
                   <li v-for="(c, idx) in compareCategorySlices.legend" :key="`c-${c.key}`">
-                    <span class="dot" :style="{ background: ['var(--c-brand)','var(--c-warning)','var(--c-warning-strong)','var(--c-brand-hover)','var(--c-text-2)','#b27f9a'][idx % 6] }"></span>
+                    <span class="dot"></span>
                     <em>{{ c.label }}</em>
                     <strong>{{ c.compare }}</strong>
                   </li>
@@ -2460,41 +2520,35 @@ function toggleCompareLegend(which) {
           </article>
 
           <!-- 区域分布 -->
-          <article class="chart-card compare-chart-card">
+          <article class="chart-card compare-chart-card g-card">
             <header class="panel-header compact">
               <div>
                 <h2>区域分布对比</h2>
               </div>
             </header>
             <div class="compare-region-grid">
-              <div class="compare-region-col">
+              <div class="compare-region-col is-base">
                 <h4>基准时段</h4>
                 <ul class="compare-region-bars">
                   <li v-for="r in compareData.regions" :key="`rb-${r.name}`">
                     <span class="compare-region-label">{{ r.name }}</span>
                     <div class="compare-region-track">
                       <i
-                        :style="{
-                          width: ((r.base / compareRegionBaseMax) * 100).toFixed(1) + '%',
-                          background: COMPARE_COLOR_BASE
-                        }"
+                        :style="{ width: ((r.base / compareRegionBaseMax) * 100).toFixed(1) + '%' }"
                       ></i>
                     </div>
                     <strong>{{ r.base }}</strong>
                   </li>
                 </ul>
               </div>
-              <div class="compare-region-col">
+              <div class="compare-region-col is-compare">
                 <h4>对比时段</h4>
                 <ul class="compare-region-bars">
                   <li v-for="r in compareData.regions" :key="`rc-${r.name}`">
                     <span class="compare-region-label">{{ r.name }}</span>
                     <div class="compare-region-track">
                       <i
-                        :style="{
-                          width: ((r.compare / compareRegionCompareMax) * 100).toFixed(1) + '%',
-                          background: COMPARE_COLOR_COMPARE
-                        }"
+                        :style="{ width: ((r.compare / compareRegionCompareMax) * 100).toFixed(1) + '%' }"
                       ></i>
                     </div>
                     <strong>{{ r.compare }}</strong>
@@ -2505,7 +2559,7 @@ function toggleCompareLegend(which) {
           </article>
 
           <!-- KPI 差异率 -->
-          <article class="chart-card compare-chart-card">
+          <article class="chart-card compare-chart-card g-card">
             <header class="panel-header compact">
               <div>
                 <h2>KPI 差异率</h2>
@@ -2516,13 +2570,11 @@ function toggleCompareLegend(which) {
                 <span class="compare-diff-label">{{ row.label }}</span>
                 <div class="compare-diff-track">
                   <i
-                    :style="{
-                      width: Math.min(100, Math.abs(row.diff) * 2).toFixed(1) + '%',
-                      background: row.color
-                    }"
+                    :class="`compare-bar-${row.tone}`"
+                    :style="{ width: Math.min(100, Math.abs(row.diff) * 2).toFixed(1) + '%' }"
                   ></i>
                 </div>
-                <strong :style="{ color: row.color }">
+                <strong :class="`compare-tone-${row.tone}`">
                   {{ row.diff >= 0 ? '+' : '' }}{{ row.diff.toFixed(1) }}%
                 </strong>
               </li>
@@ -2538,10 +2590,10 @@ function toggleCompareLegend(which) {
             </div>
           </header>
           <div class="compare-diff-cards">
-            <article v-for="card in compareTopDiffs" :key="card.key" class="compare-diff-card">
+            <article v-for="card in compareTopDiffs" :key="card.key" class="compare-diff-card g-tile">
               <header>
                 <strong>{{ card.label }}</strong>
-                <em :style="{ color: card.color }">
+                <em :class="`compare-tone-${card.tone}`">
                   {{ card.diff >= 0 ? '+' : '' }}{{ card.diff.toFixed(1) }}%
                 </em>
               </header>
@@ -2710,7 +2762,38 @@ function toggleCompareLegend(which) {
 }
 
 .overview-tab-bar {
-  margin-bottom: var(--sp-4);
+  margin-bottom: var(--space-md);
+}
+
+/* 顶部 Tab 行 / KPI 行 / 下方内容区之间统一 16px 节奏 */
+.overview-page .stats-grid {
+  margin-bottom: var(--space-md);
+}
+
+.overview-page .content-grid {
+  margin-bottom: var(--space-md);
+}
+
+/* 图标语法 v1：KPI 图标 20px、单一图标色、不再用彩色圆角气泡 */
+.overview-page .stats-grid .stat-card .stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--c-text-3-ink);
+}
+
+.overview-page .stats-grid .stat-card .stat-icon :deep(svg) {
+  stroke-width: 1.75;
+}
+
+/* KPI 卡右下弧线装饰已移除：取消全局 116px 最小高度，让卡片随内容收紧 */
+.overview-page .stats-grid .stat-card {
+  min-height: 0;
 }
 
 /* =====================================================================
@@ -2849,30 +2932,42 @@ function toggleCompareLegend(which) {
   background: linear-gradient(180deg, var(--c-surface), color-mix(in srgb, var(--c-text) 4%, transparent));
 }
 
-/* KPI 矩阵 (并排模式) */
+/* KPI 矩阵 (并排模式)：材质由 .g-tile（M5）提供，页面只负责布局与悬停反馈。
+   6 张 KPI 用均衡栅格：≥1024 三列（2×3）、640–1023 两列、<640 单列，同排等高。
+   仅作用于「多时相对比」Tab（class 只在该 Tab 使用），不影响总览 4 卡。 */
 .compare-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--space-md);
+}
+
+@media (width >= 640px) {
+  .compare-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 1024px) {
+  .compare-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .compare-kpi-card {
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
   padding: 14px 16px;
-  box-shadow: 0 5px 18px rgb(0 0 0 / 2.5%);
   display: flex;
   flex-direction: column;
   gap: 8px;
   transition:
     box-shadow 0.28s ease,
-    transform 0.28s cubic-bezier(0.25, 0.9, 0.35, 1);
+    border-color 0.28s ease;
 }
 
 .compare-kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 8%);
+  transform: none;
+  border-color: var(--mat-3-border);
+  box-shadow: var(--mat-3-shadow);
 }
 
 .compare-kpi-head {
@@ -2964,11 +3059,11 @@ function toggleCompareLegend(which) {
 }
 
 .compare-kpi-spark-legend .dot-base {
-  background: var(--c-brand);
+  background: var(--chart-1);
 }
 
 .compare-kpi-spark-legend .dot-compare {
-  background: var(--c-danger-strong);
+  background: var(--chart-2);
 }
 
 /* 图表区域 (并排 / 叠加 / 差异率) */
@@ -2994,6 +3089,7 @@ function toggleCompareLegend(which) {
 .compare-pie {
   width: 100%;
   height: 220px;
+  background: var(--pie-fill, var(--c-separator));
 }
 
 .compare-pie-legend {
@@ -3004,9 +3100,81 @@ function toggleCompareLegend(which) {
   color: var(--c-ink-2);
 }
 
+/* 图例色点：按列表顺序取图表令牌（与 conic-gradient 的色板顺序一致），不再内联 style */
+.compare-pie-legend li:nth-child(6n + 1) .dot {
+  background: var(--chart-1);
+}
+
+.compare-pie-legend li:nth-child(6n + 2) .dot {
+  background: var(--chart-2);
+}
+
+.compare-pie-legend li:nth-child(6n + 3) .dot {
+  background: var(--chart-3);
+}
+
+.compare-pie-legend li:nth-child(6n + 4) .dot {
+  background: var(--chart-4);
+}
+
+.compare-pie-legend li:nth-child(6n + 5) .dot {
+  background: var(--chart-5);
+}
+
+.compare-pie-legend li:nth-child(6n) .dot {
+  background: var(--chart-6);
+}
+
 .compare-trend-chart {
+  position: relative;
   width: 100%;
   height: 240px;
+}
+
+/* 图表网格：仅水平线、1px、虚线只留给网格（规范 §2.4.3） */
+.compare-trend-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 基线：100% 不透明 + 1px 实线 + 两端圆帽 */
+.compare-trend-baseline {
+  stroke: var(--chart-threshold);
+  stroke-width: 1;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 图表 tooltip：局部模糊 + 发丝边；窄屏（≤900px）由 --chart-tooltip-bg 切实色兜底 */
+.compare-chart-tooltip {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: grid;
+  gap: 2px;
+  min-width: 108px;
+  padding: 6px 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-foreground);
+  background: var(--chart-tooltip-bg);
+  border: 1px solid var(--mat-3-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--mat-3-shadow);
+  backdrop-filter: var(--chart-tooltip-blur);
+  font-variant-numeric: tabular-nums;
+  z-index: 2;
+}
+
+.compare-chart-tooltip span {
+  color: var(--color-muted-foreground);
+}
+
+.compare-chart-tooltip strong {
+  font-weight: 600;
 }
 
 .compare-trend-axis {
@@ -3072,7 +3240,23 @@ function toggleCompareLegend(which) {
   position: relative;
 }
 
-/* 差异 Top 5 卡片 */
+/* 区域柱条 / 差异率条：<i> 为行内元素，宽度与背景需要块级盒子才可见 */
+.compare-region-track i,
+.compare-diff-track i {
+  display: block;
+  height: 100%;
+}
+
+/* 区域柱条：基准/对比两种序列色由 CSS 决定（类 + 图表令牌），模板只保留动态宽度 */
+.compare-region-col.is-base .compare-region-track i {
+  background: var(--chart-1);
+}
+
+.compare-region-col.is-compare .compare-region-track i {
+  background: var(--chart-2);
+}
+
+/* 差异 Top 5 卡片：材质由 .g-tile（M5）提供，页面只负责布局 */
 .compare-diff-section {
   /* 复用 .panel / .chart-card 的卡片外观 */
 }
@@ -3085,14 +3269,10 @@ function toggleCompareLegend(which) {
 }
 
 .compare-diff-card {
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 2.5%);
 }
 
 .compare-diff-card header {
@@ -3227,5 +3407,42 @@ html.theme-dark .point-popover > button:last-child {
 html[data-theme='dark'] .warning-title span.blue,
 html.theme-dark .warning-title span.blue {
   color: var(--color-info);
+}
+
+/* ── 内联色清零后由 class 承接的令牌样式（task-8）──────────────
+   进度环 / 饼图 / 区域柱 / 差异率条与文字：颜色全部留在 CSS + 令牌，
+   模板只传动态数值（宽度、百分比、conic-gradient 字符串）。 */
+
+/* 巡检任务进度环：conic-gradient 用 --task-progress 接收百分比 */
+.progress-ring {
+  background: conic-gradient(
+    var(--chart-1) 0 var(--task-progress, 0%),
+    var(--c-separator) var(--task-progress, 0%) 100%
+  );
+}
+
+/* KPI 差异率的语义色（good=改善 / bad=恶化 / flat=持平） */
+.compare-tone-good {
+  color: var(--chart-1);
+}
+
+.compare-tone-bad {
+  color: var(--chart-5);
+}
+
+.compare-tone-flat {
+  color: var(--chart-4);
+}
+
+.compare-bar-good {
+  background: var(--chart-1);
+}
+
+.compare-bar-bad {
+  background: var(--chart-5);
+}
+
+.compare-bar-flat {
+  background: var(--chart-4);
 }
 </style>

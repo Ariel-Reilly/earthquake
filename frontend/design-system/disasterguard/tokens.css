@@ -150,10 +150,14 @@
   --radius-xs: 4px;      /* 细节元素 */
   --radius-sm: 6px;      /* 徽章、标签 */
   --radius-md: 10px;     /* 按钮、输入框 */
-  --radius-lg: 16px;     /* 卡片（截图式大圆角）*/
+  --radius-lg: 16px;     /* @deprecated v5.1：8/12/16 档不在本层使用，新代码改用 --radius-container(20) */
   --radius-xl: 20px;     /* 大卡片、模态框 */
-  --radius-2xl: 28px;    /* 特大容器 */
+  --radius-2xl: 28px;    /* @deprecated v5.1：特大容器档超出两档口径，新代码改用 --radius-container(20) */
   --radius-full: 9999px; /* 圆形/胶囊 */
+
+  /* v5.1 两档圆角（新代码唯一允许的圆角口径；容器 20 / 内元素 10） */
+  --radius-container: 20px;
+  --radius-inner: 10px;
 
   /* 旧变量兼容映射 */
   --r-xs: var(--radius-xs);

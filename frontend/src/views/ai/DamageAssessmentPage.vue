@@ -1030,7 +1030,7 @@ onMounted(async () => {
   padding: 2px 8px;
   background: var(--c-brand-mist);
   color: var(--c-brand);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1273,7 +1273,7 @@ onMounted(async () => {
 .dap-risk-tag {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-inner);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;

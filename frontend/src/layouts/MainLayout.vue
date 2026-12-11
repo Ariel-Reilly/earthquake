@@ -1,10 +1,11 @@
+<script setup>
 /**
  * 主布局组件（经典双层导航：顶栏 + 一级横向 Tab + 左侧平铺二级）
  *
  * 布局结构（由上到下）：
  * - 顶部：TopToolbar（64px，内嵌一级导航）
  * - 主体：Flex 布局
- *   - 左侧：SidebarNav（260px，平铺当前大类的子菜单）
+ *   - 左侧：SidebarNav（260px；>1024px 可折叠为 72px 图标窄栏）
  *   - 右侧：ContentArea（flex:1，滚动）
  *
  * 联动逻辑：
@@ -15,10 +16,9 @@
  *
  * @component
  */
-<script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ShieldCheck, X } from 'lucide-vue-next'
+import { ShieldCheck, PanelLeft, X } from 'lucide-vue-next'
 import TopToolbar from '../components/layout/TopToolbar.vue'
 import SidebarNav from '../components/layout/SidebarNav.vue'
 import ContentArea from '../components/layout/ContentArea.vue'
@@ -26,6 +26,7 @@ import RuntimeModeBadge from '../components/common/RuntimeModeBadge.vue'
 import NotificationDrawer from '../components/notification/NotificationDrawer.vue'
 import GlobalAlarmModal from '../components/alarm/GlobalAlarmModal.vue'
 import { useEscapeClose } from '../composables/useEscapeClose'
+import { useSidebarCollapse } from '../composables/useSidebarCollapse'
 import { createVisibilityAwareInterval } from '../utils/visibilityPolling'
 import { getAllowedMenuPaths, getAuthRole } from '../stores/auth'
 import { NAV_GROUPS, dashboardMenu } from '../data/dashboardData'
@@ -33,6 +34,34 @@ import { dashboardApi } from '../services/dashboardApi'
 
 const route = useRoute()
 const router = useRouter()
+
+// 侧边栏折叠：唯一状态来源（localStorage 持久化），SidebarNav 只通过 prop 消费。
+// 折叠仅桌面 >1024px 生效；≤1024px 抽屉行为由 CSS 保持原样，状态保留供回到桌面时沿用。
+const {
+  collapsed: sidebarCollapsed,
+  toggle: toggleSidebarCollapse,
+  setCollapsed: setSidebarCollapsed,
+} = useSidebarCollapse()
+
+/** 桌面断点：与 MainLayout 折叠 CSS 的 1025px 保持一致 */
+const DESKTOP_SIDEBAR_MIN = 1025
+const isDesktopSidebar = ref(
+  typeof window !== 'undefined' && window.innerWidth >= DESKTOP_SIDEBAR_MIN,
+)
+
+function syncDesktopSidebar() {
+  isDesktopSidebar.value = window.innerWidth >= DESKTOP_SIDEBAR_MIN
+}
+
+/** 实际生效的折叠态：≤1024px 一律视为未折叠（折叠样式与按钮都禁用） */
+const effectiveSidebarCollapsed = computed(
+  () => isDesktopSidebar.value && sidebarCollapsed.value,
+)
+
+/** 折叠态下的二级菜单展开请求：先把侧栏展开，再由 SidebarNav 打开子列表 */
+function expandSidebar() {
+  setSidebarCollapsed(false)
+}
 
 const userRole = computed(() => getAuthRole())
 const allowedPaths = computed(() => getAllowedMenuPaths(userRole.value))
@@ -86,7 +115,9 @@ function resolveGroupId(path) {
 
 /**
  * 当前页标题：同样按最长前缀匹配菜单名，供 ContentArea 的全局页头使用。
- * 详情页/工作台自带 h1 时通过 route.meta.hidePageTitle 隐藏，避免双标题。
+ * 全局页头默认视觉隐藏（ContentArea 用 .sr-only 保留唯一 h1 语义），
+ * 只有 route.meta.showPageTitle === true 的单页恢复可见；
+ * 自带 h1 的页面通过 route.meta.hidePageTitle 让本函数返回 ''，避免双 h1。
  */
 function resolvePageTitle(path) {
   let bestLen = 0
@@ -102,9 +133,10 @@ function resolvePageTitle(path) {
   return bestLabel
 }
 
-const pageTitle = computed(() =>
-  route.meta?.hidePageTitle ? '' : resolvePageTitle(route.path),
-)
+const pageTitle = computed(() => (route.meta?.hidePageTitle ? '' : resolvePageTitle(route.path)))
+
+/** 全局页头是否视觉可见：默认隐藏（仅 sr-only 保留 h1 语义），单页 meta 可恢复 */
+const showPageTitle = computed(() => route.meta?.showPageTitle === true)
 
 /**
  * 当前激活的大类 ID。
@@ -182,9 +214,9 @@ async function refreshDynamicBadges() {
         (Number(todoSummary.openEmergency) || 0)
       dynamicBadges.value['/dashboard/todo'] = String(todoTotal)
       const approvalPending =
-        (approvalStat && typeof approvalStat.pending === 'number'
+        approvalStat && typeof approvalStat.pending === 'number'
           ? Number(approvalStat.pending)
-          : Number(todoSummary.approval) || 0)
+          : Number(todoSummary.approval) || 0
       dynamicBadges.value['/dashboard/approvals'] = String(approvalPending)
     } else if (approvalStat && typeof approvalStat.pending === 'number') {
       dynamicBadges.value['/dashboard/approvals'] = String(approvalStat.pending)
@@ -341,6 +373,8 @@ removeBeforeRoute = router.beforeEach((to, from, next) => {
 removeAfterRoute = router.afterEach(() => endRouteLoading())
 
 onMounted(() => {
+  syncDesktopSidebar()
+  window.addEventListener('resize', syncDesktopSidebar)
   refreshDynamicBadges()
   // 页面隐藏时停掉 60s 徽标轮询；短暂切标签不立刻补刷（避免 5 个统计接口一起涌出），
   // 离开超过 1 分钟才在恢复时补一次。
@@ -352,6 +386,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   removeBeforeRoute?.()
   removeAfterRoute?.()
+  window.removeEventListener('resize', syncDesktopSidebar)
   if (routeLoadingTimer !== null) {
     window.clearTimeout(routeLoadingTimer)
     routeLoadingTimer = null
@@ -385,7 +420,7 @@ onBeforeUnmount(() => {
       <aside
         id="app-sidebar"
         class="main-layout-sidebar"
-        :class="{ 'is-mobile-open': mobileSidebarOpen }"
+        :class="{ 'is-mobile-open': mobileSidebarOpen, 'is-collapsed': effectiveSidebarCollapsed }"
       >
         <!-- 移动端抽屉关闭：仅 ≤768px 显示，避免用户只能点遮罩 -->
         <button
@@ -397,23 +432,43 @@ onBeforeUnmount(() => {
         >
           <X :size="18" aria-hidden="true" />
         </button>
-        <!-- 平铺显示当前大类的子菜单 -->
+        <!-- 桌面折叠开关：仅 >1024px 显示；≤1024px 抽屉模式不用折叠 -->
+        <button
+          type="button"
+          class="sidebar-collapse-btn"
+          :aria-expanded="!effectiveSidebarCollapsed"
+          :aria-label="effectiveSidebarCollapsed ? '展开导航' : '收起导航'"
+          :title="effectiveSidebarCollapsed ? '展开导航' : '收起导航'"
+          aria-controls="app-sidebar"
+          @click="toggleSidebarCollapse"
+        >
+          <PanelLeft :size="18" aria-hidden="true" />
+        </button>
+        <!-- 平铺显示当前大类的子菜单；折叠态由 prop 驱动，本组件不持有状态 -->
         <SidebarNav
           :group="activeGroup"
           :allowed-paths="allowedPaths"
           :badges="dynamicBadges"
           :current-path="route.path"
+          :collapsed="effectiveSidebarCollapsed"
           @navigate="handleSidebarNavigate"
+          @request-expand="expandSidebar"
         />
       </aside>
 
       <main class="main-layout-content">
-        <div v-if="routeLoading" class="route-loading-bar" role="progressbar" aria-label="页面加载中">
+        <div
+          v-if="routeLoading"
+          class="route-loading-bar"
+          role="progressbar"
+          aria-label="页面加载中"
+        >
           <span></span>
         </div>
         <ContentArea
           :title="pageTitle"
           :page-group="activeGroup?.label || ''"
+          :show-page-title="showPageTitle"
           :show-search="false"
           :show-filter="false"
           :show-create="false"
@@ -499,6 +554,11 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+/* 桌面折叠按钮：默认隐藏，仅 >1024px 生效（≤1024px 抽屉模式不使用折叠） */
+.sidebar-collapse-btn {
+  display: none;
+}
+
 /* ── 右侧内容区：flex:1，独立滚动 ── */
 .main-layout-content {
   position: relative;
@@ -577,6 +637,55 @@ onBeforeUnmount(() => {
   }
 }
 
+/* ── 桌面折叠：>1024px 生效；≤1024px 的 220px / 抽屉行为保持零改动 ──
+   折叠宽度 72px（展开仍 260px），只过渡 width；内容区 flex:1 自然变宽，
+   .main-layout-content 已有 min-width:0 + 独立滚动，不会产生横向滚动。 */
+@media (width >= 1025px) {
+  .main-layout-sidebar {
+    display: flex;
+    flex-direction: column;
+    transition: width 180ms var(--ease-out);
+  }
+
+  .main-layout-sidebar :deep(.sidebar-nav) {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+
+  .main-layout-sidebar.is-collapsed {
+    width: 72px;
+  }
+
+  .sidebar-collapse-btn {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 10px auto 2px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm, 6px);
+    background: transparent;
+    color: var(--shell-text);
+    cursor: pointer;
+    transition:
+      background-color var(--motion-fast) var(--motion-ease-standard),
+      color var(--motion-fast) var(--motion-ease-standard);
+  }
+
+  .sidebar-collapse-btn :deep(svg) {
+    stroke-width: 1.75;
+  }
+
+  .sidebar-collapse-btn:hover {
+    background: var(--shell-hover);
+    color: var(--shell-text);
+  }
+}
+
 @media (width <= 768px) {
   /* ── 侧栏抽屉（修复：<=768px 侧栏 display:none 且全站无入口）──
      不再 display:none（那样二级页面在手机上彻底不可达），改为
@@ -591,6 +700,7 @@ onBeforeUnmount(() => {
     z-index: var(--z-sidebar, 45); /* 高于顶栏(40)，低于弹窗(50) */
     visibility: hidden;
     transform: translateX(-100%);
+
     /* 抽屉进出场：用 motion 令牌（--motion-base 面板/抽屉档），只动 transform /
        visibility / box-shadow，不动 width/left，避免每帧触发重排。 */
     transition:
