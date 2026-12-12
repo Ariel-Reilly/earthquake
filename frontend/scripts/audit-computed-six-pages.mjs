@@ -43,8 +43,46 @@ const PAGES = [
 ]
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
-const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u-admin', username: 'admin', role: 'admin', exp: 4102444800 })}.mock`
+
+/**
+ * 认证：必须用真后端签发的 token。旧版用伪造的 `.mock` JWT，真后端 401 →
+ * 路由守卫跳 WelcomePage，computed 抓到的全是欢迎页的 3 张 `.card.reveal`，
+ * 「Overview computed=3」是假象（2026-12-12 实测）。
+ * 优先读 AUDIT_TOKEN 环境变量，否则从 AUDIT_BACKEND 登录拿。
+ */
+const BACKEND = process.env.AUDIT_BACKEND || 'http://127.0.0.1:8080'
+async function getToken() {
+  if (process.env.AUDIT_TOKEN) return process.env.AUDIT_TOKEN
+  try {
+    const r = await fetch(`${BACKEND}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'admin123' }),
+      signal: AbortSignal.timeout(5000),
+    })
+    const json = await r.json()
+    const token = json?.data?.token ?? json?.data?.accessToken
+    if (token) return token
+  } catch (e) {
+    console.warn(`[audit] 后端登录失败：${e.message}；将尝试用注入的 token`)
+  }
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u-admin', username: 'admin', role: 'admin', exp: 4102444800 })}.mock`
+}
+const token = await getToken()
+let sessionUser = { id: 'u-admin', username: 'admin', name: '管理员', role: 'admin' }
+if (!process.env.AUDIT_TOKEN) {
+  try {
+    const r = await fetch(`${BACKEND}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'admin123' }),
+      signal: AbortSignal.timeout(5000),
+    })
+    const json = await r.json()
+    if (json?.data?.user) sessionUser = json.data.user
+  } catch { /* 用默认 user */ }
+}
 
 async function pickCdp() {
   try {
@@ -98,6 +136,7 @@ class Cdp {
 
 const { cdp, child } = await pickCdp()
 const results = []
+const navigationErrors = []
 try {
   const tab = await (await fetch(`${cdp}/json/new?${encodeURIComponent(BASE)}`, { method: 'PUT' })).json()
   const c = new Cdp(tab.webSocketDebuggerUrl)
@@ -105,15 +144,35 @@ try {
   await c.send('Page.enable')
   await c.send('Runtime.enable')
   await c.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
-  await c.send('Page.navigate', { url: BASE })
-  await sleep(500)
-  await c.send('Runtime.evaluate', {
-    expression: `localStorage.setItem('disasterguard_token','${token}');localStorage.setItem('disasterguard_user',JSON.stringify({id:'u-admin',username:'admin',name:'管理员',role:'admin'}));`,
+  // 关键：必须先让应用在公开页 `/` 完成 auth store 初始化（它会以无 token 调
+  // clearAuthSession()），再注入 token。否则注入太早会被初始化清空（tokenLen=0 →
+  // 守卫踢回欢迎页，computed 全错）。截图脚本 sleep 1200ms 是同一原因。
+  await c.send('Page.navigate', { url: `${BASE}/` })
+  await sleep(1500)
+  // 关键：user 必须两层 JSON.stringify。一层只会生成 JS 对象字面量，
+  // localStorage.setItem 会把它存成 "[object Object]"，safeParse 解析失败 →
+  // user=null → role 空 → 守卫 clearAuthSession 踢回 `/`（2026-12-12 实测踩坑，
+  // 截图脚本用的是 `JSON.stringify(${JSON.stringify(session.user)})` 两层写法）。
+  const injected = await c.send('Runtime.evaluate', {
+    expression: `localStorage.setItem('disasterguard_token',${JSON.stringify(token)});localStorage.setItem('disasterguard_user',${JSON.stringify(JSON.stringify(sessionUser))});JSON.stringify({tokenLen:(localStorage.getItem('disasterguard_token')||'').length,user:localStorage.getItem('disasterguard_user')})`,
+    returnByValue: true,
   })
+  console.log(`[audit] 注入回读 ${injected.result?.value}（token 预期 ${token.length}）`)
 
   for (const [route, name, file] of PAGES) {
     await c.send('Page.navigate', { url: `${BASE}${route}` })
     await sleep(3000)
+    // 导航验证：若被守卫踢回 WelcomePage，computed 抓的是欢迎页卡片，结果全错。
+    const nav = await c.send('Runtime.evaluate', {
+      expression: `JSON.stringify({path:location.pathname, tokenLen:(localStorage.getItem('disasterguard_token')||'').length, role:JSON.parse(localStorage.getItem('disasterguard_user')||'{}').role})`, returnByValue: true,
+    })
+    const navInfo = JSON.parse(nav.result?.value || '{}')
+    const actualPath = navInfo.path || ''
+    if (actualPath !== route) {
+      navigationErrors.push(`${name}: 期望 ${route}，实际 ${actualPath}`)
+      console.warn(`[audit] ⚠ ${name} 导航到 ${actualPath}，tokenLen=${navInfo.tokenLen} role=${navInfo.role}（非目标路由，跳过实测）`)
+      continue
+    }
     // 与两态截图一致：强制 glass 皮肤后再读 computed；这是材质设计的生效态。
     await c.send('Runtime.evaluate', { expression: `document.documentElement.setAttribute('data-skin','glass');` })
     await sleep(350)
@@ -192,5 +251,38 @@ writeFileSync(
   ),
 )
 const sum = (k) => results.reduce((a, r) => a + r[k], 0)
+const lines = [
+  '# computed 材质实测三列对照（glass 皮肤，criterion v2）',
+  '',
+  '判据：(bg-alpha>0.02 || bg-image!=none) && radius>=8 && (backdrop!=none || border-top-alpha>0)',
+  '静态 = card-scan 的 M2（含 `.card`/`.card.reveal` 等 legacy 隐式材质类名兜底）；',
+  '自声明 = `data-tier="m2"` 且未被去材质类扣除；computed = 本脚本在真页面读 getComputedStyle 实测。',
+  '',
+  '页面                       静态  自声明  computed  差值(静态-computed)',
+]
+for (const r of results) {
+  const name = r.name.padEnd(26, ' ')
+  lines.push(
+    `${name} ${String(r.staticCount).padStart(3)}  ${String(r.declared).padStart(4)}  ${String(r.computed).padStart(6)}  ${String(r.staticCount - r.computed).padStart(4)}`,
+  )
+}
+lines.push('', `合计：静态=${sum('staticCount')} 自声明=${sum('declared')} computed=${sum('computed')}`)
+lines.push('', '差值来源（逐页，仅列 |静态-computed|>0）：')
+for (const r of results) {
+  const delta = r.staticCount - r.computed
+  if (delta === 0) continue
+  // computed 只统计当前真实可见元素（getClientRects>0）；静态多算的通常是
+  // 加载/错误态占位容器（运行时不渲染）或填充/描边未达判据的元素。具体类名见报告。
+  lines.push(`  - ${r.name}: 静态比 computed 多 ${delta}（加载/错误态占位或填充描边未达判据；逐类名见 phase16 报告）`)
+}
+const txt = path.join(OUT_DIR, 'computed-material-six.txt')
+writeFileSync(txt, lines.join('\n') + '\n')
 console.log(`\n判据 v2：(bg-alpha>0.02 || bg-image!=none) && radius>=8 && (backdrop!=none || border-top-alpha>0)；旧 shadow 判据作废`)
-console.log(`合计：静态=${sum('staticCount')} 自声明=${sum('declared')} computed=${sum('computed')}；JSON=${path.relative(process.cwd(), out)}`)
+console.log(`合计：静态=${sum('staticCount')} 自声明=${sum('declared')} computed=${sum('computed')}；JSON=${path.relative(process.cwd(), out)} TXT=${path.relative(process.cwd(), txt)}`)
+if (navigationErrors.length) {
+  console.error(`\n❌ ${navigationErrors.length} 页导航失败（computed 数据不可信）：`)
+  for (const e of navigationErrors) console.error(`   - ${e}`)
+  process.exitCode = 2
+} else {
+  console.log(`\n✅ 导航校验：${results.length}/${PAGES.length} 页均到达目标路由（token 有效）`)
+}

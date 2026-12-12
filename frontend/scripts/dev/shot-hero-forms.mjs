@@ -28,6 +28,12 @@ const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
 const VIEW_W = Number(process.env.SHOT_W || 1440)
 const VIEW_H = Number(process.env.SHOT_H || 900)
 const VIEW_TAG = `${VIEW_W}x${VIEW_H}`
+/**
+ * 皮肤：默认跟随应用（玻璃）。SHOT_SKIN=plain 时截图前移除 data-skin，
+ * 用于验证 --chart-* 的 :root 兜底生效——非玻璃皮肤下主角图曲线仍可见。
+ */
+const SKIN = process.env.SHOT_SKIN || ''
+const SKIN_TAG = SKIN ? `.${SKIN}` : ''
 const ONLY = (process.env.SHOT_PAGES || '').split(',').map((s) => s.trim()).filter(Boolean)
 const ALL_PAGES = [
   ['overview', '/dashboard'],
@@ -237,6 +243,20 @@ const kpiProbeExpr = `(() => {
 for (const [name, route] of PAGES) {
   await c.send('Page.navigate', { url: `${BASE}${route}` })
   await sleep(3600)
+  // 非玻璃皮肤：用 MutationObserver 持续移除 data-skin，防止 useGlassSkin 在路由切换后重写
+  if (SKIN === 'plain') {
+    await evaluate(`(() => {
+      document.documentElement.removeAttribute('data-skin');
+      if (!window.__skinGuard) {
+        window.__skinGuard = new MutationObserver(() => {
+          if (document.documentElement.hasAttribute('data-skin')) {
+            document.documentElement.removeAttribute('data-skin');
+          }
+        });
+        window.__skinGuard.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
+      }
+    })()`)
+  }
   // 预警会弹全局告警层，挡住主角图；只隐藏浮层，不改数据与页面状态
   await evaluate(`document.querySelectorAll('.alarm-overlay, .alarm-modal').forEach((el) => { el.style.display = 'none' })`)
   await sleep(400)
@@ -245,10 +265,21 @@ for (const [name, route] of PAGES) {
     const hero = document.querySelector('.hero-chart');
     const heat = document.querySelector('.hero-heat');
     const bars = document.querySelectorAll('.hero-bars li');
+    const firstCell = document.querySelector('.hero-heat-cell');
+    const polyline = document.querySelector('.hero-chart-svg polyline');
+    const rect = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 };
+    };
     return {
       form: hero?.dataset?.heroForm || '',
+      skin: document.documentElement.getAttribute('data-skin') || '(none)',
       head: document.querySelector('.hero-chart-head')?.innerText?.trim() || '',
       note: document.querySelector('.hero-chart-note')?.innerText?.trim() || '',
+      heroBox: rect(hero),
+      cellBox: rect(firstCell),
+      stroke: polyline ? getComputedStyle(polyline).stroke : '',
       heatRows: heat ? heat.querySelectorAll('.hero-heat-row').length : 0,
       heatCells: heat ? heat.querySelectorAll('.hero-heat-cell').length : 0,
       bars: bars.length,
@@ -259,7 +290,7 @@ for (const [name, route] of PAGES) {
   })()`)
 
   const shot = await c.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
-  const file = path.join(OUT, `${name}-${SET}.${VIEW_TAG}.png`)
+  const file = path.join(OUT, `${name}-${SET}.${VIEW_TAG}${SKIN_TAG}.png`)
   fs.writeFileSync(file, Buffer.from(shot.data, 'base64'))
   fs.writeFileSync(file.replace(/\.png$/, '.json'), JSON.stringify(probe, null, 2))
   report.pages[name] = { ...probe, file }

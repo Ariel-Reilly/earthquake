@@ -31,6 +31,8 @@
     "check:card-budget": "node scripts/check-card-budget.mjs --mode=report",
     "audit:kpi-paged": "node scripts/audit-kpi-paged.mjs",
     "check:kpi-paged": "node scripts/audit-kpi-paged.mjs --gate",
+    "audit:chart-tokens": "node scripts/audit-chart-tokens.mjs",
+    "check:chart-tokens": "node scripts/audit-chart-tokens.mjs --gate",
     "check:tier-markers": "node scripts/check-tier-markers.mjs --mode=gate",
     "check:viewport-lock": "node scripts/check-viewport-lock.mjs",
     "check:card-variety": "node scripts/check-card-variety.mjs --mode=report",

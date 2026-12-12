@@ -1,9 +1,21 @@
-DevicesPage              静态=3  自声明=2  computed=2  候选=3
-WarningsPage             静态=3  自声明=2  computed=2  候选=3
-ConfirmationWorkbench    静态=1  自声明=1  computed=1  候选=2
-EmergencyPage            静态=2  自声明=2  computed=2  候选=7
-SystemMonitor            静态=1  自声明=1  computed=1  候选=5
-HazardsListPage          静态=2  自声明=2  computed=1  候选=2
+# computed 材质实测三列对照（glass 皮肤，criterion v2）
 
-判据 v2：(bg-alpha>0.02 || bg-image!=none) && radius>=8 && (backdrop!=none || border-top-alpha>0)；旧 shadow 判据作废
-合计：静态=12 自声明=10 computed=9；JSON=reports\computed-material-six.json
+判据：(bg-alpha>0.02 || bg-image!=none) && radius>=8 && (backdrop!=none || border-top-alpha>0)
+静态 = card-scan 的 M2（含 `.card`/`.card.reveal` 等 legacy 隐式材质类名兜底）；
+自声明 = `data-tier="m2"` 且未被去材质类扣除；computed = 本脚本在真页面读 getComputedStyle 实测。
+
+页面                       静态  自声明  computed  差值(静态-computed)
+OverviewPage                 2     2       2     0
+DevicesPage                  3     2       2     1
+WarningsPage                 3     2       2     1
+ConfirmationWorkbench        1     1       1     0
+EmergencyPage                2     2       2     0
+SystemMonitor                1     1       1     0
+HazardsListPage              2     2       1     1
+
+合计：静态=14 自声明=12 computed=11
+
+差值来源（逐页，仅列 |静态-computed|>0）：
+  - DevicesPage: 静态比 computed 多 1（加载/错误态占位或填充描边未达判据；逐类名见 phase16 报告）
+  - WarningsPage: 静态比 computed 多 1（加载/错误态占位或填充描边未达判据；逐类名见 phase16 报告）
+  - HazardsListPage: 静态比 computed 多 1（加载/错误态占位或填充描边未达判据；逐类名见 phase16 报告）
