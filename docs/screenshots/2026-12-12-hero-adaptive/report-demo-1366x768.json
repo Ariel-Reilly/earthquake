@@ -4,21 +4,54 @@
   "viewport": "1366x768",
   "pages": {
     "overview": {
-      "form": "heat",
-      "head": "24h 新增预警\n共 77 起 · 峰值 14 起/小时",
+      "form": "bar",
+      "skin": "glass",
+      "head": "24h 新增预警",
       "note": "",
-      "heatRows": 4,
-      "heatCells": 96,
-      "bars": 0,
+      "heroBox": {
+        "w": 1058,
+        "h": 48
+      },
+      "cellBox": null,
+      "stroke": "",
+      "heatRows": 0,
+      "heatCells": 0,
+      "bars": 4,
       "svgPoints": 0,
       "badge": "演示数据",
       "overflowX": false,
       "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-hero-adaptive\\overview-demo.1366x768.png"
     },
+    "devices": {
+      "form": "trend",
+      "skin": "glass",
+      "head": "24h 在线率",
+      "note": "",
+      "heroBox": {
+        "w": 1058,
+        "h": 48
+      },
+      "cellBox": null,
+      "stroke": "rgb(44, 122, 63)",
+      "heatRows": 0,
+      "heatCells": 0,
+      "bars": 0,
+      "svgPoints": 24,
+      "badge": "演示数据",
+      "overflowX": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-hero-adaptive\\devices-demo.1366x768.png"
+    },
     "warnings": {
       "form": "trend",
+      "skin": "(none)",
       "head": "24h 告警趋势",
       "note": "",
+      "heroBox": {
+        "w": 1058,
+        "h": 48
+      },
+      "cellBox": null,
+      "stroke": "rgb(44, 122, 63)",
       "heatRows": 0,
       "heatCells": 0,
       "bars": 0,

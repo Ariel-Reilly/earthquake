@@ -1,7 +1,14 @@
 {
   "form": "trend",
-  "head": "24h 在线率\n截至 01:00 · 当前 62.5%",
+  "skin": "glass",
+  "head": "24h 在线率\n截至 11:00 · 当前 85.6%",
   "note": "",
+  "heroBox": {
+    "w": 1132,
+    "h": 200
+  },
+  "cellBox": null,
+  "stroke": "rgb(44, 122, 63)",
   "heatRows": 0,
   "heatCells": 0,
   "bars": 0,

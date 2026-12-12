@@ -1,7 +1,17 @@
 {
   "form": "heat",
-  "head": "24h 新增预警\n共 77 起 · 峰值 14 起/小时",
+  "skin": "glass",
+  "head": "24h 新增预警\n共 77 起 · 峰值 12 起/小时",
   "note": "",
+  "heroBox": {
+    "w": 1132,
+    "h": 200
+  },
+  "cellBox": {
+    "w": 42,
+    "h": 35
+  },
+  "stroke": "",
   "heatRows": 4,
   "heatCells": 96,
   "bars": 0,

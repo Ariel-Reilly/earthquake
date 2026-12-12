@@ -1,7 +1,14 @@
 {
   "form": "trend",
+  "skin": "(none)",
   "head": "24h 告警趋势",
   "note": "",
+  "heroBox": {
+    "w": 1058,
+    "h": 48
+  },
+  "cellBox": null,
+  "stroke": "rgb(44, 122, 63)",
   "heatRows": 0,
   "heatCells": 0,
   "bars": 0,
