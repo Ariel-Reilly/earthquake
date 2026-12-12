@@ -1,0 +1,66 @@
+# Workbench「同屏只有一个待办总数」真机断言（headless Chrome CDP）
+时间：2026-12-12T11:24:55.483Z   视口：1440x900   登录态：real-login
+页面：http://127.0.0.1:5199/dashboard/workbench
+接口真值：mine.total=40 mine.open=30 all.total=44
+
+PASS  摘要条「我的待办」数字 = 接口 scope=mine.total
+      摘要条=40 项(40) / 接口 mine.total=40
+PASS  主角图标题「我的待办 N 项」N = 摘要条数字（两处数字相等）
+      主角图标题="我的待办 40 项"(40) / 摘要条=40
+PASS  队列头「N 项」N = 摘要条数字
+      队列头="40 项"(40) / 摘要条=40
+PASS  左栏「我的待办 · 按类型」各行之和 = 主数字（同口径）
+      左栏 [17,16,5,2] 合计=40 / 主数字=40
+PASS  页面无旧文案「待我处理」
+      body.innerText 含「待我处理」=false
+PASS  全员排队仅在脚注出现、标注「全员排队」且不等于主数字
+      脚注="全员排队 44 项 · 6 类（不在我的清单内）" / 接口 all.total=44
+PASS  可见 M2 ≤ 3
+      可见 M2=3
+PASS  唯一滚动层存在
+      data-scroll=main 可见=true
+PASS  外层无横向溢出
+      {"scrollWidth":1440,"clientWidth":1440,"scrollHeight":900,"clientHeight":900}
+PASS  页内无未捕获错误
+      []
+
+合计：10/10 PASS
+
+── DOM 快照 ──
+{
+  "url": "/dashboard/workbench",
+  "summaryLabel": "我的待办",
+  "summaryValue": "40 项",
+  "summaryNumber": 40,
+  "summaryNote": "未闭环 30 项",
+  "heroTitle": "我的待办 40 项",
+  "heroText": "我的待办 40 项4 类状态 · 共 40 项待处理18项已逾期12项已完成8项已取消2项",
+  "heroTitleNumber": 40,
+  "queueCount": "40 项",
+  "queueNumber": 40,
+  "railValues": [
+    17,
+    16,
+    5,
+    2
+  ],
+  "railLabels": [
+    "待确认事件",
+    "待发布预警",
+    "待审批",
+    "应急处置"
+  ],
+  "railSum": 40,
+  "footnote": "全员排队 44 项 · 6 类（不在我的清单内）",
+  "footnoteNumber": 44,
+  "hasOldLabel": false,
+  "m2Visible": 3,
+  "hasScroller": true,
+  "outer": {
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "scrollHeight": 900,
+    "clientHeight": 900
+  },
+  "errors": []
+}

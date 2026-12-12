@@ -37,7 +37,7 @@ export const dashboardMenu = [
   },
   {
     path: '/dashboard/real-time-map',
-    label: '实时监测地图',
+    label: '监测地图',
     icon: 'Map',
     group: 'monitor',
     order: 2,
@@ -191,7 +191,6 @@ export const dashboardMenu = [
 
   // ── 设备与数据 ────────────────────────────────────────────────
   { path: '/dashboard/devices', label: '设备管理', icon: 'Radio', group: 'data', order: 1 },
-  { path: '/dashboard/device-map', label: '设备地图', icon: 'MapPin', group: 'data', order: 2 },
   {
     path: '/dashboard/devices/ota',
     label: 'OTA 升级',
@@ -369,7 +368,7 @@ export const moduleMeta = {
   '/dashboard/ai-models': { title: 'AI 模型管理' },
   '/dashboard/notice-templates': { title: '通知模板' },
   '/dashboard/devices/ota': { title: 'OTA 与边缘升级' },
-  '/dashboard/device-map': { title: '设备地图与轨迹回放' },
+  '/dashboard/device-map': { title: '监测地图（设备 / 轨迹图层）' },
   '/dashboard/data-catalog': { title: '数据资产目录' },
   '/dashboard/account-security': { title: '账号安全' },
   '/dashboard/zone': { title: '区域专项大屏' },

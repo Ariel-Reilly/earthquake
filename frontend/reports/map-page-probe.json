@@ -1,0 +1,922 @@
+{
+  "generatedAt": "2026-12-12T11:24:47.449Z",
+  "base": "http://127.0.0.1:5199",
+  "backend": "http://127.0.0.1:8080",
+  "loginMode": "real-login",
+  "viewport": "1440x900",
+  "checks": [
+    {
+      "name": "图例 .legend-list--types li 恰好 6 行",
+      "pass": true,
+      "detail": "6 行：视频监控=28 / GNSS 位移站=18 / 裂缝计=18 / 雨量计=14 / 倾角计=13 / 水位计=7"
+    },
+    {
+      "name": "图例每行都带数字（正整数）且 6 行合计 = 接口 top6 合计",
+      "pass": true,
+      "detail": "DOM 数字=28+18+18+14+13+7=98 / 接口 top6=[[\"camera\",28],[\"gnss\",18],[\"crack_meter\",18],[\"rain_gauge\",14],[\"inclinometer\",13],[\"water_level\",7]] 合计=98（设备总数 104）"
+    },
+    {
+      "name": "无 .legend-empty（“当前视野没有设备”不出现）",
+      "pass": true,
+      "detail": "legend-empty exists=false"
+    },
+    {
+      "name": "左栏图层计数非 0 且与接口一致（灾害/设备/预警）",
+      "pass": true,
+      "detail": "DOM={\"灾害点\":\"5\",\"监测设备\":\"104\",\"预警事件\":\"593\",\"AI 实时监测\":\"0\",\"气象叠加\":\"—\",\"值守人员\":\"—\"} / 接口 hazards=5 devices=104 warnings=593"
+    },
+    {
+      "name": "[data-map-hero] 存在且可见",
+      "pass": true,
+      "detail": "{\"exists\":true,\"rect\":{\"top\":182,\"left\":524,\"width\":892,\"height\":588},\"visible\":true}"
+    },
+    {
+      "name": "点位已铺到地图（controller.getItems 注册表 = 灾害+设备+预警）",
+      "pass": true,
+      "detail": "{\"ok\":true,\"count\":702,\"byLayer\":{\"GOV_PUBLIC\":5,\"unknown\":697},\"zoom\":8.04} / 接口合计 702"
+    },
+    {
+      "name": "页内无未捕获错误（TDZ ReferenceError 等）",
+      "pass": true,
+      "detail": "{\"windowErrors\":[],\"cdpExceptions\":[]}"
+    },
+    {
+      "name": "三 tab 的 layout 几何完全一致（布局不切换）",
+      "pass": true,
+      "detail": "overview(初始):{\"top\":182,\"left\":284,\"width\":1132,\"height\":588} | overview(点击=态势总览):{\"top\":182,\"left\":284,\"width\":1132,\"height\":588} | devices(点击=设备分布):{\"top\":182,\"left\":284,\"width\":1132,\"height\":588} | track(点击=轨迹回放):{\"top\":182,\"left\":284,\"width\":1132,\"height\":588}"
+    },
+    {
+      "name": "三 tab 的 stage 几何完全一致（布局不切换）",
+      "pass": true,
+      "detail": "overview(初始):{\"top\":182,\"left\":524,\"width\":892,\"height\":588} | overview(点击=态势总览):{\"top\":182,\"left\":524,\"width\":892,\"height\":588} | devices(点击=设备分布):{\"top\":182,\"left\":524,\"width\":892,\"height\":588} | track(点击=轨迹回放):{\"top\":182,\"left\":524,\"width\":892,\"height\":588}"
+    },
+    {
+      "name": "三 tab 的 scroller 几何完全一致（布局不切换）",
+      "pass": true,
+      "detail": "overview(初始):{\"top\":182,\"left\":284,\"width\":240,\"height\":588} | overview(点击=态势总览):{\"top\":182,\"left\":284,\"width\":240,\"height\":588} | devices(点击=设备分布):{\"top\":182,\"left\":284,\"width\":240,\"height\":588} | track(点击=轨迹回放):{\"top\":182,\"left\":284,\"width\":240,\"height\":588}"
+    },
+    {
+      "name": "固定栈高度三 tab 一致（stage 高度差 ≤1px）",
+      "pass": true,
+      "detail": "stage 高度=588 / 588 / 588 / 588"
+    },
+    {
+      "name": "三 tab 布局列一致（grid-template-columns）",
+      "pass": true,
+      "detail": "overview(初始):none | overview(点击=态势总览):none | devices(点击=设备分布):none | track(点击=轨迹回放):none"
+    },
+    {
+      "name": "三 tab 外层均无滚动（scrollHeight == clientHeight）",
+      "pass": true,
+      "detail": "overview(初始):900/900 | overview(点击=态势总览):900/900 | devices(点击=设备分布):900/900 | track(点击=轨迹回放):900/900"
+    },
+    {
+      "name": "三 tab 唯一滚动层仍是左栏（.layer-panel）",
+      "pass": true,
+      "detail": "overview(初始):588px | overview(点击=态势总览):588px | devices(点击=设备分布):588px | track(点击=轨迹回放):588px"
+    },
+    {
+      "name": "三个 tab 按钮文案 = 态势总览/设备分布/轨迹回放",
+      "pass": true,
+      "detail": "态势总览/设备分布/轨迹回放"
+    },
+    {
+      "name": "T9 track tab 下地图舞台仍可见（地图常驻、永不 display:none）",
+      "pass": true,
+      "detail": "{\"mapStageVisible\":true,\"stage\":{\"top\":182,\"left\":524,\"width\":892,\"height\":588}}"
+    },
+    {
+      "name": "T9 轨迹回放是绝对定位覆盖层且与舞台同几何（不切布局）",
+      "pass": true,
+      "detail": "{\"overlay\":{\"visible\":true,\"rect\":{\"top\":182,\"left\":524,\"width\":892,\"height\":588},\"position\":\"absolute\"},\"stage\":{\"top\":182,\"left\":524,\"width\":892,\"height\":588}}"
+    },
+    {
+      "name": "T6/T9 往返回切后地图不白图（canvas≥1、舞台可见且高≥500、点位 702 仍在）",
+      "pass": true,
+      "detail": "{\"canvasCount\":1,\"mapStageVisible\":true,\"stage\":{\"top\":182,\"left\":524,\"width\":892,\"height\":588},\"mapSize\":\"892x588\",\"mapPixelSize\":\"892x588\",\"points\":{\"ok\":true,\"count\":702,\"byLayer\":{\"GOV_PUBLIC\":5,\"unknown\":697},\"zoom\":8.04}}"
+    },
+    {
+      "name": "T7 往返回切后画布尺寸恢复满幅（OL map.getSize == 容器 CSS 尺寸 == stage 尺寸）",
+      "pass": true,
+      "detail": "OL 画布=892x588 / 容器=892x588 / stage=892x588"
+    }
+  ],
+  "pass": true,
+  "failedCount": 0,
+  "diagnostics": {
+    "vueState": {
+      "found": true,
+      "chain": [
+        {
+          "level": 0,
+          "hasSetup": true,
+          "hasRows": true,
+          "name": "RealTimeMapPage"
+        }
+      ],
+      "deviceTypeRows": {
+        "isArray": true,
+        "len": 6,
+        "sample": [
+          {
+            "type": "camera",
+            "label": "视频监控",
+            "count": 28
+          },
+          {
+            "type": "gnss",
+            "label": "GNSS 位移站",
+            "count": 18
+          },
+          {
+            "type": "crack_meter",
+            "label": "裂缝计",
+            "count": 18
+          },
+          {
+            "type": "rain_gauge",
+            "label": "雨量计",
+            "count": 14
+          },
+          {
+            "type": "inclinometer",
+            "label": "倾角计",
+            "count": 13
+          },
+          {
+            "type": "water_level",
+            "label": "水位计",
+            "count": 7
+          }
+        ]
+      },
+      "overlaysPayload": {
+        "hazards": 5,
+        "devices": 104,
+        "warnings": 593,
+        "ai": 0
+      },
+      "mapController": "present",
+      "stats": {
+        "hazards": 5,
+        "devices": 104,
+        "warnings": 593,
+        "ai": 0,
+        "total": 702
+      },
+      "olCanvas": 1
+    },
+    "manualApply": {
+      "ok": true,
+      "before": 6,
+      "after": 6,
+      "payloadDevices": 104,
+      "afterLegendRows": [
+        {
+          "label": "视频监控",
+          "countText": "28",
+          "count": 28,
+          "visible": true
+        },
+        {
+          "label": "GNSS 位移站",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "裂缝计",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "雨量计",
+          "countText": "14",
+          "count": 14,
+          "visible": true
+        },
+        {
+          "label": "倾角计",
+          "countText": "13",
+          "count": 13,
+          "visible": true
+        },
+        {
+          "label": "水位计",
+          "countText": "7",
+          "count": 7,
+          "visible": true
+        }
+      ]
+    },
+    "lateSnapshotLegend": [
+      {
+        "label": "视频监控",
+        "countText": "28",
+        "count": 28,
+        "visible": true
+      },
+      {
+        "label": "GNSS 位移站",
+        "countText": "18",
+        "count": 18,
+        "visible": true
+      },
+      {
+        "label": "裂缝计",
+        "countText": "18",
+        "count": 18,
+        "visible": true
+      },
+      {
+        "label": "雨量计",
+        "countText": "14",
+        "count": 14,
+        "visible": true
+      },
+      {
+        "label": "倾角计",
+        "countText": "13",
+        "count": 13,
+        "visible": true
+      },
+      {
+        "label": "水位计",
+        "countText": "7",
+        "count": 7,
+        "visible": true
+      }
+    ],
+    "consoleEvents": [],
+    "points": {
+      "ok": true,
+      "count": 702,
+      "byLayer": {
+        "GOV_PUBLIC": 5,
+        "unknown": 697
+      },
+      "zoom": 8.04
+    },
+    "roundtrip": {
+      "final": {
+        "url": "/dashboard/real-time-map",
+        "legendRows": [
+          {
+            "label": "视频监控",
+            "countText": "28",
+            "count": 28,
+            "visible": true
+          },
+          {
+            "label": "GNSS 位移站",
+            "countText": "18",
+            "count": 18,
+            "visible": true
+          },
+          {
+            "label": "裂缝计",
+            "countText": "18",
+            "count": 18,
+            "visible": true
+          },
+          {
+            "label": "雨量计",
+            "countText": "14",
+            "count": 14,
+            "visible": true
+          },
+          {
+            "label": "倾角计",
+            "countText": "13",
+            "count": 13,
+            "visible": true
+          },
+          {
+            "label": "水位计",
+            "countText": "7",
+            "count": 7,
+            "visible": true
+          }
+        ],
+        "legendEmpty": {
+          "exists": false,
+          "text": ""
+        },
+        "layerRows": [
+          {
+            "label": "灾害点",
+            "countText": "5"
+          },
+          {
+            "label": "监测设备",
+            "countText": "104"
+          },
+          {
+            "label": "预警事件",
+            "countText": "593"
+          },
+          {
+            "label": "AI 实时监测",
+            "countText": "0"
+          },
+          {
+            "label": "气象叠加",
+            "countText": "—"
+          },
+          {
+            "label": "值守人员",
+            "countText": "—"
+          }
+        ],
+        "mapHero": {
+          "exists": true,
+          "rect": {
+            "top": 182,
+            "left": 524,
+            "width": 892,
+            "height": 588
+          },
+          "visible": true
+        },
+        "mapStageVisible": true,
+        "canvasCount": 1,
+        "trackOverlay": null,
+        "mapSize": "892x588",
+        "mapPixelSize": "892x588",
+        "activeTab": 0,
+        "tabLabels": [
+          "态势总览",
+          "设备分布",
+          "轨迹回放"
+        ],
+        "layout": {
+          "top": 182,
+          "left": 284,
+          "width": 1132,
+          "height": 588
+        },
+        "layoutCols": "none",
+        "stage": {
+          "top": 182,
+          "left": 524,
+          "width": 892,
+          "height": 588
+        },
+        "stageClass": "map-stage",
+        "scroller": {
+          "top": 182,
+          "left": 284,
+          "width": 240,
+          "height": 588
+        },
+        "outer": {
+          "scrollWidth": 1440,
+          "clientWidth": 1440,
+          "scrollHeight": 900,
+          "clientHeight": 900
+        },
+        "heroChartCount": 0,
+        "errors": [],
+        "tabKey": "roundtrip-overview-final"
+      },
+      "points": {
+        "ok": true,
+        "count": 702,
+        "byLayer": {
+          "GOV_PUBLIC": 5,
+          "unknown": 697
+        },
+        "zoom": 8.04
+      }
+    }
+  },
+  "api": {
+    "devices": 104,
+    "hazards": 5,
+    "warnings": 593,
+    "top6": [
+      [
+        "camera",
+        28
+      ],
+      [
+        "gnss",
+        18
+      ],
+      [
+        "crack_meter",
+        18
+      ],
+      [
+        "rain_gauge",
+        14
+      ],
+      [
+        "inclinometer",
+        13
+      ],
+      [
+        "water_level",
+        7
+      ]
+    ],
+    "top6Sum": 98,
+    "error": ""
+  },
+  "snapshots": [
+    {
+      "url": "/dashboard/real-time-map",
+      "legendRows": [
+        {
+          "label": "视频监控",
+          "countText": "28",
+          "count": 28,
+          "visible": true
+        },
+        {
+          "label": "GNSS 位移站",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "裂缝计",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "雨量计",
+          "countText": "14",
+          "count": 14,
+          "visible": true
+        },
+        {
+          "label": "倾角计",
+          "countText": "13",
+          "count": 13,
+          "visible": true
+        },
+        {
+          "label": "水位计",
+          "countText": "7",
+          "count": 7,
+          "visible": true
+        }
+      ],
+      "legendEmpty": {
+        "exists": false,
+        "text": ""
+      },
+      "layerRows": [
+        {
+          "label": "灾害点",
+          "countText": "5"
+        },
+        {
+          "label": "监测设备",
+          "countText": "104"
+        },
+        {
+          "label": "预警事件",
+          "countText": "593"
+        },
+        {
+          "label": "AI 实时监测",
+          "countText": "0"
+        },
+        {
+          "label": "气象叠加",
+          "countText": "—"
+        },
+        {
+          "label": "值守人员",
+          "countText": "—"
+        }
+      ],
+      "mapHero": {
+        "exists": true,
+        "rect": {
+          "top": 182,
+          "left": 524,
+          "width": 892,
+          "height": 588
+        },
+        "visible": true
+      },
+      "mapStageVisible": true,
+      "canvasCount": 1,
+      "trackOverlay": null,
+      "mapSize": "892x588",
+      "mapPixelSize": "892x588",
+      "activeTab": 0,
+      "tabLabels": [
+        "态势总览",
+        "设备分布",
+        "轨迹回放"
+      ],
+      "layout": {
+        "top": 182,
+        "left": 284,
+        "width": 1132,
+        "height": 588
+      },
+      "layoutCols": "none",
+      "stage": {
+        "top": 182,
+        "left": 524,
+        "width": 892,
+        "height": 588
+      },
+      "stageClass": "map-stage",
+      "scroller": {
+        "top": 182,
+        "left": 284,
+        "width": 240,
+        "height": 588
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "heroChartCount": 0,
+      "errors": [],
+      "tabKey": "overview(初始)"
+    },
+    {
+      "url": "/dashboard/real-time-map",
+      "legendRows": [
+        {
+          "label": "视频监控",
+          "countText": "28",
+          "count": 28,
+          "visible": true
+        },
+        {
+          "label": "GNSS 位移站",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "裂缝计",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "雨量计",
+          "countText": "14",
+          "count": 14,
+          "visible": true
+        },
+        {
+          "label": "倾角计",
+          "countText": "13",
+          "count": 13,
+          "visible": true
+        },
+        {
+          "label": "水位计",
+          "countText": "7",
+          "count": 7,
+          "visible": true
+        }
+      ],
+      "legendEmpty": {
+        "exists": false,
+        "text": ""
+      },
+      "layerRows": [
+        {
+          "label": "灾害点",
+          "countText": "5"
+        },
+        {
+          "label": "监测设备",
+          "countText": "104"
+        },
+        {
+          "label": "预警事件",
+          "countText": "593"
+        },
+        {
+          "label": "AI 实时监测",
+          "countText": "0"
+        },
+        {
+          "label": "气象叠加",
+          "countText": "—"
+        },
+        {
+          "label": "值守人员",
+          "countText": "—"
+        }
+      ],
+      "mapHero": {
+        "exists": true,
+        "rect": {
+          "top": 182,
+          "left": 524,
+          "width": 892,
+          "height": 588
+        },
+        "visible": true
+      },
+      "mapStageVisible": true,
+      "canvasCount": 1,
+      "trackOverlay": null,
+      "mapSize": "892x588",
+      "mapPixelSize": "892x588",
+      "activeTab": 0,
+      "tabLabels": [
+        "态势总览",
+        "设备分布",
+        "轨迹回放"
+      ],
+      "layout": {
+        "top": 182,
+        "left": 284,
+        "width": 1132,
+        "height": 588
+      },
+      "layoutCols": "none",
+      "stage": {
+        "top": 182,
+        "left": 524,
+        "width": 892,
+        "height": 588
+      },
+      "stageClass": "map-stage",
+      "scroller": {
+        "top": 182,
+        "left": 284,
+        "width": 240,
+        "height": 588
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "heroChartCount": 0,
+      "errors": [],
+      "tabKey": "overview(点击=态势总览)"
+    },
+    {
+      "url": "/dashboard/real-time-map",
+      "legendRows": [
+        {
+          "label": "视频监控",
+          "countText": "28",
+          "count": 28,
+          "visible": true
+        },
+        {
+          "label": "GNSS 位移站",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "裂缝计",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "雨量计",
+          "countText": "14",
+          "count": 14,
+          "visible": true
+        },
+        {
+          "label": "倾角计",
+          "countText": "13",
+          "count": 13,
+          "visible": true
+        },
+        {
+          "label": "水位计",
+          "countText": "7",
+          "count": 7,
+          "visible": true
+        }
+      ],
+      "legendEmpty": {
+        "exists": false,
+        "text": ""
+      },
+      "layerRows": [
+        {
+          "label": "灾害点",
+          "countText": "5"
+        },
+        {
+          "label": "监测设备",
+          "countText": "104"
+        },
+        {
+          "label": "预警事件",
+          "countText": "593"
+        },
+        {
+          "label": "AI 实时监测",
+          "countText": "0"
+        },
+        {
+          "label": "气象叠加",
+          "countText": "—"
+        },
+        {
+          "label": "值守人员",
+          "countText": "—"
+        }
+      ],
+      "mapHero": {
+        "exists": true,
+        "rect": {
+          "top": 182,
+          "left": 524,
+          "width": 892,
+          "height": 588
+        },
+        "visible": true
+      },
+      "mapStageVisible": true,
+      "canvasCount": 1,
+      "trackOverlay": null,
+      "mapSize": "892x588",
+      "mapPixelSize": "892x588",
+      "activeTab": 1,
+      "tabLabels": [
+        "态势总览",
+        "设备分布",
+        "轨迹回放"
+      ],
+      "layout": {
+        "top": 182,
+        "left": 284,
+        "width": 1132,
+        "height": 588
+      },
+      "layoutCols": "none",
+      "stage": {
+        "top": 182,
+        "left": 524,
+        "width": 892,
+        "height": 588
+      },
+      "stageClass": "map-stage",
+      "scroller": {
+        "top": 182,
+        "left": 284,
+        "width": 240,
+        "height": 588
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "heroChartCount": 0,
+      "errors": [],
+      "tabKey": "devices(点击=设备分布)"
+    },
+    {
+      "url": "/dashboard/real-time-map",
+      "legendRows": [
+        {
+          "label": "视频监控",
+          "countText": "28",
+          "count": 28,
+          "visible": true
+        },
+        {
+          "label": "GNSS 位移站",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "裂缝计",
+          "countText": "18",
+          "count": 18,
+          "visible": true
+        },
+        {
+          "label": "雨量计",
+          "countText": "14",
+          "count": 14,
+          "visible": true
+        },
+        {
+          "label": "倾角计",
+          "countText": "13",
+          "count": 13,
+          "visible": true
+        },
+        {
+          "label": "水位计",
+          "countText": "7",
+          "count": 7,
+          "visible": true
+        }
+      ],
+      "legendEmpty": {
+        "exists": false,
+        "text": ""
+      },
+      "layerRows": [
+        {
+          "label": "灾害点",
+          "countText": "5"
+        },
+        {
+          "label": "监测设备",
+          "countText": "104"
+        },
+        {
+          "label": "预警事件",
+          "countText": "593"
+        },
+        {
+          "label": "AI 实时监测",
+          "countText": "0"
+        },
+        {
+          "label": "气象叠加",
+          "countText": "—"
+        },
+        {
+          "label": "值守人员",
+          "countText": "—"
+        }
+      ],
+      "mapHero": {
+        "exists": true,
+        "rect": {
+          "top": 182,
+          "left": 524,
+          "width": 892,
+          "height": 588
+        },
+        "visible": true
+      },
+      "mapStageVisible": true,
+      "canvasCount": 1,
+      "trackOverlay": {
+        "visible": true,
+        "rect": {
+          "top": 182,
+          "left": 524,
+          "width": 892,
+          "height": 588
+        },
+        "position": "absolute"
+      },
+      "mapSize": "892x588",
+      "mapPixelSize": "892x588",
+      "activeTab": 2,
+      "tabLabels": [
+        "态势总览",
+        "设备分布",
+        "轨迹回放"
+      ],
+      "layout": {
+        "top": 182,
+        "left": 284,
+        "width": 1132,
+        "height": 588
+      },
+      "layoutCols": "none",
+      "stage": {
+        "top": 182,
+        "left": 524,
+        "width": 892,
+        "height": 588
+      },
+      "stageClass": "map-stage",
+      "scroller": {
+        "top": 182,
+        "left": 284,
+        "width": 240,
+        "height": 588
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "heroChartCount": 0,
+      "errors": [],
+      "tabKey": "track(点击=轨迹回放)"
+    }
+  ]
+}

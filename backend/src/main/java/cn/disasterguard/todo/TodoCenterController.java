@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -42,15 +43,18 @@ public class TodoCenterController {
                               WarningEventRepository warningRepository,
                               EmergencyEventRepository emergencyRepository,
                               InspectionTaskRepository taskRepository,
-                              org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
+                              org.springframework.jdbc.core.JdbcTemplate jdbcTemplate,
+                              cn.disasterguard.auth.security.CurrentUser currentUser) {
     this.unifiedEventRepository = unifiedEventRepository;
     this.warningRepository = warningRepository;
     this.emergencyRepository = emergencyRepository;
     this.taskRepository = taskRepository;
     this.jdbcTemplate = jdbcTemplate;
+    this.currentUser = currentUser;
   }
 
   private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+  private final cn.disasterguard.auth.security.CurrentUser currentUser;
 
   @GetMapping("/summary")
   @PreAuthorize("hasAuthority('todo:view')")
@@ -78,18 +82,36 @@ public class TodoCenterController {
   }
 
   /**
-   * 待办状态全量分布（Workbench 主角图专用）。
+   * 待办统计（Workbench 唯一的待办数字来源）。
    *
-   * <p>不分页、不从当前页数组统计；真库只有 PENDING 一类时前端自动落单值，
-   * demo 库覆盖四类时自动升级分类条（§13.8 运行时自适应）。
+   * <p><b>为什么必须按 user_id 过滤</b>：`summary` 那四个数是「跨模块 + 全员」口径
+   * （待确认事件 / 待审批 / 待处理预警 / 进行中应急），和「我的待办清单」不是一张表。
+   * 把它们混进同一屏，就会出现「待我处理 6 项」与「清单 40 项」并存，读者无法判断
+   * 哪个是"我要干的活"。本接口把口径统一到 `user_todo.user_id = 当前登录用户`。
+   *
+   * <p>{@code scope=all} 只用于页面底部「全员排队」的次要标注，不得进入「我的」清单。
+   * 未认证或 DEV 内存账号（库里没有记录）时返回空，绝不退化成「不过滤」。
    */
   @GetMapping("/status-stats")
   @PreAuthorize("hasAuthority('todo:view')")
-  public ApiResponse<TodoStatusStats> statusStats() {
-    var rows = jdbcTemplate.query(
-        "SELECT status, COUNT(*) FROM user_todo GROUP BY status ORDER BY status",
-        (rs, rowNum) -> new Object[] { rs.getString(1), rs.getLong(2) });
-    return ApiResponse.success(TodoStatusStats.fromRows(rows));
+  public ApiResponse<TodoStats> statusStats(
+      @RequestParam(required = false, defaultValue = "mine") String scope) {
+    boolean all = "all".equalsIgnoreCase(scope);
+    Long userId = currentUser.userId();
+    if (!all && userId == null) {
+      // 无身份 → 空清单（不是全表）：否则一个匿名 token 就能看到所有人的待办
+      return ApiResponse.success(TodoStats.empty("mine"));
+    }
+    String where = all ? "" : " WHERE user_id = ?";
+    Object[] args = all ? new Object[0] : new Object[] { userId };
+    var statusRows = jdbcTemplate.query(
+        "SELECT status, COUNT(*) FROM user_todo" + where + " GROUP BY status ORDER BY status",
+        (rs, rowNum) -> new Object[] { rs.getString(1), rs.getLong(2) }, args);
+    var typeRows = jdbcTemplate.query(
+        "SELECT todo_type, COUNT(*) FROM user_todo" + where + " GROUP BY todo_type ORDER BY todo_type",
+        (rs, rowNum) -> new Object[] { rs.getString(1), rs.getLong(2) }, args);
+    return ApiResponse.success(
+        TodoStats.from(all ? "all" : "mine", 0, statusRows, typeRows));
   }
 
   /** 待我确认列表（顶栏红点点击进入）。 */

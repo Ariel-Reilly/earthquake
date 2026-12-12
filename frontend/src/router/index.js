@@ -106,8 +106,6 @@ const AccountSecurityPage = () =>
 const RuleEnginePage = () => import(/* webpackChunkName: "ai" */ '../views/ai/RuleEnginePage.vue')
 const ZoneDashboardPage = () =>
   import(/* webpackChunkName: "monitor" */ '../views/monitor/ZoneDashboardPage.vue')
-const DeviceMapPage = () =>
-  import(/* webpackChunkName: "monitor" */ '../views/monitor/DeviceMapPage.vue')
 const RoutePlanningPage = () =>
   import(/* webpackChunkName: "warning" */ '../views/warning/RoutePlanningPage.vue')
 const ProfilePage = () =>
@@ -180,7 +178,6 @@ const CESIUM_ROUTE_NAMES = new Set([
   'command-screen',
   'overview',
   'real-time-map',
-  'device-map',
   'weather',
   'hazard-detail',
   'confirmation-detail',
@@ -260,7 +257,8 @@ export const routePermissionMap = {
   // 旧值 settings:view 与后端漂移，ai_engineer 与 expert 菜单可点但 403。
   'rule-engine': 'rules:view',
   settings: 'settings:view',
-  'device-map': 'devices:view',
+  // 2026-12-12：device-map 已合并进 real-time-map 并降级为 redirect（redirect 路由无 name，
+  // 权限判定落在 real-time-map 上），此处不再登记 'device-map'。
   // P0 阶段新增
   // R11 P1-A5：后端 PathPlanningController 的进入条件是 resource:view（只读），
   // 旧值 resource:dispatch 比后端更严，导致 expert / attendant 菜单可点但路由 403。
@@ -544,10 +542,11 @@ const router = createRouter({
         },
         { path: 'settings', name: 'settings', component: SettingsPage },
         {
+          // 2026-12-12：设备地图与实时监测地图合并为「监测地图」——
+          // 地图即主角，Tab 只切图层（态势 / 设备 / 轨迹），不切布局。
+          // 旧路径保留为跳转，书签与外部链接不断。
           path: 'device-map',
-          name: 'device-map',
-          component: DeviceMapPage,
-          meta: { hidePageTitle: true }, // DeviceMapPage 自带 h1
+          redirect: { name: 'real-time-map' },
         },
         // P0 阶段新增路由
         {

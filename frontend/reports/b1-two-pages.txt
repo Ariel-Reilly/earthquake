@@ -4,11 +4,19 @@
 
 | 视口 | 页面 | M2 | computed | 主角 | 固定层 | 上限 | 滚动层高 | 裁切 | 结论 |
 |---|---|---:|---:|---|---:|---:|---:|---:|---|
-| 1920x1080 | AnalyticsPage | 2 | 2 | trend 240px | 524 | 840 | 532 | 0 | PASS |
-| 1920x1080 | WorkbenchPage | 3 | 3 | single 104px | 135 | 840 | 921 | 0 | PASS |
-| 1440x900 | AnalyticsPage | 2 | 2 | trend 200px | 484 | 660 | 392 | 0 | PASS |
-| 1440x900 | WorkbenchPage | 3 | 3 | single 104px | 135 | 660 | 741 | 0 | PASS |
-| 1366x768 | AnalyticsPage | 2 | 2 | trend 48px | 332 | 528 | 412 | 0 | PASS |
-| 1366x768 | WorkbenchPage | 3 | 3 | single 104px | 135 | 528 | 609 | 0 | PASS |
-| 1024x768 | AnalyticsPage | 2 | 2 | trend 48px | 341 | 528 | 411 | 0 | PASS |
-| 1024x768 | WorkbenchPage | 3 | 3 | single 104px | 127 | 528 | 625 | 0 | PASS |
+| 1920x1080 | AnalyticsPage | 2 | 2 | trend 240px | 522 | 840 | 534 | 0 | PASS |
+| 1920x1080 | WorkbenchPage | 3 | 3 | bar 240px | 135 | 840 | 921 | 0 | PASS |
+| 1920x1080 | AiResultsPage | 2 | 2 | empty 66px | 352 | 840 | 680 | 0 | PASS |
+| 1920x1080 | RealTimeMapPage | 0 | 0 | map 768px | 182 | 840 | 768 | 0 | PASS |
+| 1440x900 | AnalyticsPage | 2 | 2 | trend 200px | 482 | 660 | 394 | 0 | PASS |
+| 1440x900 | WorkbenchPage | 3 | 3 | bar 200px | 135 | 660 | 741 | 0 | PASS |
+| 1440x900 | AiResultsPage | 2 | 2 | empty 66px | 352 | 660 | 500 | 0 | PASS |
+| 1440x900 | RealTimeMapPage | 0 | 0 | map 588px | 182 | 660 | 588 | 0 | PASS |
+| 1366x768 | AnalyticsPage | 2 | 2 | trend 48px | 330 | 528 | 414 | 0 | PASS |
+| 1366x768 | WorkbenchPage | 3 | 3 | bar 48px | 135 | 528 | 609 | 0 | PASS |
+| 1366x768 | AiResultsPage | 2 | 2 | empty 66px | 352 | 528 | 368 | 0 | PASS |
+| 1366x768 | RealTimeMapPage | 0 | 0 | map 456px | 182 | 528 | 456 | 0 | PASS |
+| 1024x768 | AnalyticsPage | 2 | 2 | trend 48px | 396 | 528 | 356 | 0 | PASS |
+| 1024x768 | WorkbenchPage | 3 | 3 | bar 48px | 127 | 528 | 625 | 0 | PASS |
+| 1024x768 | AiResultsPage | 2 | 2 | empty 66px | 344 | 528 | 384 | 0 | PASS |
+| 1024x768 | RealTimeMapPage | 0 | 0 | map 472px | 174 | 528 | 472 | 0 | PASS |

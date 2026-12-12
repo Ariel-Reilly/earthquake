@@ -1783,10 +1783,8 @@ onBeforeUnmount(() => {
 .detail-panel.is-group {
   padding-top: 32px;
   padding-bottom: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+
+  /* 材质重置由全局 .is-group 负责（styles.css） */
 }
 
 .system-panel.is-group .panel-header h2,

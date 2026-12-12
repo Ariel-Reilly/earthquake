@@ -1032,10 +1032,8 @@ onMounted(loadData)
 .system-panel.is-group {
   overflow: hidden;
   padding-top: 32px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+
+  /* 材质重置由全局 .is-group 负责（styles.css），这里只留布局 */
 }
 
 .system-panel.is-group h2 {

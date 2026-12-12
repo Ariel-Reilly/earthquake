@@ -114,3 +114,39 @@ export function toWarningTypeBars(items) {
   )
   return bars.map((bar, index) => ({ ...bar, color: items[index]?.color ?? '' }))
 }
+
+/**
+ * 待办类型（todo_type）→ 展示文案 + 处理入口。
+ *
+ * 为什么放在前端：后端只存编码（CONFIRMATION / WARNING_DRAFT / …），
+ * 文案与跳转是产品口径；把中文写进 SQL 会让「改文案要改库」。
+ * 未知类型保留原编码（不吞掉），避免新类型在页面上凭空消失。
+ */
+export const TODO_TYPE_META = Object.freeze({
+  CONFIRMATION: { label: '待确认事件', path: '/dashboard/confirmation-workbench' },
+  WARNING_DRAFT: { label: '待发布预警', path: '/dashboard/warnings' },
+  WARNING_CONFIRM: { label: '待确认预警', path: '/dashboard/warnings' },
+  APPROVAL: { label: '待审批', path: '/dashboard/approvals' },
+  EMERGENCY_UPDATE: { label: '应急处置', path: '/dashboard/emergency' },
+  DEVICE_UPDATE: { label: '设备处置', path: '/dashboard/devices' },
+  MODEL_TRAIN: { label: '模型任务', path: '/dashboard/ai-tasks' },
+})
+
+/** 类型计数 → 队列行（按数量降序；数量相同按文案稳定排序）。 */
+export function toTodoTypeRows(byType) {
+  if (!byType || typeof byType !== 'object') {
+    return []
+  }
+  return Object.entries(byType)
+    .map(([type, count]) => {
+      const meta = TODO_TYPE_META[type]
+      return {
+        key: type,
+        label: meta?.label ?? type,
+        path: meta?.path ?? '',
+        value: Number(count) || 0,
+      }
+    })
+    .filter((row) => row.value > 0)
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, 'zh-Hans-CN'))
+}

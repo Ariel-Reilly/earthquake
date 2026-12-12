@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T04:52:13.405Z",
+  "generatedAt": "2026-12-12T11:10:05.490Z",
   "viewports": [
     "1920x1080",
     "1440x900",
@@ -31,15 +31,15 @@
       "mainCount": 1,
       "main": {
         "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
-        "top": 524,
-        "clientHeight": 532,
-        "scrollHeight": 730,
+        "top": 522,
+        "clientHeight": 534,
+        "scrollHeight": 816,
         "overflowing": true
       },
       "hero": {
         "form": "trend",
         "height": 240,
-        "text": "近 7 个月预警触发 峰值 6 起 · 最近 3 起 0 3 6 2026-06 2026-08 2026-10 2026-12"
+        "text": "近 7 个月预警触发 峰值 411 起 · 最近 411 起 0 205.5 411 2026-06 2026-08 2026-10 2026-12"
       },
       "clipped": [],
       "path": "/dashboard/analytics",
@@ -86,19 +86,115 @@
         "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
         "top": 135,
         "clientHeight": 921,
-        "scrollHeight": 1235,
+        "scrollHeight": 3220,
         "overflowing": true
       },
       "hero": {
-        "form": "single",
-        "height": 104,
-        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+        "form": "bar",
+        "height": 240,
+        "text": "我的待办 40 项 4 类状态 · 共 40 项 待处理 18项 已逾期 12项 已完成 8项 已取消 2项"
       },
       "clipped": [],
       "path": "/dashboard/workbench",
       "key": "workbench",
       "name": "WorkbenchPage",
       "route": "/dashboard/workbench",
+      "viewportLabel": "1920x1080",
+      "budget": 840,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1920,
+        "h": 1080
+      },
+      "outer": {
+        "scrollWidth": 1920,
+        "clientWidth": 1920,
+        "scrollHeight": 1080,
+        "clientHeight": 1080
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll",
+        "top": 352,
+        "clientHeight": 680,
+        "scrollHeight": 680,
+        "overflowing": false
+      },
+      "hero": {
+        "form": "empty",
+        "height": 66,
+        "text": "置信度分布 还没有推理结果，暂时没有置信度分布可画"
+      },
+      "clipped": [],
+      "path": "/dashboard/ai-results",
+      "key": "ai-results",
+      "name": "AiResultsPage",
+      "route": "/dashboard/ai-results",
+      "viewportLabel": "1920x1080",
+      "budget": 840,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1920,
+        "h": 1080
+      },
+      "outer": {
+        "scrollWidth": 1920,
+        "clientWidth": 1920,
+        "scrollHeight": 1080,
+        "clientHeight": 1080
+      },
+      "m2Visible": 0,
+      "m2Paths": [],
+      "computedMaterials": 0,
+      "computedPaths": [],
+      "mainCount": 1,
+      "main": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.real-time-map-shell > div.map-layout > aside.layer-panel",
+        "top": 182,
+        "clientHeight": 768,
+        "scrollHeight": 869,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "map",
+        "height": 768,
+        "text": ""
+      },
+      "clipped": [],
+      "path": "/dashboard/real-time-map",
+      "key": "map",
+      "name": "RealTimeMapPage",
+      "route": "/dashboard/real-time-map",
       "viewportLabel": "1920x1080",
       "budget": 840,
       "checks": {
@@ -135,15 +231,15 @@
       "mainCount": 1,
       "main": {
         "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
-        "top": 484,
-        "clientHeight": 392,
-        "scrollHeight": 730,
+        "top": 482,
+        "clientHeight": 394,
+        "scrollHeight": 816,
         "overflowing": true
       },
       "hero": {
         "form": "trend",
         "height": 200,
-        "text": "近 7 个月预警触发 峰值 6 起 · 最近 3 起 0 3 6 2026-06 2026-08 2026-10 2026-12"
+        "text": "近 7 个月预警触发 峰值 411 起 · 最近 411 起 0 205.5 411 2026-06 2026-08 2026-10 2026-12"
       },
       "clipped": [],
       "path": "/dashboard/analytics",
@@ -190,19 +286,115 @@
         "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
         "top": 135,
         "clientHeight": 741,
-        "scrollHeight": 1235,
+        "scrollHeight": 3180,
         "overflowing": true
       },
       "hero": {
-        "form": "single",
-        "height": 104,
-        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+        "form": "bar",
+        "height": 200,
+        "text": "我的待办 40 项 4 类状态 · 共 40 项 待处理 18项 已逾期 12项 已完成 8项 已取消 2项"
       },
       "clipped": [],
       "path": "/dashboard/workbench",
       "key": "workbench",
       "name": "WorkbenchPage",
       "route": "/dashboard/workbench",
+      "viewportLabel": "1440x900",
+      "budget": 660,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll",
+        "top": 352,
+        "clientHeight": 500,
+        "scrollHeight": 500,
+        "overflowing": false
+      },
+      "hero": {
+        "form": "empty",
+        "height": 66,
+        "text": "置信度分布 还没有推理结果，暂时没有置信度分布可画"
+      },
+      "clipped": [],
+      "path": "/dashboard/ai-results",
+      "key": "ai-results",
+      "name": "AiResultsPage",
+      "route": "/dashboard/ai-results",
+      "viewportLabel": "1440x900",
+      "budget": 660,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "m2Visible": 0,
+      "m2Paths": [],
+      "computedMaterials": 0,
+      "computedPaths": [],
+      "mainCount": 1,
+      "main": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.real-time-map-shell > div.map-layout > aside.layer-panel",
+        "top": 182,
+        "clientHeight": 588,
+        "scrollHeight": 869,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "map",
+        "height": 588,
+        "text": ""
+      },
+      "clipped": [],
+      "path": "/dashboard/real-time-map",
+      "key": "map",
+      "name": "RealTimeMapPage",
+      "route": "/dashboard/real-time-map",
       "viewportLabel": "1440x900",
       "budget": 660,
       "checks": {
@@ -239,9 +431,9 @@
       "mainCount": 1,
       "main": {
         "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
-        "top": 332,
-        "clientHeight": 412,
-        "scrollHeight": 730,
+        "top": 330,
+        "clientHeight": 414,
+        "scrollHeight": 816,
         "overflowing": true
       },
       "hero": {
@@ -294,19 +486,115 @@
         "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
         "top": 135,
         "clientHeight": 609,
-        "scrollHeight": 1235,
+        "scrollHeight": 3028,
         "overflowing": true
       },
       "hero": {
-        "form": "single",
-        "height": 104,
-        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+        "form": "bar",
+        "height": 48,
+        "text": "我的待办 40 项 待处理 18项 已逾期 12项 已完成 8项 已取消 2项"
       },
       "clipped": [],
       "path": "/dashboard/workbench",
       "key": "workbench",
       "name": "WorkbenchPage",
       "route": "/dashboard/workbench",
+      "viewportLabel": "1366x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll",
+        "top": 352,
+        "clientHeight": 368,
+        "scrollHeight": 400,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "empty",
+        "height": 66,
+        "text": "置信度分布 还没有推理结果，暂时没有置信度分布可画"
+      },
+      "clipped": [],
+      "path": "/dashboard/ai-results",
+      "key": "ai-results",
+      "name": "AiResultsPage",
+      "route": "/dashboard/ai-results",
+      "viewportLabel": "1366x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 0,
+      "m2Paths": [],
+      "computedMaterials": 0,
+      "computedPaths": [],
+      "mainCount": 1,
+      "main": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.real-time-map-shell > div.map-layout > aside.layer-panel",
+        "top": 182,
+        "clientHeight": 456,
+        "scrollHeight": 869,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "map",
+        "height": 456,
+        "text": ""
+      },
+      "clipped": [],
+      "path": "/dashboard/real-time-map",
+      "key": "map",
+      "name": "RealTimeMapPage",
+      "route": "/dashboard/real-time-map",
       "viewportLabel": "1366x768",
       "budget": 528,
       "checks": {
@@ -343,9 +631,9 @@
       "mainCount": 1,
       "main": {
         "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
-        "top": 341,
-        "clientHeight": 411,
-        "scrollHeight": 757,
+        "top": 396,
+        "clientHeight": 356,
+        "scrollHeight": 843,
         "overflowing": true
       },
       "hero": {
@@ -398,19 +686,115 @@
         "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
         "top": 127,
         "clientHeight": 625,
-        "scrollHeight": 1371,
+        "scrollHeight": 3164,
         "overflowing": true
       },
       "hero": {
-        "form": "single",
-        "height": 104,
-        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+        "form": "bar",
+        "height": 48,
+        "text": "我的待办 40 项 待处理 18项 已逾期 12项 已完成 8项 已取消 2项"
       },
       "clipped": [],
       "path": "/dashboard/workbench",
       "key": "workbench",
       "name": "WorkbenchPage",
       "route": "/dashboard/workbench",
+      "viewportLabel": "1024x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll > section.ai-empty"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.ai-results-shell.page-shell > div.results-main.dg-scroll",
+        "top": 344,
+        "clientHeight": 384,
+        "scrollHeight": 422,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "empty",
+        "height": 66,
+        "text": "置信度分布 还没有推理结果，暂时没有置信度分布可画"
+      },
+      "clipped": [],
+      "path": "/dashboard/ai-results",
+      "key": "ai-results",
+      "name": "AiResultsPage",
+      "route": "/dashboard/ai-results",
+      "viewportLabel": "1024x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 0,
+      "m2Paths": [],
+      "computedMaterials": 0,
+      "computedPaths": [],
+      "mainCount": 1,
+      "main": {
+        "path": "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.real-time-map-shell > div.map-layout > aside.layer-panel",
+        "top": 174,
+        "clientHeight": 472,
+        "scrollHeight": 869,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "map",
+        "height": 472,
+        "text": ""
+      },
+      "clipped": [],
+      "path": "/dashboard/real-time-map",
+      "key": "map",
+      "name": "RealTimeMapPage",
+      "route": "/dashboard/real-time-map",
       "viewportLabel": "1024x768",
       "budget": 528,
       "checks": {
@@ -481,6 +865,72 @@
       "h": 768,
       "glass": true,
       "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1366.glass.png"
+    },
+    {
+      "name": "ai-results.1440.glass",
+      "route": "/dashboard/ai-results",
+      "w": 1440,
+      "h": 900,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1440.glass.png"
+    },
+    {
+      "name": "ai-results.1440.ios",
+      "route": "/dashboard/ai-results",
+      "w": 1440,
+      "h": 900,
+      "glass": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1440.ios.png"
+    },
+    {
+      "name": "ai-results.1366.glass",
+      "route": "/dashboard/ai-results",
+      "w": 1366,
+      "h": 768,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1366.glass.png"
+    },
+    {
+      "name": "map.1440.glass",
+      "route": "/dashboard/real-time-map",
+      "w": 1440,
+      "h": 900,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.png"
+    },
+    {
+      "name": "map.1440.ios",
+      "route": "/dashboard/real-time-map",
+      "w": 1440,
+      "h": 900,
+      "glass": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.ios.png"
+    },
+    {
+      "name": "map.1366.glass",
+      "route": "/dashboard/real-time-map",
+      "w": 1366,
+      "h": 768,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1366.glass.png"
+    },
+    {
+      "name": "map.1440.glass.devices",
+      "route": "/dashboard/real-time-map",
+      "w": 1440,
+      "h": 900,
+      "glass": true,
+      "clickTab": 1,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.devices.png"
+    },
+    {
+      "name": "map.1440.glass.track",
+      "route": "/dashboard/real-time-map",
+      "w": 1440,
+      "h": 900,
+      "glass": true,
+      "clickTab": 2,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.track.png"
     }
   ]
 }

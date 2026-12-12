@@ -8133,6 +8133,102 @@ html[data-theme='dark'] .ol-zoom .ol-zoom-out:hover {
     border-color 0.22s ease;
 }
 
+/* ═══════════════════════════════════════════════════════════
+   指标带（.stat-strip + .stat-cell）—— 全局唯一一份
+   ─────────────────────────────────────────────────────────
+   四联 KPI 合成「一条连续材质」是这个项目的固定版式（槽 3）。此前每个页面
+   各抄一份（Devices / Warnings / Analytics / AiResults），改一次内边距要改四处。
+   §13.9 第 3 条：同一规则补到第三次必须上提 —— 这里给出唯一实现，
+   页面只允许覆盖布局（flex / margin / grid 断点），不得再复制材质与字号。
+   ═══════════════════════════════════════════════════════════ */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  min-height: 60px;
+  padding: 20px 24px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-2);
+  border-radius: var(--radius-container, 20px);
+}
+
+.stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 24px;
+  border-left: 1px solid var(--c-border-2);
+}
+
+.stat-cell:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.stat-cell-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+.stat-value {
+  color: var(--c-ink-1);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.stat-value small {
+  margin-left: 3px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.kpi-dot {
+  width: 6px;
+  height: 6px;
+  background: currentcolor;
+  border-radius: 50%;
+}
+
+.kpi-dot.is-teal {
+  color: var(--c-brand);
+}
+
+.kpi-dot.is-blue {
+  color: var(--chart-3);
+}
+
+.kpi-dot.is-red {
+  color: var(--c-danger-ink);
+}
+
+.kpi-dot.is-yellow {
+  color: var(--c-warning-ink);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   去材质组（.is-group / .is-bare）—— 全局唯一一份
+   ─────────────────────────────────────────────────────────
+   语义：.panel 等卡类是「默认要材质」，.is-group 表示「这一段不是一个块，是一组内容」，
+   材质由父级/页面底色提供。规则必须与皮肤无关：原先只写在 `html[data-skin='glass']`
+   作用域内，关掉玻璃皮肤后同一段内容又长回一张白卡（Analytics 实测）。
+   §13.9 第 3 条：同一规则补到第三次必须上提，页面不得再各写一份 background:none。
+   !important 用于压过 .panel / .chart-card 等既有材质声明（含 html[data-skin] 内的圆角覆盖）。
+   ═══════════════════════════════════════════════════════════ */
+.is-group,
+.is-bare {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
 .stat-card:hover {
   top: -2px;
   transform: none;

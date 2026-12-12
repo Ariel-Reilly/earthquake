@@ -8,7 +8,7 @@
  *   - 时间轴回放
  *   - 空间查询与测距
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import {
   Calendar,
   Circle,
@@ -27,7 +27,9 @@ import {
   Target,
   X,
   AlertCircle,
-  Map,
+  // 图标 `Map` 与全局构造器 `Map` 同名：必须改名导入，否则本文件里 `new Map()` 会拿到
+  // lucide 组件（"Map is not a constructor"），图例聚合每次都在 catch 里无声失败。
+  Map as MapIcon,
 } from "lucide-vue-next"
 import { createOpenLayersController } from "../../services/mapService"
 import { dashboardApi } from "../../services/dashboardApi"
@@ -63,6 +65,45 @@ const layerState = reactive({
   personnel: false,
 })
 
+/** 设备类型图例（真实台账现算） */
+const deviceTypeRows = ref([])
+const DEVICE_TYPE_LABEL = {
+  camera: '视频监控',
+  gnss: 'GNSS 位移站',
+  crack_meter: '裂缝计',
+  rain_gauge: '雨量计',
+  inclinometer: '倾角计',
+  water_level: '水位计',
+  soil_moisture: '土壤含水率仪',
+  weather_station: '气象站',
+}
+function buildDeviceTypeRows(list) {
+  const counts = new Map()
+  for (const d of list ?? []) {
+    const key = d?.type ?? 'unknown'
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([type, count]) => ({ type, label: DEVICE_TYPE_LABEL[type] ?? type, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6)
+}
+
+/** 设备类型 → 固定色调（同类型在任何页面都是同一个颜色，避免图例与地图打架）。 */
+const DEVICE_TYPE_TONE = {
+  camera: 'var(--chart-3)',
+  gnss: 'var(--chart-1)',
+  crack_meter: 'var(--chart-4)',
+  rain_gauge: 'var(--chart-2)',
+  inclinometer: 'var(--chart-5)',
+  water_level: 'var(--chart-6)',
+  soil_moisture: 'var(--chart-4)',
+  weather_station: 'var(--chart-2)',
+}
+function typeTone(type) {
+  return DEVICE_TYPE_TONE[type] ?? 'var(--chart-axis-label)'
+}
+
 const timeline = ref([])
 const timelineIndex = ref(0)
 const isPlaying = ref(false)
@@ -80,6 +121,8 @@ const aiMonitorCount = ref(0)
 const dataSettled = ref(false)
 /** 最近一次拉到的点位数据；地图可能后于数据就绪，所以缓冲一帧，谁先到都行。 */
 let overlaysPayload = null
+/** 首次数据落定后是否已把视野收到点位范围（只做一次，之后尊重用户手动缩放/平移）。 */
+let didFitOverlayExtent = false
 
 /**
  * 先出地图外壳（底图 + 控件 + 比例尺），不等任何接口。
@@ -114,10 +157,57 @@ function bootstrapMap() {
   }
 }
 
+/**
+ * 首次数据落定后把视野收到点位范围。
+ *
+ * 默认视野中心是 [107.21, 30.61]（zoom 10），而演示库的点位横跨
+ * 106.25–109.9 / 28.8–31.08（含 HZ-005 在 109.9）——不 fit 的话 5 个灾害点 + 104 台设备
+ * 全在视野外，「地图即主角」就只剩底图。只在首次落定时做一次，之后刷新/轮询不抢用户的缩放。
+ *
+ * 关键时序：骨架还在时 `.ol-map` 是 display:none（尺寸 0×0），此时 fit 会把分辨率算坏、
+ * 被夹到 maxZoom=15（实测：底图只剩 200m 比例尺，一个点都看不到）。所以尺寸为 0 时不 fit，
+ * 由 `watch(loading)` 在骨架收起、地图真正有尺寸后再补一次。
+ */
+function fitOverlayExtentOnce() {
+  if (didFitOverlayExtent || !mapController || !overlaysPayload) return
+  const el = mapContainer.value
+  if (!el || el.clientWidth < 40 || el.clientHeight < 40) return
+  const { hazards, devices, ai } = overlaysPayload
+  const items = [...(hazards ?? []), ...(devices ?? []), ...(ai ?? [])]
+  if (!items.length) return
+  didFitOverlayExtent = true
+  mapController.fitItems?.(items)
+}
+
+// 骨架收起 → 地图容器第一次有真实尺寸，补一次首次取景（见 fitOverlayExtentOnce 注释）。
+// 用 flush:'post'：等 DOM 真的把 .ol-map 的 hidden 去掉再看尺寸（默认 pre 时 DOM 还没更新，
+// clientWidth 仍是 0，会白白错过唯一一次机会）；先同步画布尺寸（T7，同时打点），
+// 再等两帧让布局/渲染稳定后取景。
+watch(
+  () => loading.value,
+  (value) => {
+    if (value) {
+      return
+    }
+    syncMapSize()
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        syncMapSize()
+        fitOverlayExtentOnce()
+      })
+    })
+  },
+  { flush: 'post' },
+)
+
 /** 地图就绪 + 数据就绪后铺点；两侧谁后到谁调用一次，重复调用是幂等的。 */
 function applyOverlays() {
   if (!mapController || !overlaysPayload) return
   const { hazards, devices, warnings, ai } = overlaysPayload
+  // 图例跟"真正铺到地图上的那批设备"同源：铺点就会重算，不另存一份可能过期/为空的数组
+  if (Array.isArray(devices) && devices.length) {
+    deviceTypeRows.value = buildDeviceTypeRows(devices)
+  }
   // 真实 API：setHazards / setDevices / setWarnings（mapService.js 返回的 controller）
   mapController.setHazards?.(hazards)
   mapController.setDevices?.(devices)
@@ -126,6 +216,7 @@ function applyOverlays() {
   if (ai.length) {
     mapController.setHazards?.([...hazards, ...ai])
   }
+  fitOverlayExtentOnce()
 }
 
 /** 四个视口接口互相独立 → 一条 Promise.all 并行拉齐，只有 1 次等待。 */
@@ -149,15 +240,28 @@ async function loadAllOverlays() {
     aiMonitorCount.value = am.length
 
     overlaysPayload = { hazards: hz, devices: dv, warnings: wn, ai: am }
+    // 图例与数据同源：数据一到达就地重算，不依赖「地图是否已就绪」——
+    // 图例是左栏工具，地图控制器（瓦片/图层）晚到也不该让图例空着（曾经真实发生）。
+    deviceTypeRows.value = buildDeviceTypeRows(dv)
     // 地图已就绪则立刻铺点；未就绪则由 bootstrapMap 在完成时补铺
     applyOverlays()
   } catch (e) {
+    // 不要把错误吞掉：本轮曾因 `new Map()` 被 lucide 的 `Map` 图标遮蔽抛 TypeError，
+    // 被这里静默吞掉 → 图例永远为空、控制台却"无错"。warn 一次便于真机排查。
+    console.warn("[RealTimeMapPage] 地图数据加载失败：", e)
     emit("notify", e?.message ?? "加载地图数据失败")
   } finally {
     dataSettled.value = true
   }
 }
 
+/**
+ * 设备类型图例：从真实台账现算，不写死。
+ *
+ * 地图把 104 台设备聚成簇之后，簇上的数字只说明「有几个点」，
+ * 不说明「都是什么设备」。图例必须来自当前数据，否则演示库换成 12 台时
+ * 图例还是 8 类各 12 台的样子——那才是假图例。
+ */
 /** 失败态重试：地图与数据两个分支一起重来（原先只重试地图，数据失败后永远空白）。 */
 function retryBootstrap() {
   void bootstrapMap()
@@ -248,6 +352,62 @@ function onRealtime(payload) {
 let stopPageVisibility = null
 let stopMapVisibility = null
 
+/**
+ * 地图容器尺寸观察（T7）。
+ *
+ * 为什么需要独立观察：v-show 让 `.map-stage` 从 display:none 恢复显示时，浏览器会给出
+ * 新的布局尺寸，但 OpenLayers 不会自动跟随——`map.getSize()` 还停在隐藏/过渡期的尺寸，
+ * 结果就是「canvas 在、白图没了，但瓦片只画了中间一小块」（Lead 实测 265×271 / 660×512 L 形）。
+ * 用 ResizeObserver 覆盖所有尺寸变化路径：首次显示（骨架收起）、tab 回切、侧栏折叠、窗口缩放。
+ */
+let mapResizeObserver = null
+
+/**
+ * 把 OpenLayers 画布尺寸同步到容器当前 CSS 尺寸，并强制同步重绘一次（renderSync+render），
+ * 最后在 `.ol-map` 上打点供真机探针核对：
+ *   data-map-size        容器 CSS 尺寸（1440×900 下期望 `892x588`）
+ *   data-map-pixel-size  OL `map.getSize()`（updateSize 后应与容器一致）
+ */
+function syncMapSize() {
+  const el = mapContainer.value
+  const map = mapController?.map
+  if (!el || !map || typeof map.updateSize !== "function") {
+    return
+  }
+  const width = el.clientWidth
+  const height = el.clientHeight
+  // display:none（轨迹回放 Tab / 骨架期）尺寸为 0：这时的 updateSize 只会把画布压成 0，
+  // 必须等真正可见，所以直接跳过，交给下一次 ResizeObserver 回调。
+  if (width < 40 || height < 40) {
+    return
+  }
+  let size = null
+  try {
+    size = map.updateSize()
+    // T8：updateSize() 之后必须补一次同步重绘。只调异步 render() 时，tab 回切后底图
+    // 只重绘一部分（Lead 对照实验：单独 render() 剩 660×512 L 形空白块；
+    // renderSync() 后接近满幅；renderSync()+render() 或 updateSize()+renderSync() 完全满幅）。
+    // renderSync 是 OL 公开 API，仍用可选链 + try 兜住老版本/销毁后调用。
+    try {
+      map.renderSync?.()
+    } catch (_) {
+      /* 老版本 OpenLayers 或已销毁：忽略，后面还有异步 render 兜底 */
+    }
+    map.render()
+  } catch (_) {
+    /* 容器已卸载时忽略 */
+  }
+  el.dataset.mapSize = `${width}x${height}`
+  try {
+    const pixel = Array.isArray(size) ? size : map.getSize?.()
+    if (Array.isArray(pixel) && pixel.length === 2) {
+      el.dataset.mapPixelSize = `${Math.round(pixel[0])}x${Math.round(pixel[1])}`
+    }
+  } catch (_) {
+    /* ignore */
+  }
+}
+
 /** 停掉本页自己的 UI 定时器（时间轴回放 + 设备轨迹回放）。 */
 function pauseLocalTimers() {
   if (playTimer) {
@@ -277,6 +437,14 @@ onMounted(() => {
     onHide: () => mapController?.pause?.(),
     onShow: () => mapController?.resume?.(),
   })
+
+  // T7：容器尺寸变化（display:none→显示、侧栏折叠、窗口缩放）→ 同步 OL 画布尺寸。
+  if (typeof ResizeObserver === "function" && mapContainer.value) {
+    mapResizeObserver = new ResizeObserver(() => {
+      syncMapSize()
+    })
+    mapResizeObserver.observe(mapContainer.value)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -288,6 +456,10 @@ onBeforeUnmount(() => {
     stopMapVisibility()
   }
   stopMapVisibility = null
+  if (mapResizeObserver) {
+    mapResizeObserver.disconnect()
+    mapResizeObserver = null
+  }
   if (stopRealtime) stopRealtime()
   stopRealtimeSync()
   pauseLocalTimers()
@@ -306,17 +478,50 @@ const mapStyleOptions = [
   { id: "satellite", label: "纯影像", icon: Satellite },
 ]
 
+/**
+ * 图层清单。`statKey` 指向 `stats` 里的字段名——
+ * 原先模板写的是 `stats[m.key]`，而 stats 的键是 hazards/devices/warnings/ai（复数），
+ * 于是每个图层的条数永远显示 0（地图上明明有 104 个点，面板写 0）。
+ */
 const layerMeta = [
-  { key: "hazard", label: "灾害点", color: "#c7553b" },
-  { key: "device", label: "监测设备", color: "#6f9e7f" },
-  { key: "warning", label: "预警事件", color: "#c4a86e" },
-  { key: "aiMonitor", label: "AI 实时监测", color: "#9b761e" },
-  { key: "weather", label: "气象叠加", color: "#5d95c1" },
-  { key: "personnel", label: "值守人员", color: "#2c7a3f" },
+  { key: "hazard", statKey: "hazards", label: "灾害点", color: "#c7553b" },
+  { key: "device", statKey: "devices", label: "监测设备", color: "#6f9e7f" },
+  { key: "warning", statKey: "warnings", label: "预警事件", color: "#c4a86e" },
+  { key: "aiMonitor", statKey: "ai", label: "AI 实时监测", color: "#9b761e" },
+  { key: "weather", statKey: null, label: "气象叠加", color: "#5d95c1" },
+  { key: "personnel", statKey: null, label: "值守人员", color: "#2c7a3f" },
 ]
 
 // 设备轨迹回放 Tab 状态
-const trackTabActive = ref(false)
+/**
+ * 三个 Tab 只切**图层**，不切布局（这是本轮合并的核心约束）。
+ *
+ *   overview  态势：灾害点 + 设备 + 预警 + AI 疑似
+ *   devices   设备：只留设备层，配合左栏「设备类型图例」看 104 台设备的分布
+ *   track     轨迹：同一块舞台上换成轨迹回放（.track-stage 与 .map-stage 都是 flex:1，
+ *             几何完全一致，所以固定栈高度两个 / 三个 tab 都相同）
+ */
+const mapTab = ref('overview')
+const trackTabActive = computed(() => mapTab.value === 'track')
+const TAB_LAYERS = {
+  overview: { hazard: true, device: true, warning: true, aiMonitor: true, weather: false, personnel: false },
+  devices: { hazard: false, device: true, warning: false, aiMonitor: false, weather: false, personnel: false },
+}
+/** 切 Tab 时把图层开成该 Tab 该有的样子（仍然可被左栏手动覆盖）。 */
+function switchTab(tab) {
+  mapTab.value = tab
+  const preset = TAB_LAYERS[tab]
+  if (preset) {
+    for (const [key, value] of Object.entries(preset)) {
+      layerState[key] = value
+      mapController?.setLayerVisible?.(key, value)
+    }
+  }
+  if (tab === 'track') {
+    loadTrackDevices()
+    initDefaultTrackRange()
+  }
+}
 const trackDevices = ref([])
 const trackDeviceId = ref(null)
 const trackFrom = ref("")
@@ -444,6 +649,28 @@ function exportTrackGeoJSON() {
   URL.revokeObjectURL(url)
 }
 
+/**
+ * Tab 回切兜底（T6 起；T9 起地图已常驻、不再是主要修复手段，仅保留为兜底）。
+ *
+ * T9 之后地图舞台永不隐藏（轨迹回放是覆盖层），所以这里不再承担"从 display:none 恢复"的
+ * 主职；保留它的理由：若未来任何原因让地图容器尺寸变化/被覆盖层顶替重绘，
+ * 回切时补一次 resume + 尺寸同步 + 同步重绘，成本极低（一次 rAF 两次 syncMapSize）。
+ */
+watch(trackTabActive, (active) => {
+  if (active) {
+    return
+  }
+  nextTick(() => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        mapController?.resume?.()
+        syncMapSize()
+        window.setTimeout(syncMapSize, 120)
+      })
+    })
+  })
+})
+
 watch(trackDeviceId, loadTrackData)
 watch([trackFrom, trackTo], () => {
   if (trackDeviceId.value) loadTrackData()
@@ -454,18 +681,29 @@ watch([trackFrom, trackTo], () => {
   <div class="real-time-map-shell">
     <header class="page-header">
       <div class="header-left">
-        <!-- Tab 切换：地图 / 设备轨迹回放 -->
-        <div class="inline-tabs">
+        <!-- 三个 Tab 只切图层：同一块地图舞台，布局与固定栈高度不变 -->
+        <div class="inline-tabs" role="tablist" aria-label="地图图层">
           <button
             class="inline-tab dg-press"
-            :class="{ active: !trackTabActive }"
-            @click="trackTabActive = false"
-          >地图视图</button>
+            role="tab"
+            :aria-selected="mapTab === 'overview'"
+            :class="{ active: mapTab === 'overview' }"
+            @click="switchTab('overview')"
+          >态势总览</button>
           <button
             class="inline-tab dg-press"
-            :class="{ active: trackTabActive }"
-            @click="trackTabActive = true; loadTrackDevices(); initDefaultTrackRange()"
-          >设备轨迹回放</button>
+            role="tab"
+            :aria-selected="mapTab === 'devices'"
+            :class="{ active: mapTab === 'devices' }"
+            @click="switchTab('devices')"
+          >设备分布</button>
+          <button
+            class="inline-tab dg-press"
+            role="tab"
+            :aria-selected="mapTab === 'track'"
+            :class="{ active: mapTab === 'track' }"
+            @click="switchTab('track')"
+          >轨迹回放</button>
         </div>
       </div>
       <div class="actions">
@@ -487,7 +725,8 @@ watch([trackFrom, trackTo], () => {
     </header>
 
     <div class="map-layout">
-      <aside v-if="showLayers" class="layer-panel">
+      <!-- 图层面板是本页唯一的滚动容器：地图舞台不滚，滚的是这 240px 的工具列 -->
+      <aside v-if="showLayers" class="layer-panel" data-scroll="main">
         <div class="layer-header">
           <Layers :size="14" />图层管理
           <button class="icon-btn" type="button" aria-label="关闭图层管理面板" title="关闭图层管理面板" @click="showLayers = false"><X :size="12" /></button>
@@ -498,7 +737,7 @@ watch([trackFrom, trackTo], () => {
               <input type="checkbox" :checked="layerState[m.key]" @change="toggleLayer(m.key)" />
               <span class="dot" :style="{ background: m.color }"></span>
               <span class="lbl">{{ m.label }}</span>
-              <span class="count dg-nums">{{ stats[m.key] ?? 0 }}</span>
+              <span class="count dg-nums">{{ m.statKey ? stats[m.statKey] ?? 0 : '—' }}</span>
             </label>
           </li>
         </ul>
@@ -513,19 +752,40 @@ watch([trackFrom, trackTo], () => {
         </div>
 
         <div class="legend" v-if="showLegend">
-          <div class="layer-header sub"><Circle :size="14" />图例</div>
-          <ul class="legend-list">
+          <!-- 设备类型图例放在最前：104 台设备是这页的主体，簇上的数字只说明"几个点" -->
+          <div class="layer-header sub"><Radio :size="14" />设备类型</div>
+          <ul class="legend-list legend-list--types" v-if="deviceTypeRows.length">
+            <li v-for="row in deviceTypeRows" :key="row.type">
+              <span class="dot dot--type" :style="{ background: typeTone(row.type) }"></span>
+              <span class="legend-label">{{ row.label }}</span>
+              <span class="legend-count dg-nums">{{ row.count }}</span>
+            </li>
+          </ul>
+          <p v-else class="legend-empty">当前视野没有设备</p>
+
+          <div class="layer-header sub"><Circle :size="14" />灾害与预警</div>
+          <ul class="legend-list legend-list--grid">
             <li><span class="dot dot--hazard"></span>高风险灾害</li>
             <li><span class="dot dot--warning"></span>关注灾害</li>
             <li><span class="dot dot--brand"></span>正常状态</li>
-            <li><span class="dot dot--brand"></span>监测设备</li>
             <li><span class="dot dot--ai"></span>AI 实时监测</li>
           </ul>
+
+          <div class="layer-header sub"><Circle :size="14" />点位聚类</div>
+          <p class="legend-note">
+            设备与灾害点按 42px 距离聚合：圈内数字是点位个数，放大到阈值以下自动拆开。
+          </p>
         </div>
       </aside>
       <button v-else class="layer-toggle dg-press" title="展开图层管理面板" aria-label="展开图层管理面板" @click="showLayers = true"><Layers :size="14" /></button>
 
-      <div class="map-stage" v-if="!trackTabActive">
+      <!-- 地图舞台**常驻、永不隐藏**（T9 根治）：
+           经 T6(v-show)/T7(ResizeObserver 同步尺寸)/T8(renderSync) 三轮后，回切仍会偶发
+           「canvas 尺寸对但瓦片空白」——根因是「地图随 tab display:none ↔ 恢复显示」这套
+           可见性/尺寸状态机与 OL 异步瓦片渲染的竞态，靠时序补丁只能治标。
+           现在地图实例从挂载到卸载都绑同一个 DOM，不再经历 display:none；
+           轨迹回放改成舞台内的绝对定位覆盖层（见下方 .track-stage）。 -->
+      <div class="map-stage" data-map-hero="1">
         <!-- 加载中状态 -->
         <RealTimeMapSkeleton v-if="loading" />
         <!-- 加载失败状态 -->
@@ -539,7 +799,7 @@ watch([trackFrom, trackTo], () => {
         </div>
         <!-- 空状态：数据落定后才显示，避免地图先空一下再冒点的闪动 -->
         <div v-else-if="dataSettled && stats.total === 0" class="map-empty">
-          <Map :size="32" />
+          <MapIcon :size="32" />
           <strong>暂无监测数据</strong>
           <p>当前区域暂无灾害点、设备或预警信息</p>
         </div>
@@ -554,10 +814,12 @@ watch([trackFrom, trackTo], () => {
           <Cpu :size="14" />
           <span>AI 实时监测：暂无疑似灾害</span>
         </div>
-      </div>
 
-      <!-- 设备轨迹回放视图（替换地图视图） -->
-      <div class="track-stage" v-else>
+        <!-- 设备轨迹回放 = 地图舞台内的覆盖层（absolute inset:0 + 不透明背景，盖住地图）。
+             覆盖层按需创建（v-if），内部仍是原来的轨迹工具栏/状态块/进度条；
+             它不持有地图实例，所以不会和地图抢 DOM。地图在它下面继续渲染，tab 切换
+             不再触发「隐藏→显示」的尺寸/重绘状态机。 -->
+        <div class="track-stage" v-if="trackTabActive">
         <div class="track-toolbar">
           <label class="track-label">
             设备
@@ -600,7 +862,7 @@ watch([trackFrom, trackTo], () => {
           </div>
           <!-- 错误/空状态 -->
           <div v-else-if="trackError || trackPoints.length === 0" class="track-map-status track-empty">
-            <Map :size="28" />
+            <MapIcon :size="28" />
             <strong>{{ trackError ? '暂无可用轨迹' : '暂无轨迹' }}</strong>
             <p>{{ trackError || '请选择设备与时间范围后重新加载' }}</p>
             <button v-if="trackError" class="op-btn dg-press" @click="loadTrackData">
@@ -626,11 +888,14 @@ watch([trackFrom, trackTo], () => {
             />
           </div>
         </div>
+        </div>
       </div>
     </div>
 
-    <!-- 时间轴（仅地图视图时显示；历史回放接口未接入，故禁用交互并明确标注） -->
-    <footer class="timeline-bar" v-if="!trackTabActive">
+    <!-- 时间轴（历史回放接口未接入，故禁用交互并明确标注）。
+         三个 Tab 都保留这一条：用户要求「tab 只切图层不切布局、固定栈高度各 tab 一致」，
+         若只在态势/设备 Tab 显示，切到轨迹回放时页面会突然长高 106px（1440×900 实测）。 -->
+    <footer class="timeline-bar">
       <div class="timeline-head">
         <Clock :size="14" />
         <span class="timeline-title">最近 24h</span>
@@ -796,6 +1061,16 @@ watch([trackFrom, trackTo], () => {
   padding: 16px;
   border-right: 1px solid var(--c-brand-soft);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+/* 段头 sticky：滚动图层列表时「图层管理 / 图例」始终在面板顶部 */
+.layer-panel .layer-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky, 20);
+  background: var(--c-surface);
 }
 
 .layer-header {
@@ -897,11 +1172,12 @@ watch([trackFrom, trackTo], () => {
   vertical-align: middle;
 }
 
+/* 图层管理面板收起时的展开按钮：z-index 高于轨迹覆盖层(5)，收起面板后仍可点 */
 .layer-toggle {
   position: absolute;
   left: 8px;
   top: 8px;
-  z-index: 5;
+  z-index: 6;
   padding: 8px;
   border: 1px solid var(--c-separator);
   background: var(--c-surface);
@@ -1133,11 +1409,63 @@ watch([trackFrom, trackTo], () => {
 }
 
 /* 设备轨迹回放视图 */
+.legend-list--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+
+.legend-list--types li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.legend-label {
+  overflow: hidden;
+  color: var(--c-text-2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend-count {
+  color: var(--c-text-3-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot--type {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.legend-note {
+  margin: 0;
+  color: var(--c-text-3-ink);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.legend-empty {
+  margin: 0;
+  color: var(--c-text-3-ink);
+  font-size: 11px;
+}
+
+/* T9：轨迹回放是地图舞台内的**覆盖层**，不参与 flex 布局、不改变地图尺寸。
+   绝对定位 + 不透明背景：视觉上替换地图，但地图实例始终可见、常驻，不经历 display:none。
+   z-index=5 盖住地图本体与 ai-banner(3)/加载态(4)，同时低于「展开图层管理」按钮(6)。 */
 .track-stage {
-  flex: 1;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  background: var(--c-surface);
 }
 
 .track-toolbar {

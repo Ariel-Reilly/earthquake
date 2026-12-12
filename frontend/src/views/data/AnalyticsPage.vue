@@ -665,76 +665,9 @@ onMounted(() => {
   padding: 4px;
 }
 
-/* 指标带：与设备页/预警页同一材质口径（连续一条、四格、1px 竖分隔） */
+/* 指标带材质与字号走全局（styles.css「指标带」段）：本页只声明布局 */
 .stat-strip {
-  display: grid;
   flex: 0 0 auto;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  min-height: 60px;
-  padding: 20px 24px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border-2);
-  border-radius: var(--radius-container, 20px);
-}
-
-.stat-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 24px;
-  border-left: 1px solid var(--c-border-2);
-}
-
-.stat-cell:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.stat-cell-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--c-text-3-ink);
-  font-size: 12px;
-}
-
-.kpi-dot {
-  width: 6px;
-  height: 6px;
-  background: currentcolor;
-  border-radius: 50%;
-}
-
-.kpi-dot.is-teal {
-  color: var(--c-brand);
-}
-
-.kpi-dot.is-blue {
-  color: var(--chart-3);
-}
-
-.kpi-dot.is-red {
-  color: var(--c-danger-ink);
-}
-
-.kpi-dot.is-yellow {
-  color: var(--c-warning-ink);
-}
-
-.stat-value {
-  color: var(--c-ink-1);
-  font-size: 26px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.stat-value small {
-  margin-left: 3px;
-  color: var(--c-text-3-ink);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 .stat-cell-note {
@@ -757,16 +690,13 @@ onMounted(() => {
   background: var(--c-surface);
 }
 
-/* 去材质组：材质两态都清掉（.is-group 的全局重置只在 glass 皮肤内，这里补齐非玻璃态） */
+/* 去材质组：材质由全局 `.is-group` 规则负责（styles.css，不跟随皮肤开关）；
+   本页只写布局——内边距交给 .analytics-block，区头与内容左对齐。 */
 .system-panel.is-group,
 .warning-panel.is-group {
   min-block-size: 0;
-  padding: 0; /* 用 analytics-block 的内边距对齐，避免区头与内容左右错位 */
+  padding: 0;
   overflow: visible;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
 }
 
 .system-panel.is-group .panel-header,

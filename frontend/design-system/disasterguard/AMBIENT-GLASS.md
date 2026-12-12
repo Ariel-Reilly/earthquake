@@ -8,6 +8,12 @@
 > 并指出 3 处规格缺陷（卡型配额 vs 材质预算矛盾 / 网格"只在无材质区可见"物理不可行 / 圆角令牌命名撞车）；
 > 本轮为**规范修订**（仍只改 markdown），因未进入 Phase 1 故用次版本号 v5.1 而非 v6。8 项裁定与缺陷修复见 §13。
 >
+> **v5.15 说明（2026-12-12 · B1 四页收口 · `.is-group` 材质重置全局化）：** 去材质组（`.is-group` / `.is-bare`）
+> 的五条材质重置从 `html[data-skin='glass']` 作用域上提到 `src/styles.css` 顶层（不跟随皮肤开关），
+> `src/styles/ambient-glass.css` 内的玻璃作用域副本删除，四页页面级 `background:none` 补丁清零；
+> §9.2.3 / §9.2.4 / §9.3 / §5.2 II.3 / §5.10 同步改为全局口径；§13.9 由五条硬约束扩为六条
+> （新增「同一规则补到第 3 次必须上提，禁止页面级复制」）。
+>
 > **v5.13 说明（2026-12-12 阈值单位校准）：** §13.4 钉死高度阈值的测量对象与单位，48px 档
 > 的唯一触发条件写为 `@container page (height < 700px)`（页面外壳容器高，CSS px）；
 > 新增「任何阈值不得写裸数字，必须带测量对象与单位」硬规则。
@@ -686,6 +692,8 @@ outline-color: var(--mat-focus-ring);
 **A+ 的硬约束（II.3 / II.4 / II.5）：**
 
 - **II.3 `!important` 收敛**：所有 `!important` 必须 100% 落在以 `html[data-skin='glass']` 开头的选择器内；前缀外出现任何一处即不合格。由 `verify-token-integrity.mjs` 规则 6 强制。
+  **v5.15 唯一例外**：`.is-group / .is-bare` 的去材质重置已上提到 `src/styles.css` 顶层（不跟随皮肤，见 §9.2.3 / §13.9 第 3 条），
+  该组规则不在本文件、不受规则 6 管辖；`ambient-glass.css` 自身仍是「前缀外 0 处」。
 - **II.4 覆盖白名单**：仅允许 `.panel / .ref-panel / .stat-card / .ref-rail / .kpi-card / .metric-card / .fip-card / .fip-kpi`；**不含 `.settings-body`**，不得扩到未列出的类。
 - **II.5 三态齐全**：常态 / `:hover` / 深色三态缺一即"半旧半新"；深色由令牌跟随，不另写一套规则。
 - **引入顺序**：`ambient-glass.css` 必须在 `premium-tech.css` 之后 import（同级 `!important` 靠后加载胜出，顺序前移则浅色 / 深色覆盖同时失效）。
@@ -775,6 +783,9 @@ A+ 依赖「同特异性 + 同为 `!important` 时后加载者胜出」：`ambie
 | `border-radius` | `--radius-container` / `--radius-inner` | 原值 | 同上 |
 
 > 旧表述"移除 data-skin 必须回到改动前外观"仅适用于**未改造页**；已改造页以"材质消失、结构保留"为准。
+>
+> **v5.15（2026-12-12）补充**：`.is-group / .is-bare` 的材质重置已全局生效（§9.2.3），因此「已改造页」
+> 移除 `data-skin` 后**去材质组仍保持无材质**，不会变回白卡；未改造页的回退承诺不变。
 
 ---
 
@@ -943,30 +954,40 @@ A+ 依赖「同特异性 + 同为 `!important` 时后加载者胜出」：`ambie
 1. **不得删除原语义类名**：`.panel` / `.stat-card` / `.system-panel` / `.fip-card` / `.kpi-card` 等一律保留；
    模板 diff 中"被删除的语义类名计数"必须为 **0**（Phase 0 自检项）。
 2. 去材质**只用修饰类**：`class="panel is-bare"`，而不是删掉 `panel`、另造一个无材质类。
-3. **`.is-group` / `.is-bare` 的材质重置只在 `html[data-skin="glass"]` 下生效**；`data-skin` 移除后页面回到改动前外观（总纲回退承诺）。
+3. **`.is-group` / `.is-bare` 的材质重置已全局生效（v5.15 · 2026-12-12 变更）**：唯一实现是
+   `src/styles.css` 顶层的 `.is-group, .is-bare { background / border / border-radius / box-shadow / backdrop-filter }`
+   五条重置，**不跟随 `data-skin`**；`src/styles/ambient-glass.css` 内的玻璃作用域副本已删除。
+   页面**不得**再写 `background: none` / `border: 0` / `box-shadow: none` 这类页面级材质补丁；
+   同一规则补到第 3 次即按 §13.9 第 6 条上提，禁止页面级复制。
+   `data-skin` 回退承诺见 §5.10：未改造页移除皮肤后仍与原样一致；已改造页的「去材质组」是结构语义，
+   移除皮肤后保持无材质（不再变回白卡；总纲 `VISUAL-REFACTOR-PLAN.md` 第 18 行的旧表述以本条为准）。
    **例外 `.is-cell`**：它是带内格而非独立卡，两态都必须无材质（否则闭皮肤时带内冒出四张卡），且必须有 `.panel` / `data-tier="m2"` 祖先。
-4. 材质重置仍遵守 `!important` 收敛规则：所有 `!important` 必须在 `html[data-skin` 前缀选择器内；前缀外 0 处。
+4. **`!important` 收敛的唯一例外见 §9.2.3**：全局去材质重置必须压过 `.panel` / `.chart-card` 等既有材质声明，
+   因此写在顶层且带 `!important`；除此之外，其余 `!important` 仍必须落在 `html[data-skin` 前缀选择器内、前缀外 0 处，
+   且 `ambient-glass.css` 自身由 `verify-token-integrity.mjs` 规则 6 继续强制前缀内 0 例外。
 5. 同页不得混用圆角口径（见 §3.5）：要么全旧 `--radius-*`，要么全新 `--radius-container/--radius-inner`。
 6. **`is-*` 只承载样式，禁止当 JS 钩子**：不得在 `.vue` 中把 `is-bare / is-group / is-cell / is-hero / is-data` 用作
    JS 选择器（`querySelector`）、`v-if` / `v-show` 条件、事件委托依据、权限或状态判断；状态一律走数据状态与语义类名。
    `is-*` 是"呈现层开关"，删掉它页面逻辑必须不受影响。
 
-### 9.3 代码形态（规范示意，非本轮实现）
+### 9.3 代码形态（v5.15 真实实现）
 
 ```css
-/* 仅示意：真实实现随 Phase 1–3 的代码批落地；本轮 Phase 0 不写 CSS */
-html[data-skin="glass"] .panel.is-group {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
+/* 真实实现（v5.15）：src/styles.css 顶层，唯一一份，不跟随皮肤开关。
+   不再写 html[data-skin="glass"] 前缀——皮肤关掉后这一段仍然生效。 */
+.is-group,
+.is-bare {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
 }
 
-html[data-skin="glass"] .panel.is-bare {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  border-radius: 0;
+/* 页面侧只写布局，不得复制上面五条材质声明（v5.15 起） */
+.system-panel.is-group {
+  padding: 0;
+  overflow: visible;
 }
 
 /* 带内格：两态无材质，父级带提供材质，1px 左分隔线分区 */
@@ -1384,19 +1405,21 @@ Devices 的主角图数据（24h 在线率）来自 `GET /api/dashboard/devices/
 配套：`scripts/demo/seed-demo.mjs` 提供**可隔离**的演示数据集（`source='demo'`，
 prod 启动由 `DemoDataGuard` 拒绝），用于验证「同一页面在数据变多时自动升级形态」。
 
-#### 13.9 滚动层与网格的五条硬约束（v5.13.1 · 2026-12-12 · B1 前两页实测）
+#### 13.9 滚动层与网格的六条硬约束（v5.15 · 2026-12-12 · B1 四页实测）
 
-B1（Analytics / Workbench）改造时踩到的五个坑，全部以「量出来的数字」为证据，写成可复用规则：
+B1（Analytics / Workbench / AiResults / 监测地图）改造时踩到的坑，全部以「量出来的数字」为证据，写成可复用规则；
+v5.13.1 先落前五条，v5.15 补第 3 条的全局口径与第 6 条的上提规则：
 
 | # | 规则 | 不这么写会怎样（实测） |
 |---|---|---|
 | 1 | 有确定高度的滚动网格必须显式 `grid-auto-rows: max-content` | 1440×900 下 AI 排行卡内容 242px 被压进 201px 的行并裁掉 41px（`scrollHeight 242 / clientHeight 201`）——`auto` 行在确定高度里会被按比例压扁 |
 | 2 | 滚动列（`flex-direction: column` + `overflow-y:auto`）的子块必须 `flex: 0 0 auto` | 深绿摘要条被压到 32px，76px 内容只显示一行（`flex-shrink:1` + 换行容器的 `min-height:auto` 只按一行算） |
-| 3 | `.is-group` / `.is-bare` 的全局重置**只在 `html[data-skin='glass']` 内**，页面作用域必须自己补非玻璃态清材质 | 关掉玻璃皮肤后「去材质组」又长回一张白卡，同一页两套材质结构 |
+| 3 | `.is-group` / `.is-bare` 的材质重置**全局生效**：唯一实现在 `src/styles.css` 顶层（v5.15 起），不跟随 `data-skin`；`html[data-skin='glass']` 内的副本已删，页面作用域**不得**再补非玻璃态清材质 | 关掉玻璃皮肤后「去材质组」又长回一张白卡，同一页两套材质结构（Analytics 实测）；页面级补丁复制到后续页时改一处漏三处 |
 | 4 | 主角图 `single` / `empty` 形态 `height: auto`，不占满 `--hero-h`；同一句 summary 只写一处 | 单值 4 项占 160–240px 高，一片空白；空态文案在表头与正文重复两遍 |
 | 5 | 后端给**计数**时，条形高度必须按峰值归一（`pct`），真实数值单独标注；**禁止**把条数直接写进 `height: X%` | 月度巡检完成数 8–17 条被当 8–17% 画，全部贴在图形底部；预警类型 22 条把容器撑破 |
+| 6 | **同一规则补到第 3 次必须上提**：同一组材质/布局规则出现在第 3 处页面作用域时，必须提升到 `styles.css` 全局并删除页面级副本；禁止第 4 份复制 | `.is-group` 非玻璃态清材质曾在 Analytics / Devices / ConfirmationWorkbench / HazardsList 各写一份，加到后续页时改一处漏三处（v5.15 已全部删除） |
 
-闸门：`node scripts/dev/b1-two-pages.mjs`（四视口 × 两页，判据 a–f + 「0 裁切」），
+闸门：`node scripts/dev/b1-two-pages.mjs`（四视口 × 四页，判据 a–f + 「0 裁切」），
 报告 `reports/b1-two-pages.txt`；截图 `docs/screenshots/2026-12-12-b1-two-pages/`。
 
 ---

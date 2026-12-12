@@ -1308,15 +1308,30 @@ const dashboardApi = {
     return request('/todo/summary')
   },
 
-  /** 待办状态全量分布（主角图专用，非分页数组统计）。 */
-  getTodoStatusStats: async () => {
-    requireBackend('待办状态统计')
-    const data = await request('/todo/status-stats')
+  /**
+   * 待办统计（Workbench 唯一来源）。
+   *
+   * `scope='mine'` 按当前登录用户过滤，`scope='all'` 是全员排队（只用于页面底部次要标注）。
+   * total / open / byStatus / byType 四个字段同源同口径：状态合计 == 类型合计 == total。
+   */
+  getTodoStatusStats: async (scope = 'mine') => {
+    requireBackend('待办统计')
+    const data = await request(`/todo/status-stats${withQuery({ scope })}`)
     const byStatus = {}
     for (const [status, count] of Object.entries(data?.byStatus ?? {})) {
       byStatus[status] = Number(count) || 0
     }
-    return { total: Number(data?.total ?? 0), byStatus }
+    const byType = {}
+    for (const [type, count] of Object.entries(data?.byType ?? {})) {
+      byType[type] = Number(count) || 0
+    }
+    return {
+      scope: data?.scope ?? scope,
+      total: Number(data?.total ?? 0),
+      open: Number(data?.open ?? 0),
+      byStatus,
+      byType,
+    }
   },
 
   listMyConfirmations: async () => {

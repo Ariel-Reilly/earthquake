@@ -963,10 +963,8 @@ onBeforeUnmount(() => {
 /* 槽 1 详情：无材质组 + 区头 + 32px 上留白（两态一致） */
 .detail-panel.is-group {
   padding-top: 32px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+
+  /* 材质重置由全局 .is-group 负责（styles.css） */
 }
 
 .detail-panel.is-group .panel-header h2,

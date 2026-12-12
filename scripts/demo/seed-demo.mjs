@@ -128,7 +128,8 @@ const SCALE = {
   warnings: 480, // 要求 300–800 / 7 天
   metricDays: 7,
   metricHours: 7 * 24,
-  todos: 40, // 覆盖 4 种状态
+  todos: 40, // 覆盖 4 种状态（有偏：长头 + 稀疏尾）
+  tasks: 40, // 巡检任务：待处理 18 / 执行中 12 / 已完成 8 / 超时 2
   aiResults: 60, // 要求 40–80
   retrains: 12, // 要求 12 批
 }
@@ -154,12 +155,15 @@ function readAnchors() {
   let hazards = []
   let ruleCodes = []
   let modelCodes = []
+  let regions = []
   let adminId = 1
   try {
     hazards = query('SELECT hazard_code FROM hazard_point ORDER BY hazard_code LIMIT 20')
     ruleCodes = query("SELECT rule_code FROM warning_rule WHERE rule_code <> 'AI_COMPREHENSIVE' ORDER BY rule_code")
     // ai_analysis_result.model_name 的外键指向 ai_model.model_code，必须用编码不是中文名
     modelCodes = query('SELECT model_code FROM ai_model ORDER BY model_code')
+    // inspection_task.region_code 有外键指向 region，必须用库里真实存在的编码
+    regions = query('SELECT region_code FROM region ORDER BY region_code LIMIT 20')
     const admin = query("SELECT id FROM sys_user WHERE username = 'admin' LIMIT 1")
     if (admin[0]) adminId = Number(admin[0])
   } catch (err) {
@@ -169,6 +173,7 @@ function readAnchors() {
     hazards: hazards.length ? hazards : ['HZ-001', 'HZ-002', 'HZ-003', 'HZ-004', 'HZ-005'],
     ruleCodes: ruleCodes.length ? ruleCodes : ['R001', 'R003', 'R004', 'R005', 'R006'],
     modelCodes: modelCodes.length ? modelCodes : ['comprehensive'],
+    regions: regions.length ? regions : ['500000'],
     adminId,
   }
 }
@@ -208,10 +213,30 @@ function buildPresence() {
 
 const PRESENCE = buildPresence()
 
+/**
+ * 设备类型按权重抽取（不是 i % 8 平均分）。
+ *
+ * 平均分会让地图图例「摄像头 12 / GNSS 12 / 雨量计 12 …」像尺子画的，
+ * 一眼看出是生成的；真实台账永远是长头（摄像头最多）+ 稀疏尾（气象站最少的个位数）。
+ * 权重写死在这里，配合固定种子，每次 seed 结果一致。
+ */
+const DEVICE_TYPE_WEIGHTS = [
+  ['camera', 30],
+  ['gnss', 22],
+  ['crack_meter', 16],
+  ['rain_gauge', 13],
+  ['inclinometer', 8],
+  ['water_level', 5],
+  ['soil_moisture', 4],
+  ['weather_station', 2],
+]
+const DEVICE_TYPE_LABEL = new Map(DEVICE_TYPES)
+
 function buildDevices(anchors) {
   const rows = []
   for (let i = 0; i < SCALE.devices; i += 1) {
-    const [type, label] = DEVICE_TYPES[i % DEVICE_TYPES.length]
+    const type = weighted(DEVICE_TYPE_WEIGHTS)
+    const label = DEVICE_TYPE_LABEL.get(type) ?? type
     const code = `DM-DEV-${pad(i + 1, 3)}`
     const hazard = anchors.hazards[i % anchors.hazards.length]
     // 与指标矩阵 h=0 对齐：最后一小时有上报 = 在线，避免「指标带 92%、设备带 0」互相打脸
@@ -246,8 +271,18 @@ function buildWarnings(anchors) {
     { day: 4, hour: 20, extra: 42 },
     { day: 6, hour: 9, extra: 30 },
   ]
+  /**
+   * 时间分布刻意拉到 200 天：只铺 7 天的话，数据分析页的「近 7 个月预警触发」
+   * 只有最后一个月有值（0,0,0,0,0,0,593），趋势线会变成一根竖起来的棍子，
+   * 看起来像造出来的。60% 落在最近一周（24h 主角图仍要有量），
+   * 25% 在近两个月、15% 摊到半年前，形成「越近越密」的长尾。
+   */
   for (let i = 0; i < SCALE.warnings; i += 1) {
-    const day = between(0, 6)
+    const day = weighted([
+      [between(0, 6), 60],
+      [between(7, 59), 25],
+      [between(60, 199), 15],
+    ])
     const hour = weighted([
       [between(0, 5), 0.4],
       [between(6, 9), 0.9],
@@ -343,12 +378,38 @@ function buildMetrics(anchors) {
 
 /** 待办 40 条，覆盖 PENDING / COMPLETED / CANCELLED / OVERDUE 四种状态。 */
 function buildTodos(anchors) {
+  /**
+   * 有偏分布：40 = 待处理 18 / 已逾期 12 / 已完成 8 / 已取消 2。
+   *
+   * 12/12/8/8 那种「每条柱子差不多高」的分布一眼是测的；真实待办清单永远是
+   * 长头（积压的待处理）+ 稀疏尾（取消的 2 条）。
+   */
   const statuses = [
-    ['PENDING', 12],
-    ['COMPLETED', 12],
-    ['CANCELLED', 8],
-    ['OVERDUE', 8],
+    ['PENDING', 18],
+    ['OVERDUE', 12],
+    ['COMPLETED', 8],
+    ['CANCELLED', 2],
   ]
+  /** 类型也要有偏：确认最多，应急处置最少，四类都有才能在左栏铺满 4 格。 */
+  const todoTypes = () =>
+    weighted([
+      ['CONFIRMATION', 45],
+      ['WARNING_DRAFT', 25],
+      ['APPROVAL', 20],
+      ['EMERGENCY_UPDATE', 10],
+    ])
+  /** 创建时间堆在最近 3 天的 5 个值班时段上，形成「一堆一堆」的起伏。 */
+  const burstAt = () => {
+    const anchor = anchorHour()
+    const day = weighted([
+      [0, 55],
+      [1, 28],
+      [2, 12],
+      [3, 5],
+    ])
+    const hour = pick([8, 9, 10, 14, 15, 16, 20, 21])
+    return new Date(anchor.getTime() - day * 24 * 3600_000 - (anchor.getHours() - hour) * 3600_000 - between(0, 59) * 60_000)
+  }
   const rows = []
   let index = 0
   for (const [status, count] of statuses) {
@@ -363,14 +424,86 @@ function buildTodos(anchors) {
       const completedAt =
         status === 'COMPLETED' ? sqlText(iso(new Date(Date.now() - between(1, 72) * 3600_000))) : 'NULL'
       rows.push(
-        `(${anchors.adminId}, ${sqlText('WARNING_CONFIRM')}, ${sqlText(`DM-W-${pad(index, 4)}`)}, ` +
+        `(${anchors.adminId}, ${sqlText(todoTypes())}, ${sqlText(`DM-W-${pad(index, 4)}`)}, ` +
           `${sqlText(`演示待办 ${pad(index, 2)}`)}, ${sqlText('演示数据集生成，用于待办状态分布')}, ${sqlText(priority)}, ` +
-          `${sqlText(iso(deadline))}, ${sqlText(status)}, ${completedAt}, 'demo')`,
+          `${sqlText(iso(deadline))}, ${sqlText(status)}, ${completedAt}, ${sqlText(iso(burstAt()))}, 'demo')`,
       )
     }
   }
   return (
-    'INSERT INTO user_todo (user_id, todo_type, biz_id, title, description, priority, deadline, status, completed_at, source) VALUES\n' +
+    'INSERT INTO user_todo (user_id, todo_type, biz_id, title, description, priority, deadline, status, completed_at, created_at, source) VALUES\n' +
+    rows.join(',\n') +
+    ';'
+  )
+}
+
+/**
+ * 巡检任务 40 条：待处理 18 / 执行中 12 / 已完成 8 / 超时 2。
+ *
+ * 为什么也放进 demo：Workbench 的「今日任务 / 完成率」和 AI 任务页都读这张表，
+ * 真实库只有 5 条（2 待处理 / 1 已完成 / 2 执行中），今天的「今日任务/完成率」就会显示 0。
+ * start_time 压在最近 3 天的值班时段，制造堆积起伏；超时任务用「早于当前时间但未完成」表达。
+ */
+function buildTasks(anchors) {
+  const buckets = [
+    ['待处理', 18],
+    ['执行中', 12],
+    ['已完成', 8],
+    ['超时', 2],
+  ]
+  const executors = ['张伟', '李娜', '王强', '赵敏', '陈刚', '周琳']
+  const taskTypes = ['日常巡检', '加密巡检', '专项复测', '雨后核查']
+  const anchor = anchorHour()
+  const rows = []
+  let index = 0
+  for (const [status, count] of buckets) {
+    for (let i = 0; i < count; i += 1) {
+      index += 1
+      const day = weighted([
+        [0, 50],
+        [1, 28],
+        [2, 14],
+        [3, 8],
+      ])
+      const hour = pick([8, 9, 10, 14, 15, 16, 20])
+      const start = new Date(anchor.getTime() - day * 24 * 3600_000 - (anchor.getHours() - hour) * 3600_000 - between(0, 59) * 60_000)
+      const due = new Date(start.getTime() + between(2, 8) * 3600_000)
+      const progress = status === '已完成' ? 100 : status === '执行中' ? between(30, 85) : status === '超时' ? between(40, 90) : 0
+      rows.push(
+        `(${sqlText(`DM-T-${pad(index, 4)}`)}, ${sqlText(`${pick(taskTypes)} ${pad(index, 2)}`)}, ` +
+          `${sqlText(pick(taskTypes))}, ${sqlText(pick(executors))}, ` +
+          `${sqlText(anchors.hazards[index % anchors.hazards.length])}, ${sqlText(pick(anchors.regions))}, ` +
+          `${sqlText(status)}, ${progress}, ${sqlText(iso(start))}, ${sqlText(iso(due))}, ${sqlText('演示数据集')}, 'demo')`,
+      )
+    }
+  }
+  /**
+   * 历史任务：近 12 个月、全部已完成、越近越多。
+   *
+   * 只有本月的 40 条时，「月度巡检完成数」12 根柱子里 11 根是 0，
+   * 看起来像画坏了；真实台账每个月都干活。这里补 96 条历史完成量，
+   * 与本月 8 条已完成一起构成「前低后高」的自然曲线。
+   */
+  for (let i = 0; i < 96; i += 1) {
+    index += 1
+    const monthsAgo = weighted([
+      [between(1, 2), 40],
+      [between(3, 5), 30],
+      [between(6, 8), 20],
+      [between(9, 11), 10],
+    ])
+    const start = new Date(anchor.getTime() - monthsAgo * 30 * 24 * 3600_000 - between(0, 20) * 24 * 3600_000 - between(8, 17) * 3600_000)
+    const due = new Date(start.getTime() + between(2, 8) * 3600_000)
+    rows.push(
+      `(${sqlText(`DM-T-${pad(index, 4)}`)}, ${sqlText(`历史巡检 ${pad(index, 2)}`)}, ` +
+        `${sqlText(pick(taskTypes))}, ${sqlText(pick(executors))}, ` +
+        `${sqlText(anchors.hazards[index % anchors.hazards.length])}, ${sqlText(pick(anchors.regions))}, ` +
+        `${sqlText('已完成')}, 100, ${sqlText(iso(start))}, ${sqlText(iso(due))}, ${sqlText('演示数据集')}, 'demo')`,
+    )
+  }
+  return (
+    'INSERT INTO inspection_task (task_code, name, task_type, executor, hazard_code, region_code, status, ' +
+    'progress, start_time, due_time, created_by, source) VALUES\n' +
     rows.join(',\n') +
     ';'
   )
@@ -421,9 +554,24 @@ function buildRetrains(anchors) {
 
 /* ── 组装 ─────────────────────────────────────────────────── */
 
-const DEMO_TABLES = ['monitoring_device', 'warning_event', 'device_metric', 'user_todo', 'ai_analysis_result', 'retrain_record']
+const DEMO_TABLES = [
+  'monitoring_device',
+  'warning_event',
+  'device_metric',
+  'user_todo',
+  'inspection_task',
+  'ai_analysis_result',
+  'retrain_record',
+]
 /** 允许 `source='demo'` 的表；缺列的库先补列（schema.sql 已含，老库靠这里补齐）。 */
-const NEEDS_SOURCE_COLUMN = ['monitoring_device', 'device_metric', 'user_todo', 'ai_analysis_result', 'retrain_record']
+const NEEDS_SOURCE_COLUMN = [
+  'monitoring_device',
+  'device_metric',
+  'user_todo',
+  'inspection_task',
+  'ai_analysis_result',
+  'retrain_record',
+]
 
 const ALTER = NEEDS_SOURCE_COLUMN.map(
   (table) => `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS source VARCHAR(32);`,
@@ -436,13 +584,22 @@ const PURGE = [
   "DELETE FROM ai_analysis_result WHERE source = 'demo';",
   "DELETE FROM retrain_record WHERE source = 'demo';",
   "DELETE FROM user_todo WHERE source = 'demo';",
+  "DELETE FROM inspection_task WHERE source = 'demo';",
   "DELETE FROM monitoring_device WHERE source = 'demo';",
 ].join('\n')
 
 const anchors = readAnchors()
 const parts = [ALTER, PURGE]
 if (!PURGE_ONLY) {
-  parts.push(buildDevices(anchors), buildWarnings(anchors), buildMetrics(anchors), buildTodos(anchors), buildAiResults(anchors), buildRetrains(anchors))
+  parts.push(
+    buildDevices(anchors),
+    buildWarnings(anchors),
+    buildMetrics(anchors),
+    buildTasks(anchors),
+    buildTodos(anchors),
+    buildAiResults(anchors),
+    buildRetrains(anchors),
+  )
 }
 const sql = parts.join('\n')
 

@@ -21,20 +21,26 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8')
 
 describe('文案裁剪布局契约（第二轮）', () => {
-  it('设备地图：类型图例是色点+图标+名称，且不再有颜色解释句与提示卡', () => {
-    const src = read('src/views/monitor/DeviceMapPage.vue')
-    expect(src).toContain('dm-type-legend')
-    expect(src).toContain('dm-type-dot')
-    expect(src).toContain('deviceTypeLegend')
-    expect(src).toContain('mobilityBadge')
-    expect(src).toContain('未选择设备')
-    // 状态不能只靠颜色点：列表项必须有可见状态文字
-    expect(src).toContain('dm-device-status')
+  it('设备地图（已并入监测地图）：类型图例是色点+名称+数量，且不再有颜色解释句与提示卡', () => {
+    // 原 src/views/monitor/DeviceMapPage.vue 已合并进 RealTimeMapPage.vue（2026-12-12 地图合并：
+    // 地图即主角，Tab 只切图层不切布局），契约跟着迁移到合并后的页面，意图不变：
+    //   设备类型要用「色点 + 名称 + 数量」表达，不靠颜色句解释；提示卡式说明不再回潮。
+    const src = read('src/views/monitor/RealTimeMapPage.vue')
+    // 图例结构：设备类型列表 + 每类色点 + 名称 + 数量
+    expect(src).toContain('legend-list--types')
+    expect(src).toContain('deviceTypeRows')
+    expect(src).toContain('dot--type')
+    expect(src).toContain('legend-label')
+    expect(src).toContain('legend-count')
+    // 地图即主角：舞台必须带 hero 标记，闸门据它断言主角存在
+    expect(src).toContain('data-map-hero')
     // 部署配置名不应出现在用户界面
     expect(src).not.toContain('VITE_DEVICE_MAP_DEMO_FALLBACK')
     // 颜色解释句不能作为文案回归（源码注释里引用旧写法不算）
     expect(src).not.toMatch(/紫色 = 无人机；橙色 = 车辆；绿色 = 手持终端/)
     expect(src).not.toMatch(/dm-tips|dm-card-tip/)
+    // 合并后旧页的 dm-* 前缀类名不应回潮（原 dm-type-legend / dm-device-status / mobilityBadge 随页删除）
+    expect(src).not.toMatch(/dm-type-legend|dm-device-status|mobilityBadge/)
   })
 
   it('设置页：阈值单位在 label 上，解释句已删除', () => {

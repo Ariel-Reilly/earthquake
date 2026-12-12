@@ -404,21 +404,16 @@ html[data-skin='glass'] .fip-kpi:hover {
 /* ═══════════════════════════════════════════════════════════════════
    Phase 3 · 修饰类材质重置层（§9：保留语义类名，去材质用修饰类）
    ───────────────────────────────────────────────────────────────────
-   · .is-group / .is-bare 必须真正清掉材质（此前只有类名、没有规则）。
+   · .is-group / .is-bare 的材质重置已**上提到全局**（styles.css），本文件只保留圆角/描边等皮肤差异。
    · .is-cell 是带内格：材质由父级 .panel[data-tier="m2"] 提供，自身两态无材质，
      1px 分隔线由 styles.css 的 div.is-cell + div.is-cell 负责；不加入下面的 border: 0 重置组。
    · 已改造页的卡片圆角必须落两档：容器 20px（--radius-container）。
    · 全部 !important 收敛在 html[data-skin='glass'] 前缀内（§1 硬约束 2）。
    ═══════════════════════════════════════════════════════════════════ */
 
-html[data-skin='glass'] .is-group,
-html[data-skin='glass'] .is-bare {
-  background: none !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-}
+/* 去材质组的重置已上提到全局（styles.css「去材质组」段，不跟随皮肤开关）：
+   同一规则在 glass 作用域里再写一份，会让「关掉玻璃皮肤」时组又长回一张卡。
+   本文件不再重复定义 .is-group / .is-bare 的材质重置。 */
 
 /* 两档圆角：容器 20（含 .panel 等既有语义类，覆盖旧 --r-lg 16px 全局值） */
 html[data-skin='glass'] .panel,

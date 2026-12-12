@@ -1,23 +1,19 @@
 <script setup>
 /**
- * 我的工作台（B1 改造，2026-12-12）
+ * 我的工作台（B1 第二轮，2026-12-12）
  *
- * 版式继承 REFERENCE-PATTERN.md：左侧身份栏承担「我是谁 / 我的计数 / 快捷入口」，
- * 右侧依次是深绿摘要条、待办状态主角图、今日/本周概况（字段瓦片）、我的队列。
+ * 本轮三件事：
+ *   1. **待办口径统一**：全页只有一个「我的待办」总数，来源是 `GET /api/todo/status-stats?scope=mine`
+ *      （`user_todo WHERE user_id = 当前登录用户`）。摘要条、主角图标题、左栏分类、队列行
+ *      全部落在同一个 `total` 上——上一版摘要条走 `/todo/summary`（跨模块 + 全员），
+ *      主角图走全表 `user_todo`，同屏出现「待我处理 6 项」与「清单 40 项」两个数，读者无法判断
+ *      哪个才是"我要干的活"。
+ *   2. **全表排队量降级为脚注**：`scope=all` 只以一行小字出现在队列卡底部，明确标注「全员排队」，
+ *      不进入「我的」清单，也不参与任何主数字。
+ *   3. **主角图**：我的待办 N 项 → 按状态分类分布（真库 1 类 → 单值；demo 4 类 → 分类条）。
  *
- * 本轮两件事：
- *   1. 材质预算 M2 ≤ 3：身份栏（1）+ 概况（1）+ 队列（1）。
- *      原「今日任务」是第 4 张 `.ref-panel`，现并入「我的队列」第二段——行结构与信息不变，
- *      少的只是那张白卡的材质（腾出的预算给主角图，主角图本身无材质）。
- *   2. 主角图从「无」变成 HeroChart「待办状态」：真库只有 PENDING 一类 → 单值大字；
- *      demo 库四类（PENDING/COMPLETED/CANCELLED/OVERDUE）→ 自动升级分类条。
- *      形态由 `utils/heroForm.js` 按量级判定，页面不写死「这一页是饼图还是单值」。
- *
- * 数据口径不变：
- *   - /api/tasks         → 今日 / 本周任务与完成率（首屏 200 条内）
- *   - /api/todo/summary  → 待确认、待审批、待处理预警、进行中应急
- *   - /api/todo/status-stats → 待办状态全量分布（主角图专用，后端 GROUP BY）
- * 未加载成功时统一显示 “—”，不把 0 当真实业务结果。
+ * 版式继承 REFERENCE-PATTERN.md：左身份栏（我是谁 / 我的计数 / 快捷入口）+ 右摘要条 + 内容区。
+ * §13 视口锁定：页头与身份栏不动，右列是唯一滚动层。
  */
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -38,7 +34,7 @@ import { dashboardApi } from '../../services/dashboardApi'
 import { getAuthRole, getAuthUser, getRoleLabel } from '../../stores/auth'
 import { formatClockText } from '../../utils/dateText'
 import HeroChart from '../../components/chart/HeroChart.vue'
-import { statusCategoryCount, toTodoStatusSeries } from '../../utils/b1HeroSeries'
+import { statusCategoryCount, toTodoStatusSeries, toTodoTypeRows } from '../../utils/b1HeroSeries'
 
 const router = useRouter()
 const emit = defineEmits(['notify'])
@@ -48,14 +44,10 @@ const loading = ref(true)
 const dataLoaded = ref(false)
 const loadError = ref('')
 const tasks = ref([])
-const todo = ref({
-  confirmation: 0,
-  approval: 0,
-  pendingWarnings: 0,
-  openEmergency: 0,
-})
-/** 待办状态全量分布（主角图数据源）：null = 没取到，{} = 真库为空 */
-const todoStatus = ref(null)
+/** 我的待办（scope=mine）：页面唯一待办数字来源 */
+const myTodo = ref(null)
+/** 全员排队（scope=all）：只用于底部脚注，不参与主数字 */
+const allTodo = ref(null)
 /** 统计范围：今日 / 本周，切换的是同一批任务的两个真实口径 */
 const range = ref('today')
 /** 最近一次成功刷新时间（HH:mm），未成功加载时为空 */
@@ -114,14 +106,10 @@ const doneWeek = computed(
   () => weekTasks.value.filter((task) => task.status === '已完成').length,
 )
 
-/** 待办总数：四个分类之和，摘要条与左栏共用同一口径。 */
-const pendingTotal = computed(
-  () =>
-    todo.value.confirmation +
-    todo.value.approval +
-    todo.value.pendingWarnings +
-    todo.value.openEmergency,
-)
+/** 我的待办总数：摘要条、主角图、左栏都读这一个数（页面唯一）。 */
+const myTodoTotal = computed(() => myTodo.value?.total ?? 0)
+/** 未闭环 = PENDING + OVERDUE（后端算，前端不重新定义口径）。 */
+const myTodoOpen = computed(() => myTodo.value?.open ?? 0)
 
 /** 当前范围的任务集合与完成率；无任务时完成率为 null（显示 “—”，不显示 0%）。 */
 const rangeTasks = computed(() => (range.value === 'today' ? todayTasks.value : weekTasks.value))
@@ -168,44 +156,19 @@ const overviewTiles = computed(() => {
       tint: true,
     },
     {
-      key: 'pending',
-      label: '待我处理',
-      value: loaded ? String(pendingTotal.value) : '—',
+      key: 'open',
+      label: '未闭环待办',
+      value: loaded ? String(myTodoOpen.value) : '—',
       unit: loaded ? '项' : '',
-      note: '确认 / 审批 / 预警 / 应急',
+      note: '状态 待处理 / 已逾期',
       icon: AlertCircle,
       tint: false,
     },
   ]
 })
 
-/** 待办四分类：点击直达对应处理页（无待办时仍可进入队列页）。 */
-const todoItems = computed(() => [
-  {
-    key: 'confirmation',
-    label: '待确认事件',
-    value: todo.value.confirmation,
-    path: '/dashboard/confirmation-workbench',
-  },
-  {
-    key: 'approval',
-    label: '待审批',
-    value: todo.value.approval,
-    path: '/dashboard/approvals',
-  },
-  {
-    key: 'warnings',
-    label: '待处理预警',
-    value: todo.value.pendingWarnings,
-    path: '/dashboard/warnings',
-  },
-  {
-    key: 'emergency',
-    label: '进行中应急',
-    value: todo.value.openEmergency,
-    path: '/dashboard/emergency',
-  },
-])
+/** 左栏与队列共用：我的待办按类型（数量降序，四类各有入口）。 */
+const todoTypeRows = computed(() => toTodoTypeRows(myTodo.value?.byType ?? {}))
 
 /** 快捷入口：指挥大屏 / 移动端是独立 public 页面，新窗口打开便于演示与投屏。 */
 const quickLinks = [
@@ -236,56 +199,47 @@ const quickLinks = [
 ]
 
 /**
- * 主角图数据：`byStatus` 原样搬运，只做中文标签映射。
+ * 主角图数据：按状态分布，只搬后端计数。
  * 真库（只有 PENDING）→ 1 类 → HeroChart 落 single；demo 四类 → bar。
  */
-const todoSeries = computed(() => toTodoStatusSeries(todoStatus.value?.byStatus ?? {}))
-const todoPendingCount = computed(() => {
-  const series = todoSeries.value
-  return series.reduce((sum, item) => sum + item.value, 0)
-})
+const todoSeries = computed(() => toTodoStatusSeries(myTodo.value?.byStatus ?? {}))
 const todoSummary = computed(() => {
   const series = todoSeries.value
   if (series.length === 0) {
     return ''
   }
   if (series.length === 1) {
-    return `${series[0].label} · 清单内共 ${todoPendingCount.value} 项`
+    return `${series[0].label} · 占我的待办全部`
   }
-  const categories = statusCategoryCount(todoStatus.value?.byStatus ?? {})
-  return `${categories} 类状态 · 共 ${todoPendingCount.value} 项`
+  const categories = statusCategoryCount(myTodo.value?.byStatus ?? {})
+  return `${categories} 类状态 · 共 ${myTodoTotal.value} 项`
+})
+/** 标题里的数字与摘要条同源，保证「两处数字必须相等」。 */
+const todoChartTitle = computed(() => `我的待办 ${dataLoaded.value ? myTodoTotal.value : '—'} 项`)
+
+/** 全员排队脚注：只在拿到 all 数据且确实多于「我的」时才显示，避免两行数字打架。 */
+const allScopeNote = computed(() => {
+  const all = allTodo.value
+  if (!all || !dataLoaded.value) return ''
+  if (all.total <= myTodoTotal.value) return ''
+  return `全员排队 ${all.total} 项 · ${statusCategoryCount(all.byType ?? {})} 类（不在我的清单内）`
 })
 
-/**
- * 标题写「我的待办清单」而不是「待办状态分布」：
- * 摘要条的「待我处理」是跨模块计数（确认+审批+预警+应急），这张图数是 user_todo 清单，
- * 两个口径不同。标题把范围写明，避免读者把 6 项和 40 项当成同一件事。
- */
-const TODO_CHART_TITLE = '我的待办清单'
-const todoChartTitle = computed(() => TODO_CHART_TITLE)
-
-/** 拉取工作台数据：任务、待办汇总、待办状态分布并行；任一失败都降级为 “—” 并提示。 */
+/** 拉取工作台数据：任务、我的待办、全员排队并行；任一失败都降级为 “—” 并提示。 */
 async function loadData() {
   loading.value = true
   loadError.value = ''
   try {
-    const [taskData, todoData, statusData] = await Promise.all([
+    const [taskData, mine, all] = await Promise.all([
       dashboardApi.getTasks({ page: 1, size: 200 }).catch(() => null),
-      dashboardApi.getTodoSummary().catch(() => null),
-      dashboardApi.getTodoStatusStats().catch(() => null),
+      dashboardApi.getTodoStatusStats('mine').catch(() => null),
+      dashboardApi.getTodoStatusStats('all').catch(() => null),
     ])
     tasks.value = taskData?.list ?? taskData?.records ?? []
-    if (todoData && typeof todoData === 'object') {
-      todo.value = {
-        confirmation: Number(todoData.confirmation) || 0,
-        approval: Number(todoData.approval) || 0,
-        pendingWarnings: Number(todoData.pendingWarnings) || 0,
-        openEmergency: Number(todoData.openEmergency) || 0,
-      }
-    }
-    todoStatus.value = statusData && typeof statusData === 'object' ? statusData : null
-    dataLoaded.value = Boolean(taskData) || Boolean(todoData) || Boolean(statusData)
-    if (!taskData && !todoData && !statusData) {
+    myTodo.value = mine
+    allTodo.value = all
+    dataLoaded.value = Boolean(taskData) || Boolean(mine)
+    if (!taskData && !mine) {
       loadError.value = '工作台数据加载失败：后端服务不可用或当前账号无权限'
     } else {
       lastUpdated.value = formatClockText(new Date())
@@ -297,9 +251,10 @@ async function loadData() {
   }
 }
 
-/** 点击待办分类：进入对应队列页；路径不可达时提示而不是静默。 */
+/** 点击待办类型：进入对应队列页；路径不可达时提示而不是静默。 */
 function openTodo(item) {
   if (!item.path) {
+    emit('notify', `「${item.label}」暂未配置处理页`)
     return
   }
   router.push(item.path).catch((err) => {
@@ -336,12 +291,21 @@ onMounted(loadData)
       <div class="ref-rule"></div>
 
       <div class="ref-rail-block">
-        <span class="ref-rail-label">待我处理</span>
-        <div class="ref-rail-pair">
-          <div v-for="item in todoItems" :key="item.key" class="ref-rail-stat">
-            <span class="ref-rail-stat__value">{{ dataLoaded ? item.value : '—' }}</span>
-            <span class="ref-rail-stat__label">{{ item.label }}</span>
-          </div>
+        <span class="ref-rail-label">我的待办 · 按类型</span>
+        <div v-if="todoTypeRows.length" class="ref-rail-pair">
+          <button
+            v-for="row in todoTypeRows"
+            :key="row.key"
+            type="button"
+            class="ref-rail-stat ref-rail-stat--link"
+            @click="openTodo(row)"
+          >
+            <span class="ref-rail-stat__value">{{ row.value }}</span>
+            <span class="ref-rail-stat__label">{{ row.label }}</span>
+          </button>
+        </div>
+        <div v-else class="ref-rail-empty">
+          {{ dataLoaded ? '暂无待办' : '—' }}
         </div>
       </div>
 
@@ -375,11 +339,12 @@ onMounted(loadData)
 
       <div class="ref-summary">
         <div class="ref-summary__stat">
-          <span class="ref-summary__label">待我处理</span>
+          <span class="ref-summary__label">我的待办</span>
           <span class="ref-summary__value">
-            {{ dataLoaded ? pendingTotal : '—' }}
+            {{ dataLoaded ? myTodoTotal : '—' }}
             <span v-if="dataLoaded" class="ref-summary__unit">项</span>
           </span>
+          <span class="ref-summary__note">未闭环 {{ dataLoaded ? myTodoOpen : '—' }} 项</span>
         </div>
         <div class="ref-summary__divider" aria-hidden="true"></div>
         <div class="ref-summary__stat">
@@ -396,15 +361,14 @@ onMounted(loadData)
         </button>
       </div>
 
-      <!-- 主角图：待办状态。无 panel / 无 data-tier / 无材质，直接画在页面底色上；
-           形态由 HeroChart 按量级自动选（空态 / 单值 / 分类条），页面不写死图表类型 -->
+      <!-- 主角图：我的待办 → 状态分布。无材质，画在页面底色上；形态由数据量级决定 -->
       <HeroChart
         :series="todoSeries"
         :title="todoChartTitle"
         :summary="todoSummary"
-        :aria-label="'待办状态分布'"
+        :aria-label="'我的待办按状态分布'"
         value-suffix="项"
-        empty-text="当前没有待办"
+        empty-text="当前账号没有待办；待办由事件确认 / 预警审批 / 应急处置自动派发"
       />
 
       <!-- M2 #2：概况瓦片 -->
@@ -454,20 +418,20 @@ onMounted(loadData)
         </div>
       </section>
 
-      <!-- M2 #3：我的队列（原「待我处理」+「今日任务」两张卡合并为一张，第二段是任务明细） -->
+      <!-- M2 #3：我的队列（类型行 + 任务明细，同一张卡两段） -->
       <section class="ref-panel" data-tier="m2">
         <div class="ref-panel__head ref-queue-header">
           <h2 class="ref-panel__title">我的队列</h2>
-          <span class="ref-count">{{ dataLoaded ? `${pendingTotal} 项` : '—' }}</span>
+          <span class="ref-count">{{ dataLoaded ? `${myTodoTotal} 项` : '—' }}</span>
         </div>
 
         <div class="ref-subhead">
-          <span>待我处理</span>
-          <span class="ref-row__meta">确认 / 审批 / 预警 / 应急</span>
+          <span>按类型处理</span>
+          <span class="ref-row__meta">{{ todoTypeRows.length }} 类</span>
         </div>
-        <div class="ref-rows">
+        <div v-if="todoTypeRows.length" class="ref-rows">
           <button
-            v-for="item in todoItems"
+            v-for="item in todoTypeRows"
             :key="item.key"
             type="button"
             class="ref-row ref-row--link"
@@ -476,9 +440,13 @@ onMounted(loadData)
             <span class="ref-row__main">
               <span class="ref-row__title">{{ item.label }}</span>
             </span>
-            <span class="ref-row__value">{{ dataLoaded ? item.value : '—' }}</span>
+            <span class="ref-row__value">{{ item.value }}</span>
             <ArrowRight class="ref-row__arrow" :size="16" aria-hidden="true" />
           </button>
+        </div>
+        <div v-else class="ref-empty">
+          <CheckCircle2 :size="22" aria-hidden="true" />
+          {{ loading ? '加载中' : dataLoaded ? '当前账号没有待办' : '数据不可用' }}
         </div>
 
         <div class="ref-subhead ref-subhead--split">
@@ -506,15 +474,16 @@ onMounted(loadData)
           <Clock :size="22" aria-hidden="true" />
           {{ loading ? '加载中' : dataLoaded ? '暂无任务' : '数据不可用' }}
         </div>
+
+        <!-- 全员排队：次要信息，明确标注范围，不参与上面的任何主数字 -->
+        <p v-if="allScopeNote" class="ref-footnote">{{ allScopeNote }}</p>
       </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* ═══ §13 视口锁定：页头 + 身份栏不动，右列滚动 ═══
-   .page-shell 提供高度容器（同设备页），这里把它的 flex 布局改成两列网格：
-   页头跨两列，第二行左栏身份卡 / 右栏滚动区。 */
+/* ═══ §13 视口锁定：页头 + 身份栏不动，右列滚动 ═══ */
 .page-shell.ref-workspace {
   display: grid;
   grid-template-columns: minmax(248px, 300px) minmax(0, 1fr);
@@ -547,15 +516,12 @@ onMounted(loadData)
   overflow: hidden auto;
 }
 
-/* 滚动列的每个子块都按内容定高（flex-shrink: 0）。
-   默认 `flex: 0 1 auto` 会让摘要条被压到 32px（只剩一行），
-   文字被 overflow:hidden 裁掉——1440 实测 scrollHeight 76 / clientHeight 32。 */
+/* 滚动列的每个子块都按内容定高（flex-shrink: 0），否则摘要条会被压到一行高 */
 .ref-workspace__main > * {
   flex: 0 0 auto;
 }
 
-/* 队列段头 sticky：滚到这一段时标题留在滚动层顶部（§13 滚动契约，类名含 header 便于闸门识别）。
-   概况段的段头不 sticky —— 一屏里只允许一个吸顶标题，否则两段会叠在一起。 */
+/* 队列段头 sticky：滚到这一段时标题留在滚动层顶部（类名含 header，闸门据此识别） */
 .ref-queue-header {
   position: sticky;
   top: 0;
@@ -563,7 +529,7 @@ onMounted(loadData)
   background: var(--color-card);
 }
 
-/* 队列第二段的段头：与上一段用 1px 分隔线断开，不再另起一张卡 */
+/* 队列第二段的段头：1px 分隔线断开，不再另起一张卡 */
 .ref-subhead {
   display: flex;
   align-items: baseline;
@@ -582,6 +548,46 @@ onMounted(loadData)
   margin-top: var(--space-lg);
 }
 
+/* 摘要条第一格的副标注：未闭环数量（与总数区分开，不与总数抢位置） */
+.ref-summary__note {
+  display: block;
+  margin-top: 2px;
+  color: var(--ref-summary-note, rgb(255 255 255 / 62%));
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 左栏分类可点击（原来的 4 个静态数现在有了入口） */
+.ref-rail-stat--link {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.ref-rail-stat--link:hover .ref-rail-stat__value,
+.ref-rail-stat--link:focus-visible .ref-rail-stat__value {
+  color: var(--color-primary);
+}
+
+.ref-rail-empty {
+  color: var(--color-muted-foreground);
+  font-size: var(--text-sm);
+}
+
+/* 全员排队脚注：小字、弱色、虚线分隔，明确"不属于我的清单" */
+.ref-footnote {
+  margin: var(--space-md) 0 0;
+  padding-top: var(--space-sm);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  border-top: 1px dashed var(--color-border);
+}
+
 .ref-row__meta {
   font-variant-numeric: tabular-nums;
 }
@@ -592,7 +598,7 @@ onMounted(loadData)
   }
 }
 
-/* ≤900：解锁锁定，恢复整页滚动（触屏需要地址栏收起/展开时整页跟随） */
+/* ≤900：解锁锁定，恢复整页滚动 */
 @media (width <= 900px) {
   .page-shell.ref-workspace {
     display: flex;
@@ -606,10 +612,6 @@ onMounted(loadData)
   .ref-rail,
   .ref-workspace__main {
     overflow: visible;
-  }
-
-  .ref-panel__head {
-    position: static;
   }
 
   .ref-queue-header {

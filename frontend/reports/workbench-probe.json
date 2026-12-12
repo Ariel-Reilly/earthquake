@@ -1,0 +1,137 @@
+{
+  "generatedAt": "2026-12-12T11:24:55.483Z",
+  "base": "http://127.0.0.1:5199",
+  "backend": "http://127.0.0.1:8080",
+  "loginMode": "real-login",
+  "viewport": "1440x900",
+  "api": {
+    "mine": {
+      "scope": "mine",
+      "total": 40,
+      "open": 30,
+      "byStatus": {
+        "CANCELLED": 2,
+        "COMPLETED": 8,
+        "OVERDUE": 12,
+        "PENDING": 18
+      },
+      "byType": {
+        "APPROVAL": 5,
+        "CONFIRMATION": 17,
+        "EMERGENCY_UPDATE": 2,
+        "WARNING_DRAFT": 16
+      }
+    },
+    "all": {
+      "scope": "all",
+      "total": 44,
+      "open": 34,
+      "byStatus": {
+        "CANCELLED": 2,
+        "COMPLETED": 8,
+        "OVERDUE": 12,
+        "PENDING": 22
+      },
+      "byType": {
+        "APPROVAL": 5,
+        "CONFIRMATION": 18,
+        "DEVICE_UPDATE": 1,
+        "EMERGENCY_UPDATE": 2,
+        "MODEL_TRAIN": 1,
+        "WARNING_DRAFT": 17
+      }
+    },
+    "error": ""
+  },
+  "checks": [
+    {
+      "name": "摘要条「我的待办」数字 = 接口 scope=mine.total",
+      "pass": true,
+      "detail": "摘要条=40 项(40) / 接口 mine.total=40"
+    },
+    {
+      "name": "主角图标题「我的待办 N 项」N = 摘要条数字（两处数字相等）",
+      "pass": true,
+      "detail": "主角图标题=\"我的待办 40 项\"(40) / 摘要条=40"
+    },
+    {
+      "name": "队列头「N 项」N = 摘要条数字",
+      "pass": true,
+      "detail": "队列头=\"40 项\"(40) / 摘要条=40"
+    },
+    {
+      "name": "左栏「我的待办 · 按类型」各行之和 = 主数字（同口径）",
+      "pass": true,
+      "detail": "左栏 [17,16,5,2] 合计=40 / 主数字=40"
+    },
+    {
+      "name": "页面无旧文案「待我处理」",
+      "pass": true,
+      "detail": "body.innerText 含「待我处理」=false"
+    },
+    {
+      "name": "全员排队仅在脚注出现、标注「全员排队」且不等于主数字",
+      "pass": true,
+      "detail": "脚注=\"全员排队 44 项 · 6 类（不在我的清单内）\" / 接口 all.total=44"
+    },
+    {
+      "name": "可见 M2 ≤ 3",
+      "pass": true,
+      "detail": "可见 M2=3"
+    },
+    {
+      "name": "唯一滚动层存在",
+      "pass": true,
+      "detail": "data-scroll=main 可见=true"
+    },
+    {
+      "name": "外层无横向溢出",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1440,\"clientWidth\":1440,\"scrollHeight\":900,\"clientHeight\":900}"
+    },
+    {
+      "name": "页内无未捕获错误",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "pass": true,
+  "failedCount": 0,
+  "dom": {
+    "url": "/dashboard/workbench",
+    "summaryLabel": "我的待办",
+    "summaryValue": "40 项",
+    "summaryNumber": 40,
+    "summaryNote": "未闭环 30 项",
+    "heroTitle": "我的待办 40 项",
+    "heroText": "我的待办 40 项4 类状态 · 共 40 项待处理18项已逾期12项已完成8项已取消2项",
+    "heroTitleNumber": 40,
+    "queueCount": "40 项",
+    "queueNumber": 40,
+    "railValues": [
+      17,
+      16,
+      5,
+      2
+    ],
+    "railLabels": [
+      "待确认事件",
+      "待发布预警",
+      "待审批",
+      "应急处置"
+    ],
+    "railSum": 40,
+    "footnote": "全员排队 44 项 · 6 类（不在我的清单内）",
+    "footnoteNumber": 44,
+    "hasOldLabel": false,
+    "m2Visible": 3,
+    "hasScroller": true,
+    "outer": {
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 900,
+      "clientHeight": 900
+    },
+    "errors": []
+  }
+}

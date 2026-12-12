@@ -46,6 +46,8 @@ const REPORTS = path.join(ROOT, 'frontend/reports')
 const PAGES = [
   ['/dashboard/analytics', 'analytics', 'AnalyticsPage'],
   ['/dashboard/workbench', 'workbench', 'WorkbenchPage'],
+  ['/dashboard/ai-results', 'ai-results', 'AiResultsPage'],
+  ['/dashboard/real-time-map', 'map', 'RealTimeMapPage'],
 ]
 const VIEWPORTS = [
   { w: 1920, h: 1080 },
@@ -62,6 +64,14 @@ const SHOTS = [
   { name: 'workbench.1440.glass', route: '/dashboard/workbench', w: 1440, h: 900, glass: true },
   { name: 'workbench.1440.ios', route: '/dashboard/workbench', w: 1440, h: 900, glass: false },
   { name: 'workbench.1366.glass', route: '/dashboard/workbench', w: 1366, h: 768, glass: true },
+  { name: 'ai-results.1440.glass', route: '/dashboard/ai-results', w: 1440, h: 900, glass: true },
+  { name: 'ai-results.1440.ios', route: '/dashboard/ai-results', w: 1440, h: 900, glass: false },
+  { name: 'ai-results.1366.glass', route: '/dashboard/ai-results', w: 1366, h: 768, glass: true },
+  { name: 'map.1440.glass', route: '/dashboard/real-time-map', w: 1440, h: 900, glass: true },
+  { name: 'map.1440.ios', route: '/dashboard/real-time-map', w: 1440, h: 900, glass: false },
+  { name: 'map.1366.glass', route: '/dashboard/real-time-map', w: 1366, h: 768, glass: true },
+  { name: 'map.1440.glass.devices', route: '/dashboard/real-time-map', w: 1440, h: 900, glass: true, clickTab: 1 },
+  { name: 'map.1440.glass.track', route: '/dashboard/real-time-map', w: 1440, h: 900, glass: true, clickTab: 2 },
 ]
 // 空态证据（fixture DG_FIXTURE=empty）与 demo 态证据（DG_FIXTURE=demo，待办四类 → 分类条）
 const ALT_SHOTS = {
@@ -73,15 +83,37 @@ const ALT_SHOTS = {
     { name: 'workbench.1440.glass.demo', route: '/dashboard/workbench', w: 1440, h: 900, glass: true },
     { name: 'workbench.1366.glass.demo', route: '/dashboard/workbench', w: 1366, h: 768, glass: true },
   ],
+  mask: [
+    { name: 'analytics.1440.glass.masked', route: '/dashboard/analytics', w: 1440, h: 900, glass: true, maskTitles: true },
+  ],
   annotate: [
     { name: 'analytics.1366.hero-annotated', route: '/dashboard/analytics', w: 1366, h: 768, glass: true, annotateHero: true },
   ],
 }
 
+/** 遮住所有标题/标签，只留数字与图形：判断「第一眼落在趋势线还是 92 分」。 */
+const MASK_TITLES = `
+  (() => {
+    const css = \`
+      .hero-chart-head strong, .panel-header h2, .mini-chart-header strong,
+      .stat-cell-head, .stat-cell-note, .analytics-tab-bar,
+      .ai-rank-code, .ai-rank-label, .pie-item > span, .heatmap-row > strong:first-child,
+      .heatmap-row__risk, .warning-title, .warning-body p { visibility: hidden !important; }
+    \`
+    const style = document.createElement('style')
+    style.id = '__mask-titles'
+    style.textContent = css
+    document.head.appendChild(style)
+    return 'masked'
+  })()
+`
+
 /** 给主角区画红框 + 标实测高度（1366×768 用来钉死「命中 48px 档」这件事）。 */
 const ANNOTATE_HERO = `
   (() => {
-    const hero = document.querySelector('.hero-chart')
+    const heroChart = document.querySelector('.hero-chart')
+    const mapHero = document.querySelector('[data-map-hero]')
+    const hero = heroChart || mapHero
     if (!hero) return 'NO HERO'
     const r = hero.getBoundingClientRect()
     const box = document.createElement('div')
@@ -107,6 +139,39 @@ const ANNOTATE_HERO = `
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 const FAKE_TOKEN = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'u-admin', username: 'admin', role: 'admin', exp: 4102444800 })}.mock`
+const BACKEND = process.env.B1_BACKEND || 'http://127.0.0.1:8080'
+
+/**
+ * 登录态：优先真后端签发（本轮有用户态 PG，验的是真实数据）；
+ * 后端不可用时退回 mock token（fixture 场景，守卫不校验签名）。
+ * 两种模式都不改判据阈值 —— 只换凭据来源，和 check-viewport-lock 同一套口径。
+ */
+async function acquireSession() {
+  try {
+    const res = await fetch(`${BACKEND}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'admin123' }),
+      signal: AbortSignal.timeout(5000),
+    })
+    const payload = await res.json()
+    const token = payload?.data?.token
+    if (token) {
+      return {
+        token,
+        user: payload.data.user ?? { id: 'u-admin', username: 'admin', name: '管理员', role: 'admin' },
+        mode: 'real-login',
+      }
+    }
+  } catch {
+    /* 后端不可用 → 走 fixture 的 mock token */
+  }
+  return {
+    token: FAKE_TOKEN,
+    user: { id: 'u-admin', username: 'admin', name: '管理员', role: 'admin' },
+    mode: 'mock-token',
+  }
+}
 
 async function pickCdp() {
   try {
@@ -226,7 +291,9 @@ const PROBE = `
       return e.clientHeight > 0 && e.scrollHeight > e.clientHeight + 2
     }).map((e) => ({ path: pathOf(e), scrollHeight: e.scrollHeight, clientHeight: e.clientHeight }))
 
-    const hero = document.querySelector('.hero-chart')
+    const heroChart = document.querySelector('.hero-chart')
+    const mapHero = document.querySelector('[data-map-hero]')
+    const hero = heroChart || mapHero
     return JSON.stringify({
       viewport: { w: innerWidth, h: vh },
       outer: { scrollWidth: sc.scrollWidth, clientWidth: sc.clientWidth, scrollHeight: sc.scrollHeight, clientHeight: sc.clientHeight },
@@ -243,9 +310,9 @@ const PROBE = `
         overflowing: main.scrollHeight > main.clientHeight + 1,
       } : null,
       hero: hero ? {
-        form: hero.getAttribute('data-hero-form'),
+        form: heroChart ? hero.getAttribute('data-hero-form') : 'map',
         height: Math.round(hero.getBoundingClientRect().height),
-        text: (hero.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80),
+        text: heroChart ? (hero.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '',
       } : null,
       clipped,
       path: location.pathname,
@@ -253,6 +320,8 @@ const PROBE = `
   })()
 `
 
+const session = await acquireSession()
+console.log(`  登录态：${session.mode}`)
 const { cdp, child } = await pickCdp()
 mkdirSync(OUT_DIR, { recursive: true })
 const results = []
@@ -267,8 +336,8 @@ try {
   await sleep(1500)
   // 双层 stringify：一层只会把 "[object Object]" 存进 localStorage（历史踩坑）
   await c.send('Runtime.evaluate', {
-    expression: `localStorage.setItem('disasterguard_token',${JSON.stringify(FAKE_TOKEN)});localStorage.setItem('disasterguard_user',${JSON.stringify(
-      JSON.stringify({ id: 'u-admin', username: 'admin', name: '管理员', role: 'admin' }),
+    expression: `localStorage.setItem('disasterguard_token',${JSON.stringify(session.token)});localStorage.setItem('disasterguard_user',${JSON.stringify(
+      JSON.stringify(session.user),
     )});localStorage.setItem('disasterguard_skin','glass');`,
   })
 
@@ -323,6 +392,10 @@ try {
           : `document.documentElement.removeAttribute('data-skin')`,
       })
       await sleep(450)
+      if (shot.maskTitles) {
+        await c.send('Runtime.evaluate', { expression: MASK_TITLES, returnByValue: true })
+        await sleep(400)
+      }
       if (shot.annotateHero) {
         const h = await c.send('Runtime.evaluate', { expression: ANNOTATE_HERO, returnByValue: true })
         console.log(`   hero 实测高度 = ${h.result?.value}px`)
@@ -335,7 +408,7 @@ try {
       }
       if (shot.clickTab != null) {
         await c.send('Runtime.evaluate', {
-          expression: `document.querySelectorAll('.analytics-tab-btn')[${shot.clickTab}]?.click()`,
+          expression: `(document.querySelectorAll('.analytics-tab-btn')[${shot.clickTab}] || document.querySelectorAll('.inline-tab')[${shot.clickTab}])?.click()`,
         })
         await sleep(2600)
       }
@@ -353,6 +426,10 @@ try {
       await sleep(2800)
       await c.send('Runtime.evaluate', { expression: `document.documentElement.setAttribute('data-skin','glass')` })
       await sleep(450)
+      if (shot.maskTitles) {
+        await c.send('Runtime.evaluate', { expression: MASK_TITLES, returnByValue: true })
+        await sleep(400)
+      }
       if (shot.annotateHero) {
         const h = await c.send('Runtime.evaluate', { expression: ANNOTATE_HERO, returnByValue: true })
         console.log(`   hero 实测高度 = ${h.result?.value}px`)

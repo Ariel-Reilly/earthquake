@@ -1,0 +1,133 @@
+# B1 · 用户态 PostgreSQL 真实 SQL 验证（2026-12-12 13:18）
+
+实例：E:/Projects/pgdata（initdb -U postgres -A trust），端口 55432，库 disasterguard_verify
+迁移：schema.sql + data.sql（68 表）；演示：seed-demo.mjs（source='demo'）
+后端：mvn spring-boot:run -Dspring-boot.run.profiles=dev（POSTGRES_PORT=55432）
+
+```
+# GET /api/todo/status-stats（真实表 user_todo，按登录用户过滤）
+admin      mine total= 40 open= 30 byStatus合计= 40 byType合计= 40 零计数入表=否 断言=PASS
+           byStatus={"CANCELLED": 2, "COMPLETED": 8, "OVERDUE": 12, "PENDING": 18}
+           byType  ={"APPROVAL": 6, "CONFIRMATION": 19, "EMERGENCY_UPDATE": 1, "WARNING_DRAFT": 14}
+admin      all  total= 44 open= 34 byStatus合计= 44 byType合计= 44 零计数入表=否 断言=PASS
+           byStatus={"CANCELLED": 2, "COMPLETED": 8, "OVERDUE": 12, "PENDING": 22}
+           byType  ={"APPROVAL": 6, "CONFIRMATION": 20, "DEVICE_UPDATE": 1, "EMERGENCY_UPDATE": 1, "MODEL_TRAIN": 1, "WARNING_DRAFT": 15}
+expert     mine total=  1 open=  1 byStatus合计=  1 byType合计=  1 零计数入表=否 断言=PASS
+           byStatus={"PENDING": 1}
+           byType  ={"CONFIRMATION": 1}
+expert     all  total= 44 open= 34 byStatus合计= 44 byType合计= 44 零计数入表=否 断言=PASS
+           byStatus={"CANCELLED": 2, "COMPLETED": 8, "OVERDUE": 12, "PENDING": 22}
+           byType  ={"APPROVAL": 6, "CONFIRMATION": 20, "DEVICE_UPDATE": 1, "EMERGENCY_UPDATE": 1, "MODEL_TRAIN": 1, "WARNING_DRAFT": 15}
+duty       mine total=  1 open=  1 byStatus合计=  1 byType合计=  1 零计数入表=否 断言=PASS
+           byStatus={"PENDING": 1}
+           byType  ={"WARNING_DRAFT": 1}
+duty       all  total= 44 open= 34 byStatus合计= 44 byType合计= 44 零计数入表=否 断言=PASS
+           byStatus={"CANCELLED": 2, "COMPLETED": 8, "OVERDUE": 12, "PENDING": 22}
+           byType  ={"APPROVAL": 6, "CONFIRMATION": 20, "DEVICE_UPDATE": 1, "EMERGENCY_UPDATE": 1, "MODEL_TRAIN": 1, "WARNING_DRAFT": 15}
+fieldops   mine total=  1 open=  1 byStatus合计=  1 byType合计=  1 零计数入表=否 断言=PASS
+           byStatus={"PENDING": 1}
+           byType  ={"DEVICE_UPDATE": 1}
+fieldops   all  total= 44 open= 34 byStatus合计= 44 byType合计= 44 零计数入表=否 断言=PASS
+           byStatus={"CANCELLED": 2, "COMPLETED": 8, "OVERDUE": 12, "PENDING": 22}
+           byType  ={"APPROVAL": 6, "CONFIRMATION": 20, "DEVICE_UPDATE": 1, "EMERGENCY_UPDATE": 1, "MODEL_TRAIN": 1, "WARNING_DRAFT": 15}
+aiengineer mine total=  1 open=  1 byStatus合计=  1 byType合计=  1 零计数入表=否 断言=PASS
+           byStatus={"PENDING": 1}
+           byType  ={"MODEL_TRAIN": 1}
+aiengineer all  total= 44 open= 34 byStatus合计= 44 byType合计= 44 零计数入表=否 断言=PASS
+           byStatus={"CANCELLED": 2, "COMPLETED": 8, "OVERDUE": 12, "PENDING": 22}
+           byType  ={"APPROVAL": 6, "CONFIRMATION": 20, "DEVICE_UPDATE": 1, "EMERGENCY_UPDATE": 1, "MODEL_TRAIN": 1, "WARNING_DRAFT": 15}
+
+# GET /api/devices/stats
+{"total": 104, "online": 89, "offline": 15}
+```
+
+# 2026-12-12 · TodoStats 重命名后复验（用户态 PG 55432 + 后端 :8080 新代码）
+
+时间：2026-12-12 18:2x（本机）· 后端 java pid 12556 起于 18:06（profile=dev，POSTGRES_PORT=55432，库 disasterguard_verify）
+说明：上一节 13:18 的 byType 是旧一轮 demo 数据；13:24 重跑 seed-demo.mjs（有偏分布）后本节按点位重测。
+代码：TodoStats（新 record，替代已删除的 TodoStatusStats）+ TodoCenterController#statusStats(scope=mine|all) + DashboardService 查 region 表出区域名。
+
+## 1) 编译 / 单测（Java 17 / Maven 3.9.16）
+
+```
+mvn -o -q -DskipTests compile              PASS
+mvn -o -Dtest=TodoStatsTest test           PASS  Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+mvn -o test                                Tests run: 234, Failures: 6, Errors: 137（环境性，非本次改动）
+```
+
+- 编译/单测在 `.tmp-dsh/back/build`（robocopy backend，不含 target）执行：沙箱 workspace-write 下直接在
+  `backend/` 跑 `mvn compile` 会在 maven-resources-plugin 写既有 `target/classes/application-dev.yml` 时被拒绝
+  （既有 target 目录由沙箱外进程创建），镜像树的源码与 pom 与工作区一致，仅 build 输出目录不同。
+- 全量 `mvn -o test` 的 6 failures / 137 errors 有两个环境根因：
+  mockito inline mock maker 自附加被沙箱阻断（`ByteBuddyAgent: Could not self-attach to current VM using external process`）；
+  testcontainers 找不到 Docker（`PostgresTestBase: Could not find a valid Docker environment`）。
+  加 `-DargLine=-Djdk.attach.allowAttachSelf=true` 重跑得到 Tests run: 234, Failures: 0, Errors: 41，
+  41 个 error 全部落在 8 个需要 Docker 的 `*IntegrationTest` / `DisasterguardApplicationTests`；纯 JUnit 用例 0 失败。
+
+## 2) GET /api/todo/status-stats（真实表 user_todo，按登录用户过滤）
+
+token 来自 `POST /api/auth/login`（密码 admin123）。断言 = total == ΣbyStatus == ΣbyType，且零计数不入表。
+
+```
+admin      mine 200 {"scope":"mine","total":40,"open":30,
+             "byStatus":{"CANCELLED":2,"COMPLETED":8,"OVERDUE":12,"PENDING":18},
+             "byType":{"APPROVAL":5,"CONFIRMATION":17,"EMERGENCY_UPDATE":2,"WARNING_DRAFT":16}}
+           total=40 ΣbyStatus=40 ΣbyType=40 零计数入表=否 断言=PASS
+admin      all  200 {"scope":"all","total":44,"open":34,
+             "byStatus":{"CANCELLED":2,"COMPLETED":8,"OVERDUE":12,"PENDING":22},
+             "byType":{"APPROVAL":5,"CONFIRMATION":18,"DEVICE_UPDATE":1,"EMERGENCY_UPDATE":2,"MODEL_TRAIN":1,"WARNING_DRAFT":17}}
+           total=44 ΣbyStatus=44 ΣbyType=44 零计数入表=否 断言=PASS
+expert     mine 200 {"scope":"mine","total":1,"open":1,"byStatus":{"PENDING":1},"byType":{"CONFIRMATION":1}}   断言=PASS
+expert     all  200 {"scope":"all","total":44,"open":34}（byStatus/byType 同 admin all）                断言=PASS
+duty       mine 200 {"scope":"mine","total":1,"open":1,"byStatus":{"PENDING":1},"byType":{"WARNING_DRAFT":1}}  断言=PASS
+duty       all  200 {"scope":"all","total":44,"open":34}                                                断言=PASS
+fieldops   mine 200 {"scope":"mine","total":1,"open":1,"byStatus":{"PENDING":1},"byType":{"DEVICE_UPDATE":1}} 断言=PASS
+aiengineer mine 200 {"scope":"mine","total":1,"open":1,"byStatus":{"PENDING":1},"byType":{"MODEL_TRAIN":1}}   断言=PASS
+sysadmin   mine 200 {"scope":"mine","total":0,"open":0,"byStatus":{},"byType":{}}                         断言=PASS
+```
+
+口径说明：
+- `open` = PENDING + OVERDUE（未闭环）；admin mine open=30=18+12，admin all open=34=22+12。
+- mine 与 all 差 4：admin 名下 40 条 demo 待办 + duty/expert/aiengineer/fieldops 各 1 条真实待办（共 44）；
+  mine 只统计当前登录用户，`user_id` 取自 JWT → sys_user.id，不再退化成全表。
+- 零计数边界：sysadmin（库内无待办）mine 返回 total=0 + 空 byStatus/byType，而不是 null/全表；
+  SQL 侧 `GROUP BY status` 本身不会产出 0 行，零计数过滤由 TodoStats.from 保证（单测已钉死）。
+- 未认证边界：不带 Authorization → **403**（空 body，全局 `anyRequest().authenticated()` + 默认 Http403ForbiddenEntryPoint，
+  同 /api/devices/stats、/api/todo/summary 一致）；伪造/过期 token → 401（`登录状态已过期，请重新登录`）。
+  即「不会返回全表」成立，但匿名请求的状态码是 403 而不是 401（全站既有行为，非本次改动引入）。
+- 权限边界：commander（emergency_commander）无 todo:view → 403 `无权访问该资源`；scope 传非法值（如 BOGUS）按 mine 处理。
+
+## 3) GET /api/devices/stats
+
+```
+{"total": 104, "online": 89, "offline": 15}   total == online+offline（104=89+15）断言=PASS
+```
+
+## 4) DashboardService：区域名改查 region 表（with 前后对比）
+
+旧代码（HEAD db8a423，已贴 diff）：`inferRegionName` 先查写死的 4 条映射（100000/100100/100200/100300 全部对不上真实编码），
+再回落到 `hazard.owner` → 热力/风险分区显示的是责任人名（如「万盛经开区规划自然资源局」）。
+新代码：查 `region` 表 `findByRegionCode` → `region_name`，查不到 `orElse(regionCode)` 返回编码。
+
+`GET /api/dashboard/charts`（admin，实测）：
+
+```
+heatmap  : region=渝北区 intensity=62 risk=高 | region=渝中区 intensity=31 risk=高
+           | region=巫山县 intensity=31 risk=高 | region=巴南区 intensity=1 risk=低
+riskZones: 渝北区/高/2 条、渝中区/高/1 条、巴南区/低/1 条、巫山县/高/1 条
+```
+
+region 表对照（psql）：
+
+```
+500103 -> 渝中区     500110 -> 渝北区    500112 -> 巴南区    500237 -> 巫山县   （4/4 命中）
+hazard.owner: 渝中区滨江中心 / 万盛经开区规划自然资源局 / 两江新区王家街道规划自然资源所 / 巫山县规划自然资源局
+```
+
+回落分支：region 表对不存在编码 999999 查询 0 行 → 代码 `orElse(regionCode)` 返回编码本身；
+当前 4 个真实编码全部命中 region 表，因此「显示编码」的回落路径在现有数据上不会被触发（符合预期）。
+
+数据风险（未改，报 Lead 裁决）：`data.sql` 的 region 种子把 500110 记为渝北区、500112 记为巴南区，
+而 hazard/device 数据里 500110 是万盛经开区、500112 是两江新区（渝北）——同一编码两处指不同地方，
+于是 500110 那两张热力卡会显示「渝北区」，与灾害点名称「万盛经开区…」矛盾。属既有种子数据不一致，
+不是本次改动引入；建议 Lead 决定是否对齐 region 种子的 500110/500112/500113 编码，或接受现状。

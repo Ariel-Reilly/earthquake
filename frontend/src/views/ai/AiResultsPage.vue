@@ -9,6 +9,7 @@ import { BarChart3, Cpu, Eye, Filter, Send, TrendingUp, X } from "lucide-vue-nex
 import { dashboardApi } from "../../services/dashboardApi"
 import AiHealthBadge from "../../components/AiHealthBadge.vue"
 import AiResultsSkeleton from "../../components/common/AiResultsSkeleton.vue"
+import HeroChart from "../../components/chart/HeroChart.vue"
 import { waitForSkeleton } from "../../utils/uiTiming"
 
 const props = defineProps({
@@ -18,6 +19,8 @@ const props = defineProps({
 const emit = defineEmits(["notify", "open-task-modal"])
 
 const loading = ref(true)
+/** 空态「立即触发综合推理」按钮的进行中状态 */
+const triggering = ref(false)
 const submittingId = ref(null)
 const results = ref({ items: [], total: 0 })
 const selected = ref(null)
@@ -53,6 +56,10 @@ const confidenceBuckets = computed(() => {
 const totalResults = computed(() => results.value.items?.length ?? 0)
 // 用当前最大桶做相对高度，避免只有 1-2 条结果时柱子贴在底部、整张图看起来是空的。
 const maxBucketCount = computed(() => Math.max(1, ...confidenceBuckets.value.map((b) => b.count)))
+/** 主角图序列：5 个置信度区间 × 条数（category 让 HeroChart 走「分类 ≥3 → 分类条」） */
+const confidenceSeries = computed(() =>
+  confidenceBuckets.value.map((b) => ({ label: b.range, category: b.range, value: b.count })),
+)
 /** 已评估 = 后端给了 detection_confidence；null 表示该点从未被模型打过置信度，不能编一个。 */
 const evaluatedCount = computed(() =>
   (results.value.items ?? []).filter((r) => typeof r.confidence === "number").length,
@@ -102,6 +109,25 @@ function normalizeResult(item, index) {
     regionCode: item.regionCode ?? "",
     eventCode: item.eventCode ?? "",
     eventState: item.eventState ?? "",
+  }
+}
+
+/**
+ * 空态里的「立刻产生一次结果」入口。
+ *
+ * 不是装饰按钮：它真的调 POST /api/ai/comprehensive-analysis/refresh，
+ * 让模型对全部灾害点跑一遍综合推理，成功后重新拉列表；失败如实报错。
+ */
+async function triggerAnalysis() {
+  triggering.value = true
+  try {
+    const res = await dashboardApi.refreshAiComprehensive?.()
+    emit("notify", res?.message ?? "已触发综合推理，稍候刷新即可看到结果")
+    await loadResults()
+  } catch (e) {
+    emit("notify", `触发失败：${e?.message ?? e}`)
+  } finally {
+    triggering.value = false
   }
 }
 
@@ -179,7 +205,8 @@ onMounted(() => loadResults())
 </script>
 
 <template>
-  <div class="ai-results-shell">
+  <!-- §13 视口锁定：页头 / 指标带 / 主角图在不动层，结果列表是唯一滚动层 -->
+  <div class="ai-results-shell page-shell">
     <header class="page-header">
       <div></div>
       <div class="actions">
@@ -193,46 +220,101 @@ onMounted(() => loadResults())
     <AiResultsSkeleton v-if="loading" />
 
     <template v-else>
-    <section class="stat-grid">
-      <div class="stat-card"><strong>{{ totalResults }}</strong><span>推理结果总数</span></div>
-      <div class="stat-card"><strong class="stat-num--brand">{{ evaluatedCount }}</strong><span>已评估（有置信度）</span></div>
-      <div class="stat-card"><strong class="stat-num--danger">{{ highConfidenceCount }}</strong><span>高置信度 (≥0.8)</span></div>
-      <div class="stat-card"><strong class="stat-num--warn">{{ highScoreCount }}</strong><span>AI 综合分 ≥60</span></div>
-    </section>
-
-    <section class="confidence-chart">
-      <h3><BarChart3 :size="14" />置信度分布</h3>
-      <div class="bars">
-        <div v-for="b in confidenceBuckets" :key="b.range" class="bar-col">
-          <!-- 数值移到柱体上方：柱色跨越中明度，柱内白字只有 2.3~4.4:1，放外面用普通文字色 -->
-          <span class="bar-count">{{ b.count }}</span>
-          <div
-            class="bar"
-            :style="{
-              height: Math.max(10, Math.round((b.count / maxBucketCount) * 96)) + 'px',
-              background: b.color,
-            }"
-          ></div>
-          <span class="bar-label">{{ b.range }}</span>
-        </div>
+    <!-- 指标带：一条连续材质（M2 #1），四格与旧 4 张平权卡字段一致 -->
+    <div class="stat-strip" data-tier="m2" aria-label="推理结果指标">
+      <div class="stat-cell">
+        <span class="stat-cell-head"><i class="kpi-dot is-teal"></i>推理结果总数</span>
+        <strong class="stat-value">{{ totalResults }}<small>条</small></strong>
       </div>
-    </section>
-
-    <section class="filter-bar">
-      <Filter :size="14" />
-      <span>最小置信度</span>
-      <input type="range" min="0.5" max="1" step="0.05" v-model.number="filter.minConfidence" />
-      <code>{{ filter.minConfidence.toFixed(2) }}</code>
-      <select v-model="filter.type">
-        <option value="">全部灾种</option>
-        <option v-for="t in typeOptions" :key="t" :value="t">{{ t }}</option>
-      </select>
-    </section>
-
-    <div v-if="filteredResults.length === 0" class="empty-row">
-      当前筛选下没有推理结果
+      <div class="stat-cell">
+        <span class="stat-cell-head"><i class="kpi-dot is-blue"></i>已评估（有置信度）</span>
+        <strong class="stat-value">{{ evaluatedCount }}<small>条</small></strong>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-cell-head"><i class="kpi-dot is-red"></i>高置信度 ≥0.8</span>
+        <strong class="stat-value">{{ highConfidenceCount }}<small>条</small></strong>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-cell-head"><i class="kpi-dot is-yellow"></i>AI 综合分 ≥60</span>
+        <strong class="stat-value">{{ highScoreCount }}<small>条</small></strong>
+      </div>
     </div>
-    <ul v-else class="result-list">
+
+    <!-- 主角图：置信度分布（5 个区间 × 条数）。0 条 → 空态，不画 5 根 0 高的柱子 -->
+    <HeroChart
+      :series="confidenceSeries"
+      title="置信度分布"
+      :summary="totalResults ? `5 个区间 · 共 ${totalResults} 条` : ''"
+      aria-label="推理结果置信度分布，按 0.5-1.0 分五档"
+      value-suffix="条"
+      empty-text="还没有推理结果，暂时没有置信度分布可画"
+    />
+
+    <!-- 唯一滚动层：结果头（sticky）+ 筛选 + 列表/空态 -->
+    <div class="results-main dg-scroll" data-scroll="main">
+      <div class="results-header">
+        <h2 class="results-title">推理结果</h2>
+        <span class="results-count">{{ filteredResults.length }} / {{ totalResults }} 条</span>
+      </div>
+
+      <section v-if="totalResults > 0" class="filter-bar">
+        <Filter :size="14" />
+        <span>最小置信度</span>
+        <input type="range" min="0.5" max="1" step="0.05" v-model.number="filter.minConfidence" />
+        <code>{{ filter.minConfidence.toFixed(2) }}</code>
+        <select v-model="filter.type">
+          <option value="">全部灾种</option>
+          <option v-for="t in typeOptions" :key="t" :value="t">{{ t }}</option>
+        </select>
+      </section>
+
+      <!-- 空态：说人话——为什么没有、什么条件才会有、现在能做什么 -->
+      <!-- 空态本身就是这一屏的主内容：声明为 M2（与指标带一起仍 ≤3），不靠"没登记"躲预算 -->
+      <section v-if="totalResults === 0" class="ai-empty" data-tier="m2" role="status">
+        <h3>还没有 AI 监测命中的灾害点</h3>
+        <p class="ai-empty__lead">
+          不是加载失败，也不是权限问题：<code>hazard_point</code> 里
+          <code>source='AI_MONITOR'</code> 目前是 0 行。本页只列 AI 监测建档的点——
+          手工建档和政务公开的点（<code>GOV_PUBLIC</code> / <code>MANUAL</code>）不进这张表。
+        </p>
+        <dl class="ai-empty__facts">
+          <div>
+            <dt>为什么没有</dt>
+            <dd>
+              ① AI 监测调度器（<code>AiHazardMonitorScheduler</code>）还没有跑出过 ≥HIGH 的结果；
+              ② AI 模型服务未连通（Python 侧不可用、消息链路没数据）；
+              ③ 之前的命中点已被人工确认转正或归档为误报。
+            </dd>
+          </div>
+          <div>
+            <dt>什么条件才会产生</dt>
+            <dd>
+              AI 模型服务在线 → 区域在监测扫描范围 → 调度周期内模型给出高风险判定 →
+              后端以 <code>source='AI_MONITOR'</code> 自动建档（30 分钟内同区域同灾种去重）。
+            </dd>
+          </div>
+          <div>
+            <dt>现在可以做什么</dt>
+            <dd>
+              派一次巡检去看现场（第 1 个入口）；核对 AI 服务状态（第 2 个入口）。
+              第 3 个按钮只会给**已有**灾害点重算综合评分，<b>不会新建 AI 监测点</b>——
+              它的作用是让下方的置信度证据变新，不是变多。
+            </dd>
+          </div>
+        </dl>
+        <div class="ai-empty__actions">
+          <RouterLink class="primary-btn" to="/dashboard/ai-tasks">派一次 AI 巡检任务</RouterLink>
+          <RouterLink class="ghost-btn" to="/dashboard/system-monitor">核对 AI 服务状态</RouterLink>
+          <button class="ghost-btn" :disabled="triggering" @click="triggerAnalysis">
+            <Cpu :size="14" />{{ triggering ? "正在触发…" : "重算综合评分" }}
+          </button>
+        </div>
+      </section>
+
+      <div v-else-if="filteredResults.length === 0" class="empty-row">
+        当前筛选下没有推理结果（共 {{ totalResults }} 条，试试放宽最小置信度）
+      </div>
+      <ul v-else class="result-list">
       <li v-for="r in filteredResults" :key="r.id" @click="openDetail(r)">
         <div class="thumb">
           <div class="thumb-rect" :style="{ background: r.confidence >= 0.85 ? '#c7553b' : r.confidence >= 0.7 ? '#c4a86e' : '#658fc1' }">
@@ -279,7 +361,8 @@ onMounted(() => loadResults())
           </button>
         </div>
       </li>
-    </ul>
+      </ul>
+    </div>
     </template>
 
     <div v-if="detailDialog && selected" class="modal-mask" @click.self="detailDialog = false">
@@ -366,8 +449,133 @@ onMounted(() => loadResults())
 </template>
 
 <style scoped>
+/* ═══ §13 视口锁定：页头 / 指标带 / 主角图不动，结果列表是唯一滚动层 ═══ */
 .ai-results-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
   padding: 24px 28px;
+  overflow: hidden;
+  container-type: size;
+  container-name: page;
+}
+
+.page-shell > .stat-strip,
+.page-shell > .hero-chart,
+.page-shell > .page-header,
+.page-shell > .sk-ai-results {
+  flex: 0 0 auto;
+}
+
+.page-shell > .hero-chart {
+  margin-bottom: var(--space-sm, 12px);
+}
+
+.results-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-block-size: var(--stack-gutter, 240px);
+  overflow: hidden auto;
+}
+
+/* 结果头 sticky：滚动时「这是哪一段、还剩几条」始终可见（类名含 header，闸门据此识别） */
+.results-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky, 20);
+  display: flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  background: var(--c-page-bg, transparent);
+}
+
+.results-title {
+  margin: 0;
+  color: var(--c-ink-1);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.results-count {
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 空态：先说为什么，再说条件，最后给一个真能点的入口 */
+.ai-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  background: var(--c-surface);
+  border: 1px dashed var(--c-brand-soft);
+  border-radius: var(--r-lg);
+}
+
+.ai-empty h3 {
+  margin: 0;
+  color: var(--c-ink-1);
+  font-size: 16px;
+}
+
+.ai-empty__lead {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-empty__facts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.ai-empty__facts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ai-empty__facts dt {
+  color: var(--c-brand-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ai-empty__facts dd {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.ai-empty code,
+.ai-empty__lead code {
+  padding: 1px 5px;
+  color: var(--c-brand-deep);
+  font-size: 12px;
+  background: var(--c-brand-mist);
+  border-radius: 4px;
+}
+
+.ai-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.ai-empty__actions .ghost-btn {
+  text-decoration: none;
 }
 
 .page-header {
@@ -384,85 +592,6 @@ onMounted(() => loadResults())
   align-items: center;
   font-size: 18px;
   color: var(--c-text);
-}
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.stat-card {
-  padding: 16px;
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.stat-card strong {
-  font-size: 26px;
-  color: var(--c-text);
-}
-
-.stat-card span {
-  color: var(--c-text-2);
-  font-size: 12px;
-}
-
-.confidence-chart {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  padding: 16px 18px;
-  margin-bottom: 18px;
-}
-
-.confidence-chart h3 {
-  margin: 0 0 16px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 13px;
-  color: var(--c-brand-deep);
-}
-
-.bars {
-  display: flex;
-  gap: 18px;
-  align-items: flex-end;
-  height: 120px;
-  padding: 0 20px;
-}
-
-.bar-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-}
-
-.bar {
-  width: 36px;
-  border-radius: var(--r-xs) 4px 0 0;
-  min-height: 8px;
-  transition: height 0.3s;
-}
-
-.bar-count {
-  color: var(--c-text-2);
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.bar-label {
-  color: var(--c-text-2);
-  font-size: 11px;
 }
 
 .filter-bar {
@@ -951,9 +1080,20 @@ onMounted(() => loadResults())
   }
 }
 
-@media (width <= 1280px) {
-  .stat-grid {
-    grid-template-columns: repeat(2, 1fr);
+@media (width <= 900px) {
+  .ai-results-shell {
+    block-size: auto;
+    min-block-size: 0;
+    overflow: visible;
+  }
+
+  .results-main {
+    min-block-size: 0;
+    overflow: visible;
+  }
+
+  .results-header {
+    position: static;
   }
 }
 
@@ -968,23 +1108,20 @@ onMounted(() => loadResults())
     gap: 12px;
   }
 
-  .stat-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
   .detail-grid {
     grid-template-columns: 1fr;
     gap: 12px;
   }
 
-  .bars {
-    gap: 10px;
-    padding: 0 8px;
+  /* 指标带窄屏两列：四格一行会挤成 4×60px，数字断行 */
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 0;
   }
 
-  .bar {
-    width: 24px;
+  .stat-cell:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
   }
 
   .filter-bar {

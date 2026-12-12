@@ -30,17 +30,20 @@ public class DashboardService {
   private final DeviceMetricRepository metricRepository;
   private final WarningEventRepository warningRepository;
   private final InspectionTaskRepository taskRepository;
+  private final cn.disasterguard.region.repository.RegionRepository regionRepository;
 
   public DashboardService(HazardPointRepository hazardRepository,
                           MonitoringDeviceRepository deviceRepository,
                           DeviceMetricRepository metricRepository,
                           WarningEventRepository warningRepository,
-                          InspectionTaskRepository taskRepository) {
+                          InspectionTaskRepository taskRepository,
+                          cn.disasterguard.region.repository.RegionRepository regionRepository) {
     this.hazardRepository = hazardRepository;
     this.deviceRepository = deviceRepository;
     this.metricRepository = metricRepository;
     this.warningRepository = warningRepository;
     this.taskRepository = taskRepository;
+    this.regionRepository = regionRepository;
   }
 
   // 概览卡片：全部用 DB 侧 COUNT，避免 findAll + stream 加载实体
@@ -140,7 +143,7 @@ public class DashboardService {
     List<RegionRisk> result = new java.util.ArrayList<>();
     for (var entry : byRegion.entrySet()) {
       List<HazardPoint> list = entry.getValue();
-      String regionLabel = inferRegionName(entry.getKey(), list);
+      String regionLabel = inferRegionName(entry.getKey());
       int highCount = (int) list.stream().filter(h -> "高风险".equals(h.getRiskLevel())).count();
       int watchCount = (int) list.stream().filter(h -> "关注".equals(h.getRiskLevel())).count();
       int total = list.size();
@@ -169,7 +172,7 @@ public class DashboardService {
     int rowHeight = 28;
     for (var entry : byRegion.entrySet()) {
       List<HazardPoint> list = entry.getValue();
-      String regionLabel = inferRegionName(entry.getKey(), list);
+      String regionLabel = inferRegionName(entry.getKey());
       int highCount = (int) list.stream().filter(h -> "高风险".equals(h.getRiskLevel())).count();
       int watchCount = (int) list.stream().filter(h -> "关注".equals(h.getRiskLevel())).count();
       String level = highCount > 0 ? "高" : watchCount > 0 ? "中" : "低";
@@ -189,18 +192,19 @@ public class DashboardService {
     return result;
   }
 
-  private String inferRegionName(String regionCode, List<HazardPoint> sample) {
-    Map<String, String> codeToName = Map.of(
-        "100000", "龙川县",
-        "100100", "龙安镇",
-        "100200", "石桥镇",
-        "100300", "清河镇"
-    );
-    if (codeToName.containsKey(regionCode)) return codeToName.get(regionCode);
-    if (sample != null && !sample.isEmpty() && sample.get(0).getOwner() != null) {
-      return sample.get(0).getOwner();
-    }
-    return regionCode;
+  /**
+   * 区域编码 → 区域名。
+   *
+   * <p>原先是一张写死的 4 条映射（100000 龙川县 …），真实库的编码是 500000/500109 这种，
+   * 一个都对不上，于是回落到 {@code hazard.owner}——把「万盛经开区规划自然资源局」
+   * 当成了区域名显示在风险热力里。现在改为查 {@code region} 表；
+   * 查不到就原样返回编码，宁可显示编码，也不拿责任人冒充地名。
+   */
+  private String inferRegionName(String regionCode) {
+    if (regionCode == null || regionCode.isBlank()) return "未知区域";
+    return regionRepository.findByRegionCode(regionCode)
+        .map(cn.disasterguard.region.entity.Region::getRegionName)
+        .orElse(regionCode);
   }
 
   /**
