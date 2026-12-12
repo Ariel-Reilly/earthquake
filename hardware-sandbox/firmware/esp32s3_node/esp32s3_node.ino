@@ -1,300 +1,449 @@
 /*
- * GL-Sandbox · ESP32-S3 采集节点固件（Node-A / B / C 三合一）
- * DisasterGuard 硬件在环演示台 —— 适配 ESP32-S3-N16R8 + 现有采购清单
+ * ============================================================================
+ * 御灾智巡 / DisasterGuard · ESP32-S3 节点固件（板 A / 板 C 二合一）
+ * ============================================================================
+ * 本文件替换旧的 esp32s3_node.ino（旧版权限是经典 ESP32 引脚，且 JSON 嵌了
+ * sensors 层，网关解不开）。引脚全部按 Gerber 网表对齐自制载板：
  *
- * 与 firmware/esp32_node/esp32_node.ino 的区别：
- *   1) 引脚按 ESP32-S3 重排（原版用的 GPIO25/26/27/32/33/34/35 在 S3 上
- *      要么不存在（22-25/34-35），要么被 Flash/PSRAM 占用（26-37））；
- *   2) 输出 JSON 采用**字段平铺**，与 gateway/sandbox_gateway.py 的
- *      build_payloads() 期望的 raw[node] 形状一致（原版把读数嵌在 sensors 下，
- *      而网关 read_serial() 没有解包，真机上所有指标都会变成 0）；
- *   3) 用本次实际采购的传感器：AJ-SR04M / DHT11 / GY-BMP280 / 电容式土壤湿度 /
- *      MPU6050 / SG92R / 无源蜂鸣器 / WS2812B / 继电器 + 3V 潜水泵。
+ *   板 A（NODE_ROLE 1，放水槽边）
+ *     超声波① TRIG=4 / Echo=5    水位
+ *     超声波② TRIG=6 / Echo=7    积水
+ *     DHT11    DATA=8            湿度（温度备用）
+ *     BMP280   SDA=9 / SCL=10    气压/温度（3V3，与板 C 的 MPU6050 同号，不同板不冲突）
+ *     继电器   IN=14             水泵（低电平吸合）
  *
- * 编译前按需改 NODE_ROLE（1=A 江水位/城区，2=B 坡体，3=C 危岩）。
- * 只有一块板时保持 NODE_ROLE = 1，另外两个角色等补板后再烧。
+ *   板 C（NODE_ROLE 3，放坡体边）
+ *     MPU6050  SDA=9 / SCL=10    倾角（裸 I2C 读，不依赖 Adafruit 库）
+ *     土壤 A/B AOUT=6 / 7        模拟量（ADC1，3V3 供电）
+ *     舵机①/② 11 / 12            LEDC 直接驱动，不依赖 ESP32Servo
+ *     蜂鸣器   IO=13             有源，低电平响
+ *     灯带     DIN=21            WS2812B
  *
- * 依赖库（Arduino Library Manager，注意 ArduinoJson 必须装 6.x）：
- *   ArduinoJson 6.x · DHT sensor library · Adafruit BMP280 Library
- *   Adafruit MPU6050 · Adafruit Unified Sensor · ESP32Servo · Adafruit NeoPixel
+ * 串口协议：115200，每 PUB_INTERVAL_MS 输出一行**平铺 JSON**（网关 read_serial
+ * 只认行首 '{'，不做嵌套解包；字段名必须与 build_payloads() 里的一致）：
+ *
+ *   Node-A: {"node":"Node-A","seq":n,"water_mm":..,"water2_mm":..,"pond_cm":..,
+ *            "temp_c":..,"humidity":..,"rain_tips":n,"pump":0/1,"send_ms":}
+ *   Node-C: {"node":"Node-C","seq":n,"tilt1_deg":..,"tilt2_deg":..,
+ *            "soil1_adc":..,"soil2_adc":..,"soil3_adc":..,
+ *            "crack1_adc":512,"crack2_adc":512,"send_ms":}
+ *
+ * 下行执行器命令（一行 JSON，来自网关/串口）：
+ *   {"actuators":{"pump":0-100,"servo":0-180,"servo2":0-180,"drain":0/1,"level":0-3}}
+ *
+ * 本地调试命令（单字母）：a=立刻上报一次  p=翻水泵  l=灯带/蜂鸣器自检  ?=帮助
+ *
+ * 依赖（都可用「库管理器」装；缺库会自动降级，不报错）：
+ *   DHT sensor library（必需，板 A 湿度）
+ *   Adafruit BMP280 Library（可选，板 A 气压/温度）
+ *   Adafruit NeoPixel（可选，板 C 灯带）
+ *   — ArduinoJson / ESP32Servo / Adafruit_MPU6050 都不需要：JSON 用 snprintf、
+ *     舵机用 LEDC、MPU6050 用裸 Wire。
+ *
+ * 烧录：ESP32S3 Dev Module / Flash 16MB / PSRAM = OPI PSRAM
+ *       USB CDC On Boot = Enabled（插原生 USB 口）或 Disabled（插 UART 口）
+ *
+ * ⚠️ Arduino-ESP32 3.x 若报 ADC_11db 未定义，把 SOIL_ATTEN 那行改成 ADC_ATTEN_DB_11。
+ * ============================================================================
  */
 
-#include <Arduino.h>
-#include <ArduinoJson.h>
-#include <Wire.h>
-#include <DHT.h>
-#include <Adafruit_BMP280.h>
-#include <ESP32Servo.h>
-#include <Adafruit_NeoPixel.h>
+// ===================== 0. 选板（烧写前必改）=====================
+#define NODE_ROLE          1      // 1 = 板 A（水位/环境/继电器）  3 = 板 C（危岩/滑坡）
+#define SERIAL_BAUD    115200
+#define PUB_INTERVAL_MS   2000    // 与 config.yaml publish.interval_sec 对齐；DHT11 不能快于 1s
+#define PUMP_MAX_ON_MS 30000UL    // 单次喷淋上限 30 秒（泵标称 3V，5V 下会发热）
+#define NUM_LEDS           8      // 灯带实际点亮颗数（1m/72 灯全白要 3.6A，远超 5V/2A）
 
-// ================================================================ 配置
-#define NODE_ROLE        1      // 1=Node-A  2=Node-B  3=Node-C
-#define SIMULATE_SENSORS 0      // 1=不看传感器直接出模拟值（先验证链路）
-#define FLAT_JSON        1      // 1=平铺（兼容当前网关）；0=嵌 sensors（需同时改网关）
+#if NODE_ROLE != 1 && NODE_ROLE != 3
+  #error "NODE_ROLE 只能是 1（板 A）或 3（板 C）—— 本版没有 Node-B"
+#endif
+
+// ===================== 1. 引脚表（来自 PCB 网表，勿凭记忆改）=====================
+#define PIN_SDA     9
+#define PIN_SCL    10
+#if NODE_ROLE == 1
+  #define PIN_SR04_TRIG    4
+  #define PIN_SR04_ECHO    5     // 本板 3V3 供电 → Echo 是 3.3V 电平，直连，不分压
+  #define PIN_SR04B_TRIG   6
+  #define PIN_SR04B_ECHO   7
+  #define PIN_DHT          8
+  #define PIN_RELAY       14
+  #define RELAY_ACTIVE_LOW 1     // 1 = 低电平吸合（SRD-05VDC 模块默认）
+#else
+  #define PIN_SOIL1        6     // ADC1_CH5
+  #define PIN_SOIL2        7     // ADC1_CH6
+  #define PIN_SERVO1      11
+  #define PIN_SERVO2      12
+  #define PIN_BUZZER      13     // 有源蜂鸣器：digitalWrite(LOW) 响
+  #define PIN_PIXEL       21
+#endif
+
+// ===================== 2. 标定 =====================
+#define TANK_DEPTH_MM      80.0f   // 沙盘水深满量程
+#define SENSOR_HEIGHT_MM  300.0f   // 超声波探头到槽底距离（盲区 25cm，必须架高）
+#define RAIN_MM_PER_SEC     0.40f  // 泵开着时的等价雨强（演示尺度）
+#define ULTRASONIC_US    30000UL   // pulseIn 超时 30ms ≈ 5m
+#define SOIL_ATTEN        ADC_11db
+#define SERVO_FREQ_HZ        50
+#define SERVO_MIN_US       1000
+#define SERVO_MAX_US       2000
+
+// ===================== 3. 可选库（装了就用，没装自动降级）=====================
+#include <Arduino.h>
+#include <Wire.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #if NODE_ROLE == 1
-  #define NODE_NAME "Node-A"
-#elif NODE_ROLE == 2
-  #define NODE_NAME "Node-B"
+  #if __has_include(<DHT.h>)
+    #include <DHT.h>
+    #define HAVE_DHT 1
+  #endif
+  #if __has_include(<Adafruit_BMP280.h>)
+    #include <Adafruit_BMP280.h>
+    #define HAVE_BMP 1
+  #endif
 #else
-  #define NODE_NAME "Node-C"
+  #if __has_include(<Adafruit_NeoPixel.h>)
+    #include <Adafruit_NeoPixel.h>
+    #define HAVE_STRIP 1
+  #endif
+#endif
+#ifndef HAVE_DHT
+  #define HAVE_DHT 0
+#endif
+#ifndef HAVE_BMP
+  #define HAVE_BMP 0
+#endif
+#ifndef HAVE_STRIP
+  #define HAVE_STRIP 0
 #endif
 
-// ---------------------------------------------------------------- 引脚（S3 安全区）
-// 避开：0/3/45/46（strapping）、19/20（USB）、22-25（不存在）、26-37（Flash/PSRAM）
-#define PIN_SR04_TRIG   4       // AJ-SR04M #1 Trig
-#define PIN_SR04_ECHO   5       // AJ-SR04M #1 Echo  ※ 5V 输出，必须分压到 3.3V
-#define PIN_SR04B_TRIG  6       // AJ-SR04M #2 Trig
-#define PIN_SR04B_ECHO  7       // AJ-SR04M #2 Echo  ※ 同上
-#define PIN_DHT         8       // DHT11 DATA
-#define PIN_SDA         9       // I2C：BMP280(0x76/0x77) / MPU6050(0x68)
-#define PIN_SCL         10
-#define PIN_SERVO       11      // SG92R 信号线（橙）
-#define PIN_BUZZER      12      // 无源蜂鸣器 I/O（需 PWM 方波，不是拉低就响）
-#define PIN_PIXEL       13      // WS2812B DIN
-#define PIN_PUMP        14      // 1 路继电器 IN（控制 3V 潜水泵）
-#define PIN_BTN         15      // 手动"翻斗雨量计"：按一次 +0.5mm
-#define PIN_SOIL1       1       // 电容式土壤湿度 #1（仅 Node-B，ADC1）
-#define PIN_SOIL2       2       // 电容式土壤湿度 #2（仅 Node-B，ADC1）
-
-// ---------------------------------------------------------------- 标定
-#define TANK_DEPTH_MM      80.0f    // 沙盘水深满量程（对应 config.yaml calibration.water.depth_mm）
-#define SENSOR_HEIGHT_MM   300.0f   // 超声波探头到槽底的距离（AJ-SR04M 盲区 25cm，必须架高）
-#define RAIN_MM_PER_SEC    0.40f    // 泵开启时的等价雨强（mm/演示秒）：0.4*240s ≈ 96mm/24h
-#define SOIL_DRY_ADC       3200     // 干态 ADC（电容式：越干电压越高）
-#define SOIL_WET_ADC       1500     // 饱和 ADC
-#define PUB_INTERVAL_MS    2000     // 与 config.yaml publish.interval_sec 对齐（DHT11 不能快于 1s）
-#define NUM_LEDS           30       // 灯带实际颗数（1m 72 灯只取前 30 颗）
-
-// ================================================================ 全局
-DHT            g_dht(PIN_DHT, DHT11);
-Adafruit_BMP280 g_bmp;
-Servo          g_servo;
-Adafruit_NeoPixel g_strip(NUM_LEDS, PIN_PIXEL, NEO_GRB + NEO_KHZ800);
-#if NODE_ROLE == 3
-  #include <Adafruit_MPU6050.h>
-  #include <Adafruit_Sensor.h>
-  Adafruit_MPU6050 g_mpu;
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
+  #define LEDC_NEW_API 1
+#else
+  #define LEDC_NEW_API 0
 #endif
 
-unsigned long g_seq      = 0;
-unsigned long g_lastPub  = 0;
-bool  g_btnLast          = HIGH;
-float g_rainMm           = 0.0f;    // 累计降雨（演示尺度）
+// ===================== 4. 全局状态 =====================
+static unsigned long g_seq     = 0;
+static unsigned long g_lastPub = 0;
+static float  g_rainMm         = 0.0f;    // 演示尺度累计降雨
+static bool   g_pumpOn         = false;
+static unsigned long g_pumpSince = 0;
+static int    g_servoDeg       = 0;
+static int    g_servo2Deg      = 0;
+static int    g_level          = 0;       // 0=正常 1=黄 2=橙 3=红
+static int    g_drain          = 0;
 
-// 下行执行器
-int g_pumpDuty = 0;      // 0-100
-int g_servoDeg = 0;      // 0-180
-int g_drain    = 0;      // 0/1
+#if NODE_ROLE == 1
+  #if HAVE_DHT
+    static DHT g_dht(PIN_DHT, DHT11);
+  #endif
+  #if HAVE_BMP
+    static Adafruit_BMP280 g_bmp;
+    static bool g_bmpOk = false;
+  #endif
+  static float g_temp = NAN, g_hum = NAN;
+  static unsigned long g_tips = 0;
+#else
+  static uint8_t g_servoPin[2] = { PIN_SERVO1, PIN_SERVO2 };
+  static float g_tilt1 = NAN, g_tilt2 = NAN;
+  static int   g_soil[2] = {0, 0};
+  #if HAVE_STRIP
+    static Adafruit_NeoPixel g_strip(NUM_LEDS, PIN_PIXEL, NEO_GRB + NEO_KHZ800);
+  #endif
+#endif
 
-// ================================================================ 工具
-float readRangeMm(int trig, int echo) {
-  digitalWrite(trig, LOW);  delayMicroseconds(3);
-  digitalWrite(trig, HIGH); delayMicroseconds(12);
-  digitalWrite(trig, LOW);
-  long us = pulseIn(echo, HIGH, 25000L);     // 25ms ≈ 4.2m
-  if (us <= 0) return -1.0f;
-  return us * 0.343f / 2.0f;
+// ===================== 5. 小工具 =====================
+// float → JSON 片段；NaN 输出 null（否则 "nan" 会让网关 json.loads 崩）
+static int jf(char *dst, size_t n, float v, int dec) {
+  if (isnan(v) || isinf(v)) return snprintf(dst, n, "null");
+  return snprintf(dst, n, "%.*f", dec, v);
 }
 
-float waterDepthMm(float dist) {
+// 从一行 JSON 里取数字（够用就行：找 "key": 再 atof）
+static bool jsonNum(const char *line, const char *key, float *out) {
+  char pat[32];
+  snprintf(pat, sizeof(pat), "\"%s\":", key);
+  const char *p = strstr(line, pat);
+  if (!p) return false;
+  *out = (float)atof(p + strlen(pat));
+  return true;
+}
+
+#if NODE_ROLE == 1
+static int i2cFind(uint8_t addr) {
+  Wire.beginTransmission(addr);
+  return (Wire.endTransmission() == 0) ? 1 : 0;
+}
+#endif
+
+// ===================== 6. 执行器 =====================
+#if NODE_ROLE == 1
+static void pumpWrite(bool on) {
+  if (on && !g_pumpOn) g_pumpSince = millis();
+  g_pumpOn = on;
+  digitalWrite(PIN_RELAY, RELAY_ACTIVE_LOW ? (on ? LOW : HIGH) : (on ? HIGH : LOW));
+}
+#endif
+
+#if NODE_ROLE == 3
+static void servoInitAll() {
+  for (int i = 0; i < 2; i++) {
+  #if LEDC_NEW_API
+    ledcAttach(g_servoPin[i], SERVO_FREQ_HZ, 16);
+  #else
+    ledcSetup(i, SERVO_FREQ_HZ, 16);
+    ledcAttachPin(g_servoPin[i], i);
+  #endif
+  }
+}
+static void servoWrite(int i, int deg) {
+  uint32_t us   = SERVO_MIN_US + (uint32_t)constrain(deg, 0, 180) * (SERVO_MAX_US - SERVO_MIN_US) / 180u;
+  uint32_t duty = (uint32_t)(((uint64_t)us * 65535ULL) / 20000ULL);   // 50Hz → 20000us
+  #if LEDC_NEW_API
+    ledcWrite(g_servoPin[i], duty);
+  #else
+    ledcWrite(i, duty);
+  #endif
+}
+static void stripShow(uint8_t r, uint8_t g, uint8_t b) {
+  #if HAVE_STRIP
+    for (int i = 0; i < NUM_LEDS; i++) g_strip.setPixelColor(i, g_strip.Color(r, g, b));
+    g_strip.show();
+  #endif
+}
+// 预警等级 → 灯色 + 蜂鸣器（有源低电平）
+static void applyAlarm(int level, bool on) {
+  if (!on) { stripShow(0, 10, 3); digitalWrite(PIN_BUZZER, HIGH); return; }
+  if (level >= 3)      { stripShow(80, 0, 0);  digitalWrite(PIN_BUZZER, LOW); }
+  else if (level == 2) { stripShow(80, 30, 0); digitalWrite(PIN_BUZZER, LOW); }
+  else                 { stripShow(70, 60, 0); digitalWrite(PIN_BUZZER, LOW); }
+}
+#endif
+
+static void applyActuators() {
+#if NODE_ROLE == 1
+  pumpWrite(g_pumpOn);
+#else
+  servoWrite(0, g_servoDeg);
+  servoWrite(1, g_servo2Deg);
+  applyAlarm(g_level, g_drain > 0 || g_level > 0);
+#endif
+}
+
+// ===================== 7. 采集 =====================
+#if NODE_ROLE == 1
+static float readRangeMm(uint8_t trig, uint8_t echo) {
+  digitalWrite(trig, LOW);  delayMicroseconds(4);
+  digitalWrite(trig, HIGH); delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+  unsigned long us = pulseIn(echo, HIGH, ULTRASONIC_US);
+  if (us == 0) return -1.0f;
+  return (float)((us * 343UL) / 2000UL);
+}
+static float waterDepthMm(float dist) {
   if (dist < 0) return 0.0f;
   float d = SENSOR_HEIGHT_MM - dist;
   if (d < 0) d = 0;
   if (d > TANK_DEPTH_MM) d = TANK_DEPTH_MM;
   return d;
 }
-
-#if NODE_ROLE == 2
-float soilPercent(int adc) {
-  float p = (float)(SOIL_DRY_ADC - adc) / (float)(SOIL_DRY_ADC - SOIL_WET_ADC) * 100.0f;
-  return constrain(p, 0.0f, 100.0f);
-}
 #endif
 
 #if NODE_ROLE == 3
-float tiltFromAccel(float ax, float ay, float az) {
-  return atan2(sqrt(ax * ax + ay * ay), az) * 180.0f / PI;
+static int16_t accelRaw[3] = {0, 0, 0};
+static bool readMpu() {
+  Wire.beginTransmission(0x68);
+  Wire.write(0x3B);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(0x68, 6) != 6) return false;
+  for (int i = 0; i < 3; i++) {
+    uint8_t hi = (uint8_t)Wire.read(), lo = (uint8_t)Wire.read();
+    accelRaw[i] = (int16_t)((hi << 8) | lo);
+  }
+  return true;
+}
+static float tiltDeg() {
+  float ax = accelRaw[0] / 16384.0f, ay = accelRaw[1] / 16384.0f, az = accelRaw[2] / 16384.0f;
+  float r = atan2(sqrt(ay * ay + az * az), ax) * 180.0f / PI;   // 相对水平面的倾角
+  return r;
 }
 #endif
 
-void setLed(int r, int g, int b) {
-  for (int i = 0; i < NUM_LEDS; i++) g_strip.setPixelColor(i, g_strip.Color(r, g, b));
-  g_strip.show();
-}
-
-// ================================================================ 执行器
-// 预警等级 → 灯色 + 蜂鸣器（与 SB-LED-01 / SB-ALARM-01 语义对应）
-void applyAlarm(bool on, int level) {
-  if (!on) {
-    setLed(0, 12, 4);                        // 暗绿：正常
-    noTone(PIN_BUZZER);
-    return;
-  }
-  if (level >= 3)      { setLed(60, 0, 0);  tone(PIN_BUZZER, 2700); }  // 红：红色预警
-  else if (level == 2) { setLed(60, 25, 0); tone(PIN_BUZZER, 2200); }  // 橙
-  else                 { setLed(50, 45, 0); tone(PIN_BUZZER, 1800); }  // 黄
-}
-
-void applyActuators() {
-  int duty = constrain(g_pumpDuty, 0, 100);
-  digitalWrite(PIN_PUMP, duty > 0 ? HIGH : LOW);       // 继电器吸合 → 泵通电
-  g_servo.write(constrain(g_servoDeg, 0, 180));
-}
-
-// ================================================================ 采集
-void fillSensors(JsonObject &s) {
+// ===================== 8. 上报 =====================
+static void publish() {
+  char buf[512];
+  char ts[16], hs[16];
 #if NODE_ROLE == 1
-  float t = 0, h = 0;
-  if (!SIMULATE_SENSORS) {
-    float d1 = readRangeMm(PIN_SR04_TRIG,  PIN_SR04_ECHO);
-    float d2 = readRangeMm(PIN_SR04B_TRIG, PIN_SR04B_ECHO);
-    float w1 = waterDepthMm(d1);
-    float w2 = waterDepthMm(d2);
-    s["water_mm"]  = roundf(w1 * 10) / 10.0;
-    s["water2_mm"] = roundf(w2 * 10) / 10.0;
-    s["pond_cm"]   = roundf(constrain(w2 / 10.0f, 0, 60) * 10) / 10.0;
+  float d1 = readRangeMm(PIN_SR04_TRIG,  PIN_SR04_ECHO);
+  float d2 = readRangeMm(PIN_SR04B_TRIG, PIN_SR04B_ECHO);
+  float w1 = waterDepthMm(d1);
+  float w2 = waterDepthMm(d2);
+  float pond = w2 / 10.0f; if (pond < 0) pond = 0; if (pond > 60) pond = 60;
 
-    t = g_bmp.readTemperature();                       // GY-BMP280 只有温度+气压
-    h = g_dht.readHumidity();                          // 湿度只能靠 DHT11
-    if (isnan(t)) t = g_dht.readTemperature();
-    if (isnan(t)) t = 0;
-    if (isnan(h)) h = 0;
-  } else {
-    float tt = millis() / 1000.0f;
-    s["water_mm"]  = 20.0 + 8.0 * sin(tt / 12.0);
-    s["water2_mm"] = 18.0 + 7.0 * sin(tt / 12.0);
-    s["pond_cm"]   = max(0.0, 3.0 * sin(tt / 20.0));
-    t = 24.0 + 1.5 * sin(tt / 30.0);
-    h = 78.0 + 5.0 * sin(tt / 25.0);
-  }
-  s["temp_c"]    = roundf(t * 10) / 10.0;
-  s["humidity"]  = roundf(h * 10) / 10.0;
-  s["rain_tips"] = (unsigned long)(g_rainMm / 0.5f);    // 网关按 0.5mm/斗 复原
+  #if HAVE_DHT
+    g_hum  = g_dht.readHumidity();
+    g_temp = g_dht.readTemperature();
+  #endif
+  #if HAVE_BMP
+    if (g_bmpOk) {                       // BMP280 温度更准，有就用它覆盖
+      float t = g_bmp.readTemperature();
+      if (!isnan(t)) g_temp = t;
+    }
+  #endif
 
-#elif NODE_ROLE == 2
-  int a1 = analogRead(PIN_SOIL1);
-  int a2 = analogRead(PIN_SOIL2);
-  float d = readRangeMm(PIN_SR04_TRIG, PIN_SR04_ECHO);  // 坡面位移（朝坡体照射）
-  s["soil1_adc"]  = a1;
-  s["soil2_adc"]  = a2;
-  s["soil3_adc"]  = (a1 + a2) / 2;                       // 第三点未装，取均值占位
-  s["disp1_mm"]   = (d > 0) ? roundf(d * 10) / 10.0 : 0.0;
-  s["disp2_mm"]   = s["disp1_mm"].as<double>() * 0.94;
-  s["pore_kpa"]   = roundf(soilPercent((a1 + a2) / 2) * 0.12 * 100) / 100.0;
+  // 泵在喷 = 在下雨（没有实体翻斗雨量计时的等价换算）
+  if (g_pumpOn) g_rainMm += RAIN_MM_PER_SEC * (PUB_INTERVAL_MS / 1000.0f);
+  g_tips = (unsigned long)(g_rainMm / 0.5f);            // 网关按 0.5mm/斗 复原
 
+  jf(ts, sizeof(ts), g_temp, 1);
+  jf(hs, sizeof(hs), g_hum, 1);
+  snprintf(buf, sizeof(buf),
+           "{\"node\":\"Node-A\",\"seq\":%lu,\"water_mm\":%.1f,\"water2_mm\":%.1f,\"pond_cm\":%.1f,"
+           "\"temp_c\":%s,\"humidity\":%s,\"rain_tips\":%lu,\"pump\":%d,\"send_ms\":%lu}",
+           ++g_seq, w1, w2, pond, ts, hs, g_tips, g_pumpOn ? 1 : 0, millis());
 #else
-  sensors_event_t a, g, tmp;
-  g_mpu.getEvent(&a, &g, &tmp);
-  if (!SIMULATE_SENSORS) {
-    s["tilt1_deg"]  = roundf(tiltFromAccel(a.acceleration.x, a.acceleration.y, a.acceleration.z) * 100) / 100.0;
-    s["tilt2_deg"]  = roundf(tiltFromAccel(a.acceleration.y, a.acceleration.z, a.acceleration.x) * 100) / 100.0;
-    s["crack1_adc"] = 512;                               // 未装裂缝计，保持零点
-    s["crack2_adc"] = 512;
+  bool mpu = readMpu();
+  if (mpu) {
+    g_tilt1 = tiltDeg();
+    g_tilt2 = tiltDeg() * 0.9f;          // 单颗 MPU6050：第二轴按比例占位（未装第二颗时）
   } else {
-    float tt = millis() / 1000.0f;
-    s["tilt1_deg"]  = 3.2 + 0.8 * sin(tt / 22.0);
-    s["tilt2_deg"]  = 2.8 + 0.7 * sin(tt / 22.0);
-    s["crack1_adc"] = 700 + (int)(30 * sin(tt / 26.0));
-    s["crack2_adc"] = 660 + (int)(28 * sin(tt / 26.0));
+    g_tilt1 = NAN; g_tilt2 = NAN;
   }
+  g_soil[0] = analogRead(PIN_SOIL1);
+  g_soil[1] = analogRead(PIN_SOIL2);
+  int soilAvg = (g_soil[0] + g_soil[1]) / 2;
+
+  jf(ts, sizeof(ts), g_tilt1, 2);
+  jf(hs, sizeof(hs), g_tilt2, 2);
+  snprintf(buf, sizeof(buf),
+           "{\"node\":\"Node-C\",\"seq\":%lu,\"tilt1_deg\":%s,\"tilt2_deg\":%s,"
+           "\"soil1_adc\":%d,\"soil2_adc\":%d,\"soil3_adc\":%d,"
+           "\"crack1_adc\":512,\"crack2_adc\":512,\"send_ms\":%lu}",
+           ++g_seq, ts, hs, g_soil[0], g_soil[1], soilAvg, millis());
 #endif
+  Serial.println(buf);
 }
 
-// ================================================================ 串口下行
-void handleSerialCmd() {
-  static String line;
-  while (Serial.available()) {
-    char c = Serial.read();
-    if (c == '\n') {
-      line.trim();
-      if (line.startsWith("{")) {
-        StaticJsonDocument<256> doc;
-        if (!deserializeJson(doc, line)) {
-          JsonObject a = doc["actuators"];
-          if (!a.isNull()) {
-            g_pumpDuty = a["pump"]    | g_pumpDuty;
-            g_servoDeg = a["servo"]   | g_servoDeg;
-            g_drain    = a["drain"]   | g_drain;
-            applyActuators();
-            applyAlarm(g_drain > 0, 2);
+// ===================== 9. 串口下行 =====================
+static void handleSerialCmd() {
+  static char line[256];
+  static size_t len = 0;
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\n' || c == '\r') {
+      line[len] = 0;
+      if (len > 0) {
+        if (line[0] == '{') {                       // 网关下发的执行器命令
+          float v;
+          if (jsonNum(line, "pump", &v))   g_pumpOn    = (v > 0);
+          if (jsonNum(line, "servo", &v))  g_servoDeg  = (int)constrain(v, 0, 180);
+          if (jsonNum(line, "servo2", &v)) g_servo2Deg = (int)constrain(v, 0, 180);
+          if (jsonNum(line, "drain", &v))  g_drain     = (int)v;
+          if (jsonNum(line, "level", &v))  g_level     = (int)constrain(v, 0, 3);
+          applyActuators();
+          Serial.printf("[CMD] pump=%d servo=%d servo2=%d drain=%d level=%d\n",
+                        g_pumpOn, g_servoDeg, g_servo2Deg, g_drain, g_level);
+        } else {                                    // 本地单字母调试
+          char k = line[0]; if (k >= 'A' && k <= 'Z') k = (char)(k + 32);
+          switch (k) {
+            case 'a': publish(); break;
+          #if NODE_ROLE == 1
+            case 'p': g_pumpOn = !g_pumpOn; applyActuators();
+                      Serial.printf("[CMD] 水泵 -> %s\n", g_pumpOn ? "开" : "关"); break;
+          #endif
+          #if NODE_ROLE == 3
+            case 'l': applyAlarm(3, true); delay(400); applyAlarm(0, false);
+                      Serial.println("[CMD] 灯带+蜂鸣器自检"); break;
+          #endif
+            case '?': Serial.println(F("[HELP] a=上报一次  p=翻水泵(A)  l=灯带/蜂鸣器(C)  ?=帮助")); break;
+            default : Serial.println(F("[CMD] 未知命令，按 ? 看帮助")); break;
           }
         }
       }
-      line = "";
-    } else if (line.length() < 512) {
-      line += c;
+      len = 0;
+    } else if (len < sizeof(line) - 1) {
+      line[len++] = c;
     }
   }
 }
 
-// ================================================================ Arduino
+// ===================== 10. 初始化 =====================
 void setup() {
-  Serial.begin(115200);
-  delay(400);
+  Serial.begin(SERIAL_BAUD);
+  delay(800);                          // 等 USB CDC 枚举，否则前几行会丢
 
-  pinMode(PIN_BUZZER, OUTPUT);
-  pinMode(PIN_PIXEL,  OUTPUT);
-  pinMode(PIN_PUMP,   OUTPUT);
-  pinMode(PIN_BTN,    INPUT_PULLUP);
-  pinMode(PIN_SR04_TRIG,  OUTPUT); pinMode(PIN_SR04_ECHO,  INPUT);
-  pinMode(PIN_SR04B_TRIG, OUTPUT); pinMode(PIN_SR04B_ECHO, INPUT);
-  analogReadResolution(12);
-  analogSetPinAttenuation(PIN_SOIL1, ADC_11db);
-  analogSetPinAttenuation(PIN_SOIL2, ADC_11db);
-
-  g_strip.begin();
-  g_strip.setBrightness(80);
-  setLed(0, 12, 4);
-
-  g_servo.attach(PIN_SERVO, 500, 2400);
-  g_servo.write(0);
-
+  pinMode(PIN_SDA, INPUT_PULLUP);
+  pinMode(PIN_SCL, INPUT_PULLUP);
   Wire.begin(PIN_SDA, PIN_SCL);
-  g_dht.begin();
-
-  if (!SIMULATE_SENSORS) {
-#if NODE_ROLE == 1
-    if (!g_bmp.begin(0x76)) {
-      if (!g_bmp.begin(0x77)) Serial.println("[WARN] BMP280 未找到（0x76/0x77），温度回落 DHT11");
-      else                     g_bmp.setSampling(Adafruit_BMP280::MODE_NORMAL,
-                                                 Adafruit_BMP280::SAMPLING_X2,
-                                                 Adafruit_BMP280::SAMPLING_X16,
-                                                 Adafruit_BMP280::FILTER_X16,
-                                                 Adafruit_BMP280::STANDBY_MS_500);
-    }
-#elif NODE_ROLE == 3
-    if (!g_mpu.begin(0x68)) Serial.println("[WARN] MPU6050 未找到（0x68）");
-#endif
-  }
+  Wire.setClock(100000);
+  analogReadResolution(12);
 
   Serial.println();
-  Serial.printf("[BOOT] %s role=%d simulate=%d flat=%d\n",
-                NODE_NAME, NODE_ROLE, SIMULATE_SENSORS, FLAT_JSON);
+  Serial.printf("[BOOT] DisasterGuard 节点固件  NODE_ROLE=%d\n", NODE_ROLE);
+
+#if NODE_ROLE == 1
+  pinMode(PIN_SR04_TRIG,  OUTPUT); digitalWrite(PIN_SR04_TRIG, LOW);
+  pinMode(PIN_SR04_ECHO,  INPUT);
+  pinMode(PIN_SR04B_TRIG, OUTPUT); digitalWrite(PIN_SR04B_TRIG, LOW);
+  pinMode(PIN_SR04B_ECHO, INPUT);
+  pinMode(PIN_RELAY, OUTPUT);
+  digitalWrite(PIN_RELAY, RELAY_ACTIVE_LOW ? HIGH : LOW);   // ★ 上电必须先关泵
+  #if HAVE_DHT
+    g_dht.begin();
+    delay(1200);                       // DHT11 上电需 1s 稳定
+  #endif
+  #if HAVE_BMP
+    g_bmpOk = g_bmp.begin(0x76) || g_bmp.begin(0x77);
+    if (g_bmpOk) g_bmp.setSampling(Adafruit_BMP280::MODE_NORMAL,
+                                   Adafruit_BMP280::SAMPLING_X2,
+                                   Adafruit_BMP280::SAMPLING_X16,
+                                   Adafruit_BMP280::FILTER_X16,
+                                   Adafruit_BMP280::STANDBY_MS_500);
+    Serial.printf("[BOOT] BMP280=%s\n", g_bmpOk ? "ok" : "未找到（温度回落到 DHT11）");
+  #endif
+  Serial.printf("[BOOT] I2C: BMP280@%s  DHT11=%s  (先测 3V3 与共地)\n",
+                i2cFind(0x76) ? "0x76" : (i2cFind(0x77) ? "0x77" : "未找到"),
+                HAVE_DHT ? "库已装" : "缺库 SKIP");
+#else
+  pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, HIGH);    // 低电平响，先静音
+  analogSetPinAttenuation(PIN_SOIL1, SOIL_ATTEN);
+  analogSetPinAttenuation(PIN_SOIL2, SOIL_ATTEN);
+  servoInitAll();
+  servoWrite(0, 0); servoWrite(1, 0);
+  #if HAVE_STRIP
+    g_strip.begin();
+    g_strip.setBrightness(40);
+    g_strip.clear();
+    g_strip.show();
+  #endif
+  Serial.printf("[BOOT] MPU6050=%s  I2C scan...\n", readMpu() ? "ok" : "未找到");
+#endif
+
+  Serial.println(F("[BOOT] 串口 115200，每 2s 一行平铺 JSON；a=立刻上报 p=翻水泵"));
+  Serial.println(F("[BOOT] 下行格式：{\"actuators\":{\"pump\":0-100,\"servo\":0-180,\"drain\":0/1,\"level\":0-3}}"));
+  applyActuators();
+  g_lastPub = millis();
 }
 
+// ===================== 11. 主循环 =====================
 void loop() {
   handleSerialCmd();
 
-  // 手动翻斗：按一次 = 一斗 = 0.5mm
-  bool btn = digitalRead(PIN_BTN);
-  if (g_btnLast == HIGH && btn == LOW) g_rainMm += 0.5f;
-  g_btnLast = btn;
+  // 水泵超时保护：单次喷淋不超过 30 秒
+  if (g_pumpOn && (millis() - g_pumpSince > PUMP_MAX_ON_MS)) {
+    Serial.println(F("[SAFE] 水泵已连续运行 30s，自动关闭"));
+    g_pumpOn = false;
+    applyActuators();
+  }
 
-  // 泵在喷 = 在下雨（无翻斗雨量计时的等价换算）
-  if (millis() - g_lastPub < PUB_INTERVAL_MS) { delay(5); return; }
-  if (g_pumpDuty > 0) g_rainMm += RAIN_MM_PER_SEC * (PUB_INTERVAL_MS / 1000.0f);
-  g_lastPub = millis();
-
-  StaticJsonDocument<512> doc;
-  doc["node"] = NODE_NAME;
-  doc["seq"]  = ++g_seq;
-#if FLAT_JSON
-  fillSensors(doc.as<JsonObject>());          // 字段平铺，与 build_payloads() 对齐
-#else
-  JsonObject s = doc.createNestedObject("sensors");
-  fillSensors(s);
-#endif
-  serializeJson(doc, Serial);
-  Serial.println();
+  if (millis() - g_lastPub >= PUB_INTERVAL_MS) {
+    g_lastPub = millis();
+    publish();
+  }
+  delay(5);
 }

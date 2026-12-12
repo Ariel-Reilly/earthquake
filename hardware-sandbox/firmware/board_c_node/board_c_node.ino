@@ -1,0 +1,336 @@
+/*
+ * ============================================================================
+ * 御灾智巡 / DisasterGuard · 板 C 节点固件（坡体边 · NODE_ROLE 3）
+ * ============================================================================
+ * 这是板 C 的**完整独立程序**：引脚写死成板 C，没有 NODE_ROLE 分支，直接烧。
+ *
+ * ── 板 C 接线（按载板丝印焊，全部来自 Gerber 网表）──────────────────────────
+ *   MPU6050     3.3 / − / SCL / SDA / XDA / XCL / AD0 / INT
+ *               → 3V3 / GND / GPIO10 / GPIO9 / 其余 4 脚不接
+ *   土壤 A      − / 3.3 / SOIL      → GND / 3V3 / GPIO6   (ADC1_CH5)
+ *   土壤 B      − / 3.3 / SOIL      → GND / 3V3 / GPIO7   (ADC1_CH6)
+ *   舵机① 危岩  − / 5V / SERVO      → GND / 5V  / GPIO11
+ *   舵机② 滑坡  − / 5V / SERVO      → GND / 5V  / GPIO12
+ *   蜂鸣器      − / IO / 5V         → GND / GPIO13 / 5V   （有源，低电平响）
+ *   灯带        5V / DIN / −        → 5V / GPIO21 / GND   （数据从箭头尾部进）
+ *
+ * ── ⚠ 5V 供电注意 ────────────────────────────────────────────────────────────
+ *   板 C 的 +5V 网络直连核心板 5V 脚：**只插 USB 时，+5V 是从 USB 倒灌出来的**。
+ *   舵机堵转 0.7A/个、灯带全白 3.6A，会把电脑 USB 口拉保护。
+ *   → 先只插 USB 验 I2C/土壤；**接舵机和灯带之前必须先接 DC 5V 电源并合上开关**。
+ *
+ * ── 串口协议（115200，每 2 秒一行平铺 JSON）─────────────────────────────────
+ *   {"node":"Node-C","seq":1,"mpu_ok":1,"tilt1_deg":2.31,"tilt2_deg":1.87,
+ *    "soil1_adc":1840,"soil2_adc":1795,"soil3_adc":1817,
+ *    "crack1_adc":512,"crack2_adc":512,"drain":0,"level":0,"send_ms":2100}
+ *
+ *   字段与网关 build_payloads() 对应：
+ *     soil1/2/3_adc → SB-SOIL-01 soil_moisture（网关用 dry/wet 换算）
+ *     tilt1/2_deg   → SB-INCL-01 tilt_angle（取较大值）
+ *     crack1/2_adc  → SB-CRACK-01（本板没装裂缝计，固定 512 = 零点）
+ *
+ * ── 下行执行器（一行 JSON）───────────────────────────────────────────────────
+ *   {"actuators":{"servo":90,"servo2":45,"drain":0,"level":0-3}}
+ *     servo  = 舵机① 角度 0-180（危岩释放）
+ *     servo2 = 舵机② 角度 0-180（滑坡推进）
+ *     level  = 预警等级，控制灯带颜色 + 蜂鸣器（0=正常 1=黄 2=橙 3=红）
+ *     drain  = 1 也等同"报警开"
+ *
+ * ── 本地调试（单字母 + 回车）─────────────────────────────────────────────────
+ *   a = 立刻上报一次   s = 两个舵机扫一遍   c = 舵机行程标定
+ *   l = 灯带+蜂鸣器自检   ? = 帮助
+ *
+ * ── 烧录 ────────────────────────────────────────────────────────────────────
+ *   Board: ESP32S3 Dev Module / Flash 16MB / PSRAM: OPI PSRAM
+ *   USB CDC On Boot: Enabled（原生 USB 口）或 Disabled（UART 口）
+ *   库：Adafruit NeoPixel（灯带必需）
+ *   若 IDE 报 ADC_11db 未定义（Arduino-ESP32 3.x）→ 改成 ADC_ATTEN_DB_11
+ * ============================================================================
+ */
+
+// ===================== 1. 引脚（板 C）=====================
+#define PIN_SDA           9
+#define PIN_SCL          10
+#define PIN_SOIL1         6      // 土壤 A（ADC1_CH5）
+#define PIN_SOIL2         7      // 土壤 B（ADC1_CH6）
+#define PIN_SERVO1       11      // 舵机① 危岩
+#define PIN_SERVO2       12      // 舵机② 滑坡
+#define PIN_BUZZER       13      // 有源蜂鸣器：digitalWrite(LOW) 响
+#define PIN_PIXEL        21      // WS2812B DIN
+
+// ===================== 2. 参数 =====================
+#define NODE_NAME        "Node-C"
+#define SERIAL_BAUD     115200
+#define PUB_INTERVAL_MS   2000
+#define NUM_LEDS           30    // 灯带实际颗数（你的是 30 颗；亮度 40 时约 0.3A）
+#define LED_BRIGHTNESS     40
+#define HAVE_STRIP          1    // ★ 装了 Adafruit NeoPixel 库设 1；没装设 0（其它功能照常编译）
+#define SERVO_FREQ_HZ      50
+#define SERVO_MIN_US      500    // 0°   ：SG92R 典型下限。按 c 命令标定后改成实测值
+#define SERVO_MAX_US     2400    // 180° ：SG92R 典型上限。顶死/嗡嗡响就往回收（如 600/2300）
+#define SOIL_ATTEN  ADC_11db     // 3.x 报错就改 ADC_ATTEN_DB_11
+#define MPU_ADDR       0x68
+
+// ===================== 3. 库 =====================
+#include <Arduino.h>
+#include <Wire.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#if HAVE_STRIP
+  #include <Adafruit_NeoPixel.h>    // 库管理器搜 "Adafruit NeoPixel"
+#endif
+
+// LEDC 接口在 Arduino-ESP32 2.x / 3.x 不同，这里按版本自动选
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
+  #define LEDC_NEW_API 1
+#else
+  #define LEDC_NEW_API 0
+#endif
+
+// ===================== 4. 状态 =====================
+#if HAVE_STRIP
+  static Adafruit_NeoPixel g_strip(NUM_LEDS, PIN_PIXEL, NEO_GRB + NEO_KHZ800);
+#endif
+
+static unsigned long g_seq     = 0;
+static unsigned long g_lastPub = 0;
+static uint8_t  g_servoPin[2]  = { PIN_SERVO1, PIN_SERVO2 };
+static int      g_servoDeg     = 0;      // 舵机①
+static int      g_servo2Deg    = 0;      // 舵机②
+static int      g_level        = 0;      // 0正常 1黄 2橙 3红
+static int      g_drain        = 0;
+static bool     g_mpuOk        = false;
+static int16_t  g_acc[3]       = {0, 0, 0};
+static int      g_soil[2]      = {0, 0};
+
+// ===================== 5. 工具 =====================
+static int jf(char *dst, size_t n, float v, int dec) {
+  if (isnan(v) || isinf(v)) return snprintf(dst, n, "null");
+  return snprintf(dst, n, "%.*f", dec, v);
+}
+
+static bool jsonNum(const char *line, const char *key, float *out) {
+  char pat[32];
+  snprintf(pat, sizeof(pat), "\"%s\":", key);
+  const char *p = strstr(line, pat);
+  if (!p) return false;
+  *out = (float)atof(p + strlen(pat));
+  return true;
+}
+
+static bool i2cReadRegs(uint8_t addr, uint8_t reg, uint8_t *buf, size_t len) {
+  Wire.beginTransmission(addr);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;
+  if ((size_t)Wire.requestFrom((int)addr, (int)len) != len) return false;
+  for (size_t i = 0; i < len; i++) {
+    if (!Wire.available()) return false;
+    buf[i] = (uint8_t)Wire.read();
+  }
+  return true;
+}
+
+// ===================== 6. MPU6050（裸 I2C，不依赖 Adafruit 库）=====================
+static bool mpuInit() {
+  uint8_t who = 0;
+  if (!i2cReadRegs(MPU_ADDR, 0x75, &who, 1)) return false;   // WHO_AM_I
+  if (who != 0x68 && who != 0x69) return false;
+  // ★ 关键：MPU6050 上电默认在 sleep 模式，不唤醒的话加速度寄存器恒为 0
+  Wire.beginTransmission(MPU_ADDR); Wire.write(0x6B); Wire.write(0x00); Wire.endTransmission();
+  delay(50);
+  Wire.beginTransmission(MPU_ADDR); Wire.write(0x1C); Wire.write(0x00); Wire.endTransmission(); // ±2g
+  Wire.beginTransmission(MPU_ADDR); Wire.write(0x1A); Wire.write(0x03); Wire.endTransmission(); // DLPF
+  return true;
+}
+
+static bool mpuReadAcc() {
+  uint8_t b[6];
+  if (!i2cReadRegs(MPU_ADDR, 0x3B, b, 6)) return false;
+  for (int i = 0; i < 3; i++) g_acc[i] = (int16_t)((b[i * 2] << 8) | b[i * 2 + 1]);
+  return true;
+}
+
+// 静态倾角：俯仰 + 横滚（度）。两个值都上报，网关取较大值当 tilt_angle。
+static void tiltDeg(float *pitch, float *roll) {
+  float ax = g_acc[0] / 16384.0f, ay = g_acc[1] / 16384.0f, az = g_acc[2] / 16384.0f;
+  *pitch = atan2(-ax, sqrt(ay * ay + az * az)) * 180.0f / PI;
+  *roll  = atan2(ay, az) * 180.0f / PI;
+}
+
+// ===================== 7. 执行器 =====================
+static void servoInit(int i) {
+#if LEDC_NEW_API
+  ledcAttach(g_servoPin[i], SERVO_FREQ_HZ, 16);
+#else
+  ledcSetup(i, SERVO_FREQ_HZ, 16);
+  ledcAttachPin(g_servoPin[i], i);
+#endif
+}
+
+// 直接写脉宽（µs）——标定用
+static void servoPulse(int i, uint16_t us) {
+  uint32_t duty = (uint32_t)(((uint64_t)us * 65535ULL) / 20000ULL);   // 50Hz → 20000us
+#if LEDC_NEW_API
+  ledcWrite(g_servoPin[i], duty);
+#else
+  ledcWrite(i, duty);
+#endif
+}
+
+static void servoWrite(int i, int deg) {
+  deg = constrain(deg, 0, 180);
+  uint16_t us = (uint16_t)(SERVO_MIN_US + (long)deg * (SERVO_MAX_US - SERVO_MIN_US) / 180L);
+  servoPulse(i, us);
+}
+
+static void stripShow(uint8_t r, uint8_t g, uint8_t b) {
+#if HAVE_STRIP
+  for (int i = 0; i < NUM_LEDS; i++) g_strip.setPixelColor(i, g_strip.Color(r, g, b));
+  g_strip.show();
+#else
+  (void)r; (void)g; (void)b;      // 没装库：灯带功能关闭，其它照常
+#endif
+}
+
+// 预警等级 → 灯色 + 蜂鸣器（有源，低电平响）
+static void applyAlarm(int level, bool on) {
+  if (!on) { stripShow(0, 10, 3); digitalWrite(PIN_BUZZER, HIGH); return; }
+  if (level >= 3)      { stripShow(80,  0, 0); digitalWrite(PIN_BUZZER, LOW); }
+  else if (level == 2) { stripShow(80, 30, 0); digitalWrite(PIN_BUZZER, LOW); }
+  else                 { stripShow(70, 60, 0); digitalWrite(PIN_BUZZER, LOW); }
+}
+
+static void applyActuators() {
+  servoWrite(0, g_servoDeg);
+  servoWrite(1, g_servo2Deg);
+  applyAlarm(g_level, g_drain > 0 || g_level > 0);
+}
+
+// ===================== 8. 上报 =====================
+static void publish() {
+  bool accOk = mpuReadAcc();
+  float pitch = NAN, roll = NAN;
+  if (accOk) tiltDeg(&pitch, &roll);
+
+  g_soil[0] = analogRead(PIN_SOIL1);
+  g_soil[1] = analogRead(PIN_SOIL2);
+  int soilAvg = (g_soil[0] + g_soil[1]) / 2;
+
+  char ps[16], rs[16], buf[420];
+  jf(ps, sizeof(ps), fabsf(pitch), 2);
+  jf(rs, sizeof(rs), fabsf(roll), 2);
+  snprintf(buf, sizeof(buf),
+           "{\"node\":\"%s\",\"seq\":%lu,\"mpu_ok\":%d,\"tilt1_deg\":%s,\"tilt2_deg\":%s,"
+           "\"soil1_adc\":%d,\"soil2_adc\":%d,\"soil3_adc\":%d,"
+           "\"crack1_adc\":512,\"crack2_adc\":512,"
+           "\"drain\":%d,\"level\":%d,\"send_ms\":%lu}",
+           NODE_NAME, ++g_seq, accOk ? 1 : 0, ps, rs,
+           g_soil[0], g_soil[1], soilAvg, g_drain, g_level, millis());
+  Serial.println(buf);
+}
+
+// ===================== 9. 串口下行 =====================
+static void handleSerialCmd() {
+  static char line[256];
+  static size_t len = 0;
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\n' || c == '\r') {
+      line[len] = 0;
+      if (len > 0) {
+        if (line[0] == '{') {                       // 网关下发
+          float v;
+          if (jsonNum(line, "servo",  &v)) g_servoDeg  = (int)constrain(v, 0, 180);
+          if (jsonNum(line, "servo2", &v)) g_servo2Deg = (int)constrain(v, 0, 180);
+          if (jsonNum(line, "level",  &v)) g_level     = (int)constrain(v, 0, 3);
+          if (jsonNum(line, "drain",  &v)) g_drain     = (int)v;
+          applyActuators();
+          Serial.printf("[CMD] servo=%d servo2=%d level=%d drain=%d\n",
+                        g_servoDeg, g_servo2Deg, g_level, g_drain);
+        } else {                                    // 本地单字母
+          char k = line[0];
+          if (k >= 'A' && k <= 'Z') k = (char)(k + 32);
+          if (k == 'a')      publish();
+          else if (k == 's') {                      // 舵机扫一遍
+            Serial.println(F("[CMD] 舵机 0→90→0"));
+            for (int d = 0; d <= 90; d += 5)  { servoWrite(0, d); servoWrite(1, d); delay(30); }
+            for (int d = 90; d >= 0; d -= 5)  { servoWrite(0, d); servoWrite(1, d); delay(30); }
+            applyActuators();
+          }
+          else if (k == 'c') {                      // 舵机行程标定：慢扫 400~2600us
+            Serial.println(F("[CMD] 舵机① 脉宽慢扫 400→2600→400us，每步 60us / 250ms"));
+            Serial.println(F("       看什么时候开始动、什么时候顶死停住，记下这两个数"));
+            for (int us = 400; us <= 2600; us += 60) { servoPulse(0, (uint16_t)us); Serial.printf("  %4d us\n", us); delay(250); }
+            for (int us = 2600; us >= 400; us -= 60) { servoPulse(0, (uint16_t)us); Serial.printf("  %4d us\n", us); delay(250); }
+            servoWrite(0, g_servoDeg);
+            Serial.println(F("[CMD] 标定结束，回到当前角度"));
+          }
+          else if (k == 'l') {                      // 灯带+蜂鸣器自检
+            Serial.println(F("[CMD] 灯带 红→绿→蓝 + 蜂鸣器"));
+            stripShow(80, 0, 0); digitalWrite(PIN_BUZZER, LOW);  delay(400);
+            stripShow(0, 80, 0);                                  delay(400);
+            stripShow(0, 0, 80); digitalWrite(PIN_BUZZER, HIGH); delay(400);
+            applyActuators();
+          }
+          else Serial.println(F("[HELP] a=上报  s=舵机扫  c=舵机标定(慢扫脉宽)  l=灯带+蜂鸣器  ?=帮助"));
+        }
+      }
+      len = 0;
+    } else if (len < sizeof(line) - 1) {
+      line[len++] = c;
+    }
+  }
+}
+
+// ===================== 10. 初始化 =====================
+void setup() {
+  Serial.begin(SERIAL_BAUD);
+  delay(800);                                       // 等 USB CDC 枚举
+
+  pinMode(PIN_SDA, INPUT_PULLUP);
+  pinMode(PIN_SCL, INPUT_PULLUP);
+  Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.setClock(100000);
+  analogReadResolution(12);
+
+  pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, HIGH);   // 低电平响，先静音
+  analogSetPinAttenuation(PIN_SOIL1, SOIL_ATTEN);
+  analogSetPinAttenuation(PIN_SOIL2, SOIL_ATTEN);
+
+  servoInit(0); servoInit(1);
+  servoWrite(0, 0); servoWrite(1, 0);               // 上电回 0°
+
+#if HAVE_STRIP
+  g_strip.begin();
+  g_strip.setBrightness(LED_BRIGHTNESS);
+  g_strip.clear();
+  g_strip.show();
+#endif
+
+  // MPU6050 上电比 ESP32 慢，开机只读一次很容易误报"未找到"→ 重试 3 次
+  g_mpuOk = mpuInit();
+  for (int i = 0; i < 3 && !g_mpuOk; i++) { delay(150); g_mpuOk = mpuInit(); }
+
+  Serial.println();
+  Serial.println(F("[BOOT] DisasterGuard · 板 C 节点（Node-C）"));
+  Serial.println(F("[BOOT] 引脚: I2C 9/10  土壤 6/7  舵机 11/12  蜂鸣器 13  灯带 21"));
+  Serial.printf("[BOOT] MPU6050=%s（地址 0x%02X）\n", g_mpuOk ? "ok" : "未找到，检查 9/10 与 3V3", MPU_ADDR);
+  Serial.printf("[BOOT] 灯带=%s  舵机库=LEDC 内置\n", HAVE_STRIP ? "开" : "关（HAVE_STRIP 0，未装 NeoPixel 库）");
+  Serial.println(F("[BOOT] 每 2s 一行 JSON；a=上报  s=舵机扫  c=舵机标定  l=灯带/蜂鸣器"));
+  Serial.println(F("[警告] 只插 USB 时 +5V 是倒灌的：先别接舵机/灯带，接 DC 5V 后再接"));
+
+  applyActuators();
+  g_lastPub = millis();
+}
+
+// ===================== 11. 主循环 =====================
+void loop() {
+  handleSerialCmd();
+  if (millis() - g_lastPub >= PUB_INTERVAL_MS) {
+    g_lastPub = millis();
+    publish();
+  }
+  delay(5);
+}
