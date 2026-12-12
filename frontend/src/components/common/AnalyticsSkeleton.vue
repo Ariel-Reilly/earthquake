@@ -1,9 +1,9 @@
 <!--
   数据统计页骨架屏，对齐 AnalyticsPage 两个 Tab：
 
-  - mode='analysis'（AI 综合分析）：4 KPI → 两栏图表（TOP12 排行 + 分布条） →
-    底部两栏（区域热力 + 风险区域）。
-  - mode='inspection'（AI 巡检报告）：4 KPI → 左侧筛选 + 右侧 4 图表网格。
+  - mode='analysis'（AI 综合分析）：4 KPI 指标带 → 主角位（--hero-h 高） →
+    2×2 明细（TOP12 排行 + 预警分布 / 月度巡检柱 + 区域强度行）。
+  - mode='inspection'（AI 巡检报告）：4 KPI 指标带 → 左侧筛选 + 右侧 4 图表网格。
 
   顶部 analytics-tab-bar 由页面壳层保留，骨架只替换各 Tab 结果区。
 -->
@@ -26,6 +26,12 @@ defineProps({
           <SkeletonBar width="36%" height="26px" radius="var(--r-sm)" />
           <SkeletonBar width="40%" height="9px" />
         </div>
+      </section>
+
+      <!-- 主角位：与 HeroChart 同高（--hero-h），骨架期就占住固定层，加载完不跳档 -->
+      <section class="sk-hero" aria-hidden="true">
+        <SkeletonBar width="160px" height="14px" />
+        <SkeletonBar width="100%" height="calc(var(--hero-h, 200px) - 44px)" radius="var(--r-sm)" />
       </section>
 
       <section class="sk-grid">
@@ -54,22 +60,29 @@ defineProps({
         </div>
       </section>
 
+      <!-- 与改造后的 2×2 明细同构：月度巡检柱 + 区域强度行（不再有区域图占位） -->
       <section class="sk-grid sk-bottom">
         <div class="sk-card">
           <div class="sk-card-head">
             <SkeletonBar width="40%" height="14px" />
           </div>
-          <div class="sk-heat">
-            <SkeletonBar v-for="i in 9" :key="i" width="100%" height="26px" radius="var(--r-xs)" />
+          <div class="sk-cols">
+            <div v-for="i in 8" :key="i" class="sk-col">
+              <SkeletonBar :height="(24 + ((i * 13) % 60)) + 'px'" width="18px" radius="var(--r-xs)" />
+              <SkeletonBar width="22px" height="9px" />
+            </div>
           </div>
         </div>
         <div class="sk-card">
           <div class="sk-card-head">
             <SkeletonBar width="42%" height="14px" />
           </div>
-          <div class="sk-map-mini">
-            <SkeletonBar width="76px" height="76px" radius="50%" />
-            <SkeletonBar width="56px" height="56px" radius="50%" />
+          <div class="sk-bars">
+            <div v-for="i in 4" :key="i" class="sk-bar-row">
+              <SkeletonBar width="64px" height="10px" />
+              <SkeletonBar :width="(92 - i * 14) + '%'" height="8px" radius="var(--r-xs)" />
+              <SkeletonBar width="28px" height="10px" />
+            </div>
           </div>
         </div>
       </section>
@@ -137,6 +150,13 @@ defineProps({
   gap: 14px;
 }
 
+/* 主角位骨架：高度与 .hero-chart 同源（--hero-h），避免骨架 → 真图时固定层跳档 */
+.sk-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .sk-card {
   display: flex;
   flex-direction: column;
@@ -184,22 +204,6 @@ defineProps({
   flex-direction: column;
   align-items: center;
   gap: 8px;
-}
-
-.sk-heat {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.sk-map-mini {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 150px;
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
 }
 
 .sk-inspection {

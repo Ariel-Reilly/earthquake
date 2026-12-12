@@ -1,0 +1,486 @@
+{
+  "generatedAt": "2026-12-12T04:52:13.405Z",
+  "viewports": [
+    "1920x1080",
+    "1440x900",
+    "1366x768",
+    "1024x768"
+  ],
+  "results": [
+    {
+      "viewport": {
+        "w": 1920,
+        "h": 1080
+      },
+      "outer": {
+        "scrollWidth": 1920,
+        "clientWidth": 1920,
+        "scrollHeight": 1080,
+        "clientHeight": 1080
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
+        "top": 524,
+        "clientHeight": 532,
+        "scrollHeight": 730,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "trend",
+        "height": 240,
+        "text": "近 7 个月预警触发 峰值 6 起 · 最近 3 起 0 3 6 2026-06 2026-08 2026-10 2026-12"
+      },
+      "clipped": [],
+      "path": "/dashboard/analytics",
+      "key": "analytics",
+      "name": "AnalyticsPage",
+      "route": "/dashboard/analytics",
+      "viewportLabel": "1920x1080",
+      "budget": 840,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1920,
+        "h": 1080
+      },
+      "outer": {
+        "scrollWidth": 1920,
+        "clientWidth": 1920,
+        "scrollHeight": 1080,
+        "clientHeight": 1080
+      },
+      "m2Visible": 3,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "computedMaterials": 3,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
+        "top": 135,
+        "clientHeight": 921,
+        "scrollHeight": 1235,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "single",
+        "height": 104,
+        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+      },
+      "clipped": [],
+      "path": "/dashboard/workbench",
+      "key": "workbench",
+      "name": "WorkbenchPage",
+      "route": "/dashboard/workbench",
+      "viewportLabel": "1920x1080",
+      "budget": 840,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
+        "top": 484,
+        "clientHeight": 392,
+        "scrollHeight": 730,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "trend",
+        "height": 200,
+        "text": "近 7 个月预警触发 峰值 6 起 · 最近 3 起 0 3 6 2026-06 2026-08 2026-10 2026-12"
+      },
+      "clipped": [],
+      "path": "/dashboard/analytics",
+      "key": "analytics",
+      "name": "AnalyticsPage",
+      "route": "/dashboard/analytics",
+      "viewportLabel": "1440x900",
+      "budget": 660,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "outer": {
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollHeight": 900,
+        "clientHeight": 900
+      },
+      "m2Visible": 3,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "computedMaterials": 3,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
+        "top": 135,
+        "clientHeight": 741,
+        "scrollHeight": 1235,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "single",
+        "height": 104,
+        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+      },
+      "clipped": [],
+      "path": "/dashboard/workbench",
+      "key": "workbench",
+      "name": "WorkbenchPage",
+      "route": "/dashboard/workbench",
+      "viewportLabel": "1440x900",
+      "budget": 660,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
+        "top": 332,
+        "clientHeight": 412,
+        "scrollHeight": 730,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "trend",
+        "height": 48,
+        "text": "近 7 个月预警触发"
+      },
+      "clipped": [],
+      "path": "/dashboard/analytics",
+      "key": "analytics",
+      "name": "AnalyticsPage",
+      "route": "/dashboard/analytics",
+      "viewportLabel": "1366x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1366,
+        "clientWidth": 1366,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 3,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "computedMaterials": 3,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
+        "top": 135,
+        "clientHeight": 609,
+        "scrollHeight": 1235,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "single",
+        "height": 104,
+        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+      },
+      "clipped": [],
+      "path": "/dashboard/workbench",
+      "key": "workbench",
+      "name": "WorkbenchPage",
+      "route": "/dashboard/workbench",
+      "viewportLabel": "1366x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 2,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "computedMaterials": 2,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.stats-grid.stat-strip",
+        "div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid > section.panel.warning-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body.content-body--no-head > div.content-slot > div.page-shell.analytics-shell > div.content-grid.analytics-grid",
+        "top": 341,
+        "clientHeight": 411,
+        "scrollHeight": 757,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "trend",
+        "height": 48,
+        "text": "近 7 个月预警触发"
+      },
+      "clipped": [],
+      "path": "/dashboard/analytics",
+      "key": "analytics",
+      "name": "AnalyticsPage",
+      "route": "/dashboard/analytics",
+      "viewportLabel": "1024x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    },
+    {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "outer": {
+        "scrollWidth": 1024,
+        "clientWidth": 1024,
+        "scrollHeight": 768,
+        "clientHeight": 768
+      },
+      "m2Visible": 3,
+      "m2Paths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "computedMaterials": 3,
+      "computedPaths": [
+        "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > aside.ref-rail",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel",
+        "div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll > section.ref-panel"
+      ],
+      "mainCount": 1,
+      "main": {
+        "path": "main.main-layout-content > div.content-area > div.content-body > div.content-slot > div.page-shell.ref-workspace > div.ref-workspace__main.dg-scroll",
+        "top": 127,
+        "clientHeight": 625,
+        "scrollHeight": 1371,
+        "overflowing": true
+      },
+      "hero": {
+        "form": "single",
+        "height": 104,
+        "text": "我的待办清单 4项 待处理 · 清单内共 4 项"
+      },
+      "clipped": [],
+      "path": "/dashboard/workbench",
+      "key": "workbench",
+      "name": "WorkbenchPage",
+      "route": "/dashboard/workbench",
+      "viewportLabel": "1024x768",
+      "budget": 528,
+      "checks": {
+        "a": true,
+        "b": true,
+        "c": true,
+        "d": true,
+        "e": true,
+        "f": true
+      },
+      "pass": true
+    }
+  ],
+  "shots": [
+    {
+      "name": "analytics.1440.glass",
+      "route": "/dashboard/analytics",
+      "w": 1440,
+      "h": 900,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1440.glass.png"
+    },
+    {
+      "name": "analytics.1440.ios",
+      "route": "/dashboard/analytics",
+      "w": 1440,
+      "h": 900,
+      "glass": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1440.ios.png"
+    },
+    {
+      "name": "analytics.1366.glass",
+      "route": "/dashboard/analytics",
+      "w": 1366,
+      "h": 768,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1366.glass.png"
+    },
+    {
+      "name": "analytics-report.1440.glass",
+      "route": "/dashboard/analytics",
+      "w": 1440,
+      "h": 900,
+      "glass": true,
+      "clickTab": 1,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics-report.1440.glass.png"
+    },
+    {
+      "name": "workbench.1440.glass",
+      "route": "/dashboard/workbench",
+      "w": 1440,
+      "h": 900,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1440.glass.png"
+    },
+    {
+      "name": "workbench.1440.ios",
+      "route": "/dashboard/workbench",
+      "w": 1440,
+      "h": 900,
+      "glass": false,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1440.ios.png"
+    },
+    {
+      "name": "workbench.1366.glass",
+      "route": "/dashboard/workbench",
+      "w": 1366,
+      "h": 768,
+      "glass": true,
+      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1366.glass.png"
+    }
+  ]
+}

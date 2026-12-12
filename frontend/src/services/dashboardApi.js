@@ -1308,6 +1308,17 @@ const dashboardApi = {
     return request('/todo/summary')
   },
 
+  /** 待办状态全量分布（主角图专用，非分页数组统计）。 */
+  getTodoStatusStats: async () => {
+    requireBackend('待办状态统计')
+    const data = await request('/todo/status-stats')
+    const byStatus = {}
+    for (const [status, count] of Object.entries(data?.byStatus ?? {})) {
+      byStatus[status] = Number(count) || 0
+    }
+    return { total: Number(data?.total ?? 0), byStatus }
+  },
+
   listMyConfirmations: async () => {
     if (USE_BACKEND) {
       return normalizePaged(await request('/todo/confirmations'))

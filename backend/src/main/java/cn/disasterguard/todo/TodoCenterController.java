@@ -41,12 +41,16 @@ public class TodoCenterController {
   public TodoCenterController(UnifiedEventRepository unifiedEventRepository,
                               WarningEventRepository warningRepository,
                               EmergencyEventRepository emergencyRepository,
-                              InspectionTaskRepository taskRepository) {
+                              InspectionTaskRepository taskRepository,
+                              org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
     this.unifiedEventRepository = unifiedEventRepository;
     this.warningRepository = warningRepository;
     this.emergencyRepository = emergencyRepository;
     this.taskRepository = taskRepository;
+    this.jdbcTemplate = jdbcTemplate;
   }
+
+  private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
   @GetMapping("/summary")
   @PreAuthorize("hasAuthority('todo:view')")
@@ -71,6 +75,21 @@ public class TodoCenterController {
     result.put("pendingWarnings", pendingWarnings);
     result.put("openEmergency", openEmergency);
     return ApiResponse.success(result);
+  }
+
+  /**
+   * 待办状态全量分布（Workbench 主角图专用）。
+   *
+   * <p>不分页、不从当前页数组统计；真库只有 PENDING 一类时前端自动落单值，
+   * demo 库覆盖四类时自动升级分类条（§13.8 运行时自适应）。
+   */
+  @GetMapping("/status-stats")
+  @PreAuthorize("hasAuthority('todo:view')")
+  public ApiResponse<TodoStatusStats> statusStats() {
+    var rows = jdbcTemplate.query(
+        "SELECT status, COUNT(*) FROM user_todo GROUP BY status ORDER BY status",
+        (rs, rowNum) -> new Object[] { rs.getString(1), rs.getLong(2) });
+    return ApiResponse.success(TodoStatusStats.fromRows(rows));
   }
 
   /** 待我确认列表（顶栏红点点击进入）。 */

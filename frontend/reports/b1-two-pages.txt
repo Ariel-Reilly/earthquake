@@ -1,0 +1,14 @@
+# B1 前两页 · 四视口闸门（glass）
+
+判据：a 无横向溢出 / b 可见 M2 ≤ 3 / c 唯一滚动层 / d 固定层 ≤ 视口高−240 / e 滚动层 ≥ 240px / f 主角图有形态 / 0 裁切
+
+| 视口 | 页面 | M2 | computed | 主角 | 固定层 | 上限 | 滚动层高 | 裁切 | 结论 |
+|---|---|---:|---:|---|---:|---:|---:|---:|---|
+| 1920x1080 | AnalyticsPage | 2 | 2 | trend 240px | 524 | 840 | 532 | 0 | PASS |
+| 1920x1080 | WorkbenchPage | 3 | 3 | single 104px | 135 | 840 | 921 | 0 | PASS |
+| 1440x900 | AnalyticsPage | 2 | 2 | trend 200px | 484 | 660 | 392 | 0 | PASS |
+| 1440x900 | WorkbenchPage | 3 | 3 | single 104px | 135 | 660 | 741 | 0 | PASS |
+| 1366x768 | AnalyticsPage | 2 | 2 | trend 48px | 332 | 528 | 412 | 0 | PASS |
+| 1366x768 | WorkbenchPage | 3 | 3 | single 104px | 135 | 528 | 609 | 0 | PASS |
+| 1024x768 | AnalyticsPage | 2 | 2 | trend 48px | 341 | 528 | 411 | 0 | PASS |
+| 1024x768 | WorkbenchPage | 3 | 3 | single 104px | 127 | 528 | 625 | 0 | PASS |

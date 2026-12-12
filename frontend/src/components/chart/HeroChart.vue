@@ -158,8 +158,8 @@ const heatTicks = computed(() => {
   <section ref="hostRef" class="hero-chart" :data-hero-form="form" :aria-label="ariaLabel">
     <div class="hero-chart-head">
       <strong>{{ title }}</strong>
-      <span v-if="form === HERO_FORM.EMPTY">{{ emptyText }}</span>
-      <span v-else-if="summary"
+      <!-- 单值把 summary 写在数字后面、空态把原因写在身体里：表头重复同一句话是噪音 -->
+      <span v-if="summary && form !== HERO_FORM.SINGLE && form !== HERO_FORM.EMPTY"
         >{{ summary }}<template v-if="aggregateNote"> · {{ aggregateNote }}</template></span
       >
     </div>
@@ -252,6 +252,21 @@ const heatTicks = computed(() => {
 
 <style scoped>
 .hero-chart[data-hero-form='empty'] {
+  height: auto;
+}
+
+/* 空态的一句话：全零不画 0 线，只说明「这一窗没有数据」。
+   放在组件里而不是各页复制，避免有的页留 8px 有的页留 16px。 */
+.hero-chart-note {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--chart-axis-label);
+  font-size: 13px;
+}
+
+/* 单值不是图形：它是一行大字 + 一句说明，占满 --hero-h 只会留一大片空白。
+   高度交还内容，固定层预算也随之变松（§13.4 的 380–420 是上限，不是必须用满）。 */
+.hero-chart[data-hero-form='single'] {
   height: auto;
 }
 
