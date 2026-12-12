@@ -10,7 +10,13 @@
  * 判据（启发式，宁可多报让人看）：
  *   1. 文件里有 `const X = computed(...)`，块内含 `.filter(` 且随后 `.length`；
  *   2. 模板里 `{{ X }}` 出现在指标带语境附近（前 60 行内出现
- *      stat-strip / stat-card / stat-cell / stat-item / data-tier="m2"）。
+ *      stat-strip / stat-card / stat-cell / stat-item / data-tier="m2"）；
+ *   3. （2026-12-12 扩展）客户端「取固定 size 后自行分桶聚合」：
+ *      `getXxx({ size: 固定值≥100 })` 且同一 script 内出现确凿分桶痕迹
+ *      （`new Array(n).fill(0)` 建桶 + `桶[index] +=` 逐条累加），且结果进入 HeroChart
+ *      或指标带。不认普通 `.reduce(` 求和，避免把地图打点用的 size=200 误判。
+ *      这类写法在窗口内条数 > size 时静默截断，与「分页数组算 KPI」同类
+ *      （WarningsPage 旧 size=200 趋势就是实例）。注释不参与检测。
  *
  * 用法：
  *   node scripts/audit-kpi-paged.mjs            # 报告模式，列出全部命中
@@ -113,11 +119,59 @@ function extractComputed(source, startIndex) {
 const files = listVue(VIEWS)
 const hits = []
 
+/**
+ * 检测「客户端固定 size 取数 + 自行分桶聚合」。
+ * 返回命中描述，未命中返回 null。
+ *
+ * 判据：
+ *   - script（剥离注释后）内有 `xxx({ ... size: N })` 且 N ≥ 100（窗口取数特征）；
+ *   - 同一 script 内出现确凿分桶痕迹：`new Array(n).fill(0)` 建桶 且 `桶[idx] +=` 累加；
+ *     不认普通 reduce，避免把地图打点的 size=200 误判为「取数后自行聚合」；
+ *   - 结果进入 HeroChart 或指标带才算（纯列表页分页统计不算窗口截断）。
+ */
+function stripComments(text) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '')
+}
+
+function detectFixedSizeAggregate(file, rawScript, template, relFile) {
+  const script = stripComments(rawScript)
+  // 固定 size ≥100 的取数
+  const sizeRe = /\b(?:get|fetch|list)[A-Za-z]*\s*\(\s*\{[^}]*?\bsize\s*:\s*(\d+)/g
+  let m
+  let fixedSize = 0
+  let sizeIndex = -1
+  while ((m = sizeRe.exec(script))) {
+    if (Number(m[1]) >= 100) {
+      fixedSize = Number(m[1])
+      sizeIndex = m.index
+      break
+    }
+  }
+  if (!fixedSize) return null
+  // 确凿分桶痕迹：自己建数组填 0，且对某个 index 累加（两者缺一不可）
+  const buildsBuckets = /new\s+Array\s*\(\s*\d+\s*\)\s*\.\s*fill\(\s*0\s*\)/.test(script)
+  const accumulates = /\w+\s*\[\s*\w+\s*\]\s*\+=/.test(script)
+  if (!buildsBuckets || !accumulates) return null
+  // 结果进入主角图或指标带才算数（纯列表页的分页统计不算窗口截断）
+  const feedsHero = /<HeroChart\b/.test(template) || /heroData|heroSeries|heroWarnings/.test(script)
+  const feedsKpi = STAT_CONTEXT.test(template)
+  if (!feedsHero && !feedsKpi) return null
+  return {
+    file: relFile,
+    name: `fixed-size-aggregate:size=${fixedSize}`,
+    line: script.slice(0, sizeIndex).split('\n').length,
+    kind: 'fixed-size-aggregate',
+  }
+}
+
 for (const file of files) {
   const source = fs.readFileSync(file, 'utf8')
   const scriptEnd = source.indexOf('</script>')
   const script = scriptEnd > 0 ? source.slice(0, scriptEnd) : source
   const template = scriptEnd > 0 ? source.slice(scriptEnd) : ''
+  const relFile = path.relative(ROOT, file).replace(/\\/g, '/')
 
   const re = /const\s+([A-Za-z_$][\w$]*)\s*=\s*computed\s*\(/g
   let match
@@ -133,14 +187,20 @@ for (const file of files) {
     if (!STAT_CONTEXT.test(before)) continue
 
     hits.push({
-      file: path.relative(ROOT, file).replace(/\\/g, '/'),
+      file: relFile,
       name,
       line: script.slice(0, match.index).split('\n').length,
     })
   }
+
+  // 第二类：客户端固定 size + 自行分桶聚合
+  const fixed = detectFixedSizeAggregate(file, script, template, relFile)
+  if (fixed) hits.push(fixed)
 }
 
-const allowed = (hit) => ALLOWLIST.some((a) => a.file === hit.file && a.name === hit.name)
+const allowed = (hit) => ALLOWLIST.some((a) =>
+  a.file === hit.file && (a.name === hit.name || (a.kind && a.kind === hit.kind)),
+)
 const unlisted = hits.filter((h) => !allowed(h))
 
 if (JSON_OUT) {
@@ -162,6 +222,27 @@ if (JSON_OUT) {
     console.log(`\n❌ 仍有 ${unlisted.length} 处未处理：`)
     for (const hit of unlisted) console.log(`   - ${hit.file}:${hit.line} ${hit.name}`)
   }
+}
+
+// 自检：证明「固定 size 后自行分桶」判据不是形同虚设（当前代码已清零，用内联样本验证）
+if (process.argv.includes('--self-test')) {
+  const sample = `
+    const [heroResult] = await Promise.all([
+      dashboardApi.getWarnings({ page: 1, size: 200, cache: false }),
+    ])
+    const counts = new Array(24).fill(0)
+    for (const w of heroResult.value.list) {
+      const index = Math.floor((time - startMs) / 3600000)
+      counts[index] += 1
+    }
+  `
+  const sampleTemplate = '<template><HeroChart :series="heroData" /></template>'
+  const detected = detectFixedSizeAggregate('self-test', sample, sampleTemplate, 'self-test.vue')
+  if (!detected) {
+    console.error('❌ self-test 失败：固定 size + 分桶累加的样本未被识别')
+    process.exit(2)
+  }
+  console.log(`✅ self-test 通过：${detected.name} 被正确识别为 fixed-size-aggregate`)
 }
 
 if (GATE && unlisted.length > 0) process.exit(1)

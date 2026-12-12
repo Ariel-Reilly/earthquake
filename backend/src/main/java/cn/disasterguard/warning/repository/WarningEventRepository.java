@@ -76,4 +76,17 @@ public interface WarningEventRepository extends JpaRepository<WarningEvent, Long
   @Query(value = "SELECT TO_CHAR(triggered_at, 'YYYY-MM') AS ym, COUNT(*) AS cnt "
       + "FROM warning_event WHERE triggered_at IS NOT NULL GROUP BY 1 ORDER BY 1", nativeQuery = true)
   List<Object[]> countByMonth();
+
+  /**
+   * 近 N 小时按 (整点, 等级) 分组计数，供趋势主角图使用。
+   * 一次 GROUP BY 出全量桶，替代前端「取固定 size 再自行分桶」造成的截断。
+   * 返回 [bucket(timestamptz), level(text), count(bigint)]。
+   */
+  @Query(value = "SELECT date_trunc('hour', triggered_at) AS bucket, "
+      + "COALESCE(NULLIF(warning_level, ''), '未分级') AS level, COUNT(*) AS cnt "
+      + "FROM warning_event "
+      + "WHERE triggered_at >= :from AND triggered_at < :to "
+      + "GROUP BY 1, 2 ORDER BY 1", nativeQuery = true)
+  List<Object[]> countByHourAndLevel(@Param("from") OffsetDateTime from,
+                                      @Param("to") OffsetDateTime to);
 }

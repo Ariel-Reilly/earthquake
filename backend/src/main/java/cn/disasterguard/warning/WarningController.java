@@ -115,6 +115,27 @@ public class WarningController {
     return ApiResponse.success(result);
   }
 
+  /**
+   * 近 N 小时预警趋势聚合（主角图专用）：后端一次 GROUP BY 出全量整点桶，
+   * 前端不再取固定 size 后自行分桶——后者会在窗口内预警 > size 时截断，
+   * 让「趋势总和」远小于真实总数（2026-12-12 实测 bug）。
+   *
+   * @param window "24h" / "7d"，默认 24h；非白名单值一律退回 24h
+   */
+  @GetMapping("/hourly-stats")
+  @PreAuthorize("hasAuthority('warnings:view')")
+  public ApiResponse<cn.disasterguard.warning.dto.WarningHourlyStats> hourlyStats(
+      @RequestParam(defaultValue = "24h") String window) {
+    int hours = "7d".equalsIgnoreCase(window) ? 168 : 24;
+    java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+    java.time.Instant now = java.time.Instant.now();
+    java.time.OffsetDateTime to = java.time.OffsetDateTime.ofInstant(now, zone);
+    java.time.OffsetDateTime from = to.minusHours(hours);
+    List<Object[]> rows = warningRepository.countByHourAndLevel(from, to);
+    return ApiResponse.success(
+        cn.disasterguard.warning.service.WarningHourlyStatsAssembler.assemble(rows, hours, now, zone));
+  }
+
   @GetMapping("/viewport")
   @PreAuthorize("hasAuthority('warnings:view')")
   public ApiResponse<List<WarningDto>> viewport(

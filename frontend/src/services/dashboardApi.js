@@ -867,6 +867,18 @@ const dashboardApi = {
     return response(mock.workflow.warningStatsMock)
   },
 
+  /**
+   * 近 N 小时预警趋势（后端按整点 + 等级聚合，一次出全量桶）。
+   * 主角趋势专用：不能用 getWarnings({size}) 再自行分桶——窗口内条数 > size 会截断，
+   * 导致趋势总和与「共 N 起」对不上（2026-12-12 实测 bug）。
+   */
+  getWarningHourlyStats: async (window = '24h') => {
+    if (USE_BACKEND) {
+      return request(`/warnings/hourly-stats?window=${encodeURIComponent(window)}`)
+    }
+    return response({ hours: 24, total: 0, peak: 0, buckets: [] })
+  },
+
   getResources: async (params = {}) => {
     if (USE_BACKEND) {
       const data = await request(`/resources${withQuery(params)}`)
