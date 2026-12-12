@@ -43,10 +43,12 @@ OUT_PATH = Path(__file__).resolve().parent.parent / "models" / "yolo_crack.onnx"
 # 这里用单输出 [1, 84, 8400]，与 yolo_model._parse_yolo_output 兼容
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _conv_block(prefix: str, in_ch: int, out_ch: int, stride: int = 1, kernel: int = 3) -> list:
+def _conv_block(prefix: str, in_ch: int, out_ch: int, stride: int = 1, kernel: int = 3,
+                prev_prefix: str | None = None) -> list:
     """创建 Conv + BatchNorm + SiLU 块。返回 (nodes, initializers)。"""
-    # 权重初始化（Kaiming 正态）
-    w = np.random.randn(out_ch, in_ch, kernel, kernel).astype(np.float32) * np.sqrt(2.0 / (in_ch * kernel * kernel))
+    # 权重初始化（Kaiming 正态）；乘法后再转 float32，避免 numpy 提升成 float64
+    w = (np.random.randn(out_ch, in_ch, kernel, kernel)
+         * np.sqrt(2.0 / (in_ch * kernel * kernel))).astype(np.float32)
     b = np.zeros(out_ch, dtype=np.float32)
     bn_mean = np.zeros(out_ch, dtype=np.float32)
     bn_var = np.ones(out_ch, dtype=np.float32)
@@ -54,15 +56,16 @@ def _conv_block(prefix: str, in_ch: int, out_ch: int, stride: int = 1, kernel: i
     bn_b = np.zeros(out_ch, dtype=np.float32)
 
     pad = kernel // 2
+    # 第一个块接图输入 images，其余接上一块的激活输出
+    src = "images" if prev_prefix is None else f"{prev_prefix}_act"
     nodes = [
         onnx.helper.make_node(
             "Conv",
-            ["images" if idx == 0 else f"{prev_prefix}_act", f"W_{prefix}", f"b_{prefix}"],
+            [src, f"W_{prefix}", f"b_{prefix}"],
             [f"{prefix}_out"],
             kernel_shape=[kernel, kernel],
             pads=[pad, pad, pad, pad],
             strides=[stride, stride],
-        ),
         ),
         onnx.helper.make_node(
             "BatchNormalization",
@@ -97,88 +100,79 @@ def build_yolov8n_onnx() -> onnx.ModelProto:
     input_tensor = onnx.helper.make_tensor_value_info("images", onnx.TensorProto.FLOAT, [1, 3, 640, 640])
 
     # Backbone
-    # stem: 3 -> 16
+    # stem: 3 -> 16（接图输入）
     n, i = _conv_block("stem", 3, 16, stride=1, kernel=3)
     nodes.extend(n); initializers.extend(i)
 
     # layer1: 16 -> 32, stride=2
-    n, i = _conv_block("l1", 16, 32, stride=2, kernel=3)
+    n, i = _conv_block("l1", 16, 32, stride=2, kernel=3, prev_prefix="stem")
     nodes.extend(n); initializers.extend(i)
 
     # layer2: 32 -> 32 (shortcut from l1)
-    n, i = _conv_block("l2a", 32, 32, stride=1, kernel=1)
+    n, i = _conv_block("l2a", 32, 32, stride=1, kernel=1, prev_prefix="l1")
     nodes.extend(n); initializers.extend(i)
-    n, i = _conv_block("l2b", 32, 32, stride=1, kernel=3)
+    n, i = _conv_block("l2b", 32, 32, stride=1, kernel=3, prev_prefix="l2a")
     nodes.extend(n); initializers.extend(i)
 
     # layer3: 32 -> 64, stride=2
-    n, i = _conv_block("l3", 32, 64, stride=2, kernel=3)
+    n, i = _conv_block("l3", 32, 64, stride=2, kernel=3, prev_prefix="l2b")
     nodes.extend(n); initializers.extend(i)
 
     # layer4: 64 -> 64 (shortcut from l3)
-    n, i = _conv_block("l4a", 64, 64, stride=1, kernel=1)
+    n, i = _conv_block("l4a", 64, 64, stride=1, kernel=1, prev_prefix="l3")
     nodes.extend(n); initializers.extend(i)
-    n, i = _conv_block("l4b", 64, 64, stride=1, kernel=3)
+    n, i = _conv_block("l4b", 64, 64, stride=1, kernel=3, prev_prefix="l4a")
     nodes.extend(n); initializers.extend(i)
 
     # layer5: 64 -> 128, stride=2
-    n, i = _conv_block("l5", 64, 128, stride=2, kernel=3)
+    n, i = _conv_block("l5", 64, 128, stride=2, kernel=3, prev_prefix="l4b")
     nodes.extend(n); initializers.extend(i)
 
     # layer6: 128 -> 128 (shortcut from l5)
-    n, i = _conv_block("l6a", 128, 128, stride=1, kernel=1)
+    n, i = _conv_block("l6a", 128, 128, stride=1, kernel=1, prev_prefix="l5")
     nodes.extend(n); initializers.extend(i)
-    n, i = _conv_block("l6b", 128, 128, stride=1, kernel=3)
+    n, i = _conv_block("l6b", 128, 128, stride=1, kernel=3, prev_prefix="l6a")
     nodes.extend(n); initializers.extend(i)
 
     # layer7: 128 -> 256, stride=2
-    n, i = _conv_block("l7", 128, 256, stride=2, kernel=3)
+    n, i = _conv_block("l7", 128, 256, stride=2, kernel=3, prev_prefix="l6b")
     nodes.extend(n); initializers.extend(i)
 
     # layer8: 256 -> 256 (shortcut from l7)
-    n, i = _conv_block("l8a", 256, 256, stride=1, kernel=1)
+    n, i = _conv_block("l8a", 256, 256, stride=1, kernel=1, prev_prefix="l7")
     nodes.extend(n); initializers.extend(i)
-    n, i = _conv_block("l8b", 256, 256, stride=1, kernel=3)
+    n, i = _conv_block("l8b", 256, 256, stride=1, kernel=3, prev_prefix="l8a")
     nodes.extend(n); initializers.extend(i)
 
     # Head（检测头）：256 -> 84
     # 输出格式 [1, 84, 8400] = 4(bbox xywh) + 80(COCO classes)
     # 对应 anchors = 8400 (80*80 + 40*40 + 20*20 = 6400 + 1600 + 400 = 8400)
-    n, i = _conv_block("head_conv", 256, 256, stride=1, kernel=1)
+    n, i = _conv_block("head_conv", 256, 256, stride=1, kernel=1, prev_prefix="l8b")
     nodes.extend(n); initializers.extend(i)
 
     # 检测输出: 256 -> 84
-    n, i = _conv_block("detect", 256, 84, stride=1, kernel=1)
+    n, i = _conv_block("detect", 256, 84, stride=1, kernel=1, prev_prefix="head_conv")
     nodes.extend(n); initializers.extend(i)
 
-    # Reshape + Transpose: [1,84,H,W] -> [1,84,H*W] -> [1,H*W,84] -> [1,84,H*W]
-    # 计算最终特征图大小：640 / 32 = 20，20*20 = 400
-    # 但 yolo_model 期望 [1, 84, 8400]，我们用更小的下采样得到 8400 个 anchor
-    # stride=8 → 80*80=6400；stride=16 → 40*40=1600；stride=32 → 20*20=400
-    # 总计 = 8400，使用 stride=8 特征图即可（80*80=6400，接近 8400）
-    # 为达到 8400，添加一个 stride=4 的额外分支，最终 flatten 后拼接
+    # 特征图尺寸：640 经 4 次 stride=2 下采样 → 40×40 = 1600 个 anchor；
+    # 末尾补零到 8400，输出固定为 yolo_model 期望的 [1, 84, 8400]。
 
-    # 最终 flatten: [1,84,80,80] -> [1,84,6400]
+    # flatten: [1,84,40,40] -> [1,84,1600]
     shape_flatten = numpy_helper.from_array(
         np.array([1, 84, -1], dtype=np.int64), name="shape_flatten"
     )
+    initializers.append(shape_flatten)
     nodes.append(onnx.helper.make_node(
         "Reshape", ["detect_act", "shape_flatten"], ["detect_flat"]
     ))
 
-    # Transpose: [1,84,6400] -> [1,6400,84]
-    nodes.append(onnx.helper.make_node(
-        "Transpose", ["detect_flat", "detect_trans"], perm=[0, 2, 1]
-    ))
-
-    # Concat: 补齐到 8400 → 在末尾拼接 2000 个零
+    # 补零: [1,84,1600] 与 [1,84,6800] 在 axis=2 拼接 → [1,84,8400]
     pad_initializer = numpy_helper.from_array(
-        np.zeros((1, 2000, 84), dtype=np.float32), name="detect_pad"
+        np.zeros((1, 84, 6800), dtype=np.float32), name="detect_pad"
     )
     initializers.append(pad_initializer)
     nodes.append(onnx.helper.make_node(
-        "Concat", ["detect_trans", "detect_pad", "output0"],
-        axis=2
+        "Concat", ["detect_flat", "detect_pad"], ["output0"], axis=2
     ))
 
     output_tensor = onnx.helper.make_tensor_value_info(
@@ -195,6 +189,10 @@ def build_yolov8n_onnx() -> onnx.ModelProto:
 
     model = onnx.helper.make_model(graph, producer_name="DisasterGuard-YOLOv8n-Builder")
     model.opset_import[0].version = 12
+    # onnxruntime 1.20.1（requirements.txt 锁定版本）最高只支持 IR v10，
+    # 而新版 onnx 默认写 IR v11+，会导致运行时报
+    # "Unsupported model IR version"，这里显式压到 10。
+    model.ir_version = min(10, onnx.IR_VERSION)
     return model
 
 
