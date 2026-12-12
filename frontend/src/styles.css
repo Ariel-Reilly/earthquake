@@ -8569,19 +8569,37 @@ canvas,
   min-width: 0;
 }
 
-/* 图表令牌兜底（2026-12-12）
+/* 图表令牌兜底（2026-12-12，全量）
    ─────────────────────────────────────────────────────────
-   --chart-1 / --chart-axis-label / --chart-grid / --chart-line-w 此前**只在**
-   `html[data-skin='glass']` 下定义。玻璃皮肤关掉时这些变量不存在，
+   --chart-* 此前**只在** `html[data-skin='glass']` 下定义。玻璃皮肤关掉时变量不存在，
    `stroke: var(--chart-1)` 于 computed 阶段算成 `none`，主角图只剩空框
    （本轮 1024 截图实测：预警页「24h 告警趋势」标题下有 48px 空白，看不到线）。
-   这里给基底值（跟随主色/正文辅助色），玻璃皮肤仍用自己的值覆盖。 */
+   :root 给**全套**基底值：使用点覆盖 chart-1..6 / axis-label / grid / area-from /
+   line-w / threshold / tooltip-bg / tooltip-blur，以及 glass 的辅助令牌
+   （grid-style / threshold-w / point-glow / bar-radius 等），保证任一皮肤下都有值。
+   引用 tokens.css 的 --color-* 权威令牌（main.js 中 tokens.css 在本文件之后加载，
+   值一定可用）；glass 皮肤作用域内的定义仍按原值覆盖。 */
 :root {
-  --chart-1: var(--primary, #2c7a3f);
-  --chart-axis-label: var(--c-text-3-ink, #5f6f66);
-  --chart-grid: color-mix(in srgb, var(--primary, #2c7a3f) 8%, transparent);
+  --chart-1: var(--color-primary, #2c7a3f);
+  --chart-2: #2e6e70;
+  --chart-3: #2f6b8a;
+  --chart-4: #8a6a22;
+  --chart-5: #a85656;
+  --chart-6: #4c6354;
+  --chart-axis-label: var(--color-muted-foreground, #4c6354);
+  --chart-grid: color-mix(in srgb, var(--color-primary, #2c7a3f) 8%, transparent);
+  --chart-grid-style: solid;
+  --chart-grid-dash: none;
   --chart-area-from: 0.18;
   --chart-line-w: 2px;
+  --chart-threshold: var(--color-destructive-strong, #a04a4a);
+  --chart-threshold-style: solid;
+  --chart-threshold-w: 1px;
+  --chart-threshold-cap: round;
+  --chart-tooltip-bg: var(--color-card, #fff);
+  --chart-tooltip-blur: blur(8px);
+  --chart-point-glow: none;
+  --chart-bar-radius: 4px;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -8628,10 +8646,11 @@ canvas,
   overflow: visible;
 }
 
-/* 矮屏降级（§13.4）：**只对单序列折线**压成 48px 趋势条——保留折线，隐藏面积与刻度，
-   标题收成左侧 1 行标签。多行图形（bar / heat）不适用这条：4 行分类条塞进 48px
-   只会互相重叠、标签被裁（1366×768 实测过，属于「闸门测不出的可读性」），
-   因此它们保底 132px（≈4 行 × 25px + 30px 标题），仍低于 160px 常规档位。 */
+/* 矮屏降级（§13.4，2026-12-12 钉死口径）：容器高 < 700px 时**统一**压成 48px 条，
+   标题收成左侧 1 行标签。这一档只允许趋势条（trend/step）与分类条（bar）两种形态：
+   `selectHeroForm` 已在 JS 侧把 heat 降级为 bar（见 heroForm.js 的 options.compact）。
+   分类条在这一档改为「一行多列」紧凑排布——4 行竖排塞进 18px 会重叠、标签被裁
+   （1366×768 实测），改为每类一个单元格（标签 + 条 + 值）水平铺开，48px 内完整可读。 */
 @container page (height < 700px) {
   .hero-chart[data-hero-form='trend'],
   .hero-chart[data-hero-form='step'] {
@@ -8666,15 +8685,44 @@ canvas,
     display: none;
   }
 
-  /* 多行图形：保底高度按行数给，绝不压到不可读 */
-  .hero-chart[data-hero-form='bar'],
-  .hero-chart[data-hero-form='heat'] {
-    --hero-h: 132px;
+  /* 分类条：48px 档改成一行多列，每类一格（标签+条+值），不叠加不裁切 */
+  .hero-chart[data-hero-form='bar'] {
+    --hero-h: 48px;
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-md);
   }
 
-  .hero-chart[data-hero-form='bar'] .hero-bars,
-  .hero-chart[data-hero-form='heat'] .hero-heat {
-    height: calc(var(--hero-h) - 30px);
+  .hero-chart[data-hero-form='bar'] .hero-chart-head {
+    height: auto;
+  }
+
+  .hero-chart[data-hero-form='bar'] .hero-chart-head span {
+    display: none;
+  }
+
+  .hero-chart[data-hero-form='bar'] .hero-bars {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+    height: 40px;
+  }
+
+  .hero-chart[data-hero-form='bar'] .hero-bars li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 2px var(--space-2xs, 6px);
+  }
+
+  .hero-chart[data-hero-form='bar'] .hero-bar-label {
+    grid-column: 1 / -1;
+  }
+
+  .hero-chart[data-hero-form='bar'] .hero-bar-track {
+    height: 6px;
   }
 }
 

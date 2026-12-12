@@ -27,8 +27,12 @@ const router = useRouter()
 const route = useRoute()
 const realtimeStore = useRealtimeStore()
 const warnings = ref([])
-/** 主角图专用窗口数据（size=200，按时间覆盖近 24h），与列表分页解耦 */
-const heroWarnings = ref([])
+/**
+ * 主角趋势聚合（GET /api/warnings/hourly-stats?window=24h）：后端一次 GROUP BY 出全量整点桶，
+ * 不再用 getWarnings({size:200}) 自行分桶——后者在窗口内 >200 条时截断（2026-12-12 bug）。
+ * 结构：{ hours, total, peak, buckets: [{ label, at, hour, count, byLevel }] }
+ */
+const hourlyStats = ref(null)
 /** 全量统计（GET /api/warnings/stats）：指标带「未闭环/已确认」必须取全量，而非分页列表（size=50） */
 const warningStats = ref(null)
 /** 拉取失败原因：失败时显示错误态，绝不能把"取数失败"渲染成"态势平稳" */
@@ -211,45 +215,21 @@ const disposalProgress = computed(() => {
 })
 
 /**
-/**
- * 主角图数据：近 24h 新增预警（按小时单序列）。
+ * 主角图数据：近 24h 新增预警（按小时单序列），直接消费后端聚合桶。
  *
- * 2026-12-12：手写 SVG 换成 <HeroChart>，形态交给量级规则决定——
- * 稀疏（<12 个非零小时）走阶梯，禁止把「2 起事件」连成一条平滑曲线；
- * 稠密走平滑趋势。矮屏（1366/1024）由 §13.4 与二维降级统一处理，页面不再自己画。
+ * 2026-12-12：手写 SVG → <HeroChart> → 后端聚合接口。趋势不再由前端取固定
+ * size 后自行分桶（那样窗口内 >200 条会截断），而是后端一次 GROUP BY 出全量
+ * 24 桶，前端只做映射。形态交给量级规则；矮屏 48px 档由 CSS + selectHeroForm 处理。
  */
-const heroSeries = computed(() => {
-  const end = new Date()
-  end.setMinutes(0, 0, 0)
-  const startMs = end.getTime() - 23 * 3600 * 1000
-  const labels = []
-  for (let i = 0; i < 24; i += 1) {
-    labels.push(`${String(new Date(startMs + i * 3600 * 1000).getHours()).padStart(2, '0')}:00`)
-  }
-  const counts = new Array(24).fill(0)
-  let total = 0
-  for (const warning of heroWarnings.value) {
-    const raw = warning?.triggeredAt ?? warning?.updatedAt ?? warning?.discoveredAt
-    if (!raw) continue
-    const time = new Date(raw).getTime()
-    if (Number.isNaN(time)) continue
-    const index = Math.floor((time - startMs) / 3600000)
-    if (index < 0 || index >= 24) continue
-    counts[index] += 1
-    total += 1
-  }
-  return { labels, counts, total }
-})
-
-const heroData = computed(() => {
-  const { labels, counts } = heroSeries.value
-  return labels.map((label, i) => ({ label, value: counts[i] }))
-})
+const heroData = computed(() =>
+  (hourlyStats.value?.buckets ?? []).map((b) => ({ label: b.label, value: b.count }))
+)
 
 const heroSummary = computed(() => {
-  const { labels, counts, total } = heroSeries.value
-  if (!total) return ''
-  return `截至 ${labels[labels.length - 1]} · 共 ${total} 起 · 峰值 ${Math.max(...counts)} 起/小时`
+  const stats = hourlyStats.value
+  if (!stats || !stats.total) return ''
+  const last = stats.buckets?.[stats.buckets.length - 1]?.label ?? ''
+  return `截至 ${last} · 共 ${stats.total} 起 · 峰值 ${stats.peak} 起/小时`
 })
 
 /**
@@ -339,13 +319,12 @@ async function loadData(page = 1) {
     // size 显式放大：活跃/归档是前端拆分，默认 10 条会让"归档"页签几乎永远为空。
     // 预警列表与 AI 综合分互不依赖 → 并发发出：首屏等待从"两次串行往返之和"
     // 降为"两者中最慢的一个"，与 cache:false / SWR 命中配合可进一步接近零等待。
-    const [warningsResult, aiResult, statsResult, heroResult] = await Promise.allSettled([
+    const [warningsResult, aiResult, statsResult, hourlyResult] = await Promise.allSettled([
       dashboardApi.getWarnings({ page, size: 50 }),
       dashboardApi.getAiComprehensiveAll(),
       dashboardApi.getWarningStats(),
-      // 主角图窗口数据：列表页 50 条按等级排序，第一页几乎全是 7 天前的尖峰记录，
-      // 拿它算「近 24h」会得到 0（真实数据里有 77 起）。趋势必须按窗口取，不按页取。
-      dashboardApi.getWarnings({ page: 1, size: 200 }),
+      // 主角趋势取后端聚合（全量 24 桶，不截断）：取代旧的 size=200 客户端分桶
+      dashboardApi.getWarningHourlyStats('24h'),
     ])
     // 列表失败必须显式报错（错误态语义不变），AI 分失败只降级不阻塞列表
     if (warningsResult.status === 'rejected') {
@@ -381,9 +360,8 @@ async function loadData(page = 1) {
     })
 
     warnings.value = enriched
-    // 主角图数据与列表分开：窗口取数失败就退回当前列表（宁少勿假），不影响列表本身
-    heroWarnings.value =
-      heroResult.status === 'fulfilled' ? (heroResult.value?.list ?? []) : (data.list ?? [])
+    // 主角趋势取后端聚合全量桶：失败就置空（宁显示空态，也不拿分页列表凑数造成截断）
+    hourlyStats.value = hourlyResult.status === 'fulfilled' ? (hourlyResult.value ?? null) : null
     paging.value = { page: data.page ?? page, size: data.size ?? paging.value.size, total: data.total ?? enriched.length, pages: data.pages ?? 1 }
     // 右侧处置面板必须跟随当前 Tab：不能因为整表第一条是归档记录，
     // 就让「活跃」Tab 右侧显示一条「已解除」预警。

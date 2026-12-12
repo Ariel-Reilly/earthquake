@@ -21,6 +21,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId } from 'vue'
 import {
   HERO_FORM,
+  HERO_FULL_HEIGHT_BUDGET,
   aggregateSeries,
   buildCategoryBars,
   buildHeatMatrix,
@@ -28,7 +29,6 @@ import {
   measureHeatGrid,
   profileSeries,
   resolveHeatAggregation,
-  resolveHeroScale,
   selectHeroForm,
 } from '../../utils/heroForm.js'
 
@@ -101,17 +101,25 @@ const renderedSeries = computed(() =>
 
 const profile = computed(() => profileSeries(renderedSeries.value))
 
-/** 量格子：宽高都 ≥8px 才认定热力可读，否则退回分类条。 */
+/**
+ * 形态判定只看数据量级：宽度用实测（决定热力列数），高度用固定满高预算
+ * （HERO_FULL_HEIGHT_BUDGET），不随当前容器高度漂移——高度归外壳，数据不参与。
+ */
 const metrics = computed(() =>
-  measureHeatGrid(profile.value, { width: box.width, height: Math.max(0, box.height - 52) }),
+  measureHeatGrid(profile.value, {
+    width: box.width,
+    height: HERO_FULL_HEIGHT_BUDGET,
+  }),
 )
 
-const baseForm = computed(() => selectHeroForm(profile.value, metrics.value))
-/** 二维降级：形态 × 高度档位 + 折叠策略（点数稀疏时折叠 / 换形态） */
-const scale = computed(() => resolveHeroScale(baseForm.value, profile.value))
-const form = computed(() => scale.value.form)
-const tier = computed(() => scale.value.tier)
-const collapse = computed(() => scale.value.collapse)
+/**
+ * 矮屏 48px 档是唯一例外：CSS 把 --hero-h 压到 48px 时 box.height≈48，
+ * 这一级只放 sparkline / bar。用「实测高度 < 100px」判定，与 CSS 的 48px 档
+ * 同一信号源（都是外壳给的高度），不是第二套独立阈值。
+ */
+const compact = computed(() => box.height > 0 && box.height < 100)
+
+const form = computed(() => selectHeroForm(profile.value, metrics.value, { compact: compact.value }))
 const isPercent = computed(() => props.valueSuffix === '%')
 /** 聚合口径写进标题，避免「格子里是什么时间段」靠猜。 */
 const aggregateNote = computed(() =>
@@ -130,13 +138,7 @@ const geometry = computed(() => {
 
 const bars = computed(() => {
   if (form.value !== HERO_FORM.BAR) return []
-  const all = buildCategoryBars(profile.value)
-  if (collapse.value !== 'top3') return all
-  // top3 + 其他：分类太多时只保留前 3，其余合并，避免条形图变成一长串读不懂
-  if (all.length <= 4) return all
-  const top = all.slice(0, 3)
-  const rest = all.slice(3).reduce((sum, r) => sum + r.value, 0)
-  return rest > 0 ? [...top, { label: '其他', value: rest, pct: Math.round((rest / Math.max(1, all[0].value)) * 100) }] : top
+  return buildCategoryBars(profile.value)
 })
 
 const heat = computed(() => {
@@ -153,7 +155,7 @@ const heatTicks = computed(() => {
 </script>
 
 <template>
-  <section ref="hostRef" class="hero-chart" :data-hero-form="form" :data-hero-tier="tier" :aria-label="ariaLabel">
+  <section ref="hostRef" class="hero-chart" :data-hero-form="form" :aria-label="ariaLabel">
     <div class="hero-chart-head">
       <strong>{{ title }}</strong>
       <span v-if="form === HERO_FORM.EMPTY">{{ emptyText }}</span>
@@ -253,32 +255,12 @@ const heatTicks = computed(() => {
   height: auto;
 }
 
-/* 稀疏趋势（<80 点）→ 48px sparkline：不占满主角区，只给一条迷你走势。
-   注意这里连**容器高度**一起收：只把 svg 压到 48px、容器还留 200px，
-   会得到「顶部一条线 + 下面一大片空白」（1366/1440 实测），比铺满更难看。 */
-.hero-chart[data-hero-tier='sparkline'] {
-  height: auto;
-  margin-bottom: var(--space-sm);
-}
-
-.hero-chart[data-hero-tier='sparkline'] .hero-chart-svg {
-  height: 48px;
-}
-
 /* 折线描边走 CSS 而不是 presentation attribute：`stroke="var(--chart-1)"`
    这种写在属性里的变量在 Chrome 里不生效（computed 为 none），
    结果是只看到面积块的边、看不到线；放到样式里才吃得到主题令牌。 */
 .hero-chart-svg polyline {
   stroke: var(--chart-1);
   stroke-width: var(--chart-line-w);
-}
-
-/* 折叠档（heat 近6h / bar top3）时高度收窄，给列表留出空间。
-   用 min() 而不是写死 132px：矮屏下全局 --hero-h 已降到 132px，
-   写死会把 4 行条形重新塞回 132px 与标题抢高度（1366×768 实测重叠）。 */
-.hero-chart[data-hero-tier='compact'] .hero-heat,
-.hero-chart[data-hero-tier='compact'] .hero-bars {
-  height: min(132px, calc(var(--hero-h, 200px) - 30px));
 }
 
 .hero-single {

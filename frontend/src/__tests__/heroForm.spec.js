@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   HERO_FORM,
-  HERO_HEIGHT_TIER,
+  HERO_FULL_HEIGHT_BUDGET,
   HERO_RULES,
-  HERO_SCALE_THRESHOLDS,
   HERO_THRESHOLDS,
   aggregateSeries,
   buildCategoryBars,
@@ -12,7 +11,6 @@ import {
   measureHeatGrid,
   profileSeries,
   resolveHeatAggregation,
-  resolveHeroScale,
   selectHeroForm,
 } from '../utils/heroForm.js'
 
@@ -134,80 +132,60 @@ describe('HeroChart 形态选择（§13.8 量级规则）', () => {
   })
 })
 
-describe('「形态 × 高度」二维降级（§13.8 扩展）', () => {
-  it('trend/step：≥200 全量、80–200 全量、<80 转 48px sparkline', () => {
-    const seq = (n) =>
-      Array.from({ length: n }, (_, i) => ({ label: uniqueLabels(n)[i], value: 50 + (i % 10) }))
-    // ≥200 全量
-    const full = profileSeries(seq(200))
-    const fullScale = resolveHeroScale(HERO_FORM.TREND, full)
-    expect(fullScale.form).toBe(HERO_FORM.TREND)
-    expect(fullScale.tier).toBe(HERO_HEIGHT_TIER.FULL)
-    expect(fullScale.collapse).toBeNull()
+describe('高度归外壳（2026-12-12 钉死口径）', () => {
+  const seq = (n) =>
+    Array.from({ length: n }, (_, i) => ({ label: uniqueLabels(n)[i], value: 50 + (i % 10) }))
+  const fittedHeat = () =>
+    measureHeatGrid(profileSeries(grid(hours(24), ['红', '橙', '黄', '蓝'], () => 1)), {
+      width: 1058,
+      height: 170,
+    })
 
-    // 80–200 全量
-    const mid = profileSeries(seq(100))
-    const midScale = resolveHeroScale(HERO_FORM.TREND, mid)
-    expect(midScale.tier).toBe(HERO_HEIGHT_TIER.FULL)
-    expect(midScale.collapse).toBeNull()
-
-    // <80 → sparkline
-    const sparse = profileSeries(seq(24))
-    const sparseScale = resolveHeroScale(HERO_FORM.TREND, sparse)
-    expect(sparseScale.form).toBe(HERO_FORM.TREND)
-    expect(sparseScale.tier).toBe(HERO_HEIGHT_TIER.SPARKLINE)
+  it('形态不随数据点数变化：24 / 100 / 200 点都是 trend（无 tier 分档）', () => {
+    for (const n of [24, 100, 200]) {
+      const profile = profileSeries(seq(n))
+      // 同一个 profile，形态只由数据量级决定；不再有 full/compact/sparkline 高度档
+      expect(selectHeroForm(profile)).toBe(HERO_FORM.TREND)
+    }
   })
 
-  it('heat 的高度看格子总数：4×24=96 格 → compact，4×96=384 格 → full', () => {
-    const cats = ['红', '橙', '黄', '蓝']
-    const small = profileSeries(grid(hours(24), cats, () => 1))
-    expect(small.pointCount * small.categoryCount).toBe(96)
-    expect(resolveHeroScale(HERO_FORM.HEAT, small).tier).toBe(HERO_HEIGHT_TIER.COMPACT)
-    expect(resolveHeroScale(HERO_FORM.HEAT, small).collapse).toBeNull()
-
-    const large = profileSeries(grid(uniqueLabels(96), cats, () => 1))
-    expect(large.pointCount * large.categoryCount).toBe(384)
-    expect(resolveHeroScale(HERO_FORM.HEAT, large).tier).toBe(HERO_HEIGHT_TIER.FULL)
+  it('heat 高度用固定满高预算：形态判定与容器实测高度无关', () => {
+    const profile = profileSeries(grid(hours(24), ['红', '橙', '黄', '蓝'], () => 1))
+    // 形态判定只用固定预算 HERO_FULL_HEIGHT_BUDGET（见 heroForm.js），
+    // 不再读容器实测高度：外壳给 160/180/200/240 都不影响结论。
+    const metrics = measureHeatGrid(profile, { width: 1058, height: 170 })
+    expect(metrics.fits).toBe(true)
+    expect(selectHeroForm(profile, metrics)).toBe(HERO_FORM.HEAT)
+    // 固定预算常量存在且足以容纳 4 行（每行 ≥8px）
+    expect(HERO_FULL_HEIGHT_BUDGET).toBeGreaterThanOrEqual(4 * 8)
   })
 
-  it('bar：≥200 全分类、80–200 全分类、<80 top3+其他', () => {
-    // ≥200 全分类
+  it('矮屏 48px 档只放 sparkline/bar：heat 在 compact 下降级为 bar', () => {
+    const heatProfile = profileSeries(grid(hours(24), ['红', '橙', '黄', '蓝'], () => 1))
+    expect(selectHeroForm(heatProfile, fittedHeat())).toBe(HERO_FORM.HEAT)
+    // 同一数据 + compact（外壳 48px）→ 只出 bar，不出 heat
+    expect(selectHeroForm(heatProfile, fittedHeat(), { compact: true })).toBe(HERO_FORM.BAR)
+    // trend 在 compact 下保持 trend（渲染为 sparkline，形态本尊不变）
+    expect(selectHeroForm(profileSeries(seq(24)), null, { compact: true })).toBe(HERO_FORM.TREND)
+  })
+
+  it('bar 不再折叠 top3：所有分类都渲染（排布交给 CSS，不在 JS 裁数据）', () => {
     const many = profileSeries(
-      Array.from({ length: 200 }, (_, i) => ({ label: `分类${i}`, value: 1, category: `分类${i}` }))
-    )
-    const fullScale = resolveHeroScale(HERO_FORM.BAR, many)
-    expect(fullScale.tier).toBe(HERO_HEIGHT_TIER.FULL)
-    expect(fullScale.collapse).toBeNull()
-
-    // <80 → top3
-    const few = profileSeries(
-      ['滑坡', '崩塌', '泥石流', '地裂缝', '地面塌陷'].map((label) => ({
-        label,
-        value: 1,
-        category: label,
+      Array.from({ length: 6 }, (_, i) => ({
+        label: `分类${i}`,
+        value: i + 1,
+        category: `分类${i}`,
       }))
     )
-    const sparseScale = resolveHeroScale(HERO_FORM.BAR, few)
-    expect(sparseScale.tier).toBe(HERO_HEIGHT_TIER.FULL)
-    expect(sparseScale.collapse).toBe('top3')
-    expect(sparseScale.foldCount).toBe(5)
+    const bars = buildCategoryBars(many)
+    expect(bars).toHaveLength(6)
   })
 
-  it('empty / single 没有高度概念：恒为 full、不折叠', () => {
+  it('empty / single 与高度无关，形态恒定', () => {
     const empty = profileSeries([{ label: 'a', value: 0 }])
-    expect(resolveHeroScale(HERO_FORM.EMPTY, empty)).toEqual({
-      form: HERO_FORM.EMPTY,
-      tier: HERO_HEIGHT_TIER.FULL,
-      collapse: null,
-      foldCount: 1,
-    })
+    expect(selectHeroForm(empty)).toBe(HERO_FORM.EMPTY)
     const single = profileSeries([{ label: '待处理', value: 4 }])
-    expect(resolveHeroScale(HERO_FORM.SINGLE, single).tier).toBe(HERO_HEIGHT_TIER.FULL)
-  })
-
-  it('二维阈值同源：200 / 80', () => {
-    expect(HERO_SCALE_THRESHOLDS.fullPoints).toBe(200)
-    expect(HERO_SCALE_THRESHOLDS.sparsePoints).toBe(80)
+    expect(selectHeroForm(single)).toBe(HERO_FORM.SINGLE)
   })
 })
 

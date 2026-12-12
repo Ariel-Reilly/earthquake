@@ -8,15 +8,20 @@
  * 页面只给数据，形态由数据量级决定。
  *
  * 规则顺序（自上而下，先命中先用）：
- *   1. 总量 0            → empty  空态，不画 0 线
- *   2. 时间桶 ≥12 且非零桶 <12 → step   稀疏序列用阶梯，禁止平滑插值
- *   3. 点位 ≥20 且分类 ≥3 → heat   足量二维数据才配得上分布图
- *   4. 分类 ≥3           → bar    多分类但样本少，条形可读
- *   5. 时间桶 ≥3         → trend  密集单序列，平滑趋势
- *   6. 其余              → single 只有一两个数，画图不如写数
+ *   1. 总量 0                    → empty  空态，不画 0 线
+ *   2. 时间桶 ≥12 且非零桶 <12   → step   稀疏序列用阶梯，禁止平滑插值
+ *   3. 分类 ≥3 且桶 ≥12 且格够大 → heat   二维分布（像素判据见 HERO_HEAT_LIMITS）
+ *   4. 分类 ≥3                  → bar    多分类但样本少，条形可读
+ *   5. 时间桶 ≥3                 → trend  密集单序列，平滑趋势
+ *   6. 其余                      → single 只有一两个数，画图不如写数
  *
  * 规则 2 排在规则 3 前面是刻意的：24 小时里只有 2 小时有事件时，
  * 热力图会得到一张 95% 空白的格子图，比阶梯线更难读。
+ *
+ * 高度归外壳（2026-12-12 钉死）：--hero-h = clamp(160px, 100dvh - 700px, 240px)
+ * 只由视口预算决定，JS 不再按点数/格数分档。形态判定用固定高度预算
+ * （HERO_FULL_HEIGHT_BUDGET），与当前容器实测高度无关；唯一例外是矮屏
+ * 48px 档（selectHeroForm 的 options.compact），那一级只放 sparkline / bar。
  */
 
 import { toStepArea, toStepPolyline } from './stepTrend.js'
@@ -45,6 +50,13 @@ export const HERO_HEAT_LIMITS = Object.freeze({
   /** 聚合档位（小时）：先 6h，不够再 12h；再不够也不截断，继续按 12h 聚合 */
   aggregateSteps: Object.freeze([6, 12]),
 })
+
+/**
+ * 满高预算（px）：形态判定里的「行高 ≥8px」用这个固定值算，不用实测容器高度。
+ * 1440×900 下 --hero-h=200px，扣标题 30px 后图形区 ~170px；4 行 heat 每行 ~40px，
+ * 远高于 8px 下限——所以形态不受「当前窗口多高」影响，只由数据决定。
+ */
+export const HERO_FULL_HEIGHT_BUDGET = 170
 
 /** 按可用宽度给出热力列数上限：一个格子至少 8px。 */
 export function maxHeatColumns(availableWidthPx) {
@@ -324,120 +336,35 @@ export function profileSeries(series) {
   }
 }
 
-/** 按常量表顺序挑形态。表里最后一条是兜底，必然命中。 */
-export function selectHeroForm(profile, metrics) {
+/**
+ * 高度归外壳（2026-12-12 钉死口径）。
+ *
+ * `--hero-h = clamp(160px, 100dvh - 700px, 240px)`，只由视口预算决定；
+ * 矮屏（容器高 < 700px）统一 48px 条。JS **不再**按点数/格数给高度分档
+ * （旧 full/compact/sparkline 分类已删除），形态与排布只由数据量级决定。
+ *
+ * 唯一例外就是矮屏 48px 档：那一级只放得下 sparkline（单序列）或 bar（多分类），
+ * `selectHeroForm` 传入 `compact: true` 时把 heat 降级为 bar——
+ * 这是「画布放不下」而非「数据点少」，与容器高度有关仅此一处，且被明确限定。
+ *
+ * @param {object} profile `profileSeries` 的返回
+ * @param {{fits?: boolean}|null} metrics 像素可读性；heat 用
+ * @param {{compact?: boolean}} options `compact` = 矮屏 48px 档
+ * @returns {string} HERO_FORM.*
+ */
+export function selectHeroForm(profile, metrics, options = {}) {
   for (const rule of HERO_RULES) {
-    if (rule.test(profile, metrics)) {
-      return rule.form
+    if (!rule.test(profile, metrics)) {
+      continue
     }
+    const form = rule.form
+    // 48px 档只允许 sparkline / bar：热力在矮屏降级为分类条
+    if (options.compact && form === HERO_FORM.HEAT) {
+      return HERO_FORM.BAR
+    }
+    return form
   }
   return HERO_FORM.SINGLE
-}
-
-/**
- * 「形态 × 高度」二维降级（规范 §13.8 扩展，2026-12-12）。
- *
- * 第一维（selectHeroForm）只决定「画哪种图」；第二维（本函数）决定「按数据点数
- * 给多高、要不要折叠」。点数太少时，强行铺满主角区只会得到一张稀疏到读不懂的图，
- * 因此按 pointCount 分三档，逐档降级：
- *
- *   full     ≥ 200 点  全量呈现，铺满主角高度
- *   compact  80–200 点 全量呈现（heat 折叠到近 6h）
- *   sparse   < 80 点   折叠 / 换更省空间的形态
- *
- * 映射表（形态 × 档位 → 呈现）：
- *   trend / step：full=全量  compact=全量  sparse=48px sparkline
- *   heat        ：按格子数定档（≥200 格=full 满高，<200 格=compact 收窄）；
- *                 **不再「稀疏就转 bar」**——2026-12-12 起热力只在格子确实读不清时
- *                 才聚合时间轴（见 resolveHeatAggregation），形态本身不降级。
- *   bar         ：full=全分类 compact=全分类 sparse=top3+其他
- */
-export const HERO_SCALE_THRESHOLDS = Object.freeze({
-  /** ≥ 此点数才配得上「全量 + 满高」。 */
-  fullPoints: 200,
-  /** 低于此点数判定为「稀疏」，触发折叠 / 换形态。 */
-  sparsePoints: 80,
-})
-
-/** 高度档位：full=主角满高，compact=中等，sparkline=48px 迷你条。 */
-export const HERO_HEIGHT_TIER = Object.freeze({
-  FULL: 'full',
-  COMPACT: 'compact',
-  SPARKLINE: 'sparkline',
-})
-
-/**
- * 形态 → 各点数档位的呈现策略。`collapse` 取值：
- *   null     不折叠，原样渲染
- *   'last6h' heat 折叠：只保留最近 6 个时间桶（近 6h）
- *   'top3'    bar 折叠：前 3 类 + 其余合并为「其他」
- *  `fallbackForm` 在稀疏档把形态换成更省空间的（heat→bar）。
- */
-export const HERO_SCALE_RULES = Object.freeze({
-  [HERO_FORM.TREND]: {
-    full: HERO_HEIGHT_TIER.FULL,
-    compact: HERO_HEIGHT_TIER.FULL,
-    sparse: HERO_HEIGHT_TIER.SPARKLINE,
-  },
-  [HERO_FORM.STEP]: {
-    full: HERO_HEIGHT_TIER.FULL,
-    compact: HERO_HEIGHT_TIER.FULL,
-    sparse: HERO_HEIGHT_TIER.SPARKLINE,
-  },
-  [HERO_FORM.HEAT]: {
-    // 热力不再按「点数」判档：格子总数决定还要多高。4×24=96 格 → compact（132px 够 4 行），
-    // 4×96=384 格 → full。列数上限与聚合由 resolveHeatAggregation 负责，这里只管高度。
-    full: HERO_HEIGHT_TIER.FULL,
-    compact: HERO_HEIGHT_TIER.COMPACT,
-    sparse: HERO_HEIGHT_TIER.COMPACT,
-  },
-  [HERO_FORM.BAR]: {
-    full: HERO_HEIGHT_TIER.FULL,
-    compact: HERO_HEIGHT_TIER.FULL,
-    sparse: { tier: HERO_HEIGHT_TIER.FULL, collapse: 'top3' },
-  },
-})
-
-/**
- * 按点数给形态定「高度档位 + 折叠策略」。
- *
- * @param {string} form `selectHeroForm` 的形态
- * @param {object} profile `profileSeries` 的返回
- * @returns {{ form: string, tier: string, collapse: string|null, foldCount: number }}
- *   - `form`：可能需要换的形态（heat 稀疏档 → bar）
- *   - `tier`：高度档位（full / compact / sparkline）
- *   - `collapse`：折叠策略（null / 'last6h' / 'top3'）
- *   - `foldCount`：折叠后保留的点数（供渲染层与测试断言）
- */
-export function resolveHeroScale(form, profile) {
-  const rules = HERO_SCALE_RULES[form]
-  if (!rules) {
-    // empty / single 没有高度概念
-    return { form, tier: HERO_HEIGHT_TIER.FULL, collapse: null, foldCount: profile.pointCount }
-  }
-  // 热力的档位看「格子总数」而不是列数：4×24=96 格与 4×96=384 格需要的高度不同，
-  // 但两者的「点数」都远小于 200，按点数判会把 4×96 也压成 compact。
-  if (form === HERO_FORM.HEAT) {
-    const cells = Math.max(0, profile.pointCount) * Math.max(0, profile.categoryCount)
-    const tier = cells >= 200 ? HERO_HEIGHT_TIER.FULL : HERO_HEIGHT_TIER.COMPACT
-    return { form, tier, collapse: null, foldCount: profile.pointCount }
-  }
-  const points = profile.pointCount
-  let picked
-  if (points >= HERO_SCALE_THRESHOLDS.fullPoints) {
-    picked = rules.full
-  } else if (points >= HERO_SCALE_THRESHOLDS.sparsePoints) {
-    picked = rules.compact
-  } else {
-    picked = rules.sparse
-  }
-  if (picked && typeof picked === 'object' && picked !== null) {
-    const { tier, collapse, fallbackForm } = picked
-    const nextForm = fallbackForm ?? form
-    const foldCount = collapse === 'last6h' ? Math.min(6, profile.pointCount) : profile.pointCount
-    return { form: nextForm, tier, collapse, foldCount }
-  }
-  return { form, tier: picked, collapse: null, foldCount: profile.pointCount }
 }
 
 /** 斜线（平滑）折线的坐标串与面积路径。 */
