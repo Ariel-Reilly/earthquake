@@ -96,7 +96,35 @@ public class NotificationRouter {
     }
 
     // 3. 异步发送（必须经过 dispatcher 的代理，才能真正触发 @Async + 新事务）
-    dispatcher.asyncSend(record, request, channels);
+    //
+    // 【R13 P1】必须等外层事务提交后再派发。此前直接调用：dispatcher.asyncSend 的
+    // REQUIRES_NEW 事务在另一个线程里立刻开始，而记录行还挂在外层未提交事务中，
+    // 于是回执插入命中外键约束：
+    //   insert or update on table "notification_receipt" violates foreign key
+    //   constraint "notification_receipt_record_id_fkey" (record_id)=(107) is not present
+    // 结果是记录永远停在 PENDING、回执永远 0 行——「预警→通知」链路看着通了，其实
+    // 一条回执都没落库。派发主流程在 try/catch 里，异常被吞成 warn，所以只有回查
+    // 库才能发现（scripts/audit/warning-loop-e2e.mjs 第 4 组就是这个作用）。
+    final NotificationRecord pending = record;
+    Runnable dispatchAsync = () -> {
+      try {
+        dispatcher.asyncSend(pending, request, channels);
+      } catch (Exception e) {
+        log.warn("异步派发通知失败 recordId={}: {}", pending.getId(), e.getMessage());
+      }
+    };
+    if (org.springframework.transaction.support.TransactionSynchronizationManager
+        .isSynchronizationActive()) {
+      org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+          new org.springframework.transaction.support.TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+              dispatchAsync.run();
+            }
+          });
+    } else {
+      dispatchAsync.run();
+    }
 
     return new SendResultDto(record.getId(), "SENDING", List.of(), "发送中");
   }
