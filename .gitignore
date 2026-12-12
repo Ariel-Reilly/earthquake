@@ -244,3 +244,21 @@ __pycache__/
 frontend/dist_prev*/
 # 本地真机验证产生的数据库备份快照（含数据，严禁入库）
 /backups/
+
+# ===== GitHub 源码发布：非源码 / 答辩演示材料（2026-12-13 确认排除）=====
+# 竞赛讲解修订稿（非平台源代码，单独交付包管理）
+/御灾智巡_讲解修订/
+# 代码讲解 / 现场演示类文档（docs/demo）
+/docs/demo/
+# 硬件接线图 / 设计稿（根目录 PDF/HTML 图纸；仅保留网关、固件源码与 README；
+# hardware-sandbox/examples/ 下的示例 HTML 属于示例代码，不受此规则影响）
+/hardware-sandbox/*.pdf
+/hardware-sandbox/*.html
+# 串口探针残留文件（调试产物）
+/hardware-sandbox/**/_probe.txt
+# 过程截图库（前端/UI 验收截图，仅历史报告配图，无代码/构建/运行时引用；2026-12-13 移出索引）
+/docs/screenshots/
+# 硬件沙盘 Revit/Blender 3D 模型产物（可由 hardware-sandbox/tools/build_*.py 重新生成；
+# examples 下的 CSV/SVG/HTML/MD/JSON 示例数据与示例页面仍保留，不受此规则影响）
+/hardware-sandbox/examples/**/*.ifc
+/hardware-sandbox/examples/**/*.obj
