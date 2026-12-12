@@ -24,18 +24,16 @@
 from __future__ import annotations
 
 import logging
-import subprocess
-import sys
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.models.feedback_store import (
     VALID_OUTCOMES,
     get_feedback_store,
 )
+from app.training.retrain_jobs import get_retrain_registry
 
 router = APIRouter(prefix="/api/ai", tags=["feedback"])
 logger = logging.getLogger(__name__)
@@ -117,12 +115,9 @@ async def feedback_stats() -> Dict[str, Any]:
 
 
 @router.post("/feedback/retrain")
-async def trigger_retrain(
-    body: Optional[RetrainRequest] = None,
-    background: BackgroundTasks = None,  # type: ignore[assignment]
-) -> Dict[str, Any]:
+async def trigger_retrain(body: Optional[RetrainRequest] = None) -> Dict[str, Any]:
     """
-    触发 train_xgboost.py 重训（基于用户反馈样本，异步后台执行）。
+    触发 train_xgboost.py 重训（基于用户反馈样本，后台线程执行）。
 
     R11 P1-E2：原路径为 /model/retrain，与 model_info.py 的
     POST /api/ai/model/retrain 完全同路径。main.py 先注册 feedback，
@@ -130,8 +125,8 @@ async def trigger_retrain(
     现让出权威路径给 model_info，本端点改名为 /api/ai/feedback/retrain，
     语义保留：用 FeedbackStore 里带 factors 的样本重训。
 
-    返回立即响应 {"status": "queued" / "started" / "skipped"}，
-    训练结果通过 stdout 日志查看，后续可加 WebSocket 推送。
+    v1.8.0：改走统一的 RetrainJobRegistry，返回 job_id 后可用
+    GET /api/ai/drift/retrain/{job_id} 查真实进度与结果（此前只能看 stdout 日志）。
     """
     req = body or RetrainRequest()
     store = get_feedback_store()
@@ -155,31 +150,24 @@ async def trigger_retrain(
             },
         }
 
-    def _run_train() -> None:
-        logger.info("开始后台训练 xgboost_fusion，可训练样本数=%d（反馈总条数=%d）", trainable, total_feedback)
-        try:
-            # 调用同 repo 的 train_xgboost.py 脚本
-            script = Path(__file__).resolve().parent.parent.parent / "app" / "training" / "train_xgboost.py"
-            if not script.exists():
-                logger.warning("训练脚本 %s 不存在，跳过", script)
-                return
-            proc = subprocess.run(
-                [sys.executable, str(script)],
-                capture_output=True,
-                text=True,
-                timeout=600,
-            )
-            if proc.returncode == 0:
-                logger.info("训练成功: %s", proc.stdout[-500:])
-            else:
-                logger.error("训练失败 (rc=%d): %s", proc.returncode, proc.stderr[-500:])
-        except Exception as e:  # noqa: BLE001
-            logger.exception("训练异常: %s", e)
-
-    if background is not None:
-        background.add_task(_run_train)
-        return {"code": 0, "message": "queued", "data": {"trainable_samples": trainable, "total_feedback": total_feedback}}
-    else:
-        # 没有 BackgroundTasks（直接调用），同步跑
-        _run_train()
-        return {"code": 0, "message": "started", "data": {"trainable_samples": trainable, "total_feedback": total_feedback}}
+    job = get_retrain_registry().submit(
+        model_id="xgboost_fusion",
+        reason="feedback retrain",
+        dataset=None,
+        force=req.force,
+    )
+    logger.info(
+        "反馈重训已入队: job=%s trainable=%d total=%d",
+        job["jobId"], trainable, total_feedback,
+    )
+    return {
+        "code": 0,
+        "message": "queued",
+        "data": {
+            "job_id": job["jobId"],
+            "status": job["status"],
+            "trainable_samples": trainable,
+            "total_feedback": total_feedback,
+            "status_url": f"/api/ai/drift/retrain/{job['jobId']}",
+        },
+    }

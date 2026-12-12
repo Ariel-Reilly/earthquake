@@ -2,13 +2,13 @@
 漂移监控 API 路由
 """
 
-from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.models.drift_monitor import DriftMonitor, get_drift_monitor
+from app.training.retrain_jobs import get_retrain_registry
 
 # R3：本模块此前从未在 main.py 注册，且前缀为 /drift，
 # 与项目约定的 /api/ai 不符（后端 AiController 按 /api/ai/drift 调用）。
@@ -220,44 +220,39 @@ async def update_baseline(request: BaselineRequest) -> Dict[str, Any]:
 @router.post("/retrain", response_model=RetrainResponse)
 async def trigger_retrain(request: RetrainRequest) -> RetrainResponse:
     """
-    触发模型重训
+    触发模型重训（v1.8.0：真实执行，不再返回模拟结果）。
 
-    Args:
-        request: 重训请求
+    任务在后台线程里跑 `app/training/train_xgboost.py`，立即返回 jobId；
+    进度与结果用 GET /api/ai/drift/retrain/{job_id} 查询。
     """
-    import uuid
-
-    # TODO: 实际触发重训任务
-    # 这里返回模拟结果
-    job_id = f"retrain-{uuid.uuid4().hex[:8]}"
+    job = get_retrain_registry().submit(
+        model_id=request.modelId,
+        reason=request.reason,
+        dataset=request.dataset,
+    )
 
     return RetrainResponse(
-        jobId=job_id,
-        status="STARTED",
-        message=f"重训任务已创建，模型: {request.modelId}，原因: {request.reason}"
+        jobId=job["jobId"],
+        status=job["status"],
+        message=f"重训任务已提交，模型: {request.modelId}，原因: {request.reason}",
     )
 
 
 @router.get("/retrain/{job_id}")
 async def get_retrain_status(job_id: str) -> Dict[str, Any]:
     """
-    获取重训状态
+    获取重训状态（真实任务状态，非模拟）。
 
-    Args:
-        job_id: 重训任务 ID
+    返回 QUEUED / RUNNING / SUCCEEDED / FAILED 与训练日志、脚本返回码；
+    任务不存在时返回 404，而不是编造一个 45% 的假进度。
     """
-    # TODO: 从任务队列获取状态
-    # 这里返回模拟数据
-    return {
-        "jobId": job_id,
-        "status": "RUNNING",
-        "progress": 45,
-        "startedAt": datetime.now().isoformat(),
-        "estimatedFinishAt": (datetime.now() + timedelta(minutes=30)).isoformat(),
-        "logs": [
-            "正在加载训练数据...",
-            "数据预处理完成，5000 条样本",
-            "开始训练 XGBoost 模型...",
-            "Epoch 10/100, Loss: 0.234"
-        ]
-    }
+    job = get_retrain_registry().get(job_id)
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"重训任务不存在: {job_id}。"
+                "任务表是进程内的，服务重启或多副本部署时会丢失，可用 /api/ai/drift/retrain 重新提交"
+            ),
+        )
+    return job

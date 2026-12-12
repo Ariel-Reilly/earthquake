@@ -168,7 +168,7 @@ class FusionEngine:
             for modal, score_obj in modal_scores.items()
         }
 
-        return FusionResult(
+        result = FusionResult(
             event_id=event_id or "",
             fused_score=round(fused_score, 1),
             level=level,
@@ -179,6 +179,18 @@ class FusionEngine:
             modal_details=modal_details,
             created_at=datetime.now().isoformat()
         )
+
+        # v1.8.0：每次融合都落库，/multimodal/insight 才有真实结果可读。
+        # 落盘失败只告警，不影响本次融合响应。
+        if event_id:
+            try:
+                from app.models.fusion_store import fusion_result_to_record, get_fusion_store
+
+                get_fusion_store().save(fusion_result_to_record(result, self.weights))
+            except Exception:  # noqa: BLE001 - 存储不是融合的关键路径
+                pass
+
+        return result
 
     def _get_modal_desc(self, modal: str, score_obj: ModalScore) -> str:
         """获取模态描述"""

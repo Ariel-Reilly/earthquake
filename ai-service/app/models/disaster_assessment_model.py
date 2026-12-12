@@ -123,7 +123,11 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.models.xgboost_model import get_fusion_model
+from app.models.xgboost_model import (
+    DEFAULT_WEIGHTS as DEVICE_WEIGHTS,
+    NORM_MAX as DEVICE_NORM_MAX,
+    get_fusion_model,
+)
 from app.models.feature_engineering import compute_derived_features
 from app.models.adaptive_normalizer import (
     SCORING_USES_ADAPTIVE_MAX,
@@ -393,11 +397,42 @@ class DisasterAssessmentModel:
         }
 
     def score_device(self, factors: Dict[str, float]) -> Tuple[float, float]:
-        """设备维度（可选；缺失时返回 0）。复用 fusion 模型加权逻辑——但输入限定到 DEVICE_FACTORS。"""
-        sub = {k: factors.get(k, 0.0) for k in DEVICE_FACTORS}
-        # fusion._run_weighted 使用它自己的 DEFAULT_WEIGHTS 来归一化，对缺失的因子视为 0 即可
-        result = self._fusion._run_weighted(sub)  # noqa: SLF001
-        return float(result["risk_score"]), float(result["confidence"])
+        """设备维度：只按"真的有数据的因子"加权归一（缺失因子不再按 0 风险占权重）。
+
+        <p>历史实现把 5 个设备因子全部喂给 ``_run_weighted``，缺失项当 0 风险但仍计入
+        分母权重。后果是：现场只有位移计和裂缝计时（沙盘常态），
+        位移 5.8 mm/day（警戒 10）本应折算 ~19 分，却被 5 个因子的权重摊薄成 4.9 分，
+        设备维度几乎失效——这正是"AI 有数据也算不出风险"的直接原因之一。
+
+        <p>现在改成：present 因子权重归一到 1，缺失因子直接不参与，既不伪造数据，
+        也不让真实强信号被稀释。
+        """
+        present: Dict[str, float] = {}
+        for k in DEVICE_FACTORS:
+            v = factors.get(k)
+            if v is None:
+                continue
+            try:
+                present[k] = float(v)
+            except (TypeError, ValueError):
+                continue
+        if not present:
+            return 0.0, 0.0
+
+        total = 0.0
+        total_weight = 0.0
+        for name, weight in DEVICE_WEIGHTS.items():
+            if name not in present:
+                continue
+            norm = min(1.0, max(0.0, present[name] / DEVICE_NORM_MAX.get(name, 1.0)))
+            total += norm * weight
+            total_weight += weight
+        if total_weight <= 0:
+            return 0.0, 0.0
+
+        score = round(total / total_weight * 100.0, 2)
+        confidence = round(min(0.85, 0.3 + 0.15 * len(present)), 4)
+        return score, confidence
 
     def score_remote_sensing(self, factors: Dict[str, float]) -> Dict[str, Any]:
         """[1] 遥感影像维度：光学/雷达/热红外/无人机图像异常评分。"""

@@ -793,10 +793,11 @@ class SentinelDiffRequest(BaseModel):
 
 
 class DiffHotspot(BaseModel):
-    """差异热点：以 AOI bbox 内的归一化坐标给出矩形区域。
+    """差异热点：AOI bbox 内的归一化矩形区域。
 
-    注意：当前演示模式生成的 PNG 是 512×512，所以归一化坐标可直接乘以 bbox 范围得到经纬度。
-    真实卫星图像需要根据输出 PNG 的真实像素尺寸做换算，TODO 标记在 _cluster_hotspots() 中。
+    v1.8.0 起坐标按**输入图像真实像素尺寸**归一化（尺寸见 {@code result.imageSize}），
+    不再假设「输出 PNG 固定 512×512」；因此任意分辨率都能用
+    {@code lon = min_lon + x * (max_lon - min_lon)} 直接映射回经纬度。
     """
 
     x: float  # 0..1
@@ -805,6 +806,7 @@ class DiffHotspot(BaseModel):
     height: float  # 0..1
     intensity: float  # 0..1
     pixel_count: int  # 簇内有效变化像素数
+    centroid: Optional[Dict[str, float]] = None  # 连通域质心（归一化），网格兜底时为空
 
 
 class SentinelDiffJobResponse(BaseModel):
@@ -922,8 +924,12 @@ async def _run_diff(job_id: str, req: SentinelDiffRequest):
         if req.bbox and len(req.bbox) == 4:
             min_lon, min_lat, max_lon, max_lat = req.bbox
             for h in hotspots:
-                lon = min_lon + (h["x"] + h["width"] / 2) * (max_lon - min_lon)
-                lat = max_lat - (h["y"] + h["height"] / 2) * (max_lat - min_lat)
+                # 有连通域质心就用质心，形状不规则的斑块比矩形中心更贴近真实位置
+                centroid = h.get("centroid") or {}
+                cx = centroid.get("x", h["x"] + h["width"] / 2)
+                cy = centroid.get("y", h["y"] + h["height"] / 2)
+                lon = min_lon + cx * (max_lon - min_lon)
+                lat = max_lat - cy * (max_lat - min_lat)
                 geo_hotspots.append({**h, "lon": round(lon, 6), "lat": round(lat, 6)})
         else:
             geo_hotspots = hotspots
@@ -1172,16 +1178,69 @@ def _apply_colormap(gray: Any, stops) -> Any:
 
 
 def _cluster_hotspots(diff_magnitude: Any, threshold: int, top_k: int = 3) -> List[Dict]:
-    """简单网格化聚类：把图像分块，统计每个块的差异像素数，返回 Top K 热点。
+    """连通域分析提取差异热点（v1.8.0）。
 
-    TODO 真实场景下应替换为连通域分析（scipy.ndimage.label）+ 凸包提取，
-    当前为不引入 scipy 依赖的轻量实现。
+    与旧的 32×32 网格法相比：连通域能沿真实变化斑块取包围盒，不会把一个长条形
+    滑坡切成互不相邻的格子，也不会把同一片变化拆成多个热点重复计数。
+
+    坐标一律按**输入图像的真实像素尺寸**归一化（{@code height/width} 来自数组 shape），
+    因此不同分辨率的卫星图都能直接乘 bbox 得到经纬度，不再依赖「输出 PNG 是 512×512」的假设。
+    热点额外返回质心 {@code centroid}，便于前端打点。
+
+    实现用 OpenCV（项目已依赖 cv2 做图像处理）；不可用时回退到网格法
+    {@link _grid_hotspots}。早期版本曾计划用 scipy.ndimage.label，但本环境的
+    scipy 包并不完整（`import scipy.ndimage` 会失败），因此没有把 scipy 作为硬依赖。
     """
+    import numpy as np
+
+    mask = diff_magnitude >= threshold
+    height, width = mask.shape
+    if height <= 0 or width <= 0 or not mask.any():
+        return []
+
+    try:
+        import cv2
+    except ImportError:  # pragma: no cover - 依赖缺失时的降级路径
+        return _grid_hotspots(diff_magnitude, threshold, top_k)
+
+    # 8 连通：对角相邻的变化像素属于同一片形变，不应被切开
+    num, labels, stats, centroids = cv2.connectedComponentsWithStats(
+        mask.astype(np.uint8), connectivity=8
+    )
+
+    candidates: List[Dict[str, Any]] = []
+    for label_id in range(1, num):  # 0 是背景
+        left, top, box_w, box_h, area = (int(v) for v in stats[label_id])
+        if area < 5:  # 噪点阈值与旧实现保持一致
+            continue
+        component = labels[top:top + box_h, left:left + box_w] == label_id
+        values = diff_magnitude[top:top + box_h, left:left + box_w][component]
+        cx, cy = centroids[label_id]  # cv2 的质心顺序是 (x, y)，取值为像素索引均值
+        # +0.5：像素索引均值是「索引坐标」，换算成与 bbox 一致的连续坐标（像素覆盖区中心）
+        candidates.append({
+            "x": round(left / width, 4),
+            "y": round(top / height, 4),
+            "width": round(box_w / width, 4),
+            "height": round(box_h / height, 4),
+            "intensity": round(float(values.mean()) / 255.0, 4),
+            "pixel_count": area,
+            "centroid": {
+                "x": round((float(cx) + 0.5) / width, 4),
+                "y": round((float(cy) + 0.5) / height, 4),
+            },
+        })
+
+    candidates.sort(key=lambda c: (c["pixel_count"], c["intensity"]), reverse=True)
+    return candidates[:top_k]
+
+
+def _grid_hotspots(diff_magnitude: Any, threshold: int, top_k: int = 3) -> List[Dict]:
+    """网格法兜底（无 scipy 时使用）：32×32 像素一块，按块内变化像素数取 Top K。"""
     import numpy as np
 
     mask = (diff_magnitude >= threshold).astype(np.uint8)
     height, width = mask.shape
-    grid_size = 32  # 32x32 像素一个网格
+    grid_size = 32
     grid_h = max(1, height // grid_size)
     grid_w = max(1, width // grid_size)
 
@@ -1190,7 +1249,7 @@ def _cluster_hotspots(diff_magnitude: Any, threshold: int, top_k: int = 3) -> Li
         for gx in range(grid_w):
             block = mask[gy * grid_size:(gy + 1) * grid_size, gx * grid_size:(gx + 1) * grid_size]
             count = int(block.sum())
-            if count >= 5:  # 至少 5 个有效像素才认为是有效热点
+            if count >= 5:
                 avg_intensity = float(diff_magnitude[
                     gy * grid_size:(gy + 1) * grid_size,
                     gx * grid_size:(gx + 1) * grid_size
@@ -1204,7 +1263,6 @@ def _cluster_hotspots(diff_magnitude: Any, threshold: int, top_k: int = 3) -> Li
                     "pixel_count": count,
                 })
 
-    # 按像素数排序取 Top K
     candidates.sort(key=lambda c: c["pixel_count"], reverse=True)
     return candidates[:top_k]
 

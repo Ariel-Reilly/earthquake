@@ -195,10 +195,18 @@ def _factors_from_point(p: MonitoringPoint) -> Dict[str, float]:
     factors.setdefault("soil_moisture", 0.3)
     factors.setdefault("water_level", 0.0)
     for k, v in weather.items():
-        if k in ("rainfall_24h", "rainfall_7d", "rainfall_30d", "temperature", "humidity", "soil_moisture", "water_level"):
+        if k in ("rainfall_24h", "rainfall_7d", "rainfall_30d", "temperature", "humidity",
+                 "soil_moisture", "water_level", "water_level_warning"):
             factors[k] = float(v)
         elif k == "rain_1h" and "rainfall_24h" not in weather:
             factors["rainfall_24h"] = float(v) * 24.0
+
+    # ---- 单位归一：设备上行的原始量纲并不统一，这里收口一次 ----
+    # 土壤含水率：45 / 92（百分数）→ 0.45 / 0.92，否则会被当成"45 倍饱和"
+    if factors.get("soil_moisture", 0.0) > 1.0:
+        factors["soil_moisture"] = min(1.0, factors["soil_moisture"] / 100.0)
+    # 水位：绝对高程（如 176.2m）需要警戒水位做分母，否则 water_risk 恒被 1.0 打满
+    factors.setdefault("water_level_warning", 1.0)
 
     factors.setdefault("elevation_m", 800.0)
     factors.setdefault("slope_deg", 25.0)
