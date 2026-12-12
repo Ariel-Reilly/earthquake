@@ -198,6 +198,17 @@ disasterguard:
     hazard-monitor-include-plain: ${AI_HAZARD_MONITOR_INCLUDE_PLAIN:false}
     hazard-monitor-min-level: ${AI_HAZARD_MONITOR_MIN_LEVEL:town}
     hazard-monitor-min-risk-level: ${AI_HAZARD_MONITOR_MIN_RISK_LEVEL:HIGH}
+    # 实测窗口：只采信 N 分钟内的设备数据。过期数据（例如几天前的模拟值）不参与评估，
+    # 避免 AI 把"历史残留"当成"当前实况"。设大一点可放宽（如 120）。
+    hazard-monitor-fresh-minutes: ${AI_HAZARD_MONITOR_FRESH_MINUTES:30}
+    # 有实测数据的区域额外纳入监测范围（即使它是 PLAIN / 级别不够）。
+    # 沙盘隐患点在渝中区（PLAIN），不打开这条规则，AI 永远扫不到有真实数据的区域。
+    hazard-monitor-include-data-backed: ${AI_HAZARD_MONITOR_INCLUDE_DATA_BACKED:true}
+    # 江河水位的警戒线（米，绝对高程）。设备上报的是绝对水位，模型需要这个分母才能算出超警比例。
+    water-level-warning-m: ${AI_WATER_LEVEL_WARNING_M:175.0}
+    # 没有实测数据的区域一律不落 AI 预警（默认 true）。季节模拟天气只用于"扫一遍"，
+    # 拿它上报灾害等于凭空造灾；接入真实气象 API 后可关掉。
+    hazard-monitor-require-measured: ${AI_HAZARD_MONITOR_REQUIRE_MEASURED:true}
 
   device:
     # 设备指标模拟器：默认关闭。开启后 device_metric 会被随机数灌入，
@@ -242,6 +253,15 @@ emqx:
   username: ${EMQX_USERNAME:}
   password: ${EMQX_PASSWORD:}
 
+# 预警 -> 沙盘执行器（MQTT 下行，网关硬件在环演示台）
+#   预警创建/确认/派发/关闭 -> 发布执行器指令 -> 网关转串口 -> 舵机 / LED / 蜂鸣器
+#   hazard-prefix 之外的隐患点（真实业务数据）不会驱动硬件；关掉不影响任何预警功能。
+hardware:
+  actuator:
+    enabled: ${HARDWARE_ACTUATOR_ENABLED:true}
+    topic: ${HARDWARE_ACTUATOR_TOPIC:disasterguard/sandbox/cmd}
+    hazard-prefix: ${HARDWARE_ACTUATOR_HAZARD_PREFIX:HZ-SBOX}
+
 tdengine:
   url: ${TDENGINE_URL:jdbc:TAOS-RS://localhost:16041/disasterguard}
   username: ${TDENGINE_USERNAME:root}
@@ -259,4 +279,39 @@ logging:
   level:
     root: info
     org.springframework.web: info
+
+# 通知渠道外部网关（v1.8.0）。
+# 口径：配置了 endpoint 就真发 HTTP POST（2xx 才算送达）；没配就明确降级为「演示发送」，
+# 回执里保留 mock=true 与原因，页面显示「演示发送」，不伪装成真实触达。
+# 网关请求体契约见 AbstractHttpGatewaySender 注释；字段含 id/channel/target/title/content/
+# timestamp/variables，以及各渠道特有字段（短信 mobile+signName、邮件 to+from+subject、
+# 推送 deviceToken、声光 area+level+soundPattern+lightColor）。
+notification:
+  sms:
+    enabled: ${NOTIFICATION_SMS_ENABLED:true}
+    endpoint: ${NOTIFICATION_SMS_ENDPOINT:}
+    api-key: ${NOTIFICATION_SMS_API_KEY:}
+    signature: ${NOTIFICATION_SMS_SIGNATURE:地脉智巡}
+    timeout-ms: ${NOTIFICATION_SMS_TIMEOUT_MS:5000}
+  email:
+    enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
+    endpoint: ${NOTIFICATION_EMAIL_ENDPOINT:}
+    api-key: ${NOTIFICATION_EMAIL_API_KEY:}
+    from: ${NOTIFICATION_EMAIL_FROM:noreply@disasterguard.cn}
+    timeout-ms: ${NOTIFICATION_EMAIL_TIMEOUT_MS:8000}
+  app:
+    enabled: ${NOTIFICATION_APP_ENABLED:true}
+    endpoint: ${NOTIFICATION_APP_ENDPOINT:}
+    api-key: ${NOTIFICATION_APP_API_KEY:}
+    timeout-ms: ${NOTIFICATION_APP_TIMEOUT_MS:5000}
+  soundlight:
+    enabled: ${NOTIFICATION_SOUNDLIGHT_ENABLED:true}
+    endpoint: ${NOTIFICATION_SOUNDLIGHT_ENDPOINT:}
+    api-key: ${NOTIFICATION_SOUNDLIGHT_API_KEY:}
+    timeout-ms: ${NOTIFICATION_SOUNDLIGHT_TIMEOUT_MS:4000}
+  webhook:
+    enabled: ${NOTIFICATION_WEBHOOK_ENABLED:true}
+    timeout-ms: ${NOTIFICATION_WEBHOOK_TIMEOUT_MS:5000}
+  screen:
+    enabled: ${NOTIFICATION_SCREEN_ENABLED:true}
     org.hibernate.SQL: warn

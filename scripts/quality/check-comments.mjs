@@ -45,7 +45,10 @@ const LEGACY_RE = /^\s*\/\/\s*(public|private|protected|function|const|let|var|r
 // matched 用于 --selfcheck 自检：每条必须命中 1 行。
 // 2026-11-27：drift 假绿修复删除了「从数据库加载历史漂移记录」「返回特征的详细分布信息」两处 TODO，
 //             同步移除这两条 allowlist，避免 --selfcheck 因失效条目阻断 CI。
-const ALLOWLIST = [
+// 2026-12-13：v1.8.0 技术债闭环把 drift / multimodal / sentinel 的 7 处 TODO 全部实装，真实豁免表清空。
+//             下面这份历史样例只给 selftest 用（QC_ALLOWLIST 指向的 fixture 文件或缺失文件时回退到它），
+//             不再参与真实仓库扫描，因此「允许豁免」不会悄悄复活。
+const LEGACY_SAMPLE_ALLOWLIST = [
   { file: 'ai-service/app/routers/drift.py', snippet: 'TODO: 实际触发重训任务' },
   { file: 'ai-service/app/routers/drift.py', snippet: 'TODO: 从任务队列获取状态' },
   { file: 'ai-service/app/routers/multimodal.py', snippet: 'TODO: 按 event_id 从融合结果库加载真实记录' },
@@ -53,7 +56,26 @@ const ALLOWLIST = [
   { file: 'ai-service/app/routers/multimodal.py', snippet: 'TODO: 从配置库加载' },
   { file: 'ai-service/app/routers/sentinel.py', snippet: 'TODO 标记在 _cluster_hotspots() 中' },
   { file: 'ai-service/app/routers/sentinel.py', snippet: 'TODO 真实场景下应替换为连通域分析' },
-].map((e) => ({ ...e, matched: 0 }))
+]
+
+/**
+ * 豁免表来源：
+ *   - 默认空表：当前仓库没有需要豁免的待办；
+ *   - QC_ALLOWLIST=<json 路径>：从文件读取（selftest 用），文件不存在/解析失败时回退到历史样例，
+ *     以便 selftest 仍能验证「失效条目会阻断 CI」这条契约。
+ */
+function loadAllowlist() {
+  const custom = process.env.QC_ALLOWLIST
+  if (!custom) return []
+  try {
+    const parsed = JSON.parse(readFileSync(custom, 'utf8'))
+    return Array.isArray(parsed) ? parsed : LEGACY_SAMPLE_ALLOWLIST
+  } catch {
+    return LEGACY_SAMPLE_ALLOWLIST
+  }
+}
+
+const ALLOWLIST = loadAllowlist().map((e) => ({ ...e, matched: 0 }))
 
 function walk(dir, out = []) {
   let entries

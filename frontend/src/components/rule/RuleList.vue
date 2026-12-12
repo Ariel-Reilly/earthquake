@@ -10,10 +10,12 @@ import {
   Copy,
   Edit,
   Filter,
+  History,
   Loader2,
   Pause,
   Play,
   RefreshCw,
+  RotateCcw,
   Trash2,
   X,
 } from "lucide-vue-next"
@@ -135,6 +137,65 @@ function handlePageChange(newPage) {
   load()
 }
 
+// ===== 版本历史 / 回滚（v1.8.0） =====
+const versionRule = ref(null)
+const versionList = ref([])
+const versionLoading = ref(false)
+const versionError = ref("")
+const rollingBack = ref(false)
+
+const changeTypeLabel = {
+  CREATED: "新建",
+  UPDATED: "更新",
+  TOGGLED: "启停",
+  ROLLBACK: "回滚",
+  BACKFILL: "历史补录",
+}
+
+// 后端回传 ISO 字符串（带 Z），页面按本地时区显示到分钟
+function formatTime(value) {
+  if (!value) return "—"
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  const pad = (n) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+async function handleShowVersions(rule) {
+  versionRule.value = rule
+  versionList.value = []
+  versionError.value = ""
+  versionLoading.value = true
+  try {
+    const { getRuleVersions } = await import("../../services/_architecture/domain/ruleEngineService")
+    versionList.value = (await getRuleVersions(rule.id)) || []
+  } catch (e) {
+    versionError.value = e?.message || "版本历史加载失败"
+  } finally {
+    versionLoading.value = false
+  }
+}
+
+async function handleRollback(targetVersion) {
+  if (!versionRule.value || rollingBack.value) return
+  const rule = versionRule.value
+  if (!confirm(`确认把规则「${rule.name}」回滚到 v${targetVersion}？当前内容会被历史快照覆盖（版本号继续递增）。`)) {
+    return
+  }
+  rollingBack.value = true
+  try {
+    const { rollbackRule } = await import("../../services/_architecture/domain/ruleEngineService")
+    const restored = await rollbackRule(rule.id, targetVersion)
+    emit("notify", `已回滚到 v${targetVersion}，当前版本 v${restored?.version ?? "?"}`)
+    versionRule.value = null
+    await load()
+  } catch (e) {
+    emit("notify", `回滚失败：${e?.message ?? e}`)
+  } finally {
+    rollingBack.value = false
+  }
+}
+
 watch(filter, () => {
   page.value = 1
   load()
@@ -228,8 +289,8 @@ defineExpose({ load })
             <td>
               <span class="version-badge">v{{ rule.version || 1 }}</span>
             </td>
-            <td>
-              <small class="muted">{{ rule.updatedAt || rule.createdAt || "—" }}</small>
+            <td class="time-cell">
+              <small class="muted">{{ formatTime(rule.updatedAt || rule.createdAt) }}</small>
             </td>
             <td>
               <div class="action-btns">
@@ -238,6 +299,9 @@ defineExpose({ load })
                 </button>
                 <button class="icon-btn" title="复制" @click="handleDuplicate(rule)">
                   <Copy :size="14" />
+                </button>
+                <button class="icon-btn" title="版本历史 / 回滚" @click="handleShowVersions(rule)">
+                  <History :size="14" />
                 </button>
                 <button
                   class="icon-btn"
@@ -275,6 +339,75 @@ defineExpose({ load })
       </button>
     </div>
   </div>
+
+    <!-- 版本历史抽屉（v1.8.0） -->
+    <div v-if="versionRule" class="version-mask" @click.self="versionRule = null">
+      <div class="version-panel">
+        <header class="version-head">
+          <div>
+            <strong>版本历史</strong>
+            <small class="muted">
+              {{ versionRule.name
+              }}<template v-if="versionRule.ruleCode"> · {{ versionRule.ruleCode }}</template>
+            </small>
+          </div>
+          <button class="icon-btn" title="关闭" @click="versionRule = null">
+            <X :size="14" />
+          </button>
+        </header>
+
+        <div v-if="versionLoading" class="version-state">加载中…</div>
+        <div v-else-if="versionError" class="version-state error">{{ versionError }}</div>
+        <div v-else-if="!versionList.length" class="version-state">
+          该规则还没有版本快照。版本历史从 v1.8.0 开始记录，之后每次新建、更新、启停都会留档。
+        </div>
+
+        <table v-else class="version-table">
+          <thead>
+            <tr>
+              <th>版本</th>
+              <th>变更</th>
+              <th>名称</th>
+              <th>操作人</th>
+              <th>时间</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="v in versionList" :key="v.id">
+              <td><span class="version-badge">v{{ v.version }}</span></td>
+              <td>
+                <span class="change-tag" :class="'ct-' + (v.changeType || '').toLowerCase()">
+                  {{ changeTypeLabel[v.changeType] || v.changeType || "—" }}
+                </span>
+                <small v-if="v.changeType === 'ROLLBACK' && v.sourceVersion" class="muted">
+                  自 v{{ v.sourceVersion }}
+                </small>
+              </td>
+              <td class="name-cell">{{ v.name }}</td>
+              <td><small class="muted">{{ v.operator || "system" }}</small></td>
+              <td><small class="muted">{{ formatTime(v.createdAt) }}</small></td>
+              <td>
+                <button
+                  v-if="v.version !== versionRule.version"
+                  class="rollback-btn"
+                  :disabled="rollingBack"
+                  @click="handleRollback(v.version)"
+                >
+                  <RotateCcw :size="12" />
+                  回滚到此版本
+                </button>
+                <small v-else class="muted">当前版本</small>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <footer class="version-foot">
+          回滚只还原规则内容与状态，版本号继续向前递增，不会改写历史。
+        </footer>
+      </div>
+    </div>
     <ConfirmDialog ref="confirmDialogRef" />
 </template>
 
@@ -649,6 +782,171 @@ defineExpose({ load })
     grid-column: 2;
     grid-row: 1 / span 3;
     margin-top: 0;
+  }
+}
+
+/* ===== 版本历史抽屉 ===== */
+.time-cell {
+  white-space: nowrap;
+}
+
+.version-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgb(20 26 24 / 42%);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.version-panel {
+  width: min(760px, 92vw);
+  height: 100%;
+  background: var(--c-surface);
+  border-left: 1px solid var(--c-brand-soft);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -18px 0 40px rgb(0 0 0 / 12%);
+}
+
+.version-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--c-brand-soft);
+}
+
+.version-head strong {
+  display: block;
+  font-size: 15px;
+  color: var(--c-text);
+}
+
+.version-head small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.version-state {
+  padding: 28px 20px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.version-state.error {
+  color: #b3453f;
+}
+
+.version-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  overflow: auto;
+}
+
+.version-table th {
+  position: sticky;
+  top: 0;
+  background: var(--c-surface-2);
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--c-text-2);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--c-brand-soft);
+  white-space: nowrap;
+}
+
+.version-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--c-brand-soft);
+  vertical-align: middle;
+}
+
+.version-table .name-cell {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.change-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  font-size: 11px;
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+}
+
+.change-tag.ct-created {
+  background: rgb(44 122 63 / 12%);
+  color: #2c7a3f;
+}
+
+.change-tag.ct-updated {
+  background: rgb(203 170 118 / 18%);
+  color: #8a6d2f;
+}
+
+.change-tag.ct-toggled {
+  background: rgb(118 132 122 / 16%);
+  color: #4d5a52;
+}
+
+.change-tag.ct-rollback {
+  background: rgb(224 96 96 / 14%);
+  color: #b3453f;
+}
+
+.change-tag.ct-backfill {
+  background: rgb(135 176 150 / 18%);
+  color: #3f6b52;
+}
+
+.rollback-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--c-separator);
+  background: var(--c-surface);
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.rollback-btn:hover:not(:disabled) {
+  border-color: var(--c-brand);
+  color: var(--c-brand);
+}
+
+.rollback-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.version-foot {
+  margin-top: auto;
+  padding: 12px 20px;
+  border-top: 1px solid var(--c-brand-soft);
+  font-size: 12px;
+  color: var(--c-text-2);
+  background: var(--c-surface-2);
+}
+
+@media (width <= 720px) {
+  .version-panel {
+    width: 100vw;
+  }
+
+  .version-table .name-cell {
+    max-width: 120px;
   }
 }
 </style>

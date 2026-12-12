@@ -733,6 +733,30 @@ CREATE TABLE IF NOT EXISTS rule_execution_log (
 CREATE INDEX IF NOT EXISTS idx_rule_log_rule ON rule_execution_log(rule_id);
 CREATE INDEX IF NOT EXISTS idx_rule_log_executed ON rule_execution_log(executed_at DESC);
 
+-- 规则版本快照（v1.8.0）：每次变更落一条，支撑「回滚到指定版本」与变更溯踪。
+-- 不用 UNIQUE(rule_id, version)：回滚后版本号会继续递增，但同一历史版本允许多次被回滚，
+-- 同一 version 也可能因补写快照而出现多行，读取时取 id 最大的那一条即最新状态。
+CREATE TABLE IF NOT EXISTS rule_version (
+  id BIGSERIAL PRIMARY KEY,
+  rule_id BIGINT NOT NULL REFERENCES rule(id) ON DELETE CASCADE,
+  rule_code VARCHAR(64) NOT NULL,
+  version INT NOT NULL,
+  name VARCHAR(255),
+  disaster_type VARCHAR(50),
+  level VARCHAR(20),
+  priority INT,
+  conditions JSON,
+  actions JSON,
+  dsl_text TEXT,
+  enabled BOOLEAN,
+  change_type VARCHAR(32) NOT NULL,
+  source_version INT,
+  operator VARCHAR(64),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_rule_version_rule ON rule_version(rule_id, version DESC);
+CREATE INDEX IF NOT EXISTS idx_rule_version_created ON rule_version(created_at DESC);
+
 -- 字段字典
 CREATE TABLE IF NOT EXISTS field_dict (
   id BIGSERIAL PRIMARY KEY,

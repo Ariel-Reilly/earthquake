@@ -9,9 +9,11 @@ import cn.disasterguard.event.EventTrigger;
 import cn.disasterguard.event.service.EventStateService;
 import cn.disasterguard.hazard.entity.HazardPoint;
 import cn.disasterguard.hazard.repository.HazardPointRepository;
+import cn.disasterguard.hardware.ActuatorCommandPublisher;
 import cn.disasterguard.notification.NotificationService;
 import cn.disasterguard.notification.dto.NotificationRequestDto;
 import cn.disasterguard.realtime.RealtimeBroadcastService;
+import cn.disasterguard.region.repository.RegionRepository;
 import cn.disasterguard.warning.dto.WarningCreateRequest;
 import cn.disasterguard.warning.dto.WarningDto;
 import cn.disasterguard.warning.dto.WarningUpdateRequest;
@@ -49,11 +51,15 @@ public class WarningService {
   private final NotificationService notificationService;
   private final ObjectMapper objectMapper;
   private final EventStateService eventStateService;
+  private final ActuatorCommandPublisher actuatorCommandPublisher;
+  private final RegionRepository regionRepository;
 
   public WarningService(WarningEventRepository warningRepository, HazardPointRepository hazardRepository,
                         EmergencyService emergencyService, RealtimeBroadcastService broadcastService,
                         NotificationService notificationService, ObjectMapper objectMapper,
-                        EventStateService eventStateService) {
+                        EventStateService eventStateService,
+                        ActuatorCommandPublisher actuatorCommandPublisher,
+                        RegionRepository regionRepository) {
     this.warningRepository = warningRepository;
     this.hazardRepository = hazardRepository;
     this.emergencyService = emergencyService;
@@ -61,6 +67,8 @@ public class WarningService {
     this.notificationService = notificationService;
     this.objectMapper = objectMapper;
     this.eventStateService = eventStateService;
+    this.actuatorCommandPublisher = actuatorCommandPublisher;
+    this.regionRepository = regionRepository;
   }
 
   public PageResponse<WarningDto> page(int page, int size, String keyword, String status) {
@@ -375,15 +383,21 @@ public class WarningService {
   /**
    * P0-2：解除范围下钻。
    *
-   * <p>TODO(backend-team, 2026-12-31, #DELIVERY-C9): 当前为硬编码三镇兜底。待注入 RegionRepository 后改为
-   * {@code regionRepository.findByLevel("TOWN")} 之类的真实字典查询。
+   * <p>范围来自 region 表的镇级行政区（真实字典），不再硬编码三个不存在的地名。
+   * 镇级为空时只保留"全部"，避免编造一个不存在的可选项。
    */
   public Map<String, Object> resolveScope(Long id) {
-    return Map.of("scopes", List.of(
-            Map.of("value", "ALL", "label", "全部"),
-            Map.of("value", "龙安镇", "label", "龙安镇"),
-            Map.of("value", "石桥镇", "label", "石桥镇"),
-            Map.of("value", "清河镇", "label", "清河镇")));
+    List<Map<String, String>> scopes = new java.util.ArrayList<>();
+    scopes.add(Map.of("value", "ALL", "label", "全部"));
+    try {
+      regionRepository.findByRegionLevel("town").stream()
+          .filter(r -> r.getRegionName() != null && !r.getRegionName().isBlank())
+          .sorted(java.util.Comparator.comparing(r -> r.getRegionCode() == null ? "" : r.getRegionCode()))
+          .forEach(r -> scopes.add(Map.of("value", r.getRegionName(), "label", r.getRegionName())));
+    } catch (Exception e) {
+      log.warn("解除范围查询镇级行政区失败，仅返回「全部」: {}", e.getMessage());
+    }
+    return Map.of("scopes", scopes);
   }
 
   /** 根据 reason 推断终态：包含"误报"→已忽略；包含"解除"→已解除；否则已关闭。 */
@@ -674,6 +688,11 @@ public class WarningService {
       // 广播失败不阻塞业务主流程
       log.debug("WebSocket 广播预警失败: {}", e.getMessage());
     }
+    // 沙盘执行器同步：更新/确认/派发/关闭/驳回/解除/人工创建都走这里，
+    // 终态自动下发 level=0 复位，避免报警灯一直亮着。
+    // 内部只对 HZ-SBOX* 生效、事务提交后才发、失败只告警，不影响预警主流程。
+    actuatorCommandPublisher.publishState(
+        dto.warningCode(), dto.hazardCode(), dto.level(), dto.status());
   }
 
   /**

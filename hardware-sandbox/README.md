@@ -101,13 +101,64 @@ python tools/register_devices.py --check
 #    Node-B: B区传感器（水位/流速）+ 执行器（水泵）
 #    Node-C: C区执行器（LED屏/声光报警器）
 
-# 5) 启动网关
+# 5) 启动网关（自动挂起下行订阅：平台预警 → 串口 → 执行器）
 python gateway/sandbox_gateway.py --mode serial      # 读真实串口
 python gateway/sandbox_gateway.py --mode scenario --scenario s1
 
 # 6) 每次重新演示前重置（清空沙盘指标 + 归档未关闭预警 + 清评分日志）
 python tools/register_devices.py --reset-warnings
 ```
+
+---
+
+## 预警驱动执行器（下行链路）
+
+上行是"传感器 → 平台"，下行是"预警 → 执行器"，两件事不要混：
+
+```
+平台预警创建/确认/派发/关闭
+  → 后端 ActuatorCommandPublisher 发 MQTT（事务提交后）
+  → topic disasterguard/sandbox/cmd
+  → 网关 DownlinkBridge 订阅、按设备→节点路由、字段白名单 + 限幅
+  → 串口一行 {"actuators":{...}} → 固件执行
+```
+
+等级与动作的对应关系（`backend/.../ActuatorCommandPublisher#servoFor`）：
+
+| 预警等级 | `level` | 舵机（坡体） | LED / 声光 | 触发范围 |
+|---|---|---|---|---|
+| 红色 | 3 | 90° | 红色 + 蜂鸣 | 任何沙盘预警 |
+| 橙色 | 2 | 60° | 橙色 + 蜂鸣 | 任何沙盘预警 |
+| 黄色 | 1 | 30° | 黄色 | 任何沙盘预警 |
+| 蓝色 | 0 | 0° | 绿灯（待机） | — |
+| 关闭/解除/忽略 | 0 | 0° 复位 | 复位 | — |
+
+两条约束：
+
+- **只驱动沙盘**：`hardware.actuator.hazard-prefix`（默认 `HZ-SBOX`）之外的隐患点直接跳过，
+  真实业务预警不会让演示台动起来。
+- **不自动开泵**：`pump` 只由剧本或手工指令驱动（`--cmd-json`），避免演示中途真的喷水。
+
+验证（按成本从低到高）：
+
+```bash
+# a) 路由/白名单/限幅/串口行格式，10 条断言，不碰 broker 与硬件
+python gateway/sandbox_gateway.py --self-test
+
+# b) 只验证串口写出，不连 broker
+python gateway/sandbox_gateway.py --mode serial --fake-serial \
+  --cmd-json '{"hazardCode":"HZ-SBOX-01","level":2,"actuators":{"level":2,"servo":60,"servo2":60}}'
+
+# c) 真 broker + 假串口（另开一个终端发指令，或直接触发一条沙盘预警）
+python gateway/sandbox_gateway.py --mode serial --fake-serial
+#    指令体： {"hazardCode":"HZ-SBOX-01","actuators":{"level":2,"servo":60,"servo2":60}}
+#    也支持 {"targets":["SB-LED-01"],"actuators":{"level":3}} 精确点名设备
+
+# d) 真硬件：去掉 --fake-serial 即可；串口上应看到固件回显 [CMD]
+```
+
+网关写串口成功后会向 `disasterguard/sandbox/cmd/ack` 发一条回执（`ok` + 实际下发字段），
+可用 MQTTX 订阅留痕；平台侧暂未消费该主题。
 
 ---
 

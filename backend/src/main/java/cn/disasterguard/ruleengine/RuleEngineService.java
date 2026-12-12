@@ -9,9 +9,11 @@ import cn.disasterguard.ruleengine.dto.*;
 import cn.disasterguard.ruleengine.entity.FieldDict;
 import cn.disasterguard.ruleengine.entity.Rule;
 import cn.disasterguard.ruleengine.entity.RuleExecutionLog;
+import cn.disasterguard.ruleengine.entity.RuleVersion;
 import cn.disasterguard.ruleengine.repository.FieldDictRepository;
 import cn.disasterguard.ruleengine.repository.RuleExecutionLogRepository;
 import cn.disasterguard.ruleengine.repository.RuleRepository;
+import cn.disasterguard.ruleengine.repository.RuleVersionRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -53,6 +55,9 @@ public class RuleEngineService {
    */
   private final WarningRuleSyncService warningRuleSyncService;
 
+  /** 规则版本快照，支撑回滚到历史版本（v1.8.0）。 */
+  private final RuleVersionRepository ruleVersionRepository;
+
   // 缓存已编译的规则
   private volatile Map<Long, RuleCompiler.ConditionNode> compiledRules = new HashMap<>();
 
@@ -65,7 +70,8 @@ public class RuleEngineService {
       NotificationRouter notificationRouter,
       ObjectMapper objectMapper,
       ApplicationEventPublisher eventPublisher,
-      WarningRuleSyncService warningRuleSyncService) {
+      WarningRuleSyncService warningRuleSyncService,
+      RuleVersionRepository ruleVersionRepository) {
     this.ruleRepository = ruleRepository;
     this.logRepository = logRepository;
     this.fieldDictRepository = fieldDictRepository;
@@ -75,6 +81,7 @@ public class RuleEngineService {
     this.objectMapper = objectMapper;
     this.eventPublisher = eventPublisher;
     this.warningRuleSyncService = warningRuleSyncService;
+    this.ruleVersionRepository = ruleVersionRepository;
   }
 
   /**
@@ -205,6 +212,9 @@ public class RuleEngineService {
     rule.setCreatedBy(operator);
     rule = ruleRepository.save(rule);
 
+    // v1.8.0：落一条 v1 快照，后续回滚才有基线可读
+    snapshot(rule, "CREATED", operator, null);
+
     // R10 P1-5：同步下发到预警引擎（warning_rule），否则页面新建的规则永远不会触发预警
     WarningRuleSyncService.ApplyResult applied = warningRuleSyncService.applyToWarningRule(rule);
     if (!applied.applied()) {
@@ -228,10 +238,15 @@ public class RuleEngineService {
     Rule rule = ruleRepository.findById(id)
         .orElseThrow(() -> new RuntimeException("规则不存在: " + id));
 
+    // v1.8.0：改动前先把「当前版本」补成快照，否则种子数据/历史数据改一次就永久丢失旧内容
+    ensureSnapshot(rule, "BACKFILL", currentOperator());
+
     applyRequest(rule, request);
     rule.setVersion(rule.getVersion() + 1);
     rule.setUpdatedAt(OffsetDateTime.now());
     rule = ruleRepository.save(rule);
+
+    snapshot(rule, "UPDATED", currentOperator(), null);
 
     // R10 P1-5：把新阈值写回 warning_rule，下一轮调度即生效
     WarningRuleSyncService.ApplyResult applied = warningRuleSyncService.applyToWarningRule(rule);
@@ -280,6 +295,8 @@ public class RuleEngineService {
     rule.setEnabled(!rule.getEnabled());
     rule.setUpdatedAt(OffsetDateTime.now());
     rule = ruleRepository.save(rule);
+
+    snapshot(rule, "TOGGLED", currentOperator(), null);
 
     // R10 P1-5：启停状态也必须同步，否则页面上"已停用"的规则仍在后台报预警
     WarningRuleSyncService.ApplyResult applied = warningRuleSyncService.applyToWarningRule(rule);
@@ -395,12 +412,155 @@ public class RuleEngineService {
   }
 
   /**
-   * 回滚规则到指定版本
+   * 把规则内容还原到指定历史版本（v1.8.0 实现）。
+   *
+   * <p>语义：{@code version} 指的是「历史上曾经出现过的规则版本号」，回滚后规则内容与被回滚版本的
+   * 快照一致，但版本号继续向前递增（不会被改写回旧号），并额外落一条 {@code change_type=ROLLBACK}
+   * 的快照记录来源版本 —— 这样审计上前进历史完整，不会出现「版本号倒流」。
    */
   @Transactional
   public RuleDto rollback(Long id, Integer targetVersion) {
-    // TODO(backend-team, 2026-12-31, #DELIVERY-C9): 实现版本回滚逻辑
-    throw new UnsupportedOperationException("版本回滚功能待实现");
+    Rule rule = ruleRepository.findById(id)
+        .orElseThrow(() -> new RuntimeException("规则不存在: " + id));
+
+    int currentVersion = rule.getVersion() == null ? 1 : rule.getVersion();
+    String ruleCode = rule.getRuleCode();
+    if (targetVersion == null || targetVersion < 1) {
+      throw new IllegalArgumentException("目标版本号必须 ≥ 1");
+    }
+    if (targetVersion == currentVersion) {
+      // 幂等：已经在目标版本，直接返回（带出预警引擎里真正在跑的表达式），不制造无意义的版本递增
+      Map<String, String> effective = warningRuleSyncService.effectiveExpressions(
+          List.of(ruleCode == null ? "" : ruleCode));
+      return toDto(rule, effective.get(ruleCode));
+    }
+
+    RuleVersion snapshot = ruleVersionRepository
+        .findFirstByRuleIdAndVersionOrderByIdDesc(id, targetVersion)
+        .orElseThrow(() -> new IllegalStateException(
+            "规则 " + ruleCode + " 的 v" + targetVersion
+                + " 没有版本快照（快照自 v1.8.0 起记录），无法回滚；可用版本请查看规则版本记录"));
+
+    rule.setName(snapshot.getName());
+    rule.setDisasterType(snapshot.getDisasterType());
+    rule.setLevel(snapshot.getLevel());
+    rule.setPriority(snapshot.getPriority());
+    rule.setConditions(snapshot.getConditions());
+    rule.setActions(snapshot.getActions());
+    // 快照可能没有 DSL 文本（早期更新请求未带 dslText 时的快照），此时从条件重建，
+    // 避免回滚把展示用的表达式清空；重建失败就保留当前值，不做静默清空。
+    if (snapshot.getDslText() != null && !snapshot.getDslText().isBlank()) {
+      rule.setDslText(snapshot.getDslText());
+    } else {
+      String rebuilt = rebuildDslText(rule);
+      if (rebuilt != null) {
+        rule.setDslText(rebuilt);
+      }
+    }
+    rule.setEnabled(snapshot.getEnabled() == null ? Boolean.TRUE : snapshot.getEnabled());
+    rule.setVersion(currentVersion + 1);
+    rule.setUpdatedAt(OffsetDateTime.now());
+    rule = ruleRepository.save(rule);
+
+    snapshot(rule, "ROLLBACK", currentOperator(), targetVersion);
+
+    // 回滚必须同步到预警引擎，否则页面显示旧阈值、后台仍按新阈值报预警
+    WarningRuleSyncService.ApplyResult applied = warningRuleSyncService.applyToWarningRule(rule);
+    if (!applied.applied()) {
+      log.warn("回滚后的规则 {} 未下发预警引擎：{}", rule.getRuleCode(), applied.message());
+    }
+
+    reloadRules("RuleEngineService.rollback");
+    publishRuleChanged(rule.getId(), "ROLLED_BACK");
+    log.info("规则 {} 回滚到 v{}（新版本 v{}）", rule.getRuleCode(), targetVersion, rule.getVersion());
+
+    return toDto(rule, applied.expression());
+  }
+
+  /**
+   * 规则版本历史，供页面展示「可回滚到哪些版本」。
+   */
+  @Transactional(readOnly = true)
+  public List<RuleVersionDto> versions(Long id) {
+    return ruleVersionRepository.findByRuleIdOrderByVersionDescIdDesc(id).stream()
+        .map(v -> new RuleVersionDto(
+            v.getId(),
+            v.getRuleId(),
+            v.getRuleCode(),
+            v.getVersion(),
+            v.getName(),
+            v.getLevel(),
+            v.getDslText(),
+            v.getEnabled(),
+            v.getChangeType(),
+            v.getSourceVersion(),
+            v.getOperator(),
+            v.getCreatedAt() != null ? v.getCreatedAt().toString() : null))
+        .toList();
+  }
+
+  /**
+   * 从规则的 JSON 条件重建 DSL 文本，用于历史快照缺文本时的回滚兜底。
+   * 条件为空或编译失败返回 {@code null}，由调用方保留原值。
+   */
+  private String rebuildDslText(Rule rule) {
+    String conditions = rule.getConditions();
+    if (conditions == null || conditions.isBlank()) {
+      return null;
+    }
+    try {
+      RuleDto.RuleConditions parsed = objectMapper.readValue(conditions, RuleDto.RuleConditions.class);
+      RuleCompiler.ConditionNode node = compiler.buildConditionTree(toCanonicalConditions(parsed));
+      return node == null ? null : compiler.toDsl(node);
+    } catch (Exception e) {
+      log.warn("规则 {} 的 DSL 文本重建失败，保留当前表达式：{}", rule.getRuleCode(), e.getMessage());
+      return null;
+    }
+  }
+
+  /** 把规则当前状态写成一条快照；{@code sourceVersion} 仅回滚时使用。 */
+  private void snapshot(Rule rule, String changeType, String operator, Integer sourceVersion) {
+    RuleVersion v = new RuleVersion();
+    v.setRuleId(rule.getId());
+    v.setRuleCode(rule.getRuleCode());
+    v.setVersion(rule.getVersion() == null ? 1 : rule.getVersion());
+    v.setName(rule.getName());
+    v.setDisasterType(rule.getDisasterType());
+    v.setLevel(rule.getLevel());
+    v.setPriority(rule.getPriority());
+    v.setConditions(rule.getConditions());
+    v.setActions(rule.getActions());
+    v.setDslText(rule.getDslText());
+    v.setEnabled(rule.getEnabled());
+    v.setChangeType(changeType);
+    v.setSourceVersion(sourceVersion);
+    v.setOperator(operator);
+    ruleVersionRepository.save(v);
+  }
+
+  /**
+   * 确保「当前版本」有快照。种子数据与 v1.8.0 之前的历史规则没有快照，
+   * 若不在首次改动前补一条，改完就再也回不到原样。
+   */
+  private void ensureSnapshot(Rule rule, String changeType, String operator) {
+    if (rule.getId() == null) {
+      return;
+    }
+    int version = rule.getVersion() == null ? 1 : rule.getVersion();
+    if (!ruleVersionRepository.existsByRuleIdAndVersion(rule.getId(), version)) {
+      snapshot(rule, changeType, operator, null);
+    }
+  }
+
+  /** 当前登录用户名；无认证上下文（定时任务、内部调用）时记为 system。 */
+  private String currentOperator() {
+    var auth = org.springframework.security.core.context.SecurityContextHolder.getContext()
+        .getAuthentication();
+    if (auth == null || !auth.isAuthenticated()) {
+      return "system";
+    }
+    String name = auth.getName();
+    return (name == null || name.isBlank() || "anonymousUser".equals(name)) ? "system" : name;
   }
 
 
@@ -432,7 +592,11 @@ public class RuleEngineService {
       }
     }
 
-    rule.setDslText(request.dslText());
+    // v1.8.0：前端只提交结构化条件时不要用 null 覆盖上面刚生成的 DSL 文本，
+    // 否则 rule.dsl_text 会被清空，版本快照与页面「生效表达式」一起丢文本。
+    if (request.dslText() != null && !request.dslText().isBlank()) {
+      rule.setDslText(request.dslText());
+    }
   }
 
   private void executeActions(Rule rule, String disasterType, String level) {

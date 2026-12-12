@@ -392,6 +392,17 @@ python verify_ifc.py ../examples/revit_model/model.ifc
 后端 `MqttDataSubscriber` 只订阅 `disasterguard/+/data`（后缀 `/data`），
 **不会误消费 `cmd` 主题**，无需在后端做任何过滤改造。
 
+下行链路已实现（2026-12-12）：
+
+- 发布端：`backend/.../hardware/ActuatorCommandPublisher`，在预警创建/确认/派发/关闭时
+  发布 `{warningCode, hazardCode, level, actuators:{level,servo,servo2}}`，事务提交后发送，
+  broker 不可达只告警、不影响预警主流程；只对 `HZ-SBOX*` 隐患点生效。
+- 订阅端：`gateway/sandbox_gateway.py` 的 `DownlinkBridge`，按 `config.yaml` 的
+  `downlink.routes`（设备 → 节点 + 字段子集 + 适用隐患点）拆成每节点一行
+  `{"actuators":{...}}` 写入串口，字段白名单 `pump/servo/servo2/level/drain` 并限幅。
+- 自检：`python gateway/sandbox_gateway.py --self-test`（10 条断言，不需要 broker/硬件）。
+  写串口成功后向 `disasterguard/sandbox/cmd/ack` 发回执，平台侧暂未消费。
+
 ### 5.1 节点与传感器布点
 
 | 节点 | 主控 | 传感器 | 服务分区 | 上报设备码 |

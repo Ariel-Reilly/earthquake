@@ -101,3 +101,13 @@ export async function rollbackRule(id, version) {
     method: 'POST',
   })
 }
+
+/**
+ * 获取规则版本历史（v1.8.0）
+ *
+ * 每一行是一次变更快照：version / changeType / sourceVersion / operator / createdAt。
+ * 页面据此决定可回滚到哪个版本；没有快照的历史版本（v1.8.0 之前）不会出现在列表里。
+ */
+export async function getRuleVersions(id) {
+  return apiRequest(`/rules/${id}/versions`)
+}

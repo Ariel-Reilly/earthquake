@@ -58,8 +58,8 @@ public class RuleCompiler {
   /**
    * 解析 DSL 文本为条件树
    *
-   * DSL 示例:
-   * rainfall_24h > 50 && slope > 30 && displacement_rate > 5 && soil_moisture > 80
+   * <p>DSL 示例：{@code rainfall_24h > 50 AND slope > 30}、{@code (a > 1 AND b > 2) OR c > 3}。
+   * AND 优先级高于 OR；同时兼容 {@code &&} / {@code ||} 写法。
    */
   public ConditionNode parseDsl(String dslText) {
     if (dslText == null || dslText.isBlank()) {
@@ -67,72 +67,127 @@ public class RuleCompiler {
     }
 
     try {
-      // 分割 AND/OR
-      List<String> conditions = splitByLogicalOps(dslText);
-
-      List<ConditionNode> nodes = new ArrayList<>();
-      for (String cond : conditions) {
-        nodes.add(parseSingleCondition(cond.trim()));
-      }
-
-      if (nodes.isEmpty()) return null;
-      if (nodes.size() == 1) return nodes.get(0);
-
-      return new ConditionNode("AND", nodes);
+      String normalized = dslText.replace("&&", " AND ").replace("||", " OR ").trim();
+      return parseExpression(normalized);
     } catch (Exception e) {
       log.error("DSL 解析失败: {}", e.getMessage());
       return null;
     }
   }
 
-  private List<String> splitByLogicalOps(String dsl) {
-    List<String> result = new ArrayList<>();
-    StringBuilder current = new StringBuilder();
-    int depth = 0;
-    boolean inQuote = false;
+  /**
+   * 递归解析：先按 OR 切（优先级最低），再按 AND 切，最后是单条件。
+   * 只在括号外层切分，因此 "(a > 1 AND b > 2) OR c > 3" 的组合关系不会丢。
+   */
+  private ConditionNode parseExpression(String text) {
+    String expr = stripOuterParens(text.trim());
+    if (expr.isBlank()) {
+      return null;
+    }
 
-    for (int i = 0; i < dsl.length(); i++) {
-      char c = dsl.charAt(i);
+    List<String> orParts = splitTopLevel(expr, "OR");
+    if (orParts.size() > 1) {
+      return combine("OR", orParts);
+    }
 
-      if (c == '\'' || c == '"') {
-        inQuote = !inQuote;
-        current.append(c);
-      } else if (!inQuote) {
+    List<String> andParts = splitTopLevel(expr, "AND");
+    if (andParts.size() > 1) {
+      return combine("AND", andParts);
+    }
+
+    return parseSingleCondition(expr);
+  }
+
+  private ConditionNode combine(String operator, List<String> parts) {
+    List<ConditionNode> nodes = parts.stream()
+        .map(this::parseExpression)
+        .filter(java.util.Objects::nonNull)
+        .collect(Collectors.toList());
+    if (nodes.isEmpty()) {
+      return null;
+    }
+    return nodes.size() == 1 ? nodes.get(0) : new ConditionNode(operator, nodes);
+  }
+
+  /** 剥掉包裹整个表达式的最外层括号；"(a AND b)" → "a AND b"。 */
+  private String stripOuterParens(String text) {
+    String s = text.trim();
+    while (s.length() > 1 && s.startsWith("(") && s.endsWith(")")) {
+      int depth = 0;
+      boolean wrapsAll = true;
+      boolean inQuote = false;
+      for (int i = 0; i < s.length(); i++) {
+        char c = s.charAt(i);
+        if (c == '\'' || c == '"') {
+          inQuote = !inQuote;
+          continue;
+        }
+        if (inQuote) {
+          continue;
+        }
         if (c == '(') {
           depth++;
-          current.append(c);
         } else if (c == ')') {
           depth--;
-          current.append(c);
-        } else if (depth == 0) {
-          // 检查 AND/OR
-          if (i + 3 <= dsl.length() && dsl.substring(i, i + 3).equals("AND")) {
-            result.add(current.toString().trim());
-            current = new StringBuilder();
-            i += 2;
-            continue;
+          if (depth == 0 && i < s.length() - 1) {
+            wrapsAll = false;
+            break;
           }
-          if (i + 2 <= dsl.length() && dsl.substring(i, i + 2).equals("OR")) {
-            result.add(current.toString().trim());
-            current = new StringBuilder();
-            i += 1;
-            continue;
-          }
-          current.append(c);
-        } else {
-          current.append(c);
         }
-      } else {
-        current.append(c);
       }
+      if (!wrapsAll) {
+        break;
+      }
+      s = s.substring(1, s.length() - 1).trim();
     }
+    return s;
+  }
 
-    String last = current.toString().trim();
-    if (!last.isEmpty()) {
-      result.add(last);
+  /**
+   * 按指定逻辑符在括号外层切分，并要求前后是词边界，
+   * 避免把字段名里的字母（如 "ORDER"）当成 OR。
+   */
+  private List<String> splitTopLevel(String text, String op) {
+    List<String> result = new ArrayList<>();
+    int depth = 0;
+    boolean inQuote = false;
+    int start = 0;
+    int i = 0;
+    while (i < text.length()) {
+      char c = text.charAt(i);
+      if (c == '\'' || c == '"') {
+        inQuote = !inQuote;
+        i++;
+        continue;
+      }
+      if (!inQuote) {
+        if (c == '(') {
+          depth++;
+        } else if (c == ')') {
+          depth--;
+        } else if (depth == 0 && text.regionMatches(i, op, 0, op.length())
+            && isWordBoundary(text, i, op.length())) {
+          result.add(text.substring(start, i).trim());
+          i += op.length();
+          start = i;
+          continue;
+        }
+      }
+      i++;
     }
-
+    result.add(text.substring(start).trim());
     return result;
+  }
+
+  private boolean isWordBoundary(String text, int start, int length) {
+    boolean leftOk = start == 0 || !isWordChar(text.charAt(start - 1));
+    int end = start + length;
+    boolean rightOk = end >= text.length() || !isWordChar(text.charAt(end));
+    return leftOk && rightOk;
+  }
+
+  private boolean isWordChar(char c) {
+    return Character.isLetterOrDigit(c) || c == '_';
   }
 
   private ConditionNode parseSingleCondition(String cond) {
@@ -217,7 +272,26 @@ public class RuleCompiler {
       valueStr = String.valueOf(value);
     }
 
-    return node.getField() + " " + node.getOperator() + " " + valueStr;
+    return node.getField() + " " + dslOperator(node.getOperator()) + " " + valueStr;
+  }
+
+  /**
+   * 条件 JSON 里的操作符常用 gt/lt/ge/le（历史种子数据、前端老表单都是这套），
+   * 但 {@link #parseDsl} 只认符号形式。生成 DSL 时统一成符号，保证文本能被自己解析回来。
+   */
+  private String dslOperator(String op) {
+    if (op == null) {
+      return "";
+    }
+    return switch (op) {
+      case "gt" -> ">";
+      case "lt" -> "<";
+      case "ge" -> ">=";
+      case "le" -> "<=";
+      case "eq" -> "==";
+      case "ne" -> "!=";
+      default -> op;
+    };
   }
 
   /**

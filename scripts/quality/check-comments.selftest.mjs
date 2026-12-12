@@ -9,6 +9,9 @@
  *  D. 真实仓库：--warn --selfcheck 退出 0；严格模式退出码与「裸标记数/自检」一致（状态无关）
  *  E. 过期 TODO：昨天 → 默认仅提醒(退出 0) / --strict-stale 退出 1；未来日期不报过期
  *
+ * A/B/C 通过 QC_ALLOWLIST 注入 fixture 豁免表，不再依赖真实仓库里还剩几条 TODO——
+ * 2026-12-13 技术债清零后真实豁免表为空，若仍让自测读真实表，这三个用例会与业务进度耦合。
+ *
  * 用法：node scripts/quality/check-comments.selftest.mjs
  * 退出码：0 = 全部通过，1 = 有失败。
  */
@@ -22,11 +25,29 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = join(HERE, 'check-comments.mjs')
 const REAL_ROOT = join(HERE, '..', '..')
 
-function run(args, root) {
+function run(args, root, extraEnv = {}) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, QC_ROOT: root },
+    env: { ...process.env, QC_ROOT: root, ...extraEnv },
   })
+}
+
+/** A/B/C 用的 7 条样例豁免表（与 2026-12 技术债清零前的真实表一致） */
+const SAMPLE_ALLOWLIST = [
+  { file: 'ai-service/app/routers/drift.py', snippet: 'TODO: 实际触发重训任务' },
+  { file: 'ai-service/app/routers/drift.py', snippet: 'TODO: 从任务队列获取状态' },
+  { file: 'ai-service/app/routers/multimodal.py', snippet: 'TODO: 按 event_id 从融合结果库加载真实记录' },
+  { file: 'ai-service/app/routers/multimodal.py', snippet: 'TODO: 从融合结果库加载' },
+  { file: 'ai-service/app/routers/multimodal.py', snippet: 'TODO: 从配置库加载' },
+  { file: 'ai-service/app/routers/sentinel.py', snippet: 'TODO 标记在 _cluster_hotspots() 中' },
+  { file: 'ai-service/app/routers/sentinel.py', snippet: 'TODO 真实场景下应替换为连通域分析' },
+]
+
+/** 把豁免表写到 fixture 目录，返回路径（供 QC_ALLOWLIST 使用） */
+function writeAllowlistFixture(dir, list) {
+  const p = join(dir, 'allowlist.json')
+  writeFileSync(p, JSON.stringify(list, null, 2) + '\n')
+  return p
 }
 
 let pass = 0
@@ -49,7 +70,7 @@ try {
   for (const d of ['backend/src', 'frontend/src', 'ai-service/app']) {
     mkdirSync(join(A, d), { recursive: true })
   }
-  const ra = run(['--selfcheck'], A)
+  const ra = run(['--selfcheck'], A, { QC_ALLOWLIST: join(A, 'no-such-allowlist.json') })
   check('A 缺失文件 → 退出 1', ra.status === 1, `status=${ra.status}`)
   check('A 缺失文件 → 报「allowlist 失效」', /allowlist 失效/.test(out(ra)))
 
@@ -60,7 +81,9 @@ try {
     join(B, 'ai-service/app/routers/drift.py'),
     '# TODO: 实际触发重训任务\n# TODO: 实际触发重训任务\n',
   )
-  const rb = run(['--selfcheck'], B)
+  const rb = run(['--selfcheck'], B, {
+    QC_ALLOWLIST: writeAllowlistFixture(B, SAMPLE_ALLOWLIST.slice(0, 1)),
+  })
   check('B 重复命中 → 退出 1', rb.status === 1, `status=${rb.status}`)
   check('B 重复命中 → 提示「重复命中」', /重复命中/.test(out(rb)))
 
@@ -91,10 +114,11 @@ try {
       '"""x TODO 真实场景下应替换为连通域分析 y"""',
     ].join('\n') + '\n',
   )
-  const rc = run(['--warn', '--selfcheck'], C)
+  const allowlistC = writeAllowlistFixture(C, SAMPLE_ALLOWLIST)
+  const rc = run(['--warn', '--selfcheck'], C, { QC_ALLOWLIST: allowlistC })
   check('C 干净 fixture → 退出 0', rc.status === 0, `status=${rc.status}`)
   check('C 干净 fixture → 7/7 命中', /7\/7 命中/.test(rc.stdout))
-  const rcStrict = run(['--selfcheck'], C)
+  const rcStrict = run(['--selfcheck'], C, { QC_ALLOWLIST: allowlistC })
   check('C 干净 fixture 严格模式 → 0（模拟阶段1清零后）', rcStrict.status === 0, `status=${rcStrict.status}`)
 
   // D. 真实仓库（状态无关：不硬编码「必须失败」）

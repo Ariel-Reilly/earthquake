@@ -12,9 +12,11 @@ import static org.mockito.Mockito.when;
 import cn.disasterguard.common.exception.AppException;
 import cn.disasterguard.emergency.service.EmergencyService;
 import cn.disasterguard.event.service.EventStateService;
+import cn.disasterguard.hardware.ActuatorCommandPublisher;
 import cn.disasterguard.hazard.repository.HazardPointRepository;
 import cn.disasterguard.notification.NotificationService;
 import cn.disasterguard.realtime.RealtimeBroadcastService;
+import cn.disasterguard.region.repository.RegionRepository;
 import cn.disasterguard.warning.dto.WarningCreateRequest;
 import cn.disasterguard.warning.dto.WarningDto;
 import cn.disasterguard.warning.entity.WarningEvent;
@@ -54,13 +56,20 @@ class WarningManualCreateTest {
   /** 预警落库后会尝试推进统一事件状态机；本测试只验证落库契约，状态机行为由 EventStateService 自身覆盖。 */
   @Mock
   private EventStateService eventStateService;
+  /** 广播收口点会同步沙盘执行器；本测试只验证落库与通知口径，执行器指令由 ActuatorCommandPublisherTest 覆盖。 */
+  @Mock
+  private ActuatorCommandPublisher actuatorCommandPublisher;
+  /** 解除范围改为查真实镇级行政区，本测试不涉及该路径，给个空仓储即可。 */
+  @Mock
+  private RegionRepository regionRepository;
 
   private WarningService service;
 
   @BeforeEach
   void setUp() {
     service = new WarningService(warningRepository, hazardRepository, emergencyService,
-        broadcastService, notificationService, new ObjectMapper(), eventStateService);
+        broadcastService, notificationService, new ObjectMapper(), eventStateService,
+        actuatorCommandPublisher, regionRepository);
   }
 
   private static WarningCreateRequest request(String level, String hazardType, String hazardCode) {

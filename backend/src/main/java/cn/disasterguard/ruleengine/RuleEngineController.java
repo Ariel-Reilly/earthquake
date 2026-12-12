@@ -133,6 +133,15 @@ public class RuleEngineController {
   }
 
   /**
+   * 版本历史（v1.8.0）：页面据此决定可回滚到哪个版本。
+   */
+  @GetMapping("/{id}/versions")
+  @PreAuthorize("hasAuthority('rules:view')")
+  public ApiResponse<List<RuleVersionDto>> versions(@PathVariable Long id) {
+    return ApiResponse.success(service.versions(id));
+  }
+
+  /**
    * 版本回滚
    */
   @PostMapping("/{id}/rollback")

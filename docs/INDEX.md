@@ -99,6 +99,8 @@
 | `docs/UNIFIED_EVENT_STATEMACHINE.md` | 统一事件状态机的状态与转移规则。 |
 | `docs/CDSE_SETUP.md` | 卫星数据接入配置。 |
 | `docs/HARDWARE_SANDBOX.md` | 硬件沙箱总说明与沙盘加工方案。 |
+| `docs/AI_DATA_SUPPORT.md` | AI 监测的数据支撑链路：实测优先天气、区域实测快照、无实测不出预警的边界与验证命令。 |
+| `docs/TECH_DEBT_CLOSED.md` | v1.8.0 技术债闭环：14 条真实 TODO 的落地方式、通知网关契约、规则版本回滚、融合结果库、重训任务状态与 scipy 环境修复记录。 |
 | `docs/项目结构梳理报告.md` | 项目结构专项梳理。 |
 | `docs/guides/AI_MODULE_IMPROVEMENT_20260929.md` | 操作与改进类指南（该分区唯一一份）。 |
 | `docs/reviews/` | 代码评审记录分区（目录级，历史记录）。 |

@@ -1,7 +1,7 @@
 <script setup>
 /**
  * 规则引擎管理页面
- * 独立页面入口：/dashboard/settings/rule-engine
+ * 独立页面入口：/dashboard/rule-engine
  * 也可作为 Settings 页面的 Tab
  */
 import { computed, onMounted, ref } from "vue"

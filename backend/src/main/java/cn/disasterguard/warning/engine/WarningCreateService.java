@@ -4,6 +4,7 @@ import cn.disasterguard.ai.AiServiceClient;
 import cn.disasterguard.ai.dto.FusionRiskResult;
 import cn.disasterguard.ai.service.AiAnalysisService;
 import cn.disasterguard.event.service.EventStateService;
+import cn.disasterguard.hardware.ActuatorCommandPublisher;
 import cn.disasterguard.realtime.RealtimeBroadcastService;
 import cn.disasterguard.warning.entity.RiskScoreLog;
 import cn.disasterguard.warning.entity.WarningEvent;
@@ -51,6 +52,7 @@ public class WarningCreateService {
   private final ObjectMapper objectMapper;
   private final EventStateService eventStateService;
   private final RealtimeBroadcastService realtimeBroadcastService;
+  private final ActuatorCommandPublisher actuatorCommandPublisher;
 
   /**
    * 自身代理引用（R10 P1-2）。
@@ -72,6 +74,7 @@ public class WarningCreateService {
                               ObjectMapper objectMapper,
                               EventStateService eventStateService,
                               RealtimeBroadcastService realtimeBroadcastService,
+                              ActuatorCommandPublisher actuatorCommandPublisher,
                               @org.springframework.context.annotation.Lazy WarningCreateService self) {
     this.warningRepository = warningRepository;
     this.riskScoreLogRepository = riskScoreLogRepository;
@@ -80,6 +83,7 @@ public class WarningCreateService {
     this.objectMapper = objectMapper;
     this.eventStateService = eventStateService;
     this.realtimeBroadcastService = realtimeBroadcastService;
+    this.actuatorCommandPublisher = actuatorCommandPublisher;
     this.self = self;
   }
 
@@ -261,6 +265,8 @@ public class WarningCreateService {
     } catch (Exception e) {
       log.warn("WebSocket 推送预警失败，但预警仍已创建 warningCode={}: {}", event.getWarningCode(), e.getMessage());
     }
+    // 沙盘执行器：与 WS 推送同口径（提交后），失败不反噬预警创建
+    actuatorCommandPublisher.publishState(event);
   }
 
   private RiskScoreLog buildRiskLog(String hazardCode, FusionRiskResult fusion, Map<String, Double> factors) {

@@ -169,14 +169,14 @@ devices:
     name: "A区滑坡舵机"
     type: "servo"
     hazard: "HZ-SBOX-01"
-    node: "Node-A"
+    node: "Node-C"
     metrics: ["servo_angle", "servo_speed"]
 
   - code: "SB-PUMP-01"
     name: "B区微型水泵"
     type: "pump"
     hazard: "HZ-SBOX-03"
-    node: "Node-B"
+    node: "Node-A"
     metrics: ["pump_pwm", "flow_rate"]
 
   - code: "SB-VALVE-01"
@@ -199,6 +199,37 @@ devices:
     hazard: "HZ-SBOX-03"
     node: "Node-B"
     metrics: ["ai_confidence", "ai_label"]
+
+# ------------------------------------------------------------
+# 下行：预警 -> 执行器（MQTT 指令 -> 每节点一行串口 JSON）
+#   后端在预警创建/状态变更时发布到 cmd_topic；本网关订阅后按下列路由拆成
+#   Node-A/Node-C 各自的一行 {"actuators":{...}}，固件解析后驱动执行器。
+#   字段只取白名单：pump / servo / servo2 / level / drain（见 ACTUATOR_LIMITS）。
+# ------------------------------------------------------------
+downlink:
+  enabled: true
+  cmd_topic: "disasterguard/sandbox/cmd"
+  ack_topic: "disasterguard/sandbox/cmd/ack"   # 写串口成功后回执（可选，便于平台侧留痕）
+  hazard_prefix: "HZ-SBOX"                     # 只驱动沙盘隐患点，真实业务预警不动硬件
+  routes:
+    # 水泵：剧本/手工指令用（预警不自动开泵，避免演示中真的喷水）
+    - device: "SB-PUMP-01"
+      node: "Node-A"
+      fields: ["pump"]
+    # 滑坡舵机：只有滑坡类预警（HZ-SBOX-01）才动作
+    - device: "SB-SERVO-01"
+      node: "Node-C"
+      fields: ["servo", "servo2"]
+      hazards: ["HZ-SBOX-01"]
+    # 城镇 LED 屏 / 声光报警：任何沙盘预警都响应（"*"）
+    - device: "SB-LED-01"
+      node: "Node-C"
+      fields: ["level"]
+      hazards: ["*"]
+    - device: "SB-ALARM-01"
+      node: "Node-C"
+      fields: ["level"]
+      hazards: ["*"]
 
 # ------------------------------------------------------------
 # 上报节奏
