@@ -8,17 +8,22 @@
  */
 import { computed, defineAsyncComponent } from 'vue'
 import { useAuthStore, normalizeRole } from '../stores/auth'
+import RoleConsoleSkeleton from '../components/v7/RoleConsoleSkeleton.vue'
 
 const auth = useAuthStore()
 
+/** 控制台分包异步加载：慢网时 120ms 后显示同布局骨架，快网不闪骨架。 */
+const consoleChunk = (loader) =>
+  defineAsyncComponent({ loader, loadingComponent: RoleConsoleSkeleton, delay: 120, timeout: 30000 })
+
 const CONSOLES = {
-  admin: defineAsyncComponent(() => import('./roles/AdminGovernanceConsole.vue')),
-  'system-admin': defineAsyncComponent(() => import('./roles/SystemOpsConsole.vue')),
-  'emergency-commander': defineAsyncComponent(() => import('./OverviewConsolePage.vue')),
-  attendant: defineAsyncComponent(() => import('./roles/DutyTriageConsole.vue')),
-  expert: defineAsyncComponent(() => import('./roles/ExpertReviewConsole.vue')),
-  'ai-engineer': defineAsyncComponent(() => import('./roles/AiPipelineConsole.vue')),
-  maintenance: defineAsyncComponent(() => import('./roles/FieldOpsConsole.vue')),
+  admin: consoleChunk(() => import('./roles/AdminGovernanceConsole.vue')),
+  'system-admin': consoleChunk(() => import('./roles/SystemOpsConsole.vue')),
+  'emergency-commander': consoleChunk(() => import('./OverviewConsolePage.vue')),
+  attendant: consoleChunk(() => import('./roles/DutyTriageConsole.vue')),
+  expert: consoleChunk(() => import('./roles/ExpertReviewConsole.vue')),
+  'ai-engineer': consoleChunk(() => import('./roles/AiPipelineConsole.vue')),
+  maintenance: consoleChunk(() => import('./roles/FieldOpsConsole.vue')),
 }
 
 const currentRole = computed(() => normalizeRole(auth.role || auth.user?.role))

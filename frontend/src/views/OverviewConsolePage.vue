@@ -328,12 +328,38 @@ async function reload() {
   loading.value = true
   error.value = ''
   try {
-    const [hz, ws, ds, ts, pv] = await Promise.all([
-      dashboardApi.getHazards({ page: 1, size: 200 }),
-      dashboardApi.getWarningStats(),
-      dashboardApi.getDeviceStats(),
-      dashboardApi.getTaskStats(),
-      dashboardApi.getWarningsPreview(),
+    // 所有只读接口一次并发发出：原先先等 5 个概览接口返回、再按角色串行发第二批
+    // （指挥端 4 个 / 值班待办 5 个），首屏要等两轮网络往返。权限判定是同步 computed，
+    // 第二批请求可与第一批同时发出，页面结果与展示逻辑保持不变。
+    const commanderRes = isCommander.value
+      ? Promise.all([
+          canHandleConfirmation.value ? dashboardApi.getConfirmationQueue({ page: 1, size: 6 }).catch(() => ({})) : Promise.resolve({}),
+          canOpenEmergency.value ? dashboardApi.getEmergency().catch(() => ({ incidents: [] })) : Promise.resolve({ incidents: [] }),
+          canHandleTasks.value ? dashboardApi.getTasks({ page: 1, size: 6 }).catch(() => ({})) : Promise.resolve({}),
+          canApprove.value && canOpenApprovals.value
+            ? dashboardApi.listApprovals({ status: 'pending', page: 1, size: 6 }).catch(() => ({}))
+            : Promise.resolve({}),
+        ])
+      : Promise.resolve(null)
+    const todoRes = !isCommander.value && canTodo.value
+      ? Promise.all([
+          dashboardApi.getTodoSummary().catch(() => ({})),
+          canHandleWarning.value ? dashboardApi.listMyPendingWarnings().catch(() => []) : Promise.resolve([]),
+          canHandleTasks.value ? dashboardApi.listMyOpenTasks().catch(() => []) : Promise.resolve([]),
+          canHandleConfirmation.value ? dashboardApi.listMyConfirmations().catch(() => []) : Promise.resolve([]),
+          canApprove.value ? dashboardApi.listMyApprovals().catch(() => []) : Promise.resolve([]),
+        ])
+      : Promise.resolve(null)
+    const [[hz, ws, ds, ts, pv], cqData, tdData] = await Promise.all([
+      Promise.all([
+        dashboardApi.getHazards({ page: 1, size: 200 }),
+        dashboardApi.getWarningStats(),
+        dashboardApi.getDeviceStats(),
+        dashboardApi.getTaskStats(),
+        dashboardApi.getWarningsPreview(),
+      ]),
+      commanderRes,
+      todoRes,
     ])
     hazards.value = hz?.list ?? hz?.items ?? hz?.records ?? []
     warningStats.value = ws || {}
@@ -341,17 +367,10 @@ async function reload() {
     taskStats.value = ts || {}
     const previewRows = Array.isArray(pv) ? pv : (pv?.list ?? pv?.items ?? pv?.records ?? [])
     preview.value = previewRows
-    if (isCommander.value) {
+    if (isCommander.value && cqData) {
       // 指挥端没有 todo:* 权限；只拉取当前角色确实有权查看/处置的分类，
       // 不再把无确认权限的核验事件、无编辑权限的巡检任务挂进「待我处置」。
-      const [cq, em, taskRes, approvalRes] = await Promise.all([
-        canHandleConfirmation.value ? dashboardApi.getConfirmationQueue({ page: 1, size: 6 }).catch(() => ({})) : Promise.resolve({}),
-        canOpenEmergency.value ? dashboardApi.getEmergency().catch(() => ({ incidents: [] })) : Promise.resolve({ incidents: [] }),
-        canHandleTasks.value ? dashboardApi.getTasks({ page: 1, size: 6 }).catch(() => ({})) : Promise.resolve({}),
-        canApprove.value && canOpenApprovals.value
-          ? dashboardApi.listApprovals({ status: 'pending', page: 1, size: 6 }).catch(() => ({}))
-          : Promise.resolve({}),
-      ])
+      const [cq, em, taskRes, approvalRes] = cqData
       const cqRows = cq?.list ?? cq?.items ?? cq?.records ?? []
       const incidents = Array.isArray(em) ? em : (em?.incidents ?? em?.list ?? em?.records ?? [])
       const taskRows = taskRes?.list ?? taskRes?.items ?? taskRes?.records ?? []
@@ -389,14 +408,8 @@ async function reload() {
           triggeredAt: a.triggeredAt,
         }))
         : []
-    } else if (canTodo.value) {
-      const [td, tw, tt, tc, ta] = await Promise.all([
-        dashboardApi.getTodoSummary().catch(() => ({})),
-        canHandleWarning.value ? dashboardApi.listMyPendingWarnings().catch(() => []) : Promise.resolve([]),
-        canHandleTasks.value ? dashboardApi.listMyOpenTasks().catch(() => []) : Promise.resolve([]),
-        canHandleConfirmation.value ? dashboardApi.listMyConfirmations().catch(() => []) : Promise.resolve([]),
-        canApprove.value ? dashboardApi.listMyApprovals().catch(() => []) : Promise.resolve([]),
-      ])
+    } else if (canTodo.value && tdData) {
+      const [td, tw, tt, tc, ta] = tdData
       todo.value = td || {}
       todoWarnings.value = tw?.list ?? tw?.items ?? tw?.records ?? []
       todoTasks.value = tt?.list ?? tt?.items ?? tt?.records ?? []

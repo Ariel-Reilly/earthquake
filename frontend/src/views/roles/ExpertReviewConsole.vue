@@ -9,6 +9,7 @@ import {
   Activity, BarChart3, BookOpen, CheckCircle2, ClipboardCheck, FileCheck, FileText, RefreshCw,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
 import { fmtDate, rowsOf, safeLoad, stateLabel, statusTone, textOf } from '../../utils/roleConsole'
 
 const router = useRouter()
@@ -121,7 +122,7 @@ onMounted(load)
       <button class="rp-btn" type="button" @click="load">重试</button>
     </div>
 
-    <div v-if="loading" class="rp-load">正在整理待复核材料…</div>
+    <RoleConsoleSkeleton v-if="loading" />
 
     <div v-else class="exp-grid">
       <!-- 左：待复核队列 -->

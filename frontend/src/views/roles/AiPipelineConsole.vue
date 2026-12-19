@@ -9,6 +9,7 @@ import {
   Activity, Bot, Cpu, Database, ListChecks, Monitor, Network, Radio, RefreshCw, Server,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
 import { fmtDate, rowsOf, safeLoad, statusTone, textOf } from '../../utils/roleConsole'
 
 const router = useRouter()
@@ -121,7 +122,7 @@ onMounted(load)
       <button class="rp-btn" type="button" @click="load">重试</button>
     </div>
 
-    <div v-if="loading" class="rp-load">正在汇总数据管道与模型状态…</div>
+    <RoleConsoleSkeleton v-if="loading" />
 
     <template v-else>
       <!-- 工程流水线：6 段横向链路 -->

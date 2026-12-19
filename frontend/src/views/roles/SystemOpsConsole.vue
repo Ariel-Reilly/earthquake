@@ -9,6 +9,7 @@ import {
   AlertTriangle, Database, Gauge, Monitor, RefreshCw, ScrollText, Server, Settings, Users,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
 import { fmtDate, fmtUptime, rowsOf, safeLoad, textOf } from '../../utils/roleConsole'
 
 const router = useRouter()
@@ -88,7 +89,7 @@ onMounted(load)
       <button class="rp-btn" type="button" @click="load">重试</button>
     </div>
 
-    <div v-if="loading" class="rp-load">正在探测依赖服务与系统水位…</div>
+    <RoleConsoleSkeleton v-if="loading" />
 
     <template v-else>
       <!-- 遥测轨：左侧大读数，右侧细分隔条 -->

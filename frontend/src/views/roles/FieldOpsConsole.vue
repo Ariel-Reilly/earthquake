@@ -10,6 +10,7 @@ import {
   RefreshCw, Route, Wrench, Zap,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
 import { getAuthUser } from '../../stores/auth'
 import { fmtDate, rowsOf, safeLoad, statusTone, textOf } from '../../utils/roleConsole'
 
@@ -135,7 +136,7 @@ onMounted(load)
       <button class="rp-btn" type="button" @click="load">重试</button>
     </div>
 
-    <div v-if="loading" class="rp-load">正在读取设备状态与现场任务…</div>
+    <RoleConsoleSkeleton v-if="loading" />
 
     <template v-else>
       <!-- 设备状态横条：大号数字，适合现场快速扫读 -->

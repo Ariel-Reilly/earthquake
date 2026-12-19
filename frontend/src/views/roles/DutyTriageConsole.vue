@@ -9,6 +9,7 @@ import {
   Activity, Bell, ClipboardCheck, ClipboardList, MapPin, RefreshCw, Route, Shield, Sparkles, Siren, Zap,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
 import { getRoleLabel, useAuthStore } from '../../stores/auth'
 import { fmtDate, rowsOf, safeLoad, stateLabel, statusTone, textOf } from '../../utils/roleConsole'
 
@@ -118,7 +119,7 @@ onMounted(load)
       <button class="rp-btn" type="button" @click="load">重试</button>
     </div>
 
-    <div v-if="loading" class="rp-load">正在同步值班队列与待办统计…</div>
+    <RoleConsoleSkeleton v-if="loading" />
 
     <div v-else class="duty-grid">
       <!-- 左：受理队列 -->

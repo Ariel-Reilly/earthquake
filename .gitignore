@@ -272,3 +272,6 @@ hardware-sandbox/firmware/**/wifi_config.h
 hardware-sandbox/gateway/config.local.yaml
 
 ai-service/models/pretrained/
+
+# 本地提交说明临时文件
+/.git-commit-msg.txt

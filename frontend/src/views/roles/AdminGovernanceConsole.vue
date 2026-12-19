@@ -10,6 +10,7 @@ import {
   Settings, ShieldCheck, UserCheck, Users,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
 import { useAuthStore, getRoleLabel } from '../../stores/auth'
 import { fmtDate, normalizedRole, rowsOf, safeLoad, textOf } from '../../utils/roleConsole'
 
@@ -127,7 +128,7 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-if="loading" class="rp-load">正在读取平台治理数据…</div>
+    <RoleConsoleSkeleton v-if="loading" />
 
     <div v-else class="adm-grid">
       <!-- 左侧：角色编制 + 审计流水 -->

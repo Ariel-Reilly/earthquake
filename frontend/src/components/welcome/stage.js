@@ -520,17 +520,6 @@ export function createWelcomeStage(root, options = {}) {
     })
   }
 
-  /* 四张近景必须提前解码，点开时才不会是上一张图或空白 */
-  const nearReady = [false, false, false, false]
-  NEAR.forEach((u, k) => {
-    const im = new Image()
-    im.onload = () => {
-      nearReady[k] = true
-      if (im.decode) im.decode().catch(() => {})
-    }
-    im.src = u
-  })
-
   const timers = new Set()
   function later(fn, ms) {
     const id = setTimeout(() => {
@@ -539,6 +528,31 @@ export function createWelcomeStage(root, options = {}) {
     }, ms)
     timers.add(id)
     return id
+  }
+
+  /* 四张近景影像延迟预解码：
+     原先初始化时立即并发拉 4 张（≈2.2MB），会与欢迎页主影像 geo-web 抢带宽；
+     改为浏览器空闲后逐张加载（首张立即、其余间隔 120ms），点击点位时若尚未就绪
+     仍由 openFocus 里的 load 兜底等待，展示效果不变。 */
+  const nearReady = [false, false, false, false]
+  let nearPrefetchIdle = null
+  let nearPrefetchAborted = false
+  function preloadNear(k) {
+    if (nearPrefetchAborted || k >= NEAR.length) return
+    const im = new Image()
+    im.onload = () => {
+      nearReady[k] = true
+      if (im.decode) im.decode().catch(() => {})
+      later(() => preloadNear(k + 1), 120)
+    }
+    im.onerror = () => later(() => preloadNear(k + 1), 120)
+    im.src = NEAR[k]
+  }
+  const startNearPrefetch = () => preloadNear(0)
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    nearPrefetchIdle = window.requestIdleCallback(startNearPrefetch, { timeout: 1800 })
+  } else {
+    later(startNearPrefetch, 600)
   }
 
   let cutLoad = null
@@ -738,6 +752,10 @@ export function createWelcomeStage(root, options = {}) {
 
   /* 卸载：停 rAF / 定时器 / 监听，并把近景层状态复位 */
   return function destroy() {
+    nearPrefetchAborted = true
+    if (nearPrefetchIdle !== null && typeof window.cancelIdleCallback === 'function') {
+      window.cancelIdleCallback(nearPrefetchIdle)
+    }
     cancelAnimationFrame(loopId)
     flyIds.forEach((fn) => fn())
     clearInterval(lightTimer)
