@@ -4,10 +4,15 @@
 
 ## 脚本一览
 
-> ⚠️ **样本来源如实标注（2026-11-06）**：目前只有 `train_crack_yolo.py` 使用真实人工标注数据集
-> （`datasets/disaster-v2`，770 图 / 2632 实例）。其余脚本的 `synthesize_sample*()` 用 `random`
-> 合成训练样本，**对外不得宣称「基于真实监测数据训练」**。`train_xgboost` 已默认
-> `allow_synthetic=False`，只有带 `factors` 的真实反馈样本才会进训练集。
+> **样本来源如实标注（2026-12-18 更新）**：
+> - `train_crack_yolo.py`：真实人工标注数据集 `datasets/disaster-v2`（770 图 / 2632 实例），
+>   默认从 `models/pretrained/yolov8n.pt` 预训练权重微调，`--export-onnx` 覆盖线上 ONNX 前自动备份到 `models/history/`。
+> - `train_lstm_displacement.py`：真实监测时序 `datasets/lstm-displacement/device_metric.csv`
+>   （PostgreSQL `device_metric` 表导出的 1215 条 `SB-GNSS-01` 位移速率，由 `scripts/dataset/export_lstm_dataset.py` 生成），
+>   默认拒绝合成数据，只有显式 `--allow-synthetic` 才会合成；训练产物写 `lstm_displacement.pt / .norm.json / .meta.json`。
+> - `app/training/train_xgboost.py`：真实带特征反馈样本（`feedback_real`），不足 50 条则跳过；
+>   仅显式 `--allow-synthetic`（或界面选 `feedback_augmented`）才用物理规则合成补足，并在 meta 标注合成比例。
+> - 旧的 `train_fusion_v1/v2`、`train_comprehensive_v1`、`train_isolation_forest` 等脚本仍保留合成默认行为，不再作为线上主训练入口。
 
 | 脚本 | 版本 | 目标模型 | 状态 | 训练样本来源 |
 |------|------|---------|------|---------|
@@ -16,9 +21,10 @@
 | `train_fusion_v1.py` | v1 | xgboost_fusion.json | ⚠️ 已废弃（二分类） | 合成 |
 | `train_fusion_v2.py` | v2 | xgboost_fusion.json | ⚠️ 已废弃（概率） | 合成 |
 | `train_fusion_v3.py` | v3.0.0 | xgboost_fusion.json | ⚠️ 可运行，合成样本 | 合成 |
-| `train_crack_yolo.py` | — | yolo_crack.onnx | ✅ 真实标注数据集 | disaster-v2（人工标注） |
+| `train_crack_yolo.py` | — | yolo_crack.onnx | ✅ 真实标注数据集 | disaster-v2（人工标注，770 图/2632 框） |
 | `train_isolation_forest.py` | — | isolation_forest.joblib | ⚠️ 可运行，默认合成 | 合成（可传真实 CSV 覆盖） |
-| `train_lstm_displacement.py` | — | lstm_displacement.pt | ⚠️ 可运行，默认合成 | 合成（可传真实 CSV 覆盖） |
+| `train_lstm_displacement.py` | 1.1.0 | lstm_displacement.pt | ✅ 真实监测时序 | `datasets/lstm-displacement/device_metric.csv`（1215 条） |
+| `app/training/train_xgboost.py` | — | xgboost_fusion.json | ✅ 真实反馈优先 | 带设备特征的官方反馈；`--allow-synthetic` 时补足 |
 
 ## 输出目录
 
@@ -51,6 +57,21 @@
 
     python scripts/training/train_comprehensive_v2.py
     python scripts/training/train_fusion_v3.py
+
+本机真实训练（与后端 `/api/ai/drift/retrain` 三模型族调度保持一致）：
+
+    # LSTM：真实位移速率时序（默认读 datasets/lstm-displacement/device_metric.csv）
+    .venv/Scripts/python.exe scripts/training/train_lstm_displacement.py \
+        --data datasets/lstm-displacement/device_metric.csv --metric displacement_rate \
+        --input-size 30 --horizon 7 --hidden-size 64 --epochs 40 --lr 0.001
+
+    # YOLO：disaster-v2 真实标注集，默认用 models/pretrained/yolov8n.pt
+    .venv/Scripts/python.exe scripts/training/train_crack_yolo.py \
+        --data datasets/disaster-v2 --epochs 30 --imgsz 640 --batch 16 --workers 0 --device cpu
+
+    # 训练任务面板同款（YOLO 1 epoch 冒烟，不覆盖线上 ONNX）
+    .venv/Scripts/python.exe scripts/training/train_crack_yolo.py \
+        --data datasets/disaster-v2 --epochs 1 --imgsz 160 --batch 32 --workers 0 --device cpu --no-plots
 
 从 `scripts/training/` 运行也可，路径计算基于 `__file__`。
 

@@ -54,24 +54,36 @@ public class DbUserDetailsService implements UserDetailsService {
     this.devPasswordHash = passwordEncoder.encode(DEV_PASSWORD_PLAIN);
   }
 
+  private static final java.util.regex.Pattern PHONE_PATTERN =
+      java.util.regex.Pattern.compile("^1[3-9]\\d{9}$");
+
   @Override
   public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-    SysUser user = userRepository.findByUsername(username).orElse(null);
+    String key = username == null ? "" : username.trim();
+    // 支持三种登录标识：用户名 / 手机号 / 邮箱
+    SysUser user = userRepository.findByUsername(key).orElse(null);
+    if (user == null && PHONE_PATTERN.matcher(key).matches()) {
+      user = userRepository.findFirstByPhone(key).orElse(null);
+    }
+    if (user == null && key.contains("@")) {
+      user = userRepository.findFirstByEmailIgnoreCase(key).orElse(null);
+    }
     if (user != null) {
       if (!"启用".equals(user.getStatus())) {
-        throw new UsernameNotFoundException("用户已被禁用: " + username);
+        throw new UsernameNotFoundException("用户已被禁用: " + user.getUsername());
       }
+      // 统一返回规范用户名作为认证主体，后续 token subject / 会话记录都使用真实用户名
       return buildDetails(user.getUsername(), user.getPasswordHash(), user.getRoleCode());
     }
     // DB 未命中 → fallback 到开发账号（dev-users-enabled 默认 false，生产需显式开启）
     if (devUsersEnabled) {
-      String role = guessRole(username);
+      String role = guessRole(key);
       if (role != null) {
         // 使用 BCrypt hash，AuthController 会统一校验密码是否匹配 DEV_PASSWORD_PLAIN（123456）
-        return buildDetails(username, devPasswordHash, role);
+        return buildDetails(key, devPasswordHash, role);
       }
     }
-    throw new UsernameNotFoundException("用户不存在: " + username);
+    throw new UsernameNotFoundException("用户不存在: " + key);
   }
 
   private String guessRole(String username) {

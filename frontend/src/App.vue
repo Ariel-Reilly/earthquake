@@ -4,6 +4,10 @@ import { useRoute } from 'vue-router'
 import ErrorBoundary from './components/common/ErrorBoundary.vue'
 import RuntimeModeBadge from './components/common/RuntimeModeBadge.vue'
 import { useGlassSkin } from './composables/useGlassSkin'
+import { useTheme } from './composables/useTheme'
+
+// 启动时应用已保存的深浅主题，避免首屏闪深色 / data-theme 缺失
+useTheme()
 
 /**
  * AI 助手懒加载（P8-2 首屏瘦身）。

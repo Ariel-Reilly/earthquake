@@ -4,11 +4,7 @@ import { useRouter } from 'vue-router'
 import {
   Database,
   GitBranch,
-  Gauge,
-  Layers3,
   MapPin,
-  MountainSnow,
-  Cpu,
   Trash2,
   X,
   PencilLine,
@@ -16,11 +12,10 @@ import {
   Bot,
   Check,
   ChevronRight,
-  Clock,
-  ClipboardCheck,
   History,
   Loader2,
   RefreshCw,
+  Search as SearchIcon,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -29,14 +24,13 @@ import {
   Wind,
 } from 'lucide-vue-next'
 import PermissionButton from '../../components/PermissionButton.vue'
-import SkeletonList from '../../components/common/SkeletonList.vue'
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import { useHazardList } from '../../composables/useHazardList'
 import { getRealtimeState, onRealtimeUpdate } from '../../services/realtimeService'
 import { useEscapeClose } from '../../composables/useEscapeClose'
 import { dashboardApi } from '../../services/dashboardApi'
 import { hasPermission, getAuthUser } from '../../stores/auth'
-import { normalizeHazardType } from '../../utils/hazardTypes'
+import { normalizeHazardType, hazardTypeLabel } from '../../utils/hazardTypes'
 import { warningLevelTone } from '../../utils/warningLevel'
 import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
 
@@ -400,6 +394,8 @@ async function submitTransfer() {
  * 用于转派选择时的下拉菜单填充
  */
 async function loadAvailableOperators() {
+  // 无用户查看权限的角色（值班员/专家/运维等）不请求 /api/users，避免必然的 403
+  if (!has('users:view')) return []
   try {
     const data = await dashboardApi.getUsers({})
     const raw = Array.isArray(data) ? data : (data?.records ?? data?.items ?? data?.list ?? [])
@@ -446,6 +442,37 @@ function severityColor(level) {
   if (text.includes('中')) return 'yellow'
   if (text.includes('低') || text.includes('关注')) return 'blue'
   return 'gray'
+}
+
+/** 行点击只切换右侧详情，不再弹遮罩（参考稿：列表常驻 + 右侧 rail） */
+function selectHazard(point) {
+  selected.value = point
+  drawerOpen.value = false
+}
+
+/** 等级 / 状态 → .b-tag 语义色（纯文字） */
+function toneTag(level) {
+  const c = severityColor(level)
+  if (c === 'red' || c === 'orange') return 'is-red'
+  if (c === 'yellow') return 'is-yellow'
+  if (c === 'blue' || c === 'teal' || c === 'green') return 'is-green'
+  return 'is-muted'
+}
+
+function toneDot(level) {
+  const t = toneTag(level)
+  if (t === 'is-red') return 'is-red'
+  if (t === 'is-yellow') return 'is-yellow'
+  if (t === 'is-muted') return 'is-muted'
+  return ''
+}
+
+function toneBar(level) {
+  const t = toneTag(level)
+  if (t === 'is-red') return 'is-red'
+  if (t === 'is-yellow') return 'is-yellow'
+  if (t === 'is-muted') return ''
+  return 'is-green'
 }
 
 function fmtRelTime(iso) {
@@ -522,449 +549,444 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="hazards-page-root">
-    <!-- Tab 切换器 -->
-    <div class="tab-switcher">
-      <button
-        v-for="tab in ['all', 'pending', 'ai-monitor']"
-        :key="tab"
-        :class="{ active: currentTab === tab }"
-        @click="currentTab = tab"
-      >
-        <span v-if="tab === 'all'">全部灾害</span>
-        <span v-else-if="tab === 'pending'">待确认</span>
-        <span v-else>AI 监测</span>
-      </button>
+  <div class="b-page is-locked">
+    <header class="b-head">
+      <h1>灾害事件</h1>
+      <span class="b-head-meta">
+        <template v-if="currentTab === 'pending'">
+          待确认 {{ confirmationState.queue.pending ?? 0 }} 条 · 队列 {{ confirmationState.queue.total ?? confirmationState.queue.items.length }} 条
+        </template>
+        <template v-else>
+          共 {{ paging.total }} 处 · 当前筛选 {{ filteredBySource.length }} 处 · 第 {{ paging.page }}/{{ paging.pages || 1 }} 页
+        </template>
+      </span>
+      <div class="b-head-actions">
+        <template v-if="currentTab === 'pending'">
+          <button type="button" class="b-btn is-icon" title="刷新" aria-label="刷新队列" :disabled="confirmationState.loading" @click="loadConfirmationQueue">
+            <RefreshCw :size="14" :class="{ spin: confirmationState.loading }" aria-hidden="true" />
+          </button>
+        </template>
+        <template v-else>
+          <PermissionButton v-if="userRole !== 'maintenance'" permission="hazards:create" :icon="PencilLine" @click="({ allowed, reason }) => allowed ? emit('notify', '新增灾害点表单已打开') : emit('notify', reason)">新增</PermissionButton>
+          <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已同步灾害点数据') : emit('notify', reason)">同步数据</PermissionButton>
+        </template>
+      </div>
+    </header>
+
+    <!-- 视图切换 + 筛选 -->
+    <div class="b-bar">
+      <div class="b-tabs" role="tablist" aria-label="灾害事件视图">
+        <button
+          v-for="tab in [{ key: 'all', label: '全部灾害' }, { key: 'pending', label: '待确认' }, { key: 'ai-monitor', label: 'AI 监测' }]"
+          :key="tab.key"
+          type="button"
+          role="tab"
+          class="b-tab"
+          :class="{ 'is-active': currentTab === tab.key }"
+          :aria-selected="currentTab === tab.key"
+          @click="currentTab = tab.key"
+        >{{ tab.label }}</button>
+      </div>
+      <span class="b-bar-spacer" aria-hidden="true"></span>
+
+      <!-- 全部灾害 / AI 监测：等级 + 来源 -->
+      <template v-if="currentTab !== 'pending'">
+        <div class="b-tabs" role="tablist" aria-label="按风险等级筛选">
+          <button
+            v-for="item in ['全部', '高风险', '关注', '正常']"
+            :key="item"
+            type="button"
+            role="tab"
+            class="b-tab"
+            :class="{ 'is-active': levelFilter === item }"
+            :aria-selected="levelFilter === item"
+            @click="setLevelFilter(item); loadData(1)"
+          >{{ item }}</button>
+        </div>
+        <select class="b-select" :value="sourceFilter" aria-label="按来源筛选" @change="sourceFilter = $event.target.value">
+          <option value="all">全部来源</option>
+          <option value="AI_MONITOR">AI 监测</option>
+          <option value="MANUAL">人工新增</option>
+        </select>
+      </template>
+
+      <!-- 待确认：状态下拉 + 类型 + 等级 + 搜索 -->
+      <template v-else>
+        <select v-model="confirmationState.filterStatus" class="b-select" aria-label="按状态筛选">
+          <option v-for="t in statusTabs" :key="t.label" :value="t.value">{{ t.label }}</option>
+        </select>
+        <select v-model="confirmationState.filterType" class="b-select" aria-label="按灾害类型筛选">
+          <option value="">全部类型</option>
+          <option>滑坡</option><option>崩塌</option><option>泥石流</option><option>地裂缝</option><option>地面沉降</option>
+        </select>
+        <select v-model="confirmationState.filterLevel" class="b-select" aria-label="按风险等级筛选">
+          <option value="">全部等级</option>
+          <option>高风险</option><option>关注</option><option>正常</option>
+        </select>
+        <label class="b-search">
+          <SearchIcon :size="14" aria-hidden="true" />
+          <input v-model="confirmationState.searchKeyword" class="b-input" placeholder="搜索灾害名 / 编号" />
+        </label>
+      </template>
     </div>
 
-    <!-- 全部灾害 Tab -->
-    <template v-if="currentTab === 'all' || currentTab === 'ai-monitor'">
-      <div class="content-grid">
-        <section class="panel warning-panel" data-tier="m2">
-          <div class="panel-header compact">
-            <div>
-              <h2>灾害点列表</h2>
-            </div>
-            <div class="heading-actions">
-              <PermissionButton v-if="userRole !== 'maintenance'" permission="hazards:create" :icon="PencilLine" @click="({ allowed, reason }) => allowed ? emit('notify', '新增灾害点表单已打开') : emit('notify', reason)">新增</PermissionButton>
-              <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已同步灾害点数据') : emit('notify', reason)">同步数据</PermissionButton>
-            </div>
+    <!-- 全部灾害 / AI 监测 -->
+    <template v-if="currentTab !== 'pending'">
+      <div v-if="(currentTab === 'ai-monitor' || sourceFilter === 'AI_MONITOR') && (aiMonitorCount > 0 || sourceFilter === 'AI_MONITOR')" class="b-ribbon">
+        <i aria-hidden="true" />
+        <strong>AI 实时监测</strong>
+        <span>已发现 {{ aiMonitorCount }} 个灾害点</span>
+        <span v-if="lastAiDetectedAt">最新 {{ fmtRelTime(lastAiDetectedAt) }}</span>
+      </div>
+
+      <div class="b-split hz-split">
+        <section class="b-sec">
+          <div class="b-sec-h">
+            灾害点列表
+            <span class="d">{{ filteredBySource.length }} 处 · 共 {{ paging.total }} 处</span>
           </div>
-          <div v-if="loading" class="loading-container">
-            <SkeletonList :count="4" layout="vertical" />
-          </div>
-          <template v-else>
-            <div class="map-toolbar">
-              <div class="map-legend">
-                <button v-for="item in ['全部', '高风险', '关注', '正常']" :key="item" :class="{ selected: levelFilter === item }" @click="setLevelFilter(item); loadData(1)">
-                  <span :class="item === '全部' ? 'all-dot' : item === '高风险' ? 'danger-dot' : item === '关注' ? 'warn-dot' : 'safe-dot'"></span>{{ item }}
-                </button>
-              </div>
-              <div class="map-tools">
-                <button
-                  v-for="item in [{ key: 'all', label: '全部来源' }, { key: 'AI_MONITOR', label: 'AI 监测' }, { key: 'MANUAL', label: '人工新增' }]"
-                  :key="item.key"
-                  :class="{ 'source-active': sourceFilter === item.key }"
-                  @click="sourceFilter = item.key"
+
+          <div class="b-table-wrap">
+            <div v-if="loading" class="b-empty">正在加载灾害点…</div>
+            <table v-else class="b-table">
+              <thead>
+                <tr>
+                  <th>灾害点</th>
+                  <th style="width: 140px">所属辖区</th>
+                  <th style="width: 84px">类型</th>
+                  <th style="width: 76px">等级</th>
+                  <th style="width: 64px">AI</th>
+                  <th style="width: 92px">当前状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="!filteredBySource.length">
+                  <td colspan="6">
+                    <div class="b-empty">{{ currentTab === 'ai-monitor' ? '暂无 AI 监测灾害' : '当前条件下没有匹配的灾害点' }}</div>
+                  </td>
+                </tr>
+                <tr
+                  v-for="point in filteredBySource"
+                  v-else
+                  :key="point.id"
+                  :class="{ 'is-selected': point.id === selected?.id }"
+                  @click="selectHazard(point)"
                 >
-                  <span v-if="item.key !== 'all'" :class="`source-dot source-${item.key}`"></span>{{ item.label }}
-                </button>
-              </div>
-            </div>
-
-            <div v-if="(currentTab === 'ai-monitor' || sourceFilter === 'AI_MONITOR') && (aiMonitorCount > 0 || sourceFilter === 'AI_MONITOR')" class="ai-monitor-bar">
-              <Cpu :size="14" />
-              <span class="ai-monitor-text">
-                AI 实时监测：已发现 <strong>{{ aiMonitorCount }}</strong> 个灾害点
-                <small v-if="lastAiDetectedAt"> · 最新 {{ fmtRelTime(lastAiDetectedAt) }}</small>
-              </span>
-            </div>
-
-            <div v-if="filteredBySource.length" class="warning-list">
-              <article v-for="point in filteredBySource" :key="point.id" class="warning-item" @click="openDetail(point)">
-                <div class="warning-symbol" :class="point.level === '高风险' ? 'orange' : point.level === '关注' ? 'yellow' : 'blue'">{{ point.level === '高风险' ? '!' : point.level === '关注' ? '?' : '✓' }}</div>
-                <div class="warning-body">
-                  <div class="warning-title">
-                    <strong>{{ point.name }}</strong>
-                    <span :class="point.level === '高风险' ? 'orange' : point.level === '关注' ? 'yellow' : 'blue'">{{ point.level }}</span>
-                    <span
-                      v-if="point.source === 'AI_MONITOR'"
-                      class="source-badge source-ai"
-                      :title="point.discoveredAt ? `AI 于 ${fmtRelTime(point.discoveredAt)} 首次识别` : 'AI 实时监测识别'"
-                    >
-                      <Cpu :size="10" />AI 实时监测
+                  <td>
+                    <span class="b-cell-main">
+                      <i class="b-bar-mark" :class="toneBar(point.level)" aria-hidden="true"></i>
+                      <span>
+                        <span class="b-cell-title">{{ point.name }}</span>
+                        <span class="b-cell-sub">
+                          {{ point.id ? `#${point.id}` : hazardTypeLabel(point.type) }}<template v-if="point.source === 'AI_MONITOR'"> · AI 实时</template>
+                        </span>
+                      </span>
                     </span>
-                    <span
-                      v-if="point.aiScore != null"
-                      :class="`ai-tag ai-tag-${(point.aiLevel || '').toLowerCase()}`"
-                      :title="`AI 综合分 ${Number(point.aiScore).toFixed(1)} / 100`"
-                    >
-                      <Cpu :size="10" />AI {{ aiLevelLabel(point.aiLevel) }} {{ Number(point.aiScore).toFixed(0) }}
-                    </span>
-                  </div>
-                  <p>{{ point.type }} · {{ point.owner }} · {{ point.status }}</p>
-                  <small>
-                    <MapPin :size="12" />
-                    {{ point.distance }} · {{ point.lon }}, {{ point.lat }}
-                    <span v-if="point.discoveredAt && point.source === 'AI_MONITOR'"> · 发现 {{ fmtRelTime(point.discoveredAt) }}</span>
-                  </small>
-                </div>
-              </article>
-            </div>
-            <div v-else class="panel-empty" style="padding: 0 20px 18px; color: var(--c-text-2);">
-              <template v-if="currentTab === 'ai-monitor'">
-                暂无 AI 监测灾害
-              </template>
-              <template v-else>当前条件下没有匹配的灾害点</template>
-            </div>
-            <div class="panel-footer pagination-bar">
-              <span>共 {{ paging.total }} 条 · 第 {{ paging.page }}/{{ paging.pages || 1 }} 页</span>
-              <div class="detail-utility">
-                <button class="secondary-btn" :disabled="paging.page <= 1" @click="changePage(-1)">上一页</button>
-                <button class="secondary-btn" :disabled="paging.page >= (paging.pages || 1)" @click="changePage(1)">下一页</button>
-              </div>
-            </div>
-          </template>
-        </section>
-
-        <section class="panel system-panel is-group">
-          <div class="panel-header compact">
-            <div>
-              <h2>灾害点详情</h2>
-            </div>
-            <span class="health-label"><i></i>{{ selected?.level || '未选择' }}</span>
-          </div>
-          <template v-if="selected">
-            <div class="system-list">
-              <div><span><MountainSnow :size="16" />点位名称</span><strong>{{ selected.name }}</strong></div>
-              <div><span><Layers3 :size="16" />灾害类型</span><strong>{{ selected.type }}</strong></div>
-              <div><span><MapPin :size="16" />所属辖区</span><strong>{{ selected.owner }}</strong></div>
-              <div><span><Gauge :size="16" />当前状态</span><strong>{{ selected.status }}</strong></div>
-            </div>
-            <div class="task-summary">
-              <div class="progress-ring"><span>{{ selected.level === '高风险' ? '86' : selected.level === '关注' ? '63' : '41' }}<small>%</small></span></div>
-              <div class="task-overview">
-                <strong>{{ selected.distance }}</strong>
-                <span>与值守中心距离</span>
-                <div class="task-bars"><i style="width: 72%"></i></div>
-                <p>最近巡检时间：今天 09:30</p>
-              </div>
-            </div>
-            <div class="heading-actions" style="padding: 0 20px 18px; justify-content: flex-end;">
-              <button
-                v-if="selected.eventCode"
-                class="secondary-btn"
-                @click="openEventOverview"
-                title="查看完整事件全貌（血缘、状态机）"
-              >
-                <GitBranch :size="14" /> 查看事件全貌
-              </button>
-              <button class="secondary-btn" @click="createTaskForSelected">创建任务</button>
-              <PermissionButton permission="hazards:delete" :icon="Trash2" @click="({ allowed, reason }) => allowed ? emit('notify', `已删除 ${selected?.name}`) : emit('notify', reason)">删除</PermissionButton>
-              <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已生成灾害点巡检记录') : emit('notify', reason)">生成巡检记录</PermissionButton>
-              <button class="primary-btn" @click="openRouteDetail">查看完整档案</button>
-            </div>
-          </template>
-          <div v-else class="panel-empty" style="padding: 0 20px 18px; color: var(--c-text-2);">暂无灾害点数据</div>
-        </section>
-      </div>
-
-      <div v-if="drawerOpen && selected" class="modal-backdrop" @click.self="closeDrawer">
-        <div class="modal">
-          <div class="modal-head">
-            <div><h2>{{ selected.name }}</h2></div>
-            <button aria-label="关闭抽屉" title="关闭抽屉" @click="closeDrawer"><X :size="18" /></button>
-          </div>
-          <label>空间坐标<input :value="`${selected.lon}, ${selected.lat}`" readonly /></label>
-          <label>当前状态<input :value="selected.status" readonly /></label>
-          <label>风险等级<input :value="selected.level" readonly /></label>
-          <label v-if="selected.eventCode">
-            <span>统一事件号</span>
-            <input :value="selected.eventCode" readonly />
-            <small class="event-state-tag" :data-state="selected.eventState">
-              {{ selected.eventState || '—' }}
-            </small>
-          </label>
-          <div class="modal-foot">
-            <button class="secondary-btn" @click="closeDrawer">关闭</button>
-            <button
-              v-if="selected.eventCode"
-              class="secondary-btn"
-              @click="openEventOverview"
-              title="查看完整事件全貌（血缘、状态机）"
-            >
-              <GitBranch :size="14" /> 查看事件全貌
-            </button>
-            <button class="primary-btn" @click="openRouteDetail">查看完整档案</button>
-          </div>
-        </div>
-      </div>
-    </template>
-
-    <!-- 待确认 Tab -->
-    <template v-else-if="currentTab === 'pending'">
-      <div class="workbench-shell">
-        <section class="panel queue-panel" data-tier="m2">
-          <header class="panel-head">
-            <div>
-              <h2><ClipboardCheck :size="18" />待确认队列</h2>
-            </div>
-            <button class="icon-btn" :title="'刷新'" @click="loadConfirmationQueue" :disabled="confirmationState.loading">
-              <RefreshCw :size="16" :class="{ spin: confirmationState.loading }" />
-            </button>
-          </header>
-
-          <div class="status-tabs">
-            <button
-              v-for="t in statusTabs"
-              :key="t.label"
-              class="tab-btn"
-              :class="{ active: (confirmationState.filterStatus === t.value) || (t.value === '' && !confirmationState.filterStatus) }"
-              @click="confirmationState.filterStatus = t.value"
-            >{{ t.label }}</button>
+                  </td>
+                  <td class="b-muted">{{ point.owner }}</td>
+                  <td class="b-muted">{{ hazardTypeLabel(point.type) }}</td>
+                  <td><span class="b-tag" :class="toneTag(point.level)">{{ point.level }}</span></td>
+                  <td class="b-num b-muted">{{ point.aiScore != null ? Number(point.aiScore).toFixed(0) : '—' }}</td>
+                  <td><span class="b-tag" :class="toneTag(point.status)">{{ point.status }}</span></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
-          <div class="filter-row">
-            <select v-model="confirmationState.filterType">
-              <option value="">全部类型</option>
-              <option>滑坡</option><option>崩塌</option><option>泥石流</option><option>地裂缝</option><option>地面沉降</option>
-            </select>
-            <select v-model="confirmationState.filterLevel">
-              <option value="">全部等级</option>
-              <option>高风险</option><option>关注</option><option>正常</option>
-            </select>
-            <input v-model="confirmationState.searchKeyword" placeholder="搜索灾害名 / 编号" />
-          </div>
-
-          <div v-if="confirmationState.loading && !confirmationState.queue.items.length" class="empty-state">
-            <Loader2 :size="22" class="spin" />
-            <p>正在加载待确认事件…</p>
-          </div>
-          <div v-else-if="!filteredConfirmationItems.length" class="empty-state">
-            <ShieldCheck :size="22" />
-            <p>队列已清空</p>
-          </div>
-          <ul v-else class="queue-list">
-            <li
-              v-for="item in filteredConfirmationItems"
-              :key="item.id"
-              :class="{ active: confirmationState.selected?.id === item.id }"
-              @click="selectConfirmationItem(item)"
-            >
-              <div class="queue-row1">
-                <span class="dot" :style="{ background: item.confidence >= 0.8 ? 'var(--c-warning-strong)' : item.confidence >= 0.6 ? '#c4a86e' : '#6f9e7f' }"></span>
-                <strong>{{ item.name }}</strong>
-                <em class="level-tag" :class="severityColor(item.level)">{{ item.level }}</em>
-              </div>
-              <div class="queue-row2">
-                <span><MapPin :size="11" />{{ item.hazardCode }} · {{ item.type }}</span>
-                <span><Clock :size="11" />{{ relativeTime(item.discoveredAt) }}</span>
-              </div>
-              <div class="queue-row3">
-                <span class="ai-tag"><Bot :size="11" />AI {{ Math.round((item.confidence ?? 0) * 100) }}%</span>
-                <span class="ai-tag">分数 {{ (item.aiScore ?? 0).toFixed(0) }}</span>
-                <span v-if="item.assignee" class="assignee">{{ item.assignee }}</span>
-                <span v-else-if="item.status !== '待确认'" class="status-tag">{{ item.status }}</span>
-                <span v-else class="status-tag pending">待认领</span>
-              </div>
-            </li>
-          </ul>
-
-          <footer class="panel-foot">
-            <span>共 {{ confirmationState.queue.total ?? confirmationState.queue.items.length }} 条 · 待确认 {{ confirmationState.queue.pending ?? 0 }} 条</span>
-            <span>每 30 秒自动刷新</span>
+          <footer class="b-sec-f">
+            <span>共 {{ paging.total }} 条 · 第 {{ paging.page }}/{{ paging.pages || 1 }} 页</span>
+            <span class="hz-pager">
+              <button type="button" class="b-btn is-sm" :disabled="paging.page <= 1" @click="changePage(-1)">上一页</button>
+              <button type="button" class="b-btn is-sm" :disabled="paging.page >= (paging.pages || 1)" @click="changePage(1)">下一页</button>
+            </span>
           </footer>
         </section>
 
-        <section class="panel detail-panel is-group" v-if="confirmationState.selected">
-          <header class="panel-head">
-            <div>
-              <h2><AlertTriangle :size="18" :class="severityColor(confirmationState.selected.level)" />AI 初筛证据链</h2>
-            </div>
-            <button class="text-btn" @click="viewFullDetail(confirmationState.selected)">查看完整灾害页<ChevronRight :size="13" /></button>
-          </header>
+        <!-- 右：灾害点详情 -->
+        <aside class="b-sec hz-detail">
+          <div class="b-sec-h">
+            灾害点详情
+            <span class="d">{{ selected?.name ?? '未选择' }}</span>
+            <span class="act">
+              <button v-if="selected" type="button" class="b-link" @click="openRouteDetail">完整档案 →</button>
+            </span>
+          </div>
 
-          <div class="detail-grid">
-            <div class="detail-col">
-              <h4>基本信息</h4>
-              <div class="info-card">
-                <div class="info-row"><span>编号</span><strong>{{ confirmationState.selected.hazardCode }}</strong></div>
-                <div class="info-row"><span>名称</span><strong>{{ confirmationState.selected.name }}</strong></div>
-                <div class="info-row"><span>类型</span><strong>{{ confirmationState.selected.type }}</strong></div>
-                <div class="info-row"><span>等级</span><strong>{{ confirmationState.selected.level }}</strong></div>
-                <div class="info-row"><span>AI 置信度</span>
-                  <strong style="color:var(--c-warning-strong)">{{ Math.round((confirmationState.selected.confidence ?? 0) * 100) }}%</strong>
-                </div>
-                <div class="info-row"><span>AI 风险分数</span><strong>{{ (confirmationState.selected.aiScore ?? 0).toFixed(1) }}</strong></div>
-                <div class="info-row"><span>发现时间</span><strong>{{ relativeTime(confirmationState.selected.discoveredAt) }}</strong></div>
-                <div class="info-row"><span>认领人</span>
-                  <strong>{{ confirmationState.selected.assignee ?? '尚未认领' }}</strong>
-                </div>
-              </div>
-
-              <h4 class="mt"><ShieldAlert :size="14" />AI 综合推理</h4>
-              <div class="reason-card">
-                <p v-if="confirmationState.detailLoading">正在获取该灾害点的最新评估…</p>
-                <ul v-else-if="confirmationState.detailAnalysis?.reasoning?.length" class="reason-list">
-                  <li v-for="r in confirmationState.detailAnalysis.reasoning" :key="r"><Bot :size="11" />{{ r }}</li>
-                </ul>
-                <p v-else>当前没有可用的 AI 推理结果。</p>
-              </div>
-
-              <h4 class="mt"><History :size="14" />建议措施</h4>
-              <ul v-if="confirmationState.detailAnalysis?.suggestedActions?.length" class="actions-list">
-                <li v-for="(a, i) in confirmationState.detailAnalysis.suggestedActions" :key="i">{{ i + 1 }}. {{ a }}</li>
-              </ul>
-              <p v-else class="muted">暂无建议措施</p>
+          <div v-if="selected" class="b-sec-b hz-detail-body">
+            <div class="hz-title">
+              <strong>{{ selected.name }}</strong>
+              <span class="b-tag" :class="toneTag(selected.level)">{{ selected.level }}</span>
+              <span class="b-tag" :class="toneTag(selected.status)">{{ selected.status }}</span>
             </div>
 
-            <div class="detail-col">
-              <h4>证据链</h4>
-              <div class="evidence-grid">
-                <article class="ev-card">
-                  <div class="ev-head"><span class="ev-dot orange"></span><strong>InSAR 形变</strong></div>
-                  <p>最近 30 天最大形变速率 {{ ((confirmationState.selected.aiScore ?? 0) / 4).toFixed(1) }} mm/年</p>
-                  <div class="ev-thumb" />
-                </article>
-                <article class="ev-card">
-                  <div class="ev-head"><span class="ev-dot blue"></span><strong>卫星影像</strong></div>
-                  <p>Sentinel-2 最近过境 9 月 9 日</p>
-                  <div class="ev-thumb" />
-                </article>
-                <article class="ev-card">
-                  <div class="ev-head"><span class="ev-dot green"></span><strong>降雨数据</strong></div>
-                  <p>过去 24h 累计降雨 {{ ((confirmationState.selected.aiScore ?? 0) / 1.8).toFixed(0) }} mm</p>
-                  <div class="ev-thumb chart" />
-                </article>
-                <article class="ev-card">
-                  <div class="ev-head"><span class="ev-dot purple"></span><strong>传感器</strong></div>
-                  <p>点位位移 + 倾角双指标异常</p>
-                  <div class="ev-thumb chart" />
-                </article>
+            <dl class="b-kv">
+              <div><dt>灾害类型</dt><dd>{{ hazardTypeLabel(selected.type) }}</dd></div>
+              <div><dt>所属辖区</dt><dd>{{ selected.owner }}</dd></div>
+              <div><dt>当前状态</dt><dd>{{ selected.status }}</dd></div>
+              <div><dt>经纬度</dt><dd>{{ selected.lon }}, {{ selected.lat }}</dd></div>
+              <div v-if="selected.eventCode" class="is-wide">
+                <dt>统一事件号</dt>
+                <dd>{{ selected.eventCode }} <span class="b-tag is-muted">{{ selected.eventState || '—' }}</span></dd>
               </div>
+            </dl>
 
-              <h4 class="mt">坐标 / 区域</h4>
-              <div class="coord-card">
-                <div><span>经度</span><strong>{{ confirmationState.detailContent?.longitude ?? '107.21' }}</strong></div>
-                <div><span>纬度</span><strong>{{ confirmationState.detailContent?.latitude ?? '30.61' }}</strong></div>
-                <div><span>所属区域</span><strong>{{ confirmationState.detailContent?.region ?? '龙安镇' }}</strong></div>
-                <div><span>承灾人口</span><strong>{{ confirmationState.detailContent?.exposurePopulation ?? '1,840' }}</strong></div>
+            <div class="hz-progress">
+              <div class="hz-progress-h">
+                <span>风险处置进度</span>
+                <strong>{{ selected.level === '高风险' ? '86' : selected.level === '关注' ? '63' : '41' }}%</strong>
               </div>
+              <div class="b-progress" :class="toneBar(selected.level)">
+                <i :style="{ width: (selected.level === '高风险' ? 86 : selected.level === '关注' ? 63 : 41) + '%' }"></i>
+              </div>
+              <p>距离值守中心 {{ selected.distance || '—' }} · 最近巡检 {{ selected.lastInspect || '今天 09:30' }}</p>
             </div>
 
-            <div class="detail-col action-col">
-              <h4>操作栏</h4>
-
-              <div v-if="!confirmationState.selected.assignee && confirmationState.selected.status === '待确认'" class="op-callout">
-                <p><Wind :size="13" />该事件当前未认领，<b style="color:var(--c-warning-strong)">先认领</b>再处理可避免冲突。</p>
-              </div>
-
+            <div class="hz-actions">
               <button
-                v-if="canClaim(confirmationState.selected)"
-                class="op-btn primary"
-                :disabled="confirmationState.claimAction.loading"
-                @click="claim(confirmationState.selected)"
-              >
-                <UserPlus :size="15" />{{ confirmationState.claimAction.loading ? '认领中…' : '认领（锁定任务）' }}
-              </button>
-
-              <button
-                v-if="canShowConfirmBtn(confirmationState.selected) && confirmationState.selected.assignee === operator.name"
-                class="op-btn success"
-                :disabled="confirmationState.confirmAction.loading"
-                @click="confirm(confirmationState.selected)"
-              >
-                <Check :size="15" />{{ confirmationState.confirmAction.loading ? '确认中…' : '确认为正式灾害' }}
-              </button>
-
-              <button
-                v-if="confirmationState.selected.status === '已确认'"
-                class="op-btn primary"
-                @click="goCreateWarning(confirmationState.selected)"
-              >
-                <AlertTriangle :size="15" />创建预警
-              </button>
-
-              <button
-                v-if="canReject(confirmationState.selected) && (!confirmationState.selected.assignee || confirmationState.selected.assignee === operator.name)"
-                class="op-btn danger"
-                @click="openReject(confirmationState.selected)"
-              >
-                <ThumbsDown :size="15" />驳回（误报归档）
-              </button>
-
-              <button
-                v-if="canTransfer(confirmationState.selected)"
-                class="op-btn outline"
-                @click="openTransfer(confirmationState.selected)"
-              >
-                <Send :size="15" />转派给专家
-              </button>
-
-              <div v-if="confirmationState.selected.status === '已驳回'" class="op-callout warn">
-                <p><X :size="13" />已驳回，原因为误报。</p>
-              </div>
-              <div v-if="confirmationState.selected.status === '已转派'" class="op-callout info">
-                <p><Send :size="13" />已转派给 {{ confirmationState.selected.assignee }}。</p>
-              </div>
-
+                v-if="selected.eventCode"
+                type="button"
+                class="b-btn is-sm"
+                title="查看完整事件全貌（血缘、状态机）"
+                @click="openEventOverview"
+              ><GitBranch :size="13" aria-hidden="true" />事件全貌</button>
+              <button type="button" class="b-btn is-sm" @click="createTaskForSelected">创建任务</button>
+              <PermissionButton permission="hazards:export" :icon="Database" @click="({ allowed, reason }) => allowed ? emit('notify', '已生成灾害点巡检记录') : emit('notify', reason)">巡检</PermissionButton>
+              <PermissionButton permission="hazards:delete" :icon="Trash2" @click="({ allowed, reason }) => allowed ? emit('notify', `已删除 ${selected?.name}`) : emit('notify', reason)">删除</PermissionButton>
             </div>
+          </div>
+          <div v-else class="b-empty">
+            <MapPin :size="20" aria-hidden="true" /><span>选择左侧灾害点查看详情</span>
+          </div>
+        </aside>
+      </div>
+    </template>
+
+    <!-- 待确认 -->
+    <template v-else>
+      <div class="b-split hz-split hz-split--queue">
+        <section class="b-sec">
+          <div class="b-sec-h">
+            待确认队列
+            <span class="d">共 {{ confirmationState.queue.total ?? confirmationState.queue.items.length }} 条 · 待确认 {{ confirmationState.queue.pending ?? 0 }} 条</span>
+            <span class="act">每 30 秒自动刷新</span>
+          </div>
+
+          <div class="b-sec-b is-flush hz-queue">
+            <div v-if="confirmationState.loading && !confirmationState.queue.items.length" class="b-empty">
+              <Loader2 :size="18" class="spin" aria-hidden="true" /><span>正在加载待确认事件…</span>
+            </div>
+            <div v-else-if="!filteredConfirmationItems.length" class="b-empty">
+              <ShieldCheck :size="20" aria-hidden="true" /><span>队列已清空</span>
+            </div>
+            <button
+              v-for="item in filteredConfirmationItems"
+              v-else
+              :key="item.id"
+              type="button"
+              class="b-row hz-qrow"
+              :class="{ 'is-selected': confirmationState.selected?.id === item.id }"
+              :title="`${item.hazardCode} · ${item.type} · 发现于 ${relativeTime(item.discoveredAt)}`"
+              @click="selectConfirmationItem(item)"
+            >
+              <span class="b-dot" :class="toneDot(item.level)" aria-hidden="true"></span>
+              <span class="b-row-main">
+                <span class="hz-qrow-t">
+                  <strong class="b-row-t">{{ item.name }}</strong>
+                  <span class="b-tag" :class="toneTag(item.level)">{{ item.level }}</span>
+                </span>
+                <span class="b-row-s">
+                  {{ item.hazardCode }} · {{ item.type }} · 发现于 {{ relativeTime(item.discoveredAt) }}
+                </span>
+                <span class="hz-qrow-meta">
+                  <span class="b-tag is-green">{{ Math.round((item.confidence ?? 0) * 100) }}% 置信</span>
+                  <span class="b-tag is-muted">{{ item.assignee || item.status }}</span>
+                </span>
+              </span>
+            </button>
           </div>
         </section>
 
-        <section v-else class="panel detail-panel placeholder is-group">
-          <p>未选择事件</p>
+        <section v-if="confirmationState.selected" class="b-sec hz-detail">
+          <div class="b-sec-h">
+            AI 初筛证据链
+            <span class="d">{{ confirmationState.selected.hazardCode }} · {{ confirmationState.selected.name }}</span>
+            <span class="act">
+              <button type="button" class="b-link" @click="viewFullDetail(confirmationState.selected)">
+                查看完整灾害页<ChevronRight :size="13" aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+
+          <div class="b-sec-b hz-pending-body">
+            <div class="hz-pcol">
+              <h3 class="hz-h">基本信息</h3>
+              <dl class="b-kv">
+                <div><dt>编号</dt><dd>{{ confirmationState.selected.hazardCode }}</dd></div>
+                <div><dt>类型</dt><dd>{{ confirmationState.selected.type }}</dd></div>
+                <div><dt>等级</dt><dd><span class="b-tag" :class="toneTag(confirmationState.selected.level)">{{ confirmationState.selected.level }}</span></dd></div>
+                <div><dt>认领人</dt><dd>{{ confirmationState.selected.assignee ?? '尚未认领' }}</dd></div>
+                <div><dt>AI 置信度</dt><dd class="hz-yellow">{{ Math.round((confirmationState.selected.confidence ?? 0) * 100) }}%</dd></div>
+                <div><dt>AI 风险分数</dt><dd>{{ (confirmationState.selected.aiScore ?? 0).toFixed(1) }}</dd></div>
+                <div><dt>发现时间</dt><dd>{{ relativeTime(confirmationState.selected.discoveredAt) }}</dd></div>
+                <div><dt>当前状态</dt><dd>{{ confirmationState.selected.status }}</dd></div>
+              </dl>
+
+              <h3 class="hz-h"><ShieldAlert :size="13" aria-hidden="true" />AI 综合推理</h3>
+              <ul v-if="confirmationState.detailAnalysis?.reasoning?.length" class="hz-reasons">
+                <li v-for="r in confirmationState.detailAnalysis.reasoning" :key="r"><Bot :size="11" aria-hidden="true" /><span>{{ r }}</span></li>
+              </ul>
+              <p v-else class="hz-muted">{{ confirmationState.detailLoading ? '正在获取该灾害点的最新评估…' : '当前没有可用的 AI 推理结果。' }}</p>
+
+              <h3 class="hz-h"><History :size="13" aria-hidden="true" />建议措施</h3>
+              <ol v-if="confirmationState.detailAnalysis?.suggestedActions?.length" class="hz-suggest">
+                <li v-for="(a, i) in confirmationState.detailAnalysis.suggestedActions" :key="i">{{ a }}</li>
+              </ol>
+              <p v-else class="hz-muted">暂无建议措施</p>
+            </div>
+
+            <div class="hz-pcol">
+              <h3 class="hz-h">证据链</h3>
+              <div class="hz-ev">
+                <div class="hz-ev-row">
+                  <s class="is-red" aria-hidden="true"></s>
+                  <strong>InSAR 形变</strong>
+                  <span>最近 30 天最大形变速率 {{ ((confirmationState.selected.aiScore ?? 0) / 4).toFixed(1) }} mm/年</span>
+                </div>
+                <div class="hz-ev-row">
+                  <s class="is-blue" aria-hidden="true"></s>
+                  <strong>卫星影像</strong>
+                  <span>Sentinel-2 最近过境 9 月 9 日</span>
+                </div>
+                <div class="hz-ev-row">
+                  <s aria-hidden="true"></s>
+                  <strong>降雨数据</strong>
+                  <span>过去 24h 累计降雨 {{ ((confirmationState.selected.aiScore ?? 0) / 1.8).toFixed(0) }} mm</span>
+                </div>
+                <div class="hz-ev-row">
+                  <s class="is-yellow" aria-hidden="true"></s>
+                  <strong>传感器</strong>
+                  <span>点位位移 + 倾角双指标异常</span>
+                </div>
+              </div>
+
+              <h3 class="hz-h">坐标 / 区域</h3>
+              <dl class="b-kv">
+                <div><dt>经度</dt><dd>{{ confirmationState.detailContent?.longitude ?? '107.21' }}</dd></div>
+                <div><dt>纬度</dt><dd>{{ confirmationState.detailContent?.latitude ?? '30.61' }}</dd></div>
+                <div><dt>所属区域</dt><dd>{{ confirmationState.detailContent?.region ?? '龙安镇' }}</dd></div>
+                <div><dt>承灾人口</dt><dd>{{ confirmationState.detailContent?.exposurePopulation ?? '1,840' }}</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <footer class="hz-ops">
+            <div class="hz-ops-notes">
+              <p v-if="!confirmationState.selected.assignee && confirmationState.selected.status === '待确认'" class="hz-tip">
+                <Wind :size="13" aria-hidden="true" />该事件当前未认领，先认领再处理可避免冲突。
+              </p>
+              <p v-if="confirmationState.selected.status === '已驳回'" class="hz-tip">
+                <X :size="13" aria-hidden="true" />已驳回，原因为误报。
+              </p>
+              <p v-if="confirmationState.selected.status === '已转派'" class="hz-tip">
+                <Send :size="13" aria-hidden="true" />已转派给 {{ confirmationState.selected.assignee }}。
+              </p>
+            </div>
+            <div class="hz-ops-btns">
+              <button
+                v-if="canTransfer(confirmationState.selected)"
+                type="button"
+                class="b-btn"
+                @click="openTransfer(confirmationState.selected)"
+              ><Send :size="14" aria-hidden="true" />转派给专家</button>
+              <button
+                v-if="canReject(confirmationState.selected) && (!confirmationState.selected.assignee || confirmationState.selected.assignee === operator.name)"
+                type="button"
+                class="b-btn is-outline-danger"
+                @click="openReject(confirmationState.selected)"
+              ><ThumbsDown :size="14" aria-hidden="true" />驳回（误报归档）</button>
+              <button
+                v-if="canClaim(confirmationState.selected)"
+                type="button"
+                class="b-btn is-primary"
+                :disabled="confirmationState.claimAction.loading"
+                @click="claim(confirmationState.selected)"
+              ><UserPlus :size="14" aria-hidden="true" />{{ confirmationState.claimAction.loading ? '认领中…' : '认领（锁定任务）' }}</button>
+              <button
+                v-if="canShowConfirmBtn(confirmationState.selected) && confirmationState.selected.assignee === operator.name"
+                type="button"
+                class="b-btn is-primary"
+                :disabled="confirmationState.confirmAction.loading"
+                @click="confirm(confirmationState.selected)"
+              ><Check :size="14" aria-hidden="true" />{{ confirmationState.confirmAction.loading ? '确认中…' : '确认为正式灾害' }}</button>
+              <button
+                v-if="confirmationState.selected.status === '已确认'"
+                type="button"
+                class="b-btn is-primary"
+                @click="goCreateWarning(confirmationState.selected)"
+              ><AlertTriangle :size="14" aria-hidden="true" />创建预警</button>
+            </div>
+          </footer>
         </section>
 
-        <!-- 转派弹窗 -->
-        <div v-if="confirmationState.transferDialog" class="mask" @click.self="confirmationState.transferDialog = false">
-          <div class="dialog">
-            <h3>转派给专家</h3>
-            <label>接收人
-              <select v-model="confirmationState.transferAction.toUser">
-                <option value="">请选择</option>
-                <option
-                  v-for="op in confirmationState.availableOperators"
-                  :key="op.id"
-                  :value="op.name"
-                >
-                  {{ op.name }}（{{ op.role }}{{ op.expertise ? ' / ' + op.expertise : '' }}）
-                </option>
-              </select>
-              <small v-if="!confirmationState.availableOperators.length" style="color: var(--c-text-4-ink);">暂无可选值守人员</small>
-            </label>
-            <label>转派说明
-              <textarea v-model="confirmationState.transferAction.reason" placeholder="例如：需要地质专家判读岩层结构" rows="3"></textarea>
-            </label>
-            <div class="dialog-actions">
-              <button class="dialog-btn" @click="confirmationState.transferDialog = false">取消</button>
+        <section v-else class="b-sec hz-detail">
+          <div class="b-empty"><AlertTriangle :size="20" aria-hidden="true" /><span>未选择事件</span></div>
+        </section>
+      </div>
+
+      <!-- 转派弹窗 -->
+      <Teleport to="body">
+        <div v-if="confirmationState.transferDialog" class="b-modal-mask" @click.self="confirmationState.transferDialog = false">
+          <div class="b-modal hz-dialog" role="dialog" aria-modal="true" aria-labelledby="hz-transfer-title">
+            <div class="b-modal-h" id="hz-transfer-title">转派给专家</div>
+            <div class="b-modal-b hz-form">
+              <label class="b-field">
+                <span class="b-field-k">接收人</span>
+                <select v-model="confirmationState.transferAction.toUser" class="b-select">
+                  <option value="">请选择</option>
+                  <option v-for="op in confirmationState.availableOperators" :key="op.id" :value="op.name">
+                    {{ op.name }}（{{ op.role }}{{ op.expertise ? ' / ' + op.expertise : '' }}）
+                  </option>
+                </select>
+                <small v-if="!confirmationState.availableOperators.length" class="hz-muted">暂无可选值守人员</small>
+              </label>
+              <label class="b-field">
+                <span class="b-field-k">转派说明</span>
+                <textarea v-model="confirmationState.transferAction.reason" class="b-input" placeholder="例如：需要地质专家判读岩层结构" rows="3"></textarea>
+              </label>
+            </div>
+            <div class="b-modal-f">
+              <button type="button" class="b-btn" @click="confirmationState.transferDialog = false">取消</button>
               <button
-                class="dialog-btn primary"
+                type="button"
+                class="b-btn is-primary"
                 :disabled="confirmationState.transferAction.loading || !confirmationState.transferAction.toUser || !confirmationState.availableOperators.length"
                 @click="submitTransfer"
-              >
-                {{ confirmationState.transferAction.loading ? '转派中…' : '确认转派' }}
-              </button>
+              >{{ confirmationState.transferAction.loading ? '转派中…' : '确认转派' }}</button>
             </div>
           </div>
         </div>
+      </Teleport>
 
-        <!-- 驳回弹窗 -->
-        <div v-if="confirmationState.rejectDialog" class="mask" @click.self="confirmationState.rejectDialog = false">
-          <div class="dialog">
-            <h3>驳回 AI 推断</h3>
-            <label>驳回原因
-              <textarea v-model="confirmationState.rejectAction.reason" placeholder="例如：与现场复核一致、无新增迹象" rows="3"></textarea>
-            </label>
-            <div class="dialog-actions">
-              <button class="dialog-btn" @click="confirmationState.rejectDialog = false">取消</button>
-              <button class="dialog-btn danger" :disabled="confirmationState.rejectAction.loading" @click="submitReject">
+      <!-- 驳回弹窗 -->
+      <Teleport to="body">
+        <div v-if="confirmationState.rejectDialog" class="b-modal-mask" @click.self="confirmationState.rejectDialog = false">
+          <div class="b-modal hz-dialog" role="dialog" aria-modal="true" aria-labelledby="hz-reject-title">
+            <div class="b-modal-h" id="hz-reject-title">驳回 AI 推断</div>
+            <div class="b-modal-b hz-form">
+              <label class="b-field">
+                <span class="b-field-k">驳回原因</span>
+                <textarea v-model="confirmationState.rejectAction.reason" class="b-input" placeholder="例如：与现场复核一致、无新增迹象" rows="3"></textarea>
+              </label>
+            </div>
+            <div class="b-modal-f">
+              <button type="button" class="b-btn" @click="confirmationState.rejectDialog = false">取消</button>
+              <button type="button" class="b-btn is-danger" :disabled="confirmationState.rejectAction.loading" @click="submitReject">
                 {{ confirmationState.rejectAction.loading ? '处理中…' : '确认驳回' }}
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </Teleport>
     </template>
 
     <ConfirmDialog ref="confirmDialogRef" />
@@ -972,1303 +994,298 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.hazards-page-root {
-  width: 100%;
-  height: 100%;
+.hz-split {
+  grid-template-columns: minmax(0, 1fr) 380px;
 }
 
-/* Tab 切换器 */
-.tab-switcher {
+.hz-split--queue {
+  grid-template-columns: 420px minmax(0, 1fr);
+}
+
+.hz-pager {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.hz-detail {
+  min-height: 0;
+}
+
+.hz-detail-body {
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 18px 18px;
+}
+
+.hz-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 20px;
-  background: var(--c-surface);
-  border-bottom: 1px solid var(--c-separator);
-  margin-bottom: 16px;
 }
 
-.tab-switcher button {
-  padding: 8px 16px;
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  border-radius: var(--r-md);
-  cursor: pointer;
-  color: var(--c-text-2);
-  font-size: 13px;
+.hz-title strong {
+  font-size: 14px;
   font-weight: 600;
-  transition: all 0.2s;
+  color: var(--dg-ink-1);
 }
 
-.tab-switcher button.active {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
+.hz-progress {
+  padding-top: 2px;
 }
 
-.tab-switcher button:hover:not(.active) {
-  border-color: var(--c-brand-tint);
+.hz-progress-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--dg-ink-3);
 }
 
-/* 全部灾害与AI监测 Tab 的布局 */
-.content-grid {
+.hz-progress-h strong {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dg-ink-1);
+}
+
+.hz-progress p {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--dg-ink-3);
+}
+
+.hz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.hz-queue {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.hz-qrow {
+  width: 100%;
+  align-items: flex-start;
+  border: 0;
+  border-bottom: 1px solid var(--dg-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.hz-qrow-t {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hz-qrow-t .b-row-t {
+  flex: 0 1 auto;
+}
+
+.hz-qrow-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.hz-pending-body {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  padding: 0 20px 20px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-content: start;
+  gap: 22px;
+  padding: 16px 18px 20px;
 }
 
-.panel {
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
-  padding: 18px 20px 12px;
-  box-shadow: 0 1px 4px rgb(15 43 47 / 4%);
-  border: 1px solid var(--c-brand-soft);
+.hz-pcol {
+  min-width: 0;
 }
 
-.panel-header {
+.hz-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dg-ink-2);
+}
+
+.hz-pcol > .hz-h:not(:first-child) {
+  margin-top: 18px;
+}
+
+.hz-yellow {
+  color: var(--dg-yellow-bright) !important;
+  font-weight: 600;
+}
+
+.hz-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dg-ink-2);
+}
+
+.hz-reasons li {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--c-separator);
-  margin-bottom: 12px;
+  gap: 6px;
 }
 
-.panel-header.compact {
-  align-items: center;
+.hz-reasons svg {
+  margin-top: 4px;
+  color: var(--dg-green-400);
+  flex: none;
 }
 
-.panel-header h2 {
-  margin: 0 0 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  color: var(--c-ink-1);
-  font-weight: 700;
+.hz-suggest {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--dg-ink-1);
 }
 
-.panel-header p {
+.hz-muted {
   margin: 0;
   font-size: 12px;
-  color: var(--c-text-2);
+  color: var(--dg-ink-3);
 }
 
-.health-label {
+.hz-ev {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--c-text-2);
+  flex-direction: column;
 }
 
-.health-label i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c-brand);
-}
-
-.heading-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.map-toolbar {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.map-legend,
-.map-tools {
-  display: flex;
-  gap: 6px;
-}
-
-.map-legend button,
-.map-tools button {
-  padding: 6px 12px;
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  border-radius: var(--r-pill);
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--c-text-1);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.2s;
-}
-
-.map-legend button.selected,
-.map-tools button.source-active {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
-}
-
-.map-legend button:hover,
-.map-tools button:hover {
-  border-color: var(--c-brand-tint);
-}
-
-.all-dot,
-.danger-dot,
-.warn-dot,
-.safe-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.all-dot {
-  background: #999;
-}
-
-.danger-dot {
-  background: #e85b61;
-}
-
-.warn-dot {
-  background: #f5a623;
-}
-
-.safe-dot {
-  background: #5db686;
-}
-
-.source-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.source-AI_MONITOR {
-  background: #5d95c1;
-}
-
-.source-MANUAL {
-  background: #b5a86e;
-}
-
-.ai-monitor-bar {
-  background: var(--c-warning-bg);
-  border: 1px solid color-mix(in srgb, var(--c-warning) 40%, transparent);
-  border-radius: var(--r-md);
-  padding: 10px 12px;
-  margin-bottom: 12px;
-  display: flex;
+.hz-ev-row {
+  display: grid;
+  grid-template-columns: 6px 84px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+  min-height: 34px;
+  border-bottom: 1px solid var(--dg-line-soft);
   font-size: 12px;
-  color: var(--c-warning-ink);
 }
 
-.ai-monitor-text {
-  flex: 1;
+.hz-ev-row s {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dg-green-400);
+  text-decoration: none;
 }
 
-.ai-monitor-text strong {
-  font-weight: 700;
-  color: var(--c-warning-ink);
+.hz-ev-row s.is-red {
+  background: var(--dg-red);
 }
 
-/* 单滚动：.warning-list 不再限制高度/内滚，交由外层 .content-body 统一滚动 */
+.hz-ev-row s.is-yellow {
+  background: var(--dg-yellow);
+}
 
-.warning-item {
+.hz-ev-row s.is-blue {
+  background: #5b9bd5;
+}
+
+.hz-ev-row strong {
+  font-weight: 500;
+  color: var(--dg-ink-1);
+}
+
+.hz-ev-row span {
+  color: var(--dg-ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hz-ops {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 12px;
-  min-height: 72px; /* 行高统一 */
-  padding: 12px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: all 0.2s;
+  min-height: 52px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--dg-line);
 }
 
-.warning-item:hover {
-  border-color: var(--c-brand-tint);
-  background: var(--c-surface-2);
-}
-
-.warning-symbol {
-  width: 40px;
-  height: 40px;
+.hz-ops-notes {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-md);
-  font-weight: 700;
-  font-size: 18px;
-  color: white;
-  flex-shrink: 0;
-}
-
-.warning-symbol.orange {
-  background: #c0392b;
-}
-
-.warning-symbol.yellow {
-  background: #8a5a00;
-}
-
-.warning-symbol.blue {
-  background: #2f7a52;
-}
-
-.warning-body {
-  flex: 1;
-}
-
-.warning-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-  flex-wrap: wrap;
-}
-
-.warning-title strong {
-  font-size: 13px;
-  color: var(--c-ink-1);
-}
-
-.warning-title span {
-  font-size: 11px;
-  padding: 2px 7px;
-  border-radius: var(--r-xs);
-  font-weight: 600;
-}
-
-.warning-title span.orange {
-  background: rgb(232 125 91 / 15%);
-  color: var(--c-danger-strong);
-}
-
-.warning-title span.yellow {
-  background: rgb(215 165 70 / 15%);
-  color: var(--c-warning-ink);
-}
-
-.warning-title span.blue {
-  /* 正常状态是列表里的默认态，降低绿色填充权重，异常级别才承担视觉焦点。 */
-  background: var(--c-bg);
-  border: 1px solid var(--c-separator);
-  color: var(--c-text-3-ink);
-}
-
-.source-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  background: rgb(79 143 153 / 12%);
-  color: var(--c-brand);
-  border-radius: var(--r-xs);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.source-badge.source-ai {
-  background: rgb(79 143 153 / 12%);
-}
-
-.ai-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 64px; /* 分值列固定宽 */
-  padding: 2px 7px;
-  background: var(--c-warning-bg);
-  color: var(--c-warning-ink);
-  border-radius: var(--r-xs);
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.ai-tag-critical {
-  background: rgb(232 125 91 / 15%);
-  color: var(--c-danger-strong);
-}
-
-.ai-tag-high {
-  background: rgb(215 165 70 / 15%);
-  color: var(--c-warning-ink);
-}
-
-.warning-body p {
-  font-size: 12px;
-  color: var(--c-text-2);
-  margin: 0;
-}
-
-.warning-body small {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 4px;
-  font-size: 11px;
-  color: var(--c-text-4-ink);
-  margin-top: 4px;
+  min-width: 0;
 }
 
-.panel-empty {
-  text-align: center;
-  padding: 40px 20px;
-  color: var(--c-text-2);
-}
-
-.panel-footer {
-  display: flex;
-  justify-content: space-between;
+.hz-tip {
+  display: inline-flex;
   align-items: center;
-  padding-top: 12px;
-  border-top: 1px dashed var(--c-separator);
-  margin-top: 12px;
-  font-size: 12px;
-  color: var(--c-text-2);
-}
-
-.pagination-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.detail-utility {
-  display: flex;
-  gap: 8px;
-}
-
-.secondary-btn {
-  padding: 7px 14px;
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  border-radius: var(--r-md);
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--c-ink-1);
-  transition: all 0.2s;
-}
-
-.secondary-btn:hover {
-  border-color: var(--c-brand-tint);
-  background: var(--c-brand-mist);
-}
-
-.secondary-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.primary-btn {
-  padding: 8px 16px;
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border: 1px solid var(--c-brand);
-  border-radius: var(--r-md);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  transition: all 0.2s;
-}
-
-.primary-btn:hover {
-  background: var(--c-brand-deep);
-}
-
-.system-list {
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.system-list div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px dashed var(--c-separator);
-  font-size: 12px;
-}
-
-.system-list div:last-child {
-  border-bottom: none;
-}
-
-.system-list span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--c-text-2);
-}
-
-.system-list strong {
-  color: var(--c-ink-1);
-}
-
-.task-summary {
-  display: flex;
-  gap: 16px;
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.progress-ring {
-  width: 80px;
-  height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--c-brand-mist);
-  border-radius: 50%;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--c-brand);
-}
-
-.progress-ring small {
-  font-size: 10px;
-  margin-left: 2px;
-}
-
-.task-overview {
-  flex: 1;
-}
-
-.task-overview strong {
-  display: block;
-  font-size: 14px;
-  color: var(--c-ink-1);
-}
-
-.task-overview span {
-  display: block;
-  font-size: 12px;
-  color: var(--c-text-2);
-  margin-bottom: 8px;
-}
-
-.task-bars {
-  height: 4px;
-  background: var(--c-separator);
-  border-radius: var(--r-xs);
-  overflow: hidden;
-  margin-bottom: 8px;
-}
-
-.task-bars i {
-  display: block;
-  height: 100%;
-  background: var(--c-brand);
-  transition: width 0.3s;
-}
-
-.task-overview p {
-  font-size: 11px;
-  color: var(--c-text-4-ink);
+  gap: 5px;
   margin: 0;
+  font-size: 12px;
+  color: var(--dg-ink-3);
 }
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--c-overlay);
+.hz-ops-btns {
   display: flex;
   align-items: center;
-  justify-content: center;
-  z-index: 99;
-}
-
-.modal {
-  background: var(--c-surface);
-  padding: 22px;
-  border-radius: var(--r-lg);
-  width: 500px;
-  max-width: 95vw;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 18%);
-}
-
-.modal-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 16px;
-  border-bottom: 1px dashed var(--c-separator);
-  padding-bottom: 12px;
-}
-
-.modal-head h2 {
-  margin: 0;
-  font-size: 16px;
-  color: var(--c-ink-1);
-}
-
-.modal label {
-  display: block;
-  margin-bottom: 12px;
-  font-size: 12px;
-  color: var(--c-ink-1);
-}
-
-.modal input {
-  width: 100%;
-  padding: 8px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-sm);
-  font-size: 12px;
-  margin-top: 4px;
-  box-sizing: border-box;
-  outline: none;
-}
-
-.modal input:focus {
-  border-color: var(--c-brand);
-}
-
-.event-state-tag {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: var(--r-xs);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  font-family: ui-monospace, monospace;
-  background: rgb(79 143 153 / 12%);
-  color: var(--c-brand);
-}
-
-.modal-foot {
-  display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 16px;
+  margin-left: auto;
 }
 
-/* 待确认 Tab 的布局 */
-.workbench-shell {
-  display: grid;
-  grid-template-columns: minmax(320px, 420px) 1fr;
-  gap: 20px;
-  padding: 0 20px 20px;
+.hz-dialog {
+  width: min(460px, 100%);
 }
 
-.queue-panel {
-  padding-bottom: 0;
-}
-
-.panel-head {
+.hz-form {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--c-separator);
-  margin-bottom: 12px;
-}
-
-.icon-btn {
-  border: 0;
-  background: transparent;
-  padding: 7px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  color: var(--c-text-2);
-}
-
-.icon-btn:hover {
-  background: var(--c-brand-mist);
+  flex-direction: column;
+  gap: 12px;
 }
 
 .spin {
-  animation: spin 1.2s linear infinite;
+  animation: hz-rotate 1s linear infinite;
 }
 
-@keyframes spin {
+@keyframes hz-rotate {
   to {
     transform: rotate(360deg);
   }
 }
 
-.status-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-
-.tab-btn {
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  font-size: 12px;
-  cursor: pointer;
-  color: var(--c-ink-1);
-}
-
-.tab-btn.active {
-  background: var(--c-scrim);
-  color: var(--c-on-brand);
-  border-color: var(--c-ink-1);
-}
-
-.filter-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.5fr;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.filter-row select,
-.filter-row input {
-  border: 1px solid var(--c-brand-tint);
-  border-radius: var(--r-sm);
-  padding: 6px 9px;
-  font-size: 12px;
-  outline: none;
-}
-
-.filter-row input:focus,
-.filter-row select:focus {
-  border-color: var(--c-brand);
-}
-
-.empty-state {
-  text-align: center;
-  padding: 50px 20px;
-  color: var(--c-text-4-ink);
-}
-
-.empty-state p {
-  margin: 8px 0 0;
-  font-size: 13px;
-}
-
-.queue-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  /* 单滚动：不再限制高度/内滚，空态由 .placeholder 的 min-height 兜底 */
-}
-
-.queue-list li {
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  min-height: 92px; /* 行高统一 */
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    background 0.2s;
-}
-
-.queue-list li:hover {
-  border-color: var(--c-text-3-ink);
-}
-
-.queue-list li.active {
-  border-color: var(--c-brand);
-  background: var(--c-surface-2);
-}
-
-.queue-row1 {
-  display: grid;
-  grid-template-columns: 8px 1fr 64px; /* 状态列固定 64px */
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 4px;
-}
-
-.queue-row1 .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.queue-row1 strong {
-  font-size: 13px;
-  color: var(--c-ink-1);
-  flex: 1;
-}
-
-.level-tag {
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: var(--r-pill);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.level-tag.red {
-  background: rgb(232 125 91 / 15%);
-  color: var(--c-danger-strong);
-}
-
-/* 橙色预警：此前被并进 .red，红橙同色不可辨 */
-.level-tag.orange {
-  background: rgb(212 155 100 / 16%);
-  color: var(--c-warning-ink-deep);
-}
-
-.level-tag.yellow {
-  background: rgb(215 165 70 / 15%);
-  color: var(--c-warning-ink);
-}
-
-.level-tag.blue {
-  background: rgb(47 143 82 / 12%);
-  color: var(--sys-blue-deep);
-}
-
-.level-tag.green {
-  background: rgb(93 180 134 / 15%);
-  color: var(--c-brand-deep);
-}
-
-.queue-row2,
-.queue-row3 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 11px;
-  color: var(--c-text-2);
-  margin-top: 3px;
-}
-
-.queue-row3 .ai-tag {
-  background: var(--c-warning-bg);
-  color: var(--c-warning-ink);
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-weight: 600;
-}
-
-.queue-row3 .assignee {
-  color: var(--c-brand);
-  font-weight: 600;
-}
-
-.queue-row3 .status-tag {
-  color: var(--c-text-4-ink);
-  font-size: 11px;
-}
-
-.queue-row3 .status-tag.pending {
-  color: var(--c-warning-ink);
-  font-weight: 700;
-}
-
-/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（两态一致，含 system-panel 详情） */
-.system-panel.is-group,
-.detail-panel.is-group {
-  padding-top: 32px;
-  padding-bottom: 0;
-
-  /* 材质重置由全局 .is-group 负责（styles.css） */
-}
-
-.system-panel.is-group .panel-header h2,
-.detail-panel.is-group .panel-head h2 {
-  color: var(--c-ink-1);
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr;
-  gap: 22px;
-  padding: 8px 4px;
-}
-
-.detail-col h4 {
-  font-size: 13px;
-  color: var(--c-ink-1);
-  margin: 14px 0 9px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-}
-
-.detail-col h4.mt {
-  margin-top: 18px;
-}
-
-.info-card {
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 4px 12px;
-  background: var(--c-surface-2);
-}
-
-.info-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 7px 0;
-  border-bottom: 1px dashed var(--c-separator);
-  font-size: 12px;
-}
-
-.info-row:last-child {
-  border-bottom: 0;
-}
-
-.info-row span {
-  color: var(--c-text-2);
-}
-
-.info-row strong {
-  color: var(--c-ink-1);
-  font-weight: 600;
-}
-
-.reason-card {
-  background: var(--c-warning-bg);
-  border: 1px solid color-mix(in srgb, var(--c-warning) 40%, transparent);
-  border-radius: var(--r-md);
-  padding: 10px 12px;
-  font-size: 12px;
-  color: var(--c-warning-ink);
-}
-
-.reason-list {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-}
-
-.reason-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: var(--r-xs);
-  background: rgb(154 118 46 / 12%);
-  margin-right: 4px;
-  font-size: 11px;
-}
-
-.actions-list {
-  padding-left: 18px;
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--c-ink-1);
-}
-
-.actions-list li {
-  margin-bottom: 3px;
-}
-
-.evidence-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.ev-card {
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 9px;
-}
-
-.ev-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.ev-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.ev-dot.orange {
-  background: var(--c-warning-strong);
-}
-
-.ev-dot.blue {
-  background: #5d95c1;
-}
-
-.ev-dot.green {
-  background: var(--c-brand);
-}
-
-.ev-dot.purple {
-  background: #a07ec1;
-}
-
-.ev-head strong {
-  font-size: 12px;
-}
-
-.ev-card p {
-  font-size: 11px;
-  color: var(--c-text-2);
-  margin: 0 0 7px;
-}
-
-.ev-thumb {
-  height: 50px;
-  background: linear-gradient(135deg, var(--c-brand-mist), var(--c-text-3));
-  border-radius: var(--r-sm);
-}
-
-.ev-thumb.chart {
-  background: linear-gradient(180deg, #d2e1f6, #adc8ef);
-}
-
-.coord-card {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 10px;
-  background: var(--c-surface-2);
-}
-
-.coord-card div {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  padding: 4px 0;
-}
-
-.coord-card span {
-  color: var(--c-text-2);
-}
-
-.coord-card strong {
-  color: var(--c-ink-1);
-}
-
-.action-col {
-  border-left: 1px dashed var(--c-separator);
-  padding-left: 18px;
-}
-
-.action-col h4 {
-  margin-top: 0;
-}
-
-.op-btn {
-  width: 100%;
-  border: 1px solid var(--c-brand-tint);
-  background: var(--c-surface-2);
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  font-size: 13px;
-  margin-bottom: 8px;
-  color: var(--c-ink-1);
-  transition: all 0.15s;
-}
-
-.op-btn:hover {
-  background: var(--c-brand-mist);
-}
-
-.op-btn.primary {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
-}
-
-.op-btn.primary:hover {
-  background: var(--sys-blue-deep);
-}
-
-.op-btn.success {
-  background: var(--c-brand-deep);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand-deep);
-}
-
-.op-btn.success:hover {
-  background: var(--c-success-strong);
-}
-
-.op-btn.danger {
-  background: var(--c-danger-strong);
-  color: var(--c-on-brand);
-  border-color: var(--c-danger-strong);
-}
-
-.op-btn.danger:hover {
-  background: var(--c-danger-strong);
-}
-
-.op-btn.outline {
-  background: var(--c-surface);
-  color: var(--c-ink-1);
-  border-color: var(--c-border);
-}
-
-.op-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.op-callout {
-  background: var(--c-warning-bg);
-  border: 1px solid color-mix(in srgb, var(--c-warning) 40%, transparent);
-  padding: 9px;
-  border-radius: var(--r-sm);
-  display: flex;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--c-warning-ink);
-  margin-bottom: 8px;
-}
-
-.op-callout p {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.op-callout.warn {
-  background: var(--c-danger-bg);
-  border-color: #f1c1b3;
-  color: #883925;
-}
-
-.op-callout.info {
-  background: var(--sys-blue-soft);
-  border-color: #b3cce3;
-  color: var(--sys-blue-deep);
-}
-
-
-
-.muted {
-  color: var(--c-text-4-ink);
-  font-size: 12px;
-  margin: 6px 0 0;
-  line-height: 1.55;
-}
-
-.text-btn {
-  background: transparent;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  color: var(--c-brand);
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.mask {
-  position: fixed;
-  inset: 0;
-  background: var(--c-overlay);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 99;
-}
-
-.dialog {
-  background: var(--c-surface);
-  padding: 22px 26px;
-  border-radius: var(--r-lg);
-  width: 460px;
-  max-width: 95vw;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 18%);
-}
-
-.dialog h3 {
-  margin: 0 0 12px;
-  color: var(--c-ink-1);
-}
-
-.dialog label {
-  display: block;
-  margin-bottom: 12px;
-  color: var(--c-ink-1);
-  font-size: 13px;
-}
-
-.dialog select,
-.dialog textarea {
-  width: 100%;
-  border: 1px solid var(--c-brand-tint);
-  border-radius: var(--r-sm);
-  padding: 7px 10px;
-  font-size: 13px;
-  outline: none;
-  margin-top: 4px;
-  box-sizing: border-box;
-}
-
-.dialog select:focus,
-.dialog textarea:focus {
-  border-color: var(--c-brand);
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.dialog-btn {
-  border: 1px solid var(--c-brand-tint);
-  background: var(--c-surface);
-  padding: 8px 14px;
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--c-ink-1);
-}
-
-.dialog-btn.primary {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
-}
-
-.dialog-btn.danger {
-  background: var(--c-danger-strong);
-  color: var(--c-on-brand);
-  border-color: var(--c-danger-strong);
-}
-
-.dialog-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.placeholder {
-  min-height: 540px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--c-text-4-ink);
-}
-
-.loading-container {
-  padding: 0 20px 18px;
-}
-
-@media (width <= 1300px) {
-  .content-grid {
-    grid-template-columns: 1fr;
+@media (width <= 1180px) {
+  .hz-split,
+  .hz-split--queue {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .workbench-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .detail-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-
-  .action-col {
-    border-left: 0;
-    padding-left: 0;
-    border-top: 1px dashed var(--c-separator);
-    padding-top: 14px;
+  .hz-pending-body {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* ══════════════════════════════════════════════════════════
-   深色指挥模式：只覆盖深色下会穿帮的项，浅色保持原样
-   （触发钩子由 useTheme 统一写 html.theme-dark / data-theme="dark"）
-   ══════════════════════════════════════════════════════════ */
-html[data-theme='dark'] .tab-btn.active,
-html.theme-dark .tab-btn.active {
-  /* --c-scrim 是遮罩色，深色下近黑；活动胶囊改用主色 */
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-html[data-theme='dark'] .level-tag.blue,
-html.theme-dark .level-tag.blue {
-  /* --sys-blue-deep 未随深色主题重映射，深底上仅 1.7:1 */
-  color: var(--color-info);
-}
-
-html[data-theme='dark'] .op-callout.warn,
-html.theme-dark .op-callout.warn {
-  border-color: color-mix(in srgb, var(--color-destructive) 45%, transparent);
-  color: var(--c-danger-ink);
-}
-
-html[data-theme='dark'] .op-callout.info,
-html.theme-dark .op-callout.info {
-  border-color: color-mix(in srgb, var(--color-info) 45%, transparent);
-  color: var(--color-info);
-}
-
-/* 证据缩略图：浅蓝渐变在深色下是整块亮斑，压回低透明度信息色 */
-html[data-theme='dark'] .ev-thumb:not(.empty),
-html.theme-dark .ev-thumb:not(.empty) {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-primary) 20%, transparent),
-    color-mix(in srgb, var(--color-primary) 6%, transparent)
-  );
-}
-
-html[data-theme='dark'] .ev-thumb.chart:not(.empty),
-html.theme-dark .ev-thumb.chart:not(.empty) {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-info) 34%, transparent),
-    color-mix(in srgb, var(--color-info) 16%, transparent)
-  );
-}
-
-/* 空态文案颜色写在模板行内（#76847a），深色下需 !important 覆盖 */
-html[data-theme='dark'] .panel-empty,
-html.theme-dark .panel-empty {
-  color: var(--color-muted-foreground) !important;
-}
-
-/* 进度环读数：全局 #367b72 在深底约 2.3:1 */
-html[data-theme='dark'] .progress-ring span,
-html.theme-dark .progress-ring span {
-  color: var(--color-foreground);
-}
-
-/* hover 用 --sys-blue-deep 会压暗背景、丢掉与浅色字的对比 */
-html[data-theme='dark'] .op-btn.primary:hover,
-html.theme-dark .op-btn.primary:hover {
-  background: var(--color-primary-hover);
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
 }
 </style>

@@ -5,7 +5,7 @@
  * 修改成功后会提示"下次登录请使用新密码"，并清空表单。
  */
 import { computed, reactive, ref } from 'vue'
-import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck } from 'lucide-vue-next'
+import { Eye, EyeOff, KeyRound, Loader2 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 
 const emit = defineEmits(['notify'])
@@ -62,31 +62,55 @@ async function submit() {
 
 <template>
   <section class="pwd">
-    <header class="head">
+    <header class="sub-head">
       <div>
-        <h3>密码修改</h3>
-        <p>8 位以上，含数字与字母</p>
+        <h2>账号安全</h2>
+        <p>修改登录密码：至少 8 位，建议同时包含字母与数字</p>
       </div>
-      <ShieldCheck :size="22" class="shield" />
     </header>
 
     <div class="row">
-      <label>旧密码</label>
-      <div class="input-with-icon">
-        <input :type="show.current ? 'text' : 'password'" v-model="form.current" autocomplete="current-password" />
-        <button class="icon" type="button" :title="show.current ? '隐藏旧密码' : '显示旧密码'" :aria-label="show.current ? '隐藏旧密码' : '显示旧密码'" @click="show.current = !show.current">
-          <Eye v-if="show.current" :size="16" />
-          <EyeOff v-else :size="16" />
+      <label for="pwd-current">旧密码</label>
+      <div class="input-wrap">
+        <input
+          id="pwd-current"
+          :type="show.current ? 'text' : 'password'"
+          v-model="form.current"
+          autocomplete="current-password"
+          placeholder="请输入当前登录密码"
+        />
+        <button
+          class="eye"
+          type="button"
+          :title="show.current ? '隐藏旧密码' : '显示旧密码'"
+          :aria-label="show.current ? '隐藏旧密码' : '显示旧密码'"
+          @click="show.current = !show.current"
+        >
+          <Eye v-if="show.current" :size="15" />
+          <EyeOff v-else :size="15" />
         </button>
       </div>
     </div>
+
     <div class="row">
-      <label>新密码</label>
-      <div class="input-with-icon">
-        <input :type="show.next ? 'text' : 'password'" v-model="form.next" autocomplete="new-password" />
-        <button class="icon" type="button" :title="show.next ? '隐藏新密码' : '显示新密码'" :aria-label="show.next ? '隐藏新密码' : '显示新密码'" @click="show.next = !show.next">
-          <Eye v-if="show.next" :size="16" />
-          <EyeOff v-else :size="16" />
+      <label for="pwd-next">新密码</label>
+      <div class="input-wrap">
+        <input
+          id="pwd-next"
+          :type="show.next ? 'text' : 'password'"
+          v-model="form.next"
+          autocomplete="new-password"
+          placeholder="请输入新密码"
+        />
+        <button
+          class="eye"
+          type="button"
+          :title="show.next ? '隐藏新密码' : '显示新密码'"
+          :aria-label="show.next ? '隐藏新密码' : '显示新密码'"
+          @click="show.next = !show.next"
+        >
+          <Eye v-if="show.next" :size="15" />
+          <EyeOff v-else :size="15" />
         </button>
       </div>
       <div class="strength">
@@ -94,13 +118,26 @@ async function submit() {
         <small>{{ strength.label || '请输入新密码' }}</small>
       </div>
     </div>
+
     <div class="row">
-      <label>确认新密码</label>
-      <div class="input-with-icon">
-        <input :type="show.confirm ? 'text' : 'password'" v-model="form.confirm" autocomplete="new-password" />
-        <button class="icon" type="button" :title="show.confirm ? '隐藏确认密码' : '显示确认密码'" :aria-label="show.confirm ? '隐藏确认密码' : '显示确认密码'" @click="show.confirm = !show.confirm">
-          <Eye v-if="show.confirm" :size="16" />
-          <EyeOff v-else :size="16" />
+      <label for="pwd-confirm">确认新密码</label>
+      <div class="input-wrap">
+        <input
+          id="pwd-confirm"
+          :type="show.confirm ? 'text' : 'password'"
+          v-model="form.confirm"
+          autocomplete="new-password"
+          placeholder="再次输入新密码"
+        />
+        <button
+          class="eye"
+          type="button"
+          :title="show.confirm ? '隐藏确认密码' : '显示确认密码'"
+          :aria-label="show.confirm ? '隐藏确认密码' : '显示确认密码'"
+          @click="show.confirm = !show.confirm"
+        >
+          <Eye v-if="show.confirm" :size="15" />
+          <EyeOff v-else :size="15" />
         </button>
       </div>
       <small v-if="form.confirm && !same" class="err">两次输入不一致</small>
@@ -111,7 +148,7 @@ async function submit() {
     <div v-if="success" class="msg ok">{{ success }}</div>
 
     <div class="actions">
-      <button class="primary" :disabled="saving" @click="submit">
+      <button type="button" class="primary" :disabled="saving" @click="submit">
         <Loader2 v-if="saving" class="spin" :size="14" />
         <KeyRound v-else :size="14" />
         更新密码
@@ -125,91 +162,100 @@ async function submit() {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 520px;
+  max-width: 460px;
 }
 
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  padding-bottom: 14px;
+.sub-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.head h3 {
+.sub-head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
 }
 
-.head p {
+.sub-head p {
   margin: 4px 0 0;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 13px;
-  max-width: 420px;
-}
-
-.shield {
-  color: var(--c-brand-tint);
+  font-size: 11.5px;
+  color: var(--ink4);
 }
 
 .row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .row label {
-  font-size: 13px;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-weight: 500;
+  font-size: 12px;
+  color: var(--ink3);
 }
 
-.input-with-icon {
+.input-wrap {
   position: relative;
   display: flex;
   align-items: center;
 }
 
-.input-with-icon input {
-  flex: 1;
-  padding: 8px 38px 8px 12px;
-  border: 1px solid var(--dashboard-border, var(--c-brand-soft));
-  border-radius: var(--r-sm);
-  font-size: 14px;
-  background: var(--dashboard-input-bg, var(--c-surface));
-}
-
-.input-with-icon input:focus {
+.input-wrap input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 36px 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
   outline: none;
-  border-color: var(--c-brand-tint);
-  box-shadow: 0 0 0 3px rgb(99 199 127 / 15%);
+  transition: border-color 0.15s;
 }
 
-.icon {
+.input-wrap input::placeholder {
+  color: var(--ink4);
+}
+
+.input-wrap input:focus {
+  border-color: var(--green2);
+}
+
+.eye {
   position: absolute;
-  right: 8px;
-  background: none;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   border: none;
+  border-radius: 3px;
+  background: none;
+  padding: 0;
   cursor: pointer;
-  color: var(--c-text-3-ink);
-  padding: 4px;
+  color: var(--ink3);
 }
 
-.icon:hover {
-  color: var(--dashboard-text, var(--c-ink-1));
+.eye:hover {
+  color: var(--ink);
 }
 
 .strength {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding-top: 2px;
 }
 
 .bar {
   flex: 1;
-  height: 4px;
-  background: var(--dashboard-muted-bg, var(--c-separator));
-  border-radius: var(--r-xs);
+  height: 3px;
+  background: var(--raised);
+  border-radius: 2px;
   overflow: hidden;
 }
 
@@ -220,70 +266,79 @@ async function submit() {
 }
 
 .bar span[data-level="1"] {
-  background: var(--c-danger);
+  background: var(--red);
 }
 
 .bar span[data-level="2"] {
-  background: var(--c-warning);
+  background: var(--amber);
 }
 
-.bar span[data-level="3"] {
-  background: var(--c-success);
-}
-
+.bar span[data-level="3"],
 .bar span[data-level="4"] {
-  background: var(--c-success);
+  background: var(--green2);
 }
 
 small {
-  font-size: 12px;
-  color: var(--c-text-3-ink);
+  font-size: 11.5px;
+  color: var(--ink4);
 }
 
-.err {
-  color: var(--c-danger);
+small.err {
+  color: var(--red-ink);
 }
 
-.ok {
-  color: var(--c-success);
+small.ok {
+  color: var(--green2);
 }
 
 .msg {
-  padding: 8px 12px;
-  border-radius: var(--r-sm);
-  font-size: 13px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  border-left: 2px solid transparent;
 }
 
 .msg.err {
-  background: var(--c-danger-bg);
-  color: var(--c-danger-strong);
+  border-left-color: var(--red);
+  background: var(--v8-red-soft);
+  color: var(--red-ink);
 }
 
 .msg.ok {
-  background: var(--c-brand-mist);
-  color: var(--c-success-strong);
+  border-left-color: var(--green2);
+  background: var(--green-tint);
+  color: var(--green2);
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .primary {
-  background: linear-gradient(135deg, var(--c-brand-tint), var(--c-brand-hover));
-  color: white;
-  border: none;
-  padding: 8px 18px;
-  border-radius: var(--r-sm);
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 4px;
+  background: var(--green2);
+  color: var(--green-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
-  font-size: 14px;
+  transition: opacity 0.15s;
+}
+
+.primary:hover:not(:disabled) {
+  opacity: 0.88;
 }
 
 .primary:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 

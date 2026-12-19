@@ -50,10 +50,12 @@ public class NoticeTemplate {
   private String contentTemplate;
 
   /** 渠道 → 正文模板 的 JSONB 映射。旧行可能为 null，读取时需回退。 */
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
   @Column(name = "channel_contents", columnDefinition = "JSONB")
   private String channelContents;
 
   /** 模板可用占位变量说明，形如 {"region":"string","level":"string"}。 */
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
   @Column(name = "variables", columnDefinition = "JSONB")
   private String variables;
 

@@ -19,10 +19,10 @@ vi.mock('../components/AiHealthBadge.vue', () => ({ default: { template: '<span 
 
 import DisasterForecastPage from '../views/ai/DisasterForecastPage.vue'
 
-/** 前 24 步峰值 11.45（中等风险），后面人为抬高到 100+（错误风险）。 */
+/** 前 24 步峰值 0.33 mm/d（中等风险），后面人为抬高到 10+（错误风险）。 */
 function mockForecast(horizon, { degraded = false } = {}) {
   const predictions = Array.from({ length: horizon }, (_, i) =>
-    i < 24 ? 8 + i * 0.15 : 8 + 24 * 0.15 + (i - 24) * 2
+    i < 24 ? 0.15 + i * 0.008 : 0.334 + (i - 23) * 2
   )
   return {
     deviceCode: 'DV-001',
@@ -67,7 +67,7 @@ describe('DisasterForecastPage 预测逻辑', () => {
     const w = await mountPage()
     expect(kpiText(w)).toContain('24 步')
     expect(kpiText(w)).toContain('中等风险')
-    expect(kpiText(w)).toContain('11.45')
+    expect(kpiText(w)).toContain('0.33')
 
     await button(w, '72 小时').trigger('click')
     expect(api.getDisasterForecast).toHaveBeenCalledTimes(1)

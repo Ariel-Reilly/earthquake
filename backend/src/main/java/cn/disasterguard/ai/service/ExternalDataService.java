@@ -77,7 +77,7 @@ public class ExternalDataService {
           + "&forecast_days=1";
 
       HttpResponse<String> resp = sendGet(url);
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       MeteorologyResult result = parseMeteorology(resp.body(), lat, lon);
       if (result != null) {
@@ -116,7 +116,7 @@ public class ExternalDataService {
           + "&format=json";
 
       HttpResponse<String> resp = sendGet(url, 20);  // Giovanni 较慢
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       // Giovanni 返回 ["data"]:{"timestamp":[...],value":[...]}，取累计求和
       double sum = extractArraySum(resp.body(), "value");
@@ -150,7 +150,7 @@ public class ExternalDataService {
           + "&format=json";
 
       HttpResponse<String> resp = sendGet(url, 20);
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       double smapVal = extractArrayMean(resp.body(), "value");
       // m³/m³ → 归一化 0-1
@@ -186,7 +186,7 @@ public class ExternalDataService {
           + "&minmagnitude=" + minMagnitude;
 
       HttpResponse<String> resp = sendGet(url);
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       EarthquakeResult result = parseEarthquake(resp.body(), lat, lon);
       if (result != null) {
@@ -213,7 +213,7 @@ public class ExternalDataService {
 
     try {
       HttpResponse<String> resp = sendGet(props.openElevationUrl() + "?locations=" + lat + "," + lon);
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       ElevationResult result = parseElevation(resp.body());
       if (result != null) {
@@ -246,7 +246,7 @@ public class ExternalDataService {
           + "&limit=50";
 
       HttpResponse<String> resp = sendGet(url);
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       List<GdacsEvent> results = parseGdacs(resp.body(), lat, lon, radiusKm);
       cachePut(cacheKey, results != null ? results : List.of());
@@ -292,7 +292,7 @@ public class ExternalDataService {
 
       String body = "data=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
       HttpResponse<String> resp = sendPost("https://overpass-api.de/api/interpreter", body);
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       OsmResult result = parseOsm(resp.body());
       if (result != null) {
@@ -323,17 +323,18 @@ public class ExternalDataService {
       // 使用 bbox = [lon-0.05, lat-0.05, lon+0.05, lat+0.05]（约 11km×11km 区域）
       String bbox = String.format("%.4f,%.4f,%.4f,%.4f", lon - 0.05, lat - 0.05, lon + 0.05, lat + 0.05);
       String url = "https://stac.dataspace.copernicus.eu/v1/search"
-          + "?collections=SENTINEL-2"
+          // Collection id 必须是 STAC 的 sentinel-2-l2a；此前用 SENTINEL-2 会 400
+          + "?collections=sentinel-2-l2a"
           + "&bbox=" + bbox
           + "&datetime=" + OffsetDateTime.now().minusDays(180).format(DateTimeFormatter.ISO_LOCAL_DATE)
               + "T00:00:00Z/" + OffsetDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
               + "T23:59:59Z"
           + "&limit=1"
-          + "&sortby=datetime"
+          + "&sortby=-datetime"
           + "&fields=properties.datetime,properties.eo:cloud_cover";
 
       HttpResponse<String> resp = sendGet(url);
-      if (resp == null) return null;
+      if (resp == null) { cachePut(cacheKey, null); return null; }
 
       CopernicusImageInfo result = parseCopernicus(resp.body());
       if (result != null) {
@@ -580,7 +581,7 @@ public class ExternalDataService {
     try {
       HttpRequest req = HttpRequest.newBuilder()
           .uri(URI.create(url))
-          .timeout(Duration.ofSeconds(props.timeoutSeconds() + 15))
+          .timeout(Duration.ofSeconds(props.timeoutSeconds()))
           .header("Accept", "application/json")
           .header("Content-Type", "application/x-www-form-urlencoded")
           .POST(HttpRequest.BodyPublishers.ofString(body))

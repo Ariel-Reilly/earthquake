@@ -143,8 +143,7 @@ function validate() {
   const e = {}
 
   const username = form.username.trim()
-  if (!username) e.username = '用户名不能为空'
-  else if (!/^[a-zA-Z0-9_]{4,32}$/.test(username)) {
+  if (username && !/^[a-zA-Z0-9_]{4,32}$/.test(username)) {
     e.username = '用户名为 4-32 位字母、数字或下划线'
   }
 
@@ -182,15 +181,21 @@ function validate() {
     e.inviteCode = '申请系统管理员必须填写邀请码'
   }
 
+  // 手机号 / 邮箱至少填写一项，填哪项就校验哪项及其验证码
   const phone = form.phone.trim()
-  if (!phone) e.phone = '手机号不能为空'
-  else if (!/^1[3-9]\d{9}$/.test(phone)) e.phone = '手机号格式不正确'
-  if (!form.phoneCode.trim()) e.phoneCode = '请填写短信验证码'
-
   const email = form.email.trim()
-  if (!email) e.email = '邮箱不能为空'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = '邮箱格式不正确'
-  if (!form.emailCode.trim()) e.emailCode = '请填写邮箱验证码'
+  if (!phone && !email) {
+    e.phone = '手机号与邮箱至少填写一项'
+    e.email = '手机号与邮箱至少填写一项'
+  }
+  if (phone) {
+    if (!/^1[3-9]\d{9}$/.test(phone)) e.phone = '手机号格式不正确'
+    else if (!form.phoneCode.trim()) e.phoneCode = '请填写短信验证码'
+  }
+  if (email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = '邮箱格式不正确'
+    else if (!form.emailCode.trim()) e.emailCode = '请填写邮箱验证码'
+  }
 
   const reason = form.applyReason.trim()
   if (!reason) e.applyReason = '请填写申请理由'
@@ -307,7 +312,6 @@ async function submit() {
   submitting.value = true
   try {
     await dashboardApi.registerRequest({
-      username: form.username.trim(),
       password: form.password,
       confirmPassword: form.confirmPassword,
       realName: form.realName.trim(),
@@ -327,7 +331,8 @@ async function submit() {
       emailCode: form.emailCode.trim(),
     })
 
-    submittedUsername.value = form.username.trim()
+    // 手机号/邮箱即登录标识，提交后用其查询审核状态
+    submittedUsername.value = form.phone.trim() || form.email.trim()
     stopCountdown()
     // 直接拉一次状态，让「待审核」视图一进来就带真实数据，
     // 不必让用户再点一次刷新。
@@ -406,21 +411,9 @@ onBeforeUnmount(stopCountdown)
         <!-- 1. 账号信息 -->
         <fieldset class="form-section">
           <legend>账号信息</legend>
+          <p style="font-size:12px;color:#7F8990;margin:0 0 12px">平台采用手机号或邮箱注册登录，账号由系统自动分配，审核通过后可直接用注册手机号或邮箱登录。</p>
 
           <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label" for="reg-username">用户名 <i>*</i></label>
-              <input
-                id="reg-username"
-                v-model="form.username"
-                class="form-input"
-                :class="{ invalid: errors.username }"
-                autocomplete="username"
-                placeholder="4-32 位字母、数字或下划线"
-              />
-              <small v-if="errors.username" class="field-error">{{ errors.username }}</small>
-            </div>
-
             <div class="form-group">
               <label class="form-label" for="reg-department">所属单位 <i>*</i></label>
               <input
@@ -563,13 +556,14 @@ onBeforeUnmount(stopCountdown)
           </div>
         </fieldset>
 
-        <!-- 3. 联系方式 -->
+        <!-- 3. 联系方式（手机号 / 邮箱至少一项，作为登录账号） -->
         <fieldset class="form-section">
           <legend>联系方式</legend>
+          <p style="font-size:12px;color:#7F8990;margin:0 0 12px">手机号与邮箱至少填写一项并完成验证；填写的一项即作为登录账号，审核通过后可用其直接登录。</p>
 
           <div class="grid-2">
             <div class="form-group">
-              <label class="form-label" for="reg-phone">手机号 <i>*</i></label>
+              <label class="form-label" for="reg-phone">手机号</label>
               <div class="input-row">
                 <input
                   id="reg-phone"
@@ -595,7 +589,7 @@ onBeforeUnmount(stopCountdown)
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="reg-phone-code">短信验证码 <i>*</i></label>
+              <label class="form-label" for="reg-phone-code">短信验证码</label>
               <input
                 id="reg-phone-code"
                 v-model="form.phoneCode"
@@ -610,7 +604,7 @@ onBeforeUnmount(stopCountdown)
 
           <div class="grid-2">
             <div class="form-group">
-              <label class="form-label" for="reg-email">邮箱 <i>*</i></label>
+              <label class="form-label" for="reg-email">邮箱</label>
               <div class="input-row">
                 <input
                   id="reg-email"
@@ -635,7 +629,7 @@ onBeforeUnmount(stopCountdown)
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="reg-email-code">邮箱验证码 <i>*</i></label>
+              <label class="form-label" for="reg-email-code">邮箱验证码</label>
               <input
                 id="reg-email-code"
                 v-model="form.emailCode"
@@ -673,9 +667,7 @@ onBeforeUnmount(stopCountdown)
 
           <label class="agree-row" :class="{ invalid: errors.agreed }">
             <input v-model="form.agreed" type="checkbox" />
-            <span>
-              我已阅读并同意《用户协议》与《隐私政策》，并确认所填信息真实有效
-            </span>
+            <span> 我已阅读并同意《用户协议》与《隐私政策》，并确认所填信息真实有效 </span>
           </label>
           <small v-if="errors.agreed" class="field-error agree-error">{{ errors.agreed }}</small>
 
@@ -731,7 +723,7 @@ onBeforeUnmount(stopCountdown)
         <h1>申请已提交</h1>
         <p class="status-sub">
           账号 <strong>{{ submittedUsername }}</strong> 的申请已进入审核流程。
-          管理员审核通过后即可用该用户名登录。
+          管理员审核通过后即可用该手机号或邮箱登录。
         </p>
 
         <dl class="status-detail">
@@ -750,7 +742,12 @@ onBeforeUnmount(stopCountdown)
         </p>
 
         <div class="status-actions">
-          <button type="button" class="primary-btn" :disabled="statusLoading" @click="refreshStatus">
+          <button
+            type="button"
+            class="primary-btn"
+            :disabled="statusLoading"
+            @click="refreshStatus"
+          >
             <Loader2 v-if="statusLoading" :size="14" class="spin" />
             <RefreshCw v-else :size="14" />
             {{ statusLoading ? '查询中...' : '刷新状态' }}
@@ -769,7 +766,8 @@ onBeforeUnmount(stopCountdown)
   padding: 32px 20px 64px;
   background: var(--c-surface-3);
   color: var(--c-text-2);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', sans-serif;
 }
 
 .register-shell {
@@ -1242,6 +1240,245 @@ textarea.form-input {
 
   .status-detail {
     gap: 20px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   视觉统一（2026-12-17）
+   注册申请属于「登录前后」的公开页，配色必须与欢迎页 / 登录面板一致：
+   近黑底 + 薄荷绿（#8fe3c8）+ 细发丝描边。此处只覆盖表现层，
+   结构、字段、校验与提交逻辑一律不动。
+   统一用 .register-page 前缀提高优先级，避免与上方旧规则和全局样式打架。
+   ═══════════════════════════════════════════════════════════════ */
+.register-page {
+  position: relative;
+  background:
+    radial-gradient(1100px 560px at 14% -6%, rgb(23 66 58 / 50%), transparent 62%),
+    radial-gradient(880px 500px at 88% 4%, rgb(14 40 60 / 46%), transparent 60%),
+    linear-gradient(180deg, #070d10 0%, #05080b 58%, #04070a 100%);
+  color: #c8d9d2;
+}
+
+.register-page .brand {
+  color: #8fe3c8;
+  letter-spacing: 0.01em;
+}
+
+.register-page .back-btn {
+  border-color: rgb(244 250 247 / 14%);
+  background: rgb(244 250 247 / 5%);
+  color: #c8d9d2;
+}
+
+.register-page .back-btn:hover {
+  border-color: rgb(143 227 200 / 55%);
+  background: rgb(143 227 200 / 12%);
+  color: #fff;
+}
+
+.register-page .banner.error {
+  border-color: rgb(255 154 139 / 32%);
+  background: rgb(255 154 139 / 10%);
+  color: #ffb0a2;
+}
+
+.register-page .banner.success {
+  border-color: rgb(143 227 200 / 32%);
+  background: rgb(143 227 200 / 10%);
+  color: #a6eed7;
+}
+
+.register-page .register-form,
+.register-page .status-panel {
+  border: 1px solid rgb(244 250 247 / 12%);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgb(9 16 22 / 92%), rgb(5 10 14 / 96%));
+  box-shadow:
+    0 30px 90px -30px rgb(0 0 0 / 90%),
+    inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+
+.register-page .form-intro h1,
+.register-page .status-panel h1 {
+  color: #f2f8f5;
+  letter-spacing: 0.01em;
+}
+
+.register-page .form-intro p,
+.register-page .status-sub {
+  color: #93a8a1;
+}
+
+.register-page .form-section {
+  border-color: rgb(244 250 247 / 10%);
+  background: rgb(244 250 247 / 3%);
+}
+
+.register-page .form-section legend {
+  color: #9fb5ae;
+  letter-spacing: 0.1em;
+}
+
+.register-page .form-label {
+  color: #93a8a1;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.register-page .form-label i {
+  color: #8fe3c8;
+}
+
+/* 全局 premium-tech.css 对 .form-input / select / textarea 用了 !important，
+   这里必须同样带上 !important 并靠 .register-page 前缀取更高优先级才能压住 */
+.register-page .form-input {
+  border: 1px solid rgb(244 250 247 / 14%) !important;
+  border-radius: 10px;
+  background: rgb(4 9 13 / 62%) !important;
+  color: #f1f7f4 !important;
+  transition:
+    border-color 0.22s,
+    box-shadow 0.22s;
+}
+
+.register-page .form-input::placeholder {
+  color: #62756f !important;
+}
+
+.register-page .form-input:focus {
+  border-color: rgb(143 227 200 / 65%) !important;
+  box-shadow: 0 0 0 3px rgb(143 227 200 / 12%);
+  outline: none;
+}
+
+.register-page .form-input.invalid {
+  border-color: rgb(255 154 139 / 60%) !important;
+  box-shadow: 0 0 0 3px rgb(255 154 139 / 10%);
+}
+
+.register-page .form-input option {
+  background: #0a1116 !important;
+  color: #e8f2ee !important;
+}
+
+.register-page .field-error,
+.register-page .agree-row.invalid {
+  color: #ff9a8b;
+}
+
+.register-page .field-hint,
+.register-page .counter {
+  color: #6d837c;
+}
+
+.register-page .code-btn {
+  border-color: rgb(244 250 247 / 14%);
+  background: rgb(143 227 200 / 8%);
+  color: #8fe3c8;
+}
+
+.register-page .code-btn:hover:not(:disabled) {
+  border-color: rgb(143 227 200 / 55%);
+  background: rgb(143 227 200 / 16%);
+  color: #fff;
+}
+
+.register-page .captcha-img {
+  border-color: rgb(244 250 247 / 14%);
+  background: rgb(4 9 13 / 62%);
+  color: #7f948d;
+}
+
+.register-page .agree-row {
+  color: #93a8a1;
+}
+
+.register-page .agree-row input {
+  accent-color: #8fe3c8;
+}
+
+.register-page .submit-btn {
+  border-radius: 10px;
+  background: #8fe3c8;
+  color: #06201a;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.register-page .submit-btn:hover:not(:disabled) {
+  background: #a6eed7;
+  opacity: 1;
+}
+
+.register-page .form-foot {
+  color: #7f948d;
+}
+
+.register-page .form-foot a {
+  color: #8fe3c8;
+  border-bottom: 1px solid rgb(143 227 200 / 35%);
+  text-decoration: none;
+}
+
+.register-page .form-foot a:hover {
+  color: #fff;
+  text-decoration: none;
+}
+
+.register-page .status-icon.pending {
+  background: rgb(122 178 220 / 14%);
+  color: #9ccbe8;
+}
+
+.register-page .status-icon.ok {
+  background: rgb(143 227 200 / 14%);
+  color: #a6eed7;
+}
+
+.register-page .status-icon.warn {
+  background: rgb(255 154 139 / 12%);
+  color: #ff9a8b;
+}
+
+.register-page .status-detail dt {
+  color: #7f948d;
+}
+
+.register-page .status-detail dd {
+  color: #e8f2ee;
+}
+
+.register-page .reject-reason {
+  border-color: rgb(255 154 139 / 28%);
+  background: rgb(255 154 139 / 8%);
+  color: #ffb0a2;
+}
+
+.register-page .ghost-btn {
+  border-color: rgb(244 250 247 / 14%);
+  background: rgb(244 250 247 / 5%);
+  color: #c8d9d2;
+}
+
+.register-page .ghost-btn:hover {
+  border-color: rgb(143 227 200 / 55%);
+  background: rgb(143 227 200 / 12%);
+  color: #fff;
+}
+
+/* 浏览器自动填充会把输入框刷成白底，这里压回深色 */
+.register-page .form-input:-webkit-autofill,
+.register-page .form-input:-webkit-autofill:hover,
+.register-page .form-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f1f7f4;
+  box-shadow: inset 0 0 0 1000px #0a1116;
+  transition: background-color 9999s ease-out;
+}
+
+@media (width <= 640px) {
+  .register-page {
+    padding: 20px 14px 48px;
   }
 }
 </style>

@@ -262,3 +262,13 @@ frontend/dist_prev*/
 # examples 下的 CSV/SVG/HTML/MD/JSON 示例数据与示例页面仍保留，不受此规则影响）
 /hardware-sandbox/examples/**/*.ifc
 /hardware-sandbox/examples/**/*.obj
+
+# ===== 本地验收截图 / 设计稿过程产物（2026-12-20 不入库）=====
+/mockups/
+/frontend/shots-*/
+# ===== ESP32 固件本机构建与 WiFi 凭据（严禁入库，模板见 wifi_config.h.example）=====
+hardware-sandbox/firmware/**/build/
+hardware-sandbox/firmware/**/wifi_config.h
+hardware-sandbox/gateway/config.local.yaml
+
+ai-service/models/pretrained/

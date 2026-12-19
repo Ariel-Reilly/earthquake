@@ -375,13 +375,14 @@ function Invoke-Backend {
   }
   $env:DEV_USERS_ENABLED     = "true"
   $env:DEVICE_AUTH_STRICT    = "false"
-  # 演示在线保鲜：dev 默认开启，抵消 5min 离线心跳让总览页在线数稳定；
-  # 可用 .env 的 DEVICE_DEMO_PRESENCE_ENABLED=false 覆盖（prod profile 不经过此段，天然关闭）。
-  $env:DEVICE_DEMO_PRESENCE_ENABLED = if ([string]::IsNullOrEmpty($env:DEVICE_DEMO_PRESENCE_ENABLED)) { "true" } else { $env:DEVICE_DEMO_PRESENCE_ENABLED }
+  # 真实数据模式：不再用演示在线保鲜伪造设备在线状态（需要演示可显式设 true）。
+  $env:DEVICE_DEMO_PRESENCE_ENABLED = if ([string]::IsNullOrEmpty($env:DEVICE_DEMO_PRESENCE_ENABLED)) { "false" } else { $env:DEVICE_DEMO_PRESENCE_ENABLED }
   $env:TDENGINE_ENABLED      = "false"
-  # 宿主机直跑时 EMQX 的 1883 只映射到 11883，保持关闭可避免 MQTT 连接失败；
-  # 需要 MQTT 主数据源时请用 docker profile 或显式设置 EMQX_MQTT_URL。
-  $env:EMQX_ENABLED          = "false"
+  # 宿主机直跑时 EMQX 映射在 11883；默认开启 MQTT 设备接入，账号密码必须与 docker-compose/.env 同源。
+  $env:EMQX_ENABLED          = if ([string]::IsNullOrEmpty($env:EMQX_ENABLED)) { "true" } else { $env:EMQX_ENABLED }
+  $env:EMQX_MQTT_URL         = if ([string]::IsNullOrEmpty($env:EMQX_MQTT_URL)) { "tcp://127.0.0.1:11883" } else { $env:EMQX_MQTT_URL }
+  $env:EMQX_USERNAME         = if ([string]::IsNullOrEmpty($env:EMQX_USERNAME)) { "disasterguard_backend" } else { $env:EMQX_USERNAME }
+  $env:EMQX_PASSWORD         = if ([string]::IsNullOrEmpty($env:EMQX_PASSWORD)) { "CHANGE_ME_emqx_secure_password_2024" } else { $env:EMQX_PASSWORD }
   # AI 服务由本脚本 [3/4] 步骤在 8001 启动，AI_SERVICE_BASE_URL 默认值正指向它，
   # 与下方生成的后台启动脚本保持一致（此前一边 false、一边 true）。
   $env:AI_ENABLED            = "true"
@@ -440,8 +441,8 @@ function Invoke-Frontend {
       Write-Info "首次运行，安装 npm 依赖..."
       npm install | Out-Null
     }
-    # --strictPort：5173 被占时直接报错，不静默切换到其他端口
-    npm run dev -- --port 5173 --strictPort
+    # --host 0.0.0.0：允许局域网内其他设备访问；--strictPort：5173 被占时直接报错，不静默切换
+    npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
   } finally { Pop-Location }
 }
 
@@ -489,10 +490,16 @@ function Invoke-AiService {
 
   # 启动 Uvicorn：用 `python -m uvicorn` 而不是直接调用 .venv\Scripts\uvicorn.exe
   # 原因：Windows 下某些版本的 *.exe 启动器会静默失败（无输出、无错误、退出码 0）
+  # 必须切到 ai-service 目录，否则 `app.main:app` 找不到 app 包（ModuleNotFoundError）
   $reloadArg = if ($AiNoReload) { "" } else { "--reload" }
-  Write-Info "启动 Uvicorn on http://0.0.0.0:8001..."
-  Write-Info "API 文档: http://localhost:8001/docs"
-  & $pyExe -m uvicorn app.main:app --host 0.0.0.0 --port 8001 $reloadArg
+  Push-Location "$PROJECT_ROOT\ai-service"
+  try {
+    Write-Info "启动 Uvicorn on http://0.0.0.0:8001..."
+    Write-Info "API 文档: http://localhost:8001/docs"
+    & $pyExe -m uvicorn app.main:app --host 0.0.0.0 --port 8001 $reloadArg
+  } finally {
+    Pop-Location
+  }
 }
 
 # ─────────────────────────────────────────────
@@ -552,7 +559,11 @@ function Invoke-AllStack {
   # 从环境变量读取 JWT_SECRET 和 REDIS_PASSWORD，不在脚本中硬编码
   $beJwtSecret = if ([string]::IsNullOrEmpty($env:JWT_SECRET)) { "''" } else { "'" + $env:JWT_SECRET + "'" }
   $beRedisPassword = if ([string]::IsNullOrEmpty($env:REDIS_PASSWORD)) { "'CHANGE_ME__dev_redis_password_2026'" } else { "'" + $env:REDIS_PASSWORD + "'" }
-  $beDemoPresence = if ([string]::IsNullOrEmpty($env:DEVICE_DEMO_PRESENCE_ENABLED)) { "true" } else { $env:DEVICE_DEMO_PRESENCE_ENABLED }
+  $beDemoPresence = if ([string]::IsNullOrEmpty($env:DEVICE_DEMO_PRESENCE_ENABLED)) { "false" } else { $env:DEVICE_DEMO_PRESENCE_ENABLED }
+  $beEmqxEnabled = if ([string]::IsNullOrEmpty($env:EMQX_ENABLED)) { "true" } else { $env:EMQX_ENABLED }
+  $beEmqxUrl = if ([string]::IsNullOrEmpty($env:EMQX_MQTT_URL)) { "tcp://127.0.0.1:11883" } else { $env:EMQX_MQTT_URL }
+  $beEmqxUser = if ([string]::IsNullOrEmpty($env:EMQX_USERNAME)) { "disasterguard_backend" } else { $env:EMQX_USERNAME }
+  $beEmqxPass = if ([string]::IsNullOrEmpty($env:EMQX_PASSWORD)) { "CHANGE_ME_emqx_secure_password_2024" } else { $env:EMQX_PASSWORD }
   $beScriptBlock = [ScriptBlock]::Create(@"
 Set-Location '$PROJECT_ROOT\backend'
 `$env:SPRING_PROFILES_ACTIVE='$SpringProfile'
@@ -566,7 +577,10 @@ Set-Location '$PROJECT_ROOT\backend'
 `$env:DEVICE_AUTH_STRICT='false'
 `$env:DEVICE_DEMO_PRESENCE_ENABLED='$beDemoPresence'
 `$env:TDENGINE_ENABLED='false'
-`$env:EMQX_ENABLED='false'
+`$env:EMQX_ENABLED='$beEmqxEnabled'
+`$env:EMQX_MQTT_URL='$beEmqxUrl'
+`$env:EMQX_USERNAME='$beEmqxUser'
+`$env:EMQX_PASSWORD='$beEmqxPass'
 `$env:AI_ENABLED='true'
 mvn spring-boot:run -DskipTests 2>&1 | Out-File '$beLog' -Append
 "@)
@@ -610,7 +624,7 @@ if (-not (Test-Path 'node_modules')) { npm install 2>&1 | Out-Null }
 `$env:VITE_API_BASE_URL='/api'
 `$env:VITE_AI_SERVICE_BASE='http://localhost:8001/api/ai'
 Write-Output ('=== Frontend starting at ' + (Get-Date -Format 'HH:mm:ss') + ' ===') | Out-File '$feLog' -Append
-npm run dev -- --port 5173 --strictPort 2>&1 | Out-File '$feLog' -Append
+npm run dev -- --host 0.0.0.0 --port 5173 --strictPort 2>&1 | Out-File '$feLog' -Append
 "@)
   $feProc = Start-Process -FilePath "powershell.exe" `
     -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", $feScriptBlock `

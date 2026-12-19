@@ -125,6 +125,7 @@ class SocialMediaAnalysisResponse(BaseModel):
     location_clusters: List[Dict[str, Any]]
     timeline: List[Dict[str, Any]]
     mock: bool = False
+    method: str = "lexicon-sentiment-v2"
     message: str = "ok"
 
 
@@ -341,7 +342,9 @@ class SocialMediaAnalyzer:
             "top_keywords": top_keywords,
             "location_clusters": sorted(loc_clusters.values(), key=lambda x: x["count"], reverse=True)[:10],
             "timeline": timeline,
-            "mock": True,
+            "mock": False,
+            "method": "lexicon-sentiment-v2",
+            "message": "基于输入文本的本地词典与规则分析（未接入外部社媒抓取）",
         }
 
     def _empty_result(self) -> Dict[str, Any]:
@@ -353,7 +356,9 @@ class SocialMediaAnalyzer:
             "top_keywords": [],
             "location_clusters": [],
             "timeline": [],
-            "mock": True,
+            "mock": False,
+            "method": "lexicon-sentiment-v2",
+            "message": "无文本可分析",
         }
 
 
@@ -392,6 +397,8 @@ def analyze_social_media(req: SocialMediaAnalysisRequest):
         location_clusters=result["location_clusters"],
         timeline=result["timeline"],
         mock=result["mock"],
+        method=result.get("method", "lexicon-sentiment-v2"),
+        message=result.get("message", "ok"),
     )
 
 
@@ -400,12 +407,12 @@ async def social_media_status():
     """自检：接口状态和可接入的数据源。"""
     return {
         "status": "ok",
-        "mock": True,
+        "mock": False,
+        "engine": "lexicon-sentiment-v2",
         "supported_sources": ["weibo", "wechat", "twitter", "news", "hotline"],
         "alert_levels": {0: "无", 1: "低", 2: "中", 3: "高", 4: "紧急"},
         "note": (
-            "当前为 mock 实现，情感分析基于关键词匹配。"
-            "生产环境请接入微博/微信/应急热线 API，"
-            "替换 app/routers/social_media.py 中 SocialMediaAnalyzer.analyze() 方法即可。"
+            "当前对调用方传入的文本做真实的情感/告警等级/关键词/位置/时间线分析（本地词典规则引擎），"
+            "不抓取外部社媒平台内容；如需平台数据流，请配置微博/应急热线等开放 API 后将文本导入本接口。"
         ),
     }

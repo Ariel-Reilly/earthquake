@@ -1,1 +1,34 @@
-{"version": "1.0.0", "trained_at": "2026-09-29T04:33:53.914113+00:00", "n_samples": 1000, "val_samples": 200, "input_size": 30, "hidden_size": 64, "output_steps": 7, "epochs": 60, "norm_mean": 3.1189467906951904, "norm_std": 2.4242935180664062}
+{
+  "status": "trained",
+  "version": "1.1.0",
+  "trained_at": "2026-12-18T00:26:30.122966+00:00",
+  "input_size": 30,
+  "hidden_size": 64,
+  "output_steps": 7,
+  "epochs": 40,
+  "lr": 0.001,
+  "best_epoch": 3,
+  "n_samples": 1179,
+  "train_samples": 1003,
+  "val_samples": 176,
+  "train_loss": 0.002609,
+  "val_loss": 0.052782,
+  "val_mae_normalized": 0.154128,
+  "val_mae": 0.289825,
+  "norm_mean": 0.7568888664245605,
+  "norm_std": 1.8804179530007934,
+  "device_count": 1,
+  "devices": {
+    "SB-GNSS-01": 1215
+  },
+  "skipped_devices": {},
+  "synthetic": false,
+  "dataset": {
+    "rows": 1215,
+    "devices": {
+      "SB-GNSS-01": 1215
+    }
+  },
+  "model_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\lstm_displacement.pt",
+  "note": "真实 device_metric 时序训练；val 集按时间顺序切分，val_mae 单位与原始指标一致"
+}

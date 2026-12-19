@@ -71,6 +71,17 @@ let tabTimer = null
 const expertPool = ref([])
 
 async function loadExperts() {
+  // 领域专家没有 users:view，不能再请求 /api/users 触发 403；
+  // 无用户管理权限时退化为仅本人可选，仍可完成会签发起。
+  if (!hasPermission(operator.value.role, 'users:view')) {
+    expertPool.value = [{
+      id: String(operator.value.id ?? operator.value.username ?? operator.value.name ?? 'self'),
+      name: operator.value.realName ?? operator.value.name ?? operator.value.username ?? '当前用户',
+      specialty: '当前登录专家',
+      org: '本人',
+    }]
+    return
+  }
   try {
     // 后端 GET /api/users?role=expert 返回 { items:[{id,realName,phone,roleCode,...}], total,... }
     const page = await dashboardApi.getUsers({ role: 'expert', page: 1, size: 200 })
@@ -96,6 +107,25 @@ const TABS = [
 const draftsEvents = computed(() => events.value)
 const mySignRecords = computed(() => records.value.filter((r) => r.initiator === operator.value.name))
 const inboxRecords = computed(() => records.value.filter((r) => r.signers?.some((s) => s.signerName === operator.value.name && s.status === 'PENDING')))
+const ccRecords = computed(() => records.value.filter((r) => r.cc?.includes(operator.value.name)))
+
+/** 风险等级 → 语义文字色 */
+function levelTone(level) {
+  const t = String(level ?? '')
+  if (t.includes('高') || t.includes('红') || t.includes('橙')) return 'is-red'
+  if (t.includes('中') || t.includes('黄') || t.includes('关注')) return 'is-yellow'
+  if (t.includes('低') || t.includes('绿') || t.includes('蓝')) return 'is-green'
+  return 'is-muted'
+}
+
+/** 会签状态 → 语义文字色 */
+function signTone(status) {
+  const t = String(status ?? '')
+  if (t === 'RUNNING' || t.includes('进行') || t.includes('待')) return 'is-yellow'
+  if (t === 'APPROVED' || t === 'DONE' || t.includes('通过') || t.includes('完成')) return 'is-green'
+  if (t === 'REJECTED' || t.includes('驳回')) return 'is-red'
+  return 'is-muted'
+}
 
 async function loadEvents() {
   try {
@@ -289,152 +319,176 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="cs-page">
-    <header class="head">
-      <div>
+  <div class="b-page is-locked">
+    <header class="b-head">
+      <h1>会签转派</h1>
+      <span class="b-head-meta">
+        待我确认 {{ inboxRecords.length }} · 我发起 {{ mySignRecords.length }} · 抄送我 {{ ccRecords.length }}
+      </span>
+      <div class="b-head-actions">
+        <button v-if="canSign" type="button" class="b-btn is-primary" @click="openNewSign">
+          <Plus :size="14" aria-hidden="true" />发起会签
+        </button>
       </div>
-      <button v-if="canSign" class="primary" @click="openNewSign">
-        <Plus :size="14" /> 发起会签
-      </button>
     </header>
 
-    <nav class="tabs">
-      <button v-for="t in TABS" :key="t.id" :class="{ active: tab === t.id }" @click="tab = t.id">
-        <component :is="t.icon" :size="13" /> {{ t.label }}
-        <span v-if="t.id === 'inbox' && inboxRecords.length" class="badge">{{ inboxRecords.length }}</span>
-        <span v-else-if="t.id === 'mine' && mySignRecords.length" class="badge">{{ mySignRecords.length }}</span>
-      </button>
-    </nav>
+    <div class="b-bar">
+      <div class="b-tabs" role="tablist" aria-label="会签队列">
+        <button
+          v-for="t in TABS"
+          :key="t.id"
+          type="button"
+          role="tab"
+          class="b-tab"
+          :class="{ 'is-active': tab === t.id }"
+          :aria-selected="tab === t.id"
+          @click="tab = t.id"
+        >
+          <component :is="t.icon" :size="13" aria-hidden="true" />
+          {{ t.label }}
+          <em v-if="t.id === 'inbox' && inboxRecords.length">{{ inboxRecords.length }}</em>
+          <em v-else-if="t.id === 'mine' && mySignRecords.length">{{ mySignRecords.length }}</em>
+        </button>
+      </div>
+    </div>
 
-    <div class="grid">
-      <!-- 左侧：事件 / 会签列表 -->
-      <section class="panel list">
-        <h3>队列</h3>
-        <div v-if="loading" class="sign-queue-skeleton" aria-label="会签队列加载中">
-          <div v-for="i in 6" :key="i" class="sign-queue-skeleton-row">
-            <SkeletonBar width="48%" height="13px" />
-            <SkeletonBar width="64%" height="10px" />
-            <SkeletonBar width="40%" height="10px" />
-          </div>
+    <div class="b-split cs-split">
+      <!-- 左：队列 -->
+      <section class="b-sec">
+        <div class="b-sec-h">
+          队列
+          <span class="d">{{ tab === 'inbox' ? `${draftsEvents.length} 条待二次确认` : tab === 'mine' ? `${mySignRecords.length} 条我发起` : `${ccRecords.length} 条抄送` }}</span>
         </div>
-        <div v-else>
-          <template v-if="tab === 'inbox'">
-            <ul>
-              <li
+
+        <div class="b-sec-b is-flush cs-list">
+          <div v-if="loading" class="cs-skeleton" aria-label="会签队列加载中">
+            <div v-for="i in 6" :key="i" class="cs-skeleton-row">
+              <SkeletonBar width="48%" height="13px" />
+              <SkeletonBar width="64%" height="10px" />
+              <SkeletonBar width="40%" height="10px" />
+            </div>
+          </div>
+
+          <template v-else>
+            <template v-if="tab === 'inbox'">
+              <div v-if="!draftsEvents.length" class="b-empty">暂无待二次确认事件</div>
+              <button
                 v-for="ev in draftsEvents"
+                v-else
                 :key="ev.id ?? ev.hazardCode"
-                class="item"
-                :class="{ active: selectedRecord?.eventId === (ev.id ?? ev.hazardCode) }"
+                type="button"
+                class="b-row cs-row"
+                :class="{ 'is-selected': selectedRecord?.eventId === (ev.id ?? ev.hazardCode) }"
                 @click="selectEvent(ev)"
               >
-                <div class="ev-head">
-                  <strong>{{ ev.name ?? ev.hazardCode }}</strong>
-                  <span class="level" :data-level="ev.level">{{ ev.level }}</span>
-                </div>
-                <p class="meta">
-                  <AlertTriangle :size="12" /> AI 置信度 {{ Math.round((ev.confidence ?? ev.aiScore ?? 0.85) * 100) }}% ·
-                  <span>{{ ev.location ?? fmt(ev.discoveredAt) }}</span>
-                </p>
-              </li>
-              <li v-if="!draftsEvents.length" class="empty">暂无待二次确认事件</li>
-            </ul>
-          </template>
+                <span class="b-dot" :class="levelTone(ev.level)" aria-hidden="true"></span>
+                <span class="b-row-main">
+                  <span class="cs-row-t">
+                    <strong class="b-row-t">{{ ev.name ?? ev.hazardCode }}</strong>
+                    <span class="b-tag" :class="levelTone(ev.level)">{{ ev.level }}</span>
+                  </span>
+                  <span class="b-row-s">
+                    AI 置信度 {{ Math.round((ev.confidence ?? ev.aiScore ?? 0.85) * 100) }}% · {{ ev.location ?? fmt(ev.discoveredAt) }}
+                  </span>
+                </span>
+              </button>
+            </template>
 
-          <template v-if="tab === 'mine'">
-            <ul>
-              <li
+            <template v-if="tab === 'mine'">
+              <div v-if="!mySignRecords.length" class="b-empty">你还没有发起过会签</div>
+              <button
                 v-for="r in mySignRecords"
+                v-else
                 :key="r.id"
-                class="item"
-                :class="{ active: selectedRecord?.id === r.id }"
+                type="button"
+                class="b-row cs-row"
+                :class="{ 'is-selected': selectedRecord?.id === r.id }"
                 @click="selectRecord(r)"
               >
-                <div class="ev-head">
-                  <strong>{{ r.eventId }}</strong>
-                  <span class="state">{{ r.status }}</span>
-                </div>
-                <p class="meta">
-                  <Clock :size="12" /> 发起于 {{ fmt(r.createdAt) }} ·
-                  <span>{{ r.mode === 'SEQUENTIAL' ? '串行' : '并行' }} · {{ r.signers?.length ?? 0 }} 人</span>
-                </p>
-              </li>
-              <li v-if="!mySignRecords.length" class="empty">你还没有发起过会签</li>
-            </ul>
-          </template>
+                <span class="b-dot" :class="signTone(r.status)" aria-hidden="true"></span>
+                <span class="b-row-main">
+                  <span class="cs-row-t">
+                    <strong class="b-row-t">{{ r.eventId }}</strong>
+                    <span class="b-tag" :class="signTone(r.status)">{{ r.status }}</span>
+                  </span>
+                  <span class="b-row-s">
+                    发起于 {{ fmt(r.createdAt) }} · {{ r.mode === 'SEQUENTIAL' ? '串行' : '并行' }} · {{ r.signers?.length ?? 0 }} 人
+                  </span>
+                </span>
+              </button>
+            </template>
 
-          <template v-if="tab === 'cc'">
-            <ul>
-              <li v-for="r in records.filter((x) => x.cc?.includes(operator.name))" :key="r.id" class="item" :class="{ active: selectedRecord?.id === r.id }" @click="selectRecord(r)">
-                <div class="ev-head">
-                  <strong>{{ r.eventId }}</strong>
-                  <span class="state">{{ r.status }}</span>
-                </div>
-                <p class="meta">{{ r.comment }}</p>
-              </li>
-              <li v-if="!records.filter((x) => x.cc?.includes(operator.name)).length" class="empty">暂无抄送记录</li>
-            </ul>
+            <template v-if="tab === 'cc'">
+              <div v-if="!ccRecords.length" class="b-empty">暂无抄送记录</div>
+              <button
+                v-for="r in ccRecords"
+                v-else
+                :key="r.id"
+                type="button"
+                class="b-row cs-row"
+                :class="{ 'is-selected': selectedRecord?.id === r.id }"
+                @click="selectRecord(r)"
+              >
+                <span class="b-dot is-muted" aria-hidden="true"></span>
+                <span class="b-row-main">
+                  <span class="cs-row-t">
+                    <strong class="b-row-t">{{ r.eventId }}</strong>
+                    <span class="b-tag" :class="signTone(r.status)">{{ r.status }}</span>
+                  </span>
+                  <span class="b-row-s">{{ r.comment || '—' }}</span>
+                </span>
+              </button>
+            </template>
           </template>
         </div>
       </section>
 
-      <!-- 右侧：会签详情 -->
-      <section class="panel detail">
-        <h3>会签详情</h3>
-        <!-- 详情加载中：按右侧真实结构放灰色占位块，微光扫过 -->
-        <div v-if="detailLoading" class="sign-detail-skeleton" aria-label="会签详情加载中">
-          <div class="sds-head">
-            <div class="sds-head-main">
-              <SkeletonBar width="140px" height="16px" />
-              <SkeletonBar width="72%" height="11px" />
-            </div>
-            <SkeletonBar width="52px" height="22px" radius="var(--r-pill)" />
-          </div>
-          <div class="sds-actions">
-            <SkeletonBar width="72px" height="28px" radius="var(--r-sm)" />
-          </div>
-          <div class="sds-timeline">
-            <div v-for="i in 4" :key="i" class="sds-node">
-              <SkeletonBar width="16px" height="16px" radius="50%" />
-              <div class="sds-node-body">
-                <SkeletonBar :width="(52 + ((i * 11) % 30)) + '%'" height="12px" />
-                <SkeletonBar width="46%" height="10px" />
-              </div>
-            </div>
-          </div>
-          <div class="sds-form">
-            <SkeletonBar width="88px" height="11px" />
-            <SkeletonBar width="100%" height="52px" radius="var(--r-sm)" />
-            <div class="sds-form-btns">
-              <SkeletonBar width="88px" height="30px" radius="var(--r-sm)" />
-              <SkeletonBar width="88px" height="30px" radius="var(--r-sm)" />
-            </div>
-          </div>
+      <!-- 右：会签详情 -->
+      <section class="b-sec cs-detail">
+        <div class="b-sec-h">
+          会签详情
+          <span class="d">{{ selectedRecord?.eventId ?? '未选择会签事件' }}</span>
+          <span v-if="selectedRecord" class="act">
+            <button type="button" class="b-link" @click="openTransfer">
+              <UserPlus :size="13" aria-hidden="true" />转派
+            </button>
+          </span>
+        </div>
+
+        <div v-if="detailLoading" class="b-sec-b cs-skeleton" aria-label="会签详情加载中">
+          <SkeletonBar width="140px" height="16px" />
+          <SkeletonBar width="72%" height="11px" />
+          <SkeletonBar width="100%" height="52px" />
           <SkeletonSlowHint />
         </div>
-        <div v-else-if="!selectedRecord" class="placeholder">
-          未选择会签事件
+
+        <div v-else-if="!selectedRecord" class="b-empty">
+          <Inbox :size="22" aria-hidden="true" /><span>选择左侧会签查看详情</span>
         </div>
-        <div v-else class="detail-body">
-          <header class="d-head">
-            <div>
-              <h4>{{ selectedRecord.eventId }}</h4>
-              <p>{{ selectedRecord.comment }}</p>
-            </div>
-            <span class="state">{{ selectedRecord.status }}</span>
+
+        <div v-else class="b-sec-b cs-detail-body">
+          <header class="cs-d-head">
+            <strong>{{ selectedRecord.eventId }}</strong>
+            <span class="b-tag" :class="signTone(selectedRecord.status)">{{ selectedRecord.status }}</span>
           </header>
-          <div class="d-actions">
-            <button class="ghost" @click="openTransfer"><UserPlus :size="14" /> 转派</button>
-          </div>
+          <p v-if="selectedRecord.comment" class="cs-comment">{{ selectedRecord.comment }}</p>
+
           <SignTimeline :sign="selectedRecord" />
-          <div v-if="selectedRecord.status === 'RUNNING' && selectedRecord.signers?.some((s) => s.signerName === operator.name && s.status === 'PENDING')" class="sign-actions">
-            <label>确认意见（可填）</label>
-            <textarea v-model="opinionDraft" rows="2" placeholder="请留下你的确认意见" />
-            <div class="btns">
-              <button class="primary small" @click="handleConfirm(currentSignerId(), opinionDraft); opinionDraft = ''">
-                <Check :size="14" /> 我已确认
+
+          <div
+            v-if="selectedRecord.status === 'RUNNING' && selectedRecord.signers?.some((s) => s.signerName === operator.name && s.status === 'PENDING')"
+            class="cs-sign"
+          >
+            <label class="b-field">
+              <span class="b-field-k">确认意见（可填）</span>
+              <textarea v-model="opinionDraft" class="b-input" rows="2" placeholder="请留下你的确认意见"></textarea>
+            </label>
+            <div class="cs-sign-btns">
+              <button type="button" class="b-btn is-outline-danger" @click="handleReject(currentSignerId(), opinionDraft); opinionDraft = ''">
+                <X :size="14" aria-hidden="true" />我要驳回
               </button>
-              <button class="danger small" @click="handleReject(currentSignerId(), opinionDraft); opinionDraft = ''">
-                <X :size="14" /> 我要驳回
+              <button type="button" class="b-btn is-primary" @click="handleConfirm(currentSignerId(), opinionDraft); opinionDraft = ''">
+                <Check :size="14" aria-hidden="true" />我已确认
               </button>
             </div>
           </div>
@@ -443,471 +497,178 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 发起会签弹窗 -->
-    <div v-if="dialog" class="modal-mask" @click.self="dialog = false">
-      <div class="modal">
-        <header><h3><Users :size="16" /> 发起会签</h3><button class="close" title="关闭发起会签弹窗" aria-label="关闭发起会签弹窗" @click="dialog = false"><X :size="16" /></button></header>
-        <SignForm
-          :experts="expertPool"
-          :mode-options="SIGN_MODE_OPTIONS"
-          :record="selectedRecord"
-          @submit="submitSign"
-          @cancel="dialog = false"
-        />
+    <Teleport to="body">
+      <div v-if="dialog" class="b-modal-mask" @click.self="dialog = false">
+        <div class="b-modal cs-modal" role="dialog" aria-modal="true" aria-labelledby="cs-new-title">
+          <div class="b-modal-h" id="cs-new-title">
+            <Users :size="15" aria-hidden="true" />发起会签
+            <button type="button" class="b-btn is-ghost is-icon is-sm cs-x" title="关闭发起会签弹窗" aria-label="关闭发起会签弹窗" @click="dialog = false">
+              <X :size="14" aria-hidden="true" />
+            </button>
+          </div>
+          <div class="b-modal-b">
+            <SignForm
+              :experts="expertPool"
+              :mode-options="SIGN_MODE_OPTIONS"
+              :record="selectedRecord"
+              @submit="submitSign"
+              @cancel="dialog = false"
+            />
+          </div>
+        </div>
       </div>
-    </div>
+    </Teleport>
 
     <!-- 转派弹窗 -->
-    <div v-if="transferDialog" class="modal-mask" @click.self="transferDialog = false">
-      <div class="modal">
-        <header><h3><ArrowLeftRight :size="16" /> 转派事件</h3><button class="close" title="关闭转派事件弹窗" aria-label="关闭转派事件弹窗" @click="transferDialog = false"><X :size="16" /></button></header>
-        <form @submit.prevent="submitTransfer" class="transfer-form">
-          <label>接收人</label>
-          <input v-model="transferTarget" placeholder="如 张三 / 现场指挥组" />
-          <label>原因</label>
-          <textarea v-model="transferReason" rows="3" placeholder="请说明转派原因" />
-          <div class="actions">
-            <button type="button" class="ghost" @click="transferDialog = false">取消</button>
-            <button type="submit" class="primary"><Send :size="14" /> 确认转派</button>
+    <Teleport to="body">
+      <div v-if="transferDialog" class="b-modal-mask" @click.self="transferDialog = false">
+        <div class="b-modal cs-modal cs-modal--sm" role="dialog" aria-modal="true" aria-labelledby="cs-transfer-title">
+          <div class="b-modal-h" id="cs-transfer-title">
+            <ArrowLeftRight :size="15" aria-hidden="true" />转派事件
+            <button type="button" class="b-btn is-ghost is-icon is-sm cs-x" title="关闭转派事件弹窗" aria-label="关闭转派事件弹窗" @click="transferDialog = false">
+              <X :size="14" aria-hidden="true" />
+            </button>
           </div>
-        </form>
+          <form class="cs-transfer" @submit.prevent="submitTransfer">
+            <div class="b-modal-b cs-form">
+              <label class="b-field">
+                <span class="b-field-k">接收人</span>
+                <input v-model="transferTarget" class="b-input" placeholder="如 张三 / 现场指挥组" />
+              </label>
+              <label class="b-field">
+                <span class="b-field-k">原因</span>
+                <textarea v-model="transferReason" class="b-input" rows="3" placeholder="请说明转派原因"></textarea>
+              </label>
+            </div>
+            <div class="b-modal-f">
+              <button type="button" class="b-btn" @click="transferDialog = false">取消</button>
+              <button type="submit" class="b-btn is-primary"><Send :size="14" aria-hidden="true" />确认转派</button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
-.cs-page {
-  padding: 22px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  height: 100%;
-  overflow: hidden;
+.cs-split {
+  grid-template-columns: 420px minmax(0, 1fr);
 }
 
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  padding-bottom: 14px;
-}
-
-.head h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 20px;
-}
-
-.head p {
-  margin: 4px 0 0;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 13px;
-}
-
-.primary {
-  background: linear-gradient(135deg, var(--c-brand-tint), var(--c-brand-hover));
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  border-radius: var(--r-sm);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.primary.small {
-  padding: 6px 12px;
-  font-size: 12px;
-}
-
-.danger {
-  background: linear-gradient(135deg, var(--c-danger), var(--c-danger));
-  color: white;
-  border: none;
-  padding: 6px 12px;
-  border-radius: var(--r-sm);
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
-
-.ghost {
-  background: transparent;
-  color: var(--dashboard-muted, var(--c-ink-1));
-  border: 1px solid var(--dashboard-border, var(--c-brand-tint));
-  padding: 6px 12px;
-  border-radius: var(--r-sm);
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
-
-.tabs {
-  display: flex;
-  gap: 6px;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-}
-
-.tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: transparent;
-  border: none;
-  padding: 8px 16px;
-  cursor: pointer;
-  color: var(--c-text-3-ink);
-  border-bottom: 2px solid transparent;
-  font-size: 14px;
-}
-
-.tabs button.active {
-  color: var(--c-brand-deep);
-  border-color: var(--c-brand-deep);
-  font-weight: 600;
-}
-
-.tabs .badge {
-  background: var(--c-danger);
-  color: white;
-  padding: 0 6px;
-  border-radius: var(--r-pill);
-  font-size: 11px;
-  margin-left: 4px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: 1.1fr 1.4fr;
-  gap: 18px;
+.cs-list {
+  flex: 1;
   min-height: 0;
-  flex: 1;
-}
-
-@media (width <= 980px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.panel {
-  background: var(--dashboard-card-bg, var(--c-surface));
-  border: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  border-radius: var(--r-lg);
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 4%);
   overflow: auto;
 }
 
-.panel h3 {
-  margin: 0;
-  font-size: 16px;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  padding-bottom: 6px;
-}
-
-.loading,
-.empty,
-.placeholder {
-  color: var(--c-text-3-ink);
-  font-size: 13px;
-  padding: 12px;
-  text-align: center;
-}
-
-.sign-queue-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.sign-queue-skeleton-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  border-radius: var(--r-md);
-  background: var(--dashboard-card-bg, var(--c-surface));
-}
-
-.hint {
-  font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-2));
-  margin: 0 0 6px;
-}
-
-ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.item {
-  border: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  border-radius: var(--r-md);
-  padding: 10px 12px;
-  cursor: pointer;
-  background: var(--dashboard-card-bg, var(--c-surface));
-}
-
-.item:hover {
-  border-color: var(--c-brand-tint);
-}
-
-.item.active {
-  border-color: var(--c-brand-deep);
-  background: linear-gradient(135deg, var(--sys-blue-soft), var(--sys-blue-soft));
-}
-
-.ev-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.level {
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: var(--r-pill);
-  background: var(--c-danger-bg);
-  color: var(--c-danger-strong);
-}
-
-.level[data-level="黄色"] {
-  background: var(--c-warning-bg);
-  color: var(--c-warning-ink);
-}
-
-.level[data-level="橙色"] {
-  background: var(--c-warning-bg);
-  color: var(--c-warning-ink);
-}
-
-.state {
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: var(--r-pill);
-  background: var(--dashboard-muted-bg, var(--c-brand-mist));
-  color: var(--dashboard-muted, var(--c-ink-1));
-}
-
-.meta {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--c-text-3-ink);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.detail-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* ── 右侧详情骨架：结构与真实 detail-body 对齐 ── */
-.sign-detail-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.sds-head {
-  display: flex;
+.cs-row {
+  width: 100%;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--dg-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
-.sds-head-main {
+.cs-row-t {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.cs-row-t .b-row-t {
   flex: 1;
 }
 
-.sds-actions,
-.sds-form-btns {
-  display: flex;
-  gap: 8px;
-}
-
-.sds-timeline {
+.cs-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 12px 0;
-  border-top: 1px solid var(--c-separator);
-  border-bottom: 1px solid var(--c-separator);
+  gap: 10px;
+  padding: 14px 18px;
 }
 
-.sds-node {
+.cs-skeleton-row {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--dg-line-soft);
+}
+
+.cs-detail {
+  min-height: 0;
+}
+
+.cs-detail-body {
+  padding: 16px 20px 22px;
+  overflow: auto;
+}
+
+.cs-d-head {
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
 
-.sds-node-body {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  flex: 1;
-  padding-top: 2px;
+.cs-d-head strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dg-ink-1);
+  font-variant-numeric: tabular-nums;
 }
 
-.sds-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.cs-comment {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dg-ink-2);
 }
 
-.d-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.cs-sign {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--dg-line);
 }
 
-.d-head h4 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.d-head p {
-  margin: 4px 0 0;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 13px;
-}
-
-.d-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.sign-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-top: 1px dashed var(--dashboard-border, var(--c-brand-tint));
-  padding-top: 10px;
-}
-
-.sign-actions label {
-  font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-2));
-}
-
-.sign-actions textarea {
-  border: 1px solid var(--dashboard-border, var(--c-brand-soft));
-  border-radius: var(--r-sm);
-  padding: 8px 10px;
-  font-size: 13px;
-  font-family: inherit;
-}
-
-.sign-actions .btns {
-  display: flex;
-  gap: 6px;
-}
-
-/* 弹窗 */
-.modal-mask {
-  position: fixed;
-  inset: 0;
-  background: var(--c-overlay);
-  z-index: 999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal {
-  width: min(640px, 92vw);
-  max-height: 90vh;
-  overflow: auto;
-  background: var(--dashboard-card-bg, var(--c-surface));
-  border-radius: var(--r-lg);
-  box-shadow: 0 24px 48px rgb(0 0 0 / 18%);
-  padding: 18px 22px;
-}
-
-.modal header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.modal header h3 {
-  margin: 0;
-  font-size: 17px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.close {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--c-text-3-ink);
-}
-
-.transfer-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.transfer-form label {
-  font-size: 13px;
-  color: var(--dashboard-muted, var(--c-ink-1));
-}
-
-.transfer-form input,
-.transfer-form textarea {
-  border: 1px solid var(--dashboard-border, var(--c-brand-soft));
-  border-radius: var(--r-sm);
-  padding: 8px 10px;
-  font-size: 13px;
-  font-family: inherit;
-}
-
-.transfer-form .actions {
+.cs-sign-btns {
   display: flex;
   justify-content: flex-end;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 10px;
 }
 
-.spin {
-  animation: rotate 1s linear infinite;
+.cs-modal {
+  width: min(560px, 100%);
 }
 
-@keyframes rotate {
-  from {
-    transform: rotate(0deg);
-  }
+.cs-modal--sm {
+  width: min(440px, 100%);
+}
 
-  to {
-    transform: rotate(360deg);
+.cs-x {
+  margin-left: auto;
+}
+
+.cs-transfer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cs-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (width <= 1180px) {
+  .cs-split {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

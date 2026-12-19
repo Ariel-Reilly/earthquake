@@ -62,7 +62,6 @@ public class CatalogController {
     ASSET_TABLES.put("unified_event", new AssetMeta("GIS", "统一隐患点", "隐患点 / 灾害点统一视图", "PostGIS", List.of("隐患", "矢量", "GIS")));
     ASSET_TABLES.put("region", new AssetMeta("GIS", "行政区划", "市 / 区县 / 街道行政区划", "PostGIS", List.of("区划", "地理")));
     ASSET_TABLES.put("warning_event", new AssetMeta("WARNING", "预警事件", "预警发布与流转记录", "PostgreSQL", List.of("预警", "事件")));
-    ASSET_TABLES.put("warning_delivery_record", new AssetMeta("WARNING", "预警送达记录", "预警多渠道送达明细", "PostgreSQL", List.of("预警", "送达")));
     ASSET_TABLES.put("emergency_event", new AssetMeta("EMERGENCY", "应急事件", "应急处置事件记录", "PostgreSQL", List.of("应急", "事件")));
     ASSET_TABLES.put("emergency_plan", new AssetMeta("EMERGENCY", "应急预案", "应急处置预案库", "PostgreSQL", List.of("应急", "预案")));
     ASSET_TABLES.put("resource", new AssetMeta("EMERGENCY", "应急资源", "救援队 / 避难场所 / 物资库", "PostGIS", List.of("资源", "救援")));

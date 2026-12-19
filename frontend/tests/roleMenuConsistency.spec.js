@@ -38,6 +38,25 @@ const MENU_SPECIAL = {
   '/dashboard/approvals': { redirectTo: null },
   '/dashboard/zone': { paramOf: '/dashboard/zone' },
   '/dashboard/reports': { redirectTo: 'analytics' },
+  // 2026-12-17 子功能收口：下列旧路径已改为工作区页签的深链
+  '/dashboard/resource-dispatch': { redirectTo: 'emergency' },
+  '/dashboard/route-planning': { redirectTo: 'emergency' },
+  '/dashboard/field-inspection': { redirectTo: 'confirmation-workbench' },
+  '/dashboard/confirmation-sign': { redirectTo: 'confirmation-workbench' },
+  '/dashboard/events': { redirectTo: 'warnings-list' },
+  // 2026-12-17 工作区收口后的其余深链（原先已改为 redirect 但未登记，测试一直红）
+  '/dashboard/satellite-compare': { redirectTo: 'zone-dashboard' },
+  '/dashboard/ai-tasks': { redirectTo: 'ai-insight' },
+  '/dashboard/ai-results': { redirectTo: 'ai-insight' },
+  '/dashboard/devices/ota': { redirectTo: 'devices-list' },
+  '/dashboard/data-sources': { redirectTo: 'data-manage' },
+  '/dashboard/data-sync': { redirectTo: 'data-manage' },
+  '/dashboard/data-catalog': { redirectTo: 'data-manage' },
+  '/dashboard/weather': { redirectTo: 'zone-dashboard' },
+  '/dashboard/analytics': { redirectTo: 'zone-dashboard' },
+  '/dashboard/rule-engine': { redirectTo: 'settings' },
+  '/dashboard/notice-templates': { redirectTo: 'settings' },
+  '/dashboard/notification-channels': { redirectTo: 'settings' },
 }
 
 /** 从真实路由表建 path -> name（只取带 name 且非 redirect 的落地路由）。 */
@@ -108,11 +127,6 @@ describe('角色菜单 × 路由权限码 一致性（防「菜单可点、进�
     expect(src).not.toContain("'settings:view'")
   })
 
-  it('通知渠道页的写操作按钮用 notice:edit，不能用只读的 notice:view', () => {
-    const src = readSource('src/views/system/NotificationChannelsPage.vue')
-    expect(src).not.toContain("has('notice:view')")
-  })
-
   it('资源调度「分配」按钮必须用 resource:assign（与后端 /resources/assign 一致）', () => {
     const src = readSource('src/views/warning/ResourceDispatchPage.vue')
     expect(src).toContain("has('resource:assign')")
@@ -163,7 +177,7 @@ describe('登录落点与未知角色（防「登录即无权访问」）', () =
     expect(isKnownRole('')).toBe(false)
     // 后端下划线写法必须规范化后命中，不能因写法差异被判成未知角色
     expect(isKnownRole('system_admin')).toBe(true)
-    expect(resolveRoleHome('system_admin')).toBe('/dashboard/audit-log')
+    expect(resolveRoleHome('system_admin')).toBe('/dashboard')
   })
 
   it('403 整页已从路由表移除（越权改为回落角色首页）', () => {

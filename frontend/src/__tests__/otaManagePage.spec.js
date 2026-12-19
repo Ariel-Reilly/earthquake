@@ -69,7 +69,7 @@ async function mountWith({ fw, task, dev } = {}) {
 
 /** 切到「升级任务」Tab。 */
 async function switchToTaskTab() {
-  await wrapper.findAll('.tab-bar button')[1].trigger('click')
+  await wrapper.findAll('.ota-tabs .b-tab')[1].trigger('click')
   await flushPromises()
 }
 
@@ -87,11 +87,11 @@ describe('OtaManagePage 三类数据源的返回形态', () => {
     await mountWith({ fw: { records: [FW], total: 1 }, task: { items: [TASK] }, dev: [DEV] })
 
     // 默认固件 Tab
-    expect(wrapper.findAll('.task-table tbody tr').length).toBe(1)
+    expect(wrapper.findAll('.ota-table tbody tr').length).toBe(1)
     expect(wrapper.text()).toContain('v1.9.0')
 
     await switchToTaskTab()
-    expect(wrapper.findAll('.task-table tbody tr').length).toBe(1)
+    expect(wrapper.findAll('.ota-table tbody tr').length).toBe(1)
     expect(wrapper.text()).toContain('歇马站-01')
     expect(wrapper.text()).toContain('T-1')
   })
@@ -99,15 +99,15 @@ describe('OtaManagePage 三类数据源的返回形态', () => {
   it('固件=list、设备=裸数组：固件 Tab 仍渲染 1 行', async () => {
     await mountWith({ fw: { list: [FW] }, task: { records: [] }, dev: [DEV] })
 
-    expect(wrapper.findAll('.task-table tbody tr').length).toBe(1)
+    expect(wrapper.findAll('.ota-table tbody tr').length).toBe(1)
     expect(wrapper.text()).toContain('v1.9.0')
-    expect(wrapper.find('.empty-row').exists()).toBe(false)
+    expect(wrapper.find('.ota-empty').exists()).toBe(false)
   })
 
   it('固件为空 records 时显示空态文案', async () => {
     await mountWith({ fw: { records: [] }, task: { records: [] }, dev: [] })
 
-    expect(wrapper.find('.task-table').exists()).toBe(false)
+    expect(wrapper.find('.ota-table').exists()).toBe(false)
     expect(wrapper.text()).toContain('暂无固件包')
   })
 
@@ -121,7 +121,7 @@ describe('OtaManagePage 三类数据源的返回形态', () => {
     await flushPromises()
 
     // Promise.all 整体失败 → 三个列表清空，落到持久错误态（role=alert + 重试按钮）
-    expect(wrapper.findAll('.task-table tbody tr').length).toBe(0)
+    expect(wrapper.findAll('.ota-table tbody tr').length).toBe(0)
     const errBox = wrapper.find('[role="alert"]')
     expect(errBox.exists()).toBe(true)
     expect(errBox.text()).toContain('boom')

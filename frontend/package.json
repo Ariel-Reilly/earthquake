@@ -48,6 +48,10 @@
     "repair:tokens": "node scripts/repair-token-cycles.mjs",
     "fix": "node scripts/oneclick-fix.mjs && eslint src/ --fix && npm run format && npm run lint:css:fix",
     "check:api-params": "node ../scripts/audit/check-api-body-params.mjs",
+    "check:api-contract": "node ../scripts/quality/platform-integrity.mjs",
+    "test:platform": "npm run check:api-contract && vitest run tests/platformIntegrity.spec.js tests/v8DesignContract.spec.js tests/rolePlatformConsistency.spec.js tests/roleMenuConsistency.spec.js",
+    "smoke:ui": "node scripts/smoke-ui.mjs",
+    "smoke:ui:real": "node scripts/smoke-ui.mjs --real --no-spawn --report=output/smoke-ui-real-report.json",
     "check:dict": "node ../scripts/audit/check-dict-parity.mjs",
     "audit:copy": "node ../scripts/audit/audit-ui-copy.mjs"
   },

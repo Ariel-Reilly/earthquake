@@ -1,2126 +1,595 @@
+<template>
+  <!-- 04 预警处置（v7 设计稿 + 真实预警 / 设备 / 事件数据） -->
+  <div class="v7page">
+    <div class="stage" style="gap:14px">
+      <div class="ph">
+        <div>
+          <h1>预警处置</h1>
+          <p>预警通道正常　·　{{ pendingCount }} 条待处置　·　今日新增 {{ todayCount }} 条　·　累计 {{ stats.total ?? 0 }} 条</p>
+        </div>
+        <div class="sp"></div>
+        <span class="btn gh" @click="exportReport">导出</span>
+        <span class="btn" @click="openCreate">＋ 新建预警</span>
+      </div>
+      <div class="tabs" style="flex:none">
+        <span class="on">预警列表 <em>{{ stats.total ?? 0 }}</em></span>
+        <span @click="go('/dashboard/events')">事件中心 <em>{{ eventsTotal }}</em></span>
+      </div>
+
+      <div class="v7err" v-if="error"><span>数据加载失败：{{ error }}</span><a class="lnk" @click="reload">重试</a></div>
+
+      <!-- 单一工作面：队列与附属 / 处置详情 / 影响范围 -->
+      <div class="panel" style="flex:1;min-height:0;display:grid;grid-template-columns:276px 1fr 300px;gap:0;overflow:hidden">
+        <!-- 左：队列 + 周边设备 + 历史相似 -->
+        <div style="display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)">
+          <div style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:13px 16px 9px">
+            <b style="font-size:13px;font-weight:600">预警队列</b>
+            <span style="font-size:11.5px;color:var(--ink3)">{{ queueFiltered.length }} 条 · 按时间倒序</span>
+          </div>
+          <div style="flex:none;padding:0 16px 10px;border-bottom:1px solid var(--line)">
+            <div class="seg sm" style="display:inline-flex">
+              <span v-for="f in queueTabs" :key="f.k" :class="{ on: queueFilter === f.k }" @click="queueFilter = f.k">{{ f.label }}</span>
+            </div>
+          </div>
+          <div class="scrolly" style="flex:1;min-height:120px">
+            <div v-if="!queueFiltered.length" class="v7empty" style="min-height:140px"><b>该筛选下暂无预警</b></div>
+            <div
+              v-for="w in queueFiltered"
+              :key="w.id"
+              style="padding:11px 16px;border-bottom:1px solid #1B2023;cursor:pointer"
+              :style="selectedId === w.id ? { background: 'linear-gradient(90deg,rgba(242,114,93,.14),rgba(242,114,93,.02) 70%)', borderLeft: '3px solid ' + gradeColor(w.level), paddingLeft: '13px' } : (isClosed(w) ? { opacity: 0.68 } : {})"
+              @click="selectedId = w.id"
+            >
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <b style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" :style="{ fontWeight: selectedId === w.id ? 600 : 500 }">{{ w.title }}</b>
+                <span class="bd" :class="warnGrade(w.level).tone">{{ warnGrade(w.level).grade }}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:12px;color:var(--ink3)">
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px">{{ w.status }} · {{ w.triggerValue || w.desc || w.level }}</span>
+                <span class="mono">{{ fmtMd(w.triggeredAt) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 周边设备 -->
+          <div style="flex:none;padding:11px 16px 2px;border-top:1px solid var(--line)">
+            <div style="font-size:11.5px;color:var(--ink3)">周边设备 · {{ nearbyDevices.length }} 台</div>
+          </div>
+          <div style="flex:none;padding:0 16px;max-height:112px;overflow:hidden">
+            <div v-if="!nearbyDevices.length" style="font-size:12.5px;color:var(--ink3);padding:8px 0 10px">该点位暂无关联设备</div>
+            <div v-for="d in nearbyDevices" :key="d.id" style="display:flex;justify-content:space-between;align-items:center;height:36px;border-bottom:1px solid #1B2023;font-size:13px;cursor:pointer" @click="go('/dashboard/devices')">
+              <span style="color:var(--ink2)">{{ deviceTypeName(d.type) }} {{ d.deviceCode }}</span>
+              <span class="st" :class="d.state === '在线' ? 'g' : ''"><i></i>{{ d.state }}</span>
+            </div>
+          </div>
+
+          <!-- 历史相似 -->
+          <div style="margin-top:auto;flex:none;padding:11px 16px 12px;border-top:1px solid var(--line)">
+            <div style="font-size:11.5px;color:var(--ink3);margin-bottom:2px">同点位其他预警 · {{ similarWarnings.length }} 条</div>
+            <div v-if="!similarWarnings.length" style="font-size:12.5px;color:var(--ink3);padding:8px 0 2px">暂无其他预警记录</div>
+            <div
+              v-for="s in similarWarnings.slice(0, 2)"
+              :key="s.id"
+              style="padding:7px 0;border-bottom:1px solid #1B2023;cursor:pointer"
+              @click="selectedId = s.id"
+            >
+              <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.title }}</div>
+              <div style="font-size:12px;color:var(--ink3);margin-top:2px">{{ s.status }} · {{ fmtMd(s.triggeredAt) }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 中：处置工作区 -->
+        <div style="display:flex;flex-direction:column;min-height:0;min-width:0">
+          <div v-if="!selected" class="v7empty"><b>请选择左侧预警</b><span>查看预警详情并执行确认、派单、解除等处置动作</span></div>
+          <template v-else>
+            <div style="flex:none;padding:18px 22px 14px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="bd" :class="warnGrade(selected.level).tone">{{ warnGrade(selected.level).grade }} · {{ selected.level }}</span>
+                <span class="bd k">{{ selected.ruleCode || '人工上报' }}</span>
+                <span class="mono" style="margin-left:auto;font-size:11.5px;color:var(--ink3)">{{ selected.warningCode }} · {{ fmtMdHms(selected.triggeredAt) }} 触发</span>
+              </div>
+              <h2 style="font-size:21px;font-weight:600;margin-top:10px;letter-spacing:.01em">{{ selected.title }}</h2>
+              <p style="font-size:12.5px;color:var(--ink3);margin-top:6px">
+                {{ selHazard ? selHazard.name : (selected.point || selected.hazardCode || '—') }} · {{ regionName(selHazard?.regionCode) }} · 风险等级 {{ selHazard?.level || '—' }} · 状态 {{ selected.status }}
+              </p>
+            </div>
+            <!-- 指标带 -->
+            <div style="flex:none;display:grid;grid-template-columns:1.4fr 1.1fr .85fr .95fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#0E1214">
+              <div style="padding:13px 22px">
+                <div style="font-size:11.5px;color:var(--ink3)">触发规则</div>
+                <div style="font-size:13px;color:var(--ink2);margin-top:5px">{{ selected.ruleCode ? '规则 ' + selected.ruleCode : '人工上报' }}</div>
+                <div class="mono" style="font-size:11.5px;color:var(--ink3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ selected.triggerValue || selected.desc || '—' }}</div>
+              </div>
+              <div style="padding:13px 18px;border-left:1px solid #1B2023">
+                <div style="font-size:11.5px;color:var(--ink3)">当前值</div>
+                <div style="display:flex;align-items:baseline;gap:5px;margin-top:3px">
+                  <span class="mono" :class="overVal ? 'c-r' : ''" style="font-size:30px;font-weight:600;line-height:1.1">{{ curValue != null ? curValue : '—' }}</span>
+                  <span style="font-size:11.5px;color:var(--ink3)">{{ metricLabel.unit }}</span>
+                </div>
+              </div>
+              <div style="padding:13px 18px;border-left:1px solid #1B2023">
+                <div style="font-size:11.5px;color:var(--ink3)">阈值</div>
+                <div class="mono" style="font-size:22px;font-weight:500;margin-top:7px;line-height:1.1">{{ thresholdVal != null ? thresholdVal : '—' }}</div>
+              </div>
+              <div style="padding:13px 18px;border-left:1px solid #1B2023">
+                <div style="font-size:11.5px;color:var(--ink3)">超限</div>
+                <div class="mono" :class="overVal ? 'c-r' : ''" style="font-size:22px;font-weight:500;margin-top:7px;line-height:1.1">{{ overPct != null ? (overPct > 0 ? '+' : '') + overPct + '%' : '—' }}</div>
+              </div>
+            </div>
+            <!-- 协同比对（来自 AI 研判推理） -->
+            <div style="flex:none;display:flex;align-items:center;gap:24px;padding:11px 22px;border-bottom:1px solid var(--line);overflow:hidden">
+              <span style="font-size:12px;color:var(--ink3);flex:none">协同比对</span>
+              <span v-for="(r, i) in reasoning" :key="i" style="font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px" :title="r">{{ r }}</span>
+              <span v-if="!reasoning.length" style="font-size:12.5px;color:var(--ink3)">暂无 AI 研判推理</span>
+              <span style="margin-left:auto;font-size:11.5px;color:var(--ink3);flex:none">{{ aiInfo ? `${aiInfo.model || 'AI'} · 风险 ${aiInfo.riskLevel || '—'}` : '' }}</span>
+            </div>
+            <!-- 处置记录 -->
+            <div class="scrolly" style="flex:1;min-height:0;padding:14px 22px 0">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;position:sticky;top:0;background:#101416;z-index:1;padding-bottom:4px">
+                <b style="font-size:13px;font-weight:600">处置记录</b><span class="mono" style="font-size:11.5px;color:var(--ink3)">{{ timeline.length }} 条</span>
+              </div>
+              <div style="position:relative;padding-left:0">
+                <div style="position:absolute;left:4px;top:10px;bottom:16px;width:1px;background:var(--line)"></div>
+                <div v-for="(t, i) in timeline" :key="i" style="display:flex;gap:12px;padding:0 0 13px;position:relative">
+                  <span :style="{ width: '9px', height: '9px', borderRadius: '50%', background: t.color, marginTop: '5px', flex: 'none', position: 'relative', zIndex: 1, boxShadow: '0 0 0 3px #101416' }"></span>
+                  <div>
+                    <div style="font-size:13px"><b style="font-weight:500">{{ t.title }}</b><span class="mono" style="font-size:11.5px;color:var(--ink3);margin-left:8px">{{ t.time }}</span></div>
+                    <div style="font-size:12px;color:var(--ink3);margin-top:3px">{{ t.desc }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- 动作条 -->
+            <div style="flex:none;display:flex;align-items:center;gap:10px;padding:13px 22px;border-top:1px solid var(--line)">
+              <template v-if="selected.status === '待确认'">
+                <span class="btn" @click="confirmAndDispatch">确认并派单</span>
+                <span class="btn gh" @click="dismissSelected">忽略</span>
+              </template>
+              <template v-else-if="selected.status === '已确认'">
+                <span class="btn" @click="dispatchSelected">派单到现场</span>
+                <span class="btn gh" @click="dismissSelected">忽略</span>
+              </template>
+              <template v-else-if="selected.status === '已派单' || selected.status === '处理中'">
+                <span class="btn" @click="resolveSelected">解除预警</span>
+                <span class="btn gh" @click="closeSelected">关闭预警</span>
+              </template>
+              <template v-else>
+                <span class="bd g" style="height:28px;padding:0 12px;font-size:12.5px">已闭环 · {{ selected.status }}</span>
+                <span v-if="selected.closeReason" style="font-size:12px;color:var(--ink3)">原因：{{ selected.closeReason }}</span>
+              </template>
+              <span style="margin-left:auto;font-size:12px;color:var(--ink3)">当前状态 {{ selected.status }}<template v-if="selected.closedBy"> · 处置人 {{ selected.closedBy }}</template></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- 右：影响范围地图 + 关联事件 -->
+        <div style="display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)">
+          <div style="flex:1;min-height:0;position:relative;overflow:hidden">
+            <div style="position:absolute;inset:0;background:url('/v7-terrain.jpg') 46% 52%/cover no-repeat"></div>
+            <div style="position:absolute;left:0;right:0;top:0;padding:12px 14px;display:flex;align-items:center;gap:8px">
+              <span class="bd k" style="background:rgba(10,13,15,.85)">影响范围 · 200m</span>
+              <span class="mono" style="font-size:11px;color:rgba(255,255,255,.92);text-shadow:0 1px 3px #000">{{ selected && selected.lat != null ? Number(selected.lat).toFixed(4) + 'N ' + Number(selected.lon).toFixed(4) + 'E' : '—' }}</span>
+            </div>
+            <template v-if="selected">
+              <div class="pt" :class="warnGrade(selected.level).tone === 'r' ? 'r' : warnGrade(selected.level).tone === 'y' ? 'y' : 'c'" style="left:50%;top:54%">
+                <span class="d"></span>
+                <div><b>{{ selHazard?.name || selected.title }}</b><s>{{ selected.triggerValue || selected.level }} · {{ warnGrade(selected.level).grade }}预警</s></div>
+              </div>
+              <div v-if="selHazard?.threatObject" class="pt c" style="left:16%;top:30%;max-width:46%">
+                <span class="d"></span>
+                <div><b>受威胁对象</b><s style="white-space:normal">{{ selHazard.threatObject }}</s></div>
+              </div>
+            </template>
+            <div style="position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent);display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.88)">
+              <span>卫星影像 · 原图 · 无蒙层</span><span class="mono">{{ updatedText }}</span>
+            </div>
+          </div>
+          <div style="flex:none;padding:13px 16px;border-top:1px solid var(--line)">
+            <div style="font-size:11.5px;color:var(--ink3);margin-bottom:7px">关联事件</div>
+            <template v-if="relEvent">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <b style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ relEvent.title }}</b>
+                <span class="bd" :class="eventStateInfo(relEvent.state).tone">{{ eventStateInfo(relEvent.state).label }}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px">
+                <span class="mono" style="font-size:11.5px;color:var(--ink3)">{{ relEvent.eventCode }} · {{ fmtMd(relEvent.discoveredAt) }}</span>
+                <a class="lnk" @click="go('/dashboard/events/' + relEvent.eventCode)">查看事件 →</a>
+              </div>
+            </template>
+            <div v-else style="font-size:12.5px;color:var(--ink3)">暂无关联事件</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 新建预警 -->
+    <V7Modal :open="createOpen" title="新建预警" :width="560" @close="createOpen = false">
+      <div class="v7ov-row"><span>预警标题</span><input v-model="form.title" class="v7ov-in" placeholder="如：佛图关危岩裂缝扩展预警" /></div>
+      <div class="v7ov-grid">
+        <div class="v7ov-row"><span>预警等级</span>
+          <select v-model="form.level">
+            <option value="red">红色（一级）</option>
+            <option value="orange">橙色（二级）</option>
+            <option value="yellow">黄色（三级）</option>
+            <option value="blue">蓝色（四级）</option>
+          </select>
+        </div>
+        <div class="v7ov-row"><span>关联灾害点</span>
+          <select v-model="form.hazardCode">
+            <option value="">请选择灾害点</option>
+            <option v-for="h in hazards" :key="h.hazardCode" :value="h.hazardCode">{{ h.name }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="v7ov-row"><span>预警内容</span><textarea v-model="form.content" class="v7ov-in" rows="3" placeholder="说明险情、影响范围与建议措施"></textarea></div>
+      <div class="v7ov-row"><span>发布通道</span>
+        <div style="display:flex;gap:14px;font-size:12.5px">
+          <label v-for="c in channelOptions" :key="c.k" style="display:flex;align-items:center;gap:5px"><input type="checkbox" v-model="form.channels[c.k]" />{{ c.label }}</label>
+        </div>
+      </div>
+      <p v-if="formError" style="color:#FF9785;font-size:12.5px;margin:4px 0 0">{{ formError }}</p>
+      <template #footer>
+        <button class="v7ov-btn gh" type="button" @click="createOpen = false">取消</button>
+        <button class="v7ov-btn" type="button" :disabled="saving" @click="submitCreate">{{ saving ? '提交中…' : '发布预警' }}</button>
+      </template>
+    </V7Modal>
+  </div>
+</template>
+
 <script setup>
-/**
- * 预警管理：列表按"AI 综合评分 + 等级 + 触发时间"三键排序。
- *   - 每条预警会显示一个 sparkles 小角标，标识它的综合风险分数
- *   - AI 综合分析模块跑出 source=AI_AUTO 的预警事件会被自动关联 AI 评分
- *   - v1.7.0+：「活跃 / 已解除归档」双 Tab；关闭操作走原因弹窗；归档项展示关闭原因与时间
- */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { AlertTriangle, Archive, ArchiveRestore, ArrowRight, Bell, Check, Download, FileText, Layers3, MapPin, MessageSquareText, ShieldCheck, UsersRound, Send, CheckCircle2, RotateCcw, ShieldAlert, Inbox, Zap } from 'lucide-vue-next'
-import PermissionButton from '../../components/PermissionButton.vue'
-import WarningsSkeleton from '../../components/common/WarningsSkeleton.vue'
-import HeroChart from '../../components/chart/HeroChart.vue'
-import WarningCreateModal from '../../components/WarningCreateModal.vue'
-import DetailOverlay from '../../components/common/DetailOverlay.vue'
+import { computed, reactive, ref, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { suppressWarningAlarm, suppressWarningAlarmMatch } from '../../composables/useWarningAlarm'
 import { dashboardApi } from '../../services/dashboardApi'
-import { invalidateRequestCache } from '../../api/cacheControl'
-import { warningLevelRank, warningLevelTone } from '../../utils/warningLevel'
-import { useEscapeClose } from '../../composables/useEscapeClose'
-import { useRealtimeStore } from '../../stores/realtime'
-import { formatWarningTime, formatTimelineTime } from '../../utils/warningTime'
-import { waitForSkeleton } from '../../utils/uiTiming'
+import { v7Confirm, v7Ask } from '../../composables/useV7Ui'
+import V7Modal from '../../components/v7/V7Modal.vue'
+import { getAuthUser, hasPermission } from '../../stores/auth'
+import { fmtMd, fmtMdHms, fmtHms, regionName, deviceTypeName, warnGrade, eventStateInfo, hazardTypeName } from '../../utils/v7Format'
 
 const emit = defineEmits(['notify'])
-const props = defineProps({ userRole: { type: String, default: 'admin' } })
 const router = useRouter()
-const route = useRoute()
-const realtimeStore = useRealtimeStore()
-const warnings = ref([])
-/**
- * 主角趋势聚合（GET /api/warnings/hourly-stats?window=24h）：后端一次 GROUP BY 出全量整点桶，
- * 不再用 getWarnings({size:200}) 自行分桶——后者在窗口内 >200 条时截断（2026-12-12 bug）。
- * 结构：{ hours, total, peak, buckets: [{ label, at, hour, count, byLevel }] }
- */
-const hourlyStats = ref(null)
-/** 全量统计（GET /api/warnings/stats）：指标带「未闭环/已确认」必须取全量，而非分页列表（size=50） */
-const warningStats = ref(null)
-/** 拉取失败原因：失败时显示错误态，绝不能把"取数失败"渲染成"态势平稳" */
-const loadError = ref('')
-const selectedWarningId = ref(null)
-const showAll = ref(false)
+
 const loading = ref(true)
-const paging = ref({ page: 1, size: 10, total: 0, pages: 0 })
+const error = ref('')
+const warnings = ref([])
+const stats = ref({})
+const eventsTotal = ref(0)
+const hazards = ref([])
+const devices = ref([])
+const events = ref([])
+const settings = ref({})
+const selectedId = ref(null)
+const detail = ref(null)
+const analysis = ref(null)
+const queueFilter = ref('all')
+const updatedAt = ref(null)
+const busy = ref(false)
 
-/** Tab 状态：'active' 当前活跃 / 'archived' 已解除归档 */
-const statusTab = ref('active')
+const queueTabs = [
+  { k: 'all', label: '全部' },
+  { k: 'open', label: '待处置' },
+  { k: 'closed', label: '已闭环' },
+]
 
-/** 预警创建弹窗显示状态 */
-const showCreateModal = ref(false)
-const modalRef = ref(null)
-
-/** 关闭/解除原因弹窗 */
-const closeDialog = ref({
-  open: false,
-  warningId: null,
-  warningTitle: '',
-  action: 'close', // 'close' | 'dismiss' | 'resolve'
-  reason: '',
-  error: '',
-  saving: false,
-})
-
-const ARCHIVED_STATUSES = ['已关闭', '已忽略', '已解除']
-const isArchived = (w) => w && ARCHIVED_STATUSES.includes(w.status)
-const isActive = (w) => w && !isArchived(w)
-
-/**
- * 活跃预警 = 仍需处置的（待确认 / 已确认 / 已派发 / 处理中 / 误报待复核等）。
- * 已解除归档 = 已关闭 / 已忽略 / 已解除 三类。
- */
-const activeWarnings = computed(() => warnings.value.filter(isActive))
-const archivedWarnings = computed(() => warnings.value.filter(isArchived))
-const visibleWarnings = computed(() => {
-  const pool = statusTab.value === 'archived' ? archivedWarnings.value : activeWarnings.value
-  return showAll.value ? pool : pool.slice(0, 3)
-})
-const currentList = computed(() =>
-  statusTab.value === 'archived' ? archivedWarnings.value : activeWarnings.value,
-)
-/** 当前 Tab 的总数：不是整表 46 条，避免归档页显示成全部预警总数 */
-const tabTotal = computed(() => currentList.value.length)
-const hiddenByCollapse = computed(() => Math.max(0, tabTotal.value - visibleWarnings.value.length))
-const selectedWarning = computed(
-  () => warnings.value.find((item) => item.id === selectedWarningId.value) ?? activeWarnings.value[0] ?? archivedWarnings.value[0] ?? null,
-)
-const escalationHint = computed(() => {
-  const level = selectedWarning.value?.level ?? ''
-  if (/橙|红/.test(level)) return '橙色及以上：派发后自动启动应急响应，联动应急值守组'
-  if (/黄/.test(level)) return '黄色：加密巡查，根据事态按需启动应急响应'
-  if (/蓝/.test(level)) return '蓝色：常规处置，持续关注变化趋势'
-  return '按预警等级采取对应处置策略'
-})
-
-/* ===================== 视觉语义工具 ===================== */
-
-/**
- * 预警等级 → 语义色调。
- * 与详情页「处置时间轴」的圆点配色同源，保证两页看到同一条预警时颜色一致。
- * 注意：文字一律用 --color-foreground，色调只落在图形（图标/底色）上——
- * 莫兰迪色板在浅底上的文字对比度普遍低于 4.5:1，只适合做非文本图形。
- *
- * @param {string} level 预警等级文案，如「橙色预警」
- * @returns {'destructive'|'warning'|'caution'|'info'|'neutral'}
- */
-function levelTone(level) {
-  // 无法识别的等级返回 neutral，交给 toneOf 回落到后端 cssClass
-  if (!warningLevelRank(level)) return 'neutral'
-  return { red: 'destructive', orange: 'warning', yellow: 'caution', blue: 'info' }[
-    warningLevelTone(level)
-  ]
+function go(p) {
+  router.push(p)
+}
+function isClosed(w) {
+  return ['已关闭', '已解除', '已忽略'].includes(w.status)
 }
 
-/** 列表项色调：优先按等级文字判定，其次回落到后端下发的 cssClass */
-function toneOf(warning) {
-  const tone = levelTone(warning?.level)
-  if (tone !== 'neutral') return tone
-  const cls = String(warning?.cssClass ?? warning?.class ?? '')
-  if (cls.includes('red')) return 'destructive'
-  if (cls.includes('orange')) return 'warning'
-  if (cls.includes('yellow')) return 'caution'
-  if (cls.includes('blue')) return 'info'
-  return 'neutral'
+const GRADE_COLOR = { 一级: '#F2725D', 二级: '#F2725D', 三级: '#E2AE58', 四级: '#7F8990' }
+function gradeColor(level) {
+  return GRADE_COLOR[warnGrade(level).grade] || '#7F8990'
 }
 
-/** 当前选中预警关联的 AI 综合评分（右侧面板用） */
-const aiInfo = computed(() => getAiForHazard(selectedWarning.value?.hazardCode) ?? null)
+const pendingCount = computed(() => warnings.value.filter((w) => !isClosed(w)).length)
+const todayCount = computed(() => {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  const today = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return warnings.value.filter((w) => {
+    const t = new Date(w.triggeredAt)
+    return !isNaN(t) && `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}` === today
+  }).length
+})
+const updatedText = computed(() => fmtHmLocal(updatedAt.value))
+function fmtHmLocal(v) {
+  const d = v ? new Date(v) : null
+  if (!d || isNaN(d)) return nowMd()
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${fmtHms(d)}`
+}
+function nowMd() {
+  const d = new Date()
+  return `${d.getMonth() + 1}-${d.getDate()} ${fmtHms(d)}`
+}
 
-/* ── §13.5 详情区字段上限 ──
-   详情区最多 8 行字段；超出部分不裁切、不在详情区滚动，统一收进「查看全部」覆盖层
-   （DetailOverlay，§13 第四类：覆盖层）。字段随数据增减，模板不写死行数。 */
-const DETAIL_ROW_CAP = 8
-const detailOverlayOpen = ref(false)
+const sorted = computed(() =>
+  [...warnings.value].sort((a, b) => String(b.triggeredAt || '').localeCompare(String(a.triggeredAt || '')))
+)
+const queueFiltered = computed(() => {
+  if (queueFilter.value === 'open') return sorted.value.filter((w) => !isClosed(w))
+  if (queueFilter.value === 'closed') return sorted.value.filter(isClosed)
+  return sorted.value
+})
+const selected = computed(() => warnings.value.find((w) => w.id === selectedId.value) || null)
+const selHazard = computed(() => hazards.value.find((h) => h.hazardCode === selected.value?.hazardCode) || null)
+const nearbyDevices = computed(() => devices.value.filter((d) => selected.value && d.hazardCode === selected.value.hazardCode).slice(0, 4))
+const similarWarnings = computed(() =>
+  selected.value ? warnings.value.filter((w) => w.id !== selected.value.id && w.hazardCode === selected.value.hazardCode).sort((a, b) => String(b.triggeredAt).localeCompare(String(a.triggeredAt))) : []
+)
+const relEvent = computed(() => {
+  if (!selected.value) return null
+  return events.value.find((e) => (selected.value.hazardCode && e.hazardCode === selected.value.hazardCode) || (selected.value.warningCode && e.warningCode === selected.value.warningCode)) || null
+})
 
-const detailFields = computed(() => {
-  const w = selectedWarning.value
+const aiInfo = computed(() => analysis.value?.ai || null)
+const reasoning = computed(() => {
+  const r = aiInfo.value?.reasoning
+  if (Array.isArray(r)) return r.slice(0, 3)
+  if (typeof r === 'string') return [r]
+  return []
+})
+
+const METRIC_UNITS = {
+  tilt_angle: { label: '倾角', unit: '°' },
+  displacement_rate: { label: '位移速率', unit: 'mm/d' },
+  displacement_total: { label: '累计位移', unit: 'mm' },
+  crack_width: { label: '裂缝宽度', unit: 'mm' },
+  soil_moisture: { label: '土壤含水率', unit: '%' },
+  pore_pressure: { label: '孔隙水压力', unit: 'kPa' },
+  water_level: { label: '水位', unit: 'm' },
+  flow_rate: { label: '流量', unit: 'm³/s' },
+  rainfall: { label: '雨量', unit: 'mm/h' },
+  rainfall_1h: { label: '1h 雨量', unit: 'mm' },
+  rainfall_24h: { label: '24h 雨量', unit: 'mm' },
+}
+const triggerText = computed(() => selected.value?.triggerValue || selected.value?.desc || detail.value?.item?.triggerValue || '')
+const metricCode = computed(() => {
+  const m = /^\s*([a-zA-Z_]+)\s*=/.exec(String(triggerText.value))
+  return m ? m[1] : null
+})
+const metricLabel = computed(() => METRIC_UNITS[metricCode.value] || { label: metricCode.value || '当前值', unit: '' })
+const curValue = computed(() => {
+  const m = /=\s*(-?\d+(?:\.\d+)?)/.exec(String(triggerText.value))
+  return m ? Number(m[1]) : null
+})
+const thresholdVal = computed(() => {
+  if (metricCode.value === 'displacement_rate' && settings.value.displacementThreshold != null) return Number(settings.value.displacementThreshold)
+  if ((metricCode.value === 'rainfall' || metricCode.value === 'rainfall_1h') && settings.value.rainfallThreshold != null) return Number(settings.value.rainfallThreshold)
+  return null
+})
+const overPct = computed(() => {
+  if (curValue.value == null || thresholdVal.value == null || !thresholdVal.value) return null
+  return Number((((curValue.value - thresholdVal.value) / thresholdVal.value) * 100).toFixed(1))
+})
+const overVal = computed(() => overPct.value != null && overPct.value > 0)
+
+const timeline = computed(() => {
+  const w = selected.value
   if (!w) return []
-  const rows = [
-    { key: 'level', label: '预警等级', value: w.level ?? '—', tone: toneOf(w), icon: AlertTriangle },
-    { key: 'point', label: '触发点位', value: w.point ?? '—', icon: MapPin },
-    { key: 'time', label: '触发时间', value: formatWarningTime(w), isTime: true, icon: MessageSquareText },
-    { key: 'status', label: '当前状态', value: w.status ?? '—', icon: FileText },
-    { key: 'bizNo', label: '预警编号', value: w.bizNo ?? '—', icon: FileText },
-    { key: 'hazard', label: '隐患编号', value: w.hazardCode ?? '—', icon: Layers3 },
-  ]
-  if (aiInfo.value) {
-    rows.push({
-      key: 'ai',
-      label: 'AI 综合评分',
-      value: `${(aiInfo.value.riskScore ?? 0).toFixed(1)} 分 · ${translateLevel(aiInfo.value.riskLevel)}`,
-      icon: ShieldAlert,
-    })
+  const list = []
+  list.push({ title: '预警触发', time: fmtMdHms(w.triggeredAt), desc: `${w.triggerValue || w.desc || w.title}${w.ruleCode ? '，命中规则 ' + w.ruleCode : ''}`, color: '#F2725D' })
+  if (w.confirmedAt) list.push({ title: '值班确认', time: fmtMdHms(w.confirmedAt), desc: `状态流转为 已确认 · ${w.status === '待确认' ? '' : '可派发到现场'}`, color: '#E2AE58' })
+  if (w.dispatchedAt) list.push({ title: '已派发到现场', time: fmtMdHms(w.dispatchedAt), desc: '预警已下发至属地处置力量', color: '#2EC4A6' })
+  if (w.closedAt) {
+    const c = w.status === '已解除' ? '#2EC4A6' : w.status === '已忽略' ? '#7F8990' : '#E2AE58'
+    list.push({ title: w.status, time: fmtMdHms(w.closedAt), desc: `${w.closeReason || '无附加说明'}${w.closedBy ? ' · 操作人 ' + w.closedBy : ''}`, color: c })
   }
-  if (w.closeReason) rows.push({ key: 'close', label: '关闭原因', value: w.closeReason, wide: true, icon: RotateCcw })
-  if (w.closedAt) rows.push({ key: 'closedAt', label: '关闭时间', value: formatTimelineTime(w.closedAt), icon: RotateCcw })
-  return rows
+  if (list.length === 1 && w.status !== '待确认') list.push({ title: `当前状态：${w.status}`, time: '', desc: w.closeReason || '暂无更多处置记录', color: '#E2AE58' })
+  return list
 })
 
-const detailVisibleFields = computed(() => detailFields.value.slice(0, DETAIL_ROW_CAP))
+function hydrateDetail(d) {
+  detail.value = d || null
+  analysis.value = null
+}
 
-/* ===================== KPI 计算（无真实数据时显示 —） ===================== */
-
-/** 消息通知送达率：优先取 warning 上的 notificationRate/notifyRate/deliveryRate 字段求平均，否则显示 — */
-const notificationRateDisplay = computed(() => {
-  const list = warnings.value
-  if (!list || list.length === 0) return null
-  const rates = list
-    .map((w) => w.notificationRate ?? w.notifyRate ?? w.deliveryRate)
-    .filter((v) => typeof v === 'number' && !Number.isNaN(v))
-  if (rates.length === 0) return null
-  const avg = rates.reduce((a, b) => a + b, 0) / rates.length
-  return Math.round(avg)
-})
-
-/** 联动部门数：优先取 linkedDepartments/depts 数组去重计数，其次用 deptCount/departmentCount 最大值，否则显示 — */
-const deptCountDisplay = computed(() => {
-  const list = warnings.value
-  if (!list || list.length === 0) return null
-  const allDepts = new Set()
-  let hasArrayData = false
-  list.forEach((w) => {
-    const arr = w.linkedDepartments ?? w.depts
-    if (Array.isArray(arr)) {
-      hasArrayData = true
-      arr.forEach((d) => allDepts.add(typeof d === 'object' ? d.id ?? d.name : d))
-    }
-  })
-  if (hasArrayData) return allDepts.size
-  const counts = list
-    .map((w) => w.deptCount ?? w.departmentCount)
-    .filter((v) => typeof v === 'number' && !Number.isNaN(v))
-  if (counts.length > 0) return Math.max(...counts)
-  return null
-})
-
-/**
- * 处置进度：
- * 1. 优先使用 warning 上的 progress / disposalProgress / disposeProgress 字段
- * 2. 没有则根据 status 估算
- * 3. 都没有返回 null，模板显示 —
- */
-const disposalProgress = computed(() => {
-  const w = selectedWarning.value
-  if (!w) return null
-  const direct = w.progress ?? w.disposalProgress ?? w.disposeProgress
-  if (typeof direct === 'number' && !Number.isNaN(direct)) {
-    return Math.min(100, Math.max(0, Math.round(direct)))
-  }
-  const status = w.status ?? ''
-  if (status === '待确认' || status.includes('发布') || status.includes('新建')) return 10
-  if (status === '已确认') return 30
-  if (status === '已派发') return 40
-  if (status === '处理中' || status.includes('处置')) return 60
-  if (status === '已解除' || status === '已关闭' || status === '已忽略') return 100
-  return null
-})
-
-/**
- * 主角图数据：近 24h 新增预警（按小时单序列），直接消费后端聚合桶。
- *
- * 2026-12-12：手写 SVG → <HeroChart> → 后端聚合接口。趋势不再由前端取固定
- * size 后自行分桶（那样窗口内 >200 条会截断），而是后端一次 GROUP BY 出全量
- * 24 桶，前端只做映射。形态交给量级规则；矮屏 48px 档由 CSS + selectHeroForm 处理。
- */
-const heroData = computed(() =>
-  (hourlyStats.value?.buckets ?? []).map((b) => ({ label: b.label, value: b.count }))
-)
-
-const heroSummary = computed(() => {
-  const stats = hourlyStats.value
-  if (!stats || !stats.total) return ''
-  const last = stats.buckets?.[stats.buckets.length - 1]?.label ?? ''
-  return `截至 ${last} · 共 ${stats.total} 起 · 峰值 ${stats.peak} 起/小时`
-})
-
-/**
- * 顶部四张统计卡片（数据驱动）。
- * 模板里只保留一段 v-for，条件判断集中在这里，避免四段硬编码各写一遍。
- */
-const statCards = computed(() => {
-  // 全量口径：未闭环 = stats.pending，已确认 = stats.byStatus['已确认']
-  // （分页列表 size=50 时 filter(...).length 会把全库 588 条显示成 50 条内的计数）
-  const stats = warningStats.value
-  const activeCount = stats?.pending != null ? Number(stats.pending) : activeWarnings.value.length
-  const confirmedCount = stats?.byStatus?.['已确认'] != null
-    ? Number(stats.byStatus['已确认'])
-    : warnings.value.filter((w) => w.status === '已确认').length
-  const notifyRate = notificationRateDisplay.value
-  const deptCount = deptCountDisplay.value
-  return [
-    {
-      key: 'active',
-      label: '未闭环预警',
-      icon: Bell,
-      value: activeCount,
-      unit: '起',
-      note: '需快速处置',
-    },
-    {
-      key: 'confirmed',
-      label: '已确认预警',
-      icon: ShieldCheck,
-      value: confirmedCount,
-      unit: '起',
-      note: '闭环处理中',
-    },
-    {
-      key: 'notify',
-      label: '消息通知',
-      icon: MessageSquareText,
-      value: notifyRate,
-      unit: notifyRate != null ? '%' : '',
-      note: notifyRate != null ? '全渠道触达' : '通知送达统计未接入',
-    },
-    {
-      key: 'dept',
-      label: '联动部门',
-      icon: UsersRound,
-      value: deptCount,
-      unit: deptCount != null ? '个' : '',
-      note: deptCount != null ? '协同响应' : '联动部门统计未接入',
-    },
-  ]
-})
-
-/** 导出预警报告（列表头部与处置面板共用同一入口） */
-async function exportReport() {
+async function loadSelected(id) {
+  if (!id) return
   try {
-    const result = await dashboardApi.exportWarningReport()
-    emit('notify', `已导出 ${result.fileName}`)
-  } catch (error) {
-    emit('notify', error instanceof Error ? error.message : '导出失败')
-  }
-}
-
-/** Tab 切换时若选中已不在新列表内，自动落到当前首条 */
-function switchTab(tab) {
-  if (statusTab.value === tab) return
-  statusTab.value = tab
-  showAll.value = false
-  const nextPool = tab === 'archived' ? archivedWarnings.value : activeWarnings.value
-  if (!nextPool.find((w) => w.id === selectedWarningId.value)) {
-    selectedWarningId.value = nextPool[0]?.id ?? null
-  }
-}
-
-/** AI 综合分 Map（hazardCode → {riskLevel, riskScore}）。 */
-const aiScoreMap = ref(new Map())
-
-function getAiForHazard(hazardCode) {
-  if (!hazardCode) return null
-  return aiScoreMap.value.get(hazardCode) ?? null
-}
-
-async function loadData(page = 1) {
-  const skeletonStart = performance.now()
-  loading.value = true
-  loadError.value = ''
-  try {
-    // size 显式放大：活跃/归档是前端拆分，默认 10 条会让"归档"页签几乎永远为空。
-    // 预警列表与 AI 综合分互不依赖 → 并发发出：首屏等待从"两次串行往返之和"
-    // 降为"两者中最慢的一个"，与 cache:false / SWR 命中配合可进一步接近零等待。
-    const [warningsResult, aiResult, statsResult, hourlyResult] = await Promise.allSettled([
-      dashboardApi.getWarnings({ page, size: 50 }),
-      dashboardApi.getAiComprehensiveAll(),
-      dashboardApi.getWarningStats(),
-      // 主角趋势取后端聚合（全量 24 桶，不截断）：取代旧的 size=200 客户端分桶
-      dashboardApi.getWarningHourlyStats('24h'),
+    const [d, a] = await Promise.all([
+      dashboardApi.getWarningDetail(id).catch(() => null),
+      dashboardApi.getWarningAnalysisDetail(id).catch(() => null),
     ])
-    // 列表失败必须显式报错（错误态语义不变），AI 分失败只降级不阻塞列表
-    if (warningsResult.status === 'rejected') {
-      throw warningsResult.reason
-    }
-    // 全量统计失败只降级（指标带回落分页计数），不阻塞列表
-    if (statsResult.status === 'fulfilled' && statsResult.value) {
-      warningStats.value = statsResult.value
-    } else {
-      warningStats.value = null
-    }
-    const data = warningsResult.value
-    const aiList = aiResult.status === 'fulfilled' ? aiResult.value ?? [] : []
-    const aiMap = new Map()
-    aiList.forEach((s) => aiMap.set(s.hazardCode, s))
-    aiScoreMap.value = aiMap
+    if (selectedId.value !== id) return
+    hydrateDetail(d)
+    analysis.value = a || null
+  } catch {
+    hydrateDetail(null)
+  }
+}
 
-    // 给每条预警补 aiScore / aiLevel
-    const enriched = (data.list ?? []).map((w) => {
-      const ai = aiMap.get(w.hazardCode)
-      return {
-        ...w,
-        aiScore: ai?.riskScore ?? null,
-        aiLevel: ai?.riskLevel ?? null,
-      }
-    })
-    // 排序：AI 综合分高的优先；空则按 level 字符串
-    enriched.sort((a, b) => {
-      const sa = a.aiScore ?? -1
-      const sb = b.aiScore ?? -1
-      if (sb !== sa) return sb - sa
-      return levelWeight(b.level) - levelWeight(a.level)
-    })
+watch(selectedId, (id) => loadSelected(id))
 
-    warnings.value = enriched
-    // 主角趋势取后端聚合全量桶：失败就置空（宁显示空态，也不拿分页列表凑数造成截断）
-    hourlyStats.value = hourlyResult.status === 'fulfilled' ? (hourlyResult.value ?? null) : null
-    paging.value = { page: data.page ?? page, size: data.size ?? paging.value.size, total: data.total ?? enriched.length, pages: data.pages ?? 1 }
-    // 右侧处置面板必须跟随当前 Tab：不能因为整表第一条是归档记录，
-    // 就让「活跃」Tab 右侧显示一条「已解除」预警。
-    const pool = statusTab.value === 'archived' ? archivedWarnings.value : activeWarnings.value
-    if (!pool.some((w) => w.id === selectedWarningId.value)) {
-      selectedWarningId.value = pool[0]?.id ?? null
+async function reload(keepSel = true) {
+  loading.value = true
+  error.value = ''
+  try {
+    const [wr, ws, st, hz, dv, ev, cfg] = await Promise.all([
+      dashboardApi.getWarnings({ page: 1, size: 200 }),
+      dashboardApi.getWarningStats().catch(() => ({})),
+      dashboardApi.getUnifiedEventStats().catch(() => ({})),
+      dashboardApi.getHazards({ page: 1, size: 200 }).catch(() => ({})),
+      dashboardApi.getDevices({ page: 1, size: 100 }).catch(() => ({})),
+      dashboardApi.listUnifiedEvents({ page: 1, size: 200 }).catch(() => ({})),
+      hasPermission(getAuthUser()?.role, 'settings:view')
+        ? dashboardApi.getSystemSettings().catch(() => ({}))
+        : Promise.resolve({}),
+    ])
+    warnings.value = wr?.list ?? wr?.items ?? wr?.records ?? []
+    stats.value = ws || {}
+    eventsTotal.value = st?.total ?? Object.values(st || {}).reduce((a, b) => a + (Number(b) || 0), 0)
+    hazards.value = hz?.list ?? hz?.items ?? hz?.records ?? []
+    devices.value = dv?.list ?? dv?.items ?? dv?.records ?? []
+    events.value = ev?.items ?? []
+    settings.value = cfg || {}
+    updatedAt.value = new Date()
+    if (!keepSel || !selectedId.value || !warnings.value.some((w) => w.id === selectedId.value)) {
+      const pending = warnings.value.find((w) => w.status === '待确认')
+      selectedId.value = (pending || sorted.value[0])?.id ?? null
     }
-  } catch (error) {
-    console.warn('[WarningsPage] 预警列表加载失败:', error)
-    loadError.value = error instanceof Error ? error.message : '预警列表加载失败'
+    if (selectedId.value) await loadSelected(selectedId.value)
+  } catch (e) {
+    error.value = e?.message || '未知错误'
   } finally {
-    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }
 
-function levelWeight(level) {
-  return warningLevelRank(level)
-}
-
-/**
- * 用户主动"重新加载"：先失效缓存再拉，保证语义仍是"我要最新数据"。
- * 没有这一步时，30s 内的重复点击会命中 SWR 缓存、看起来像刷新无效。
- */
-async function reload() {
-  invalidateRequestCache('/warnings')
-  await loadData(paging.value.page)
-}
-
-async function changePage(step) {
-  const nextPage = Math.min(Math.max(paging.value.page + step, 1), paging.value.pages || 1)
-  if (nextPage !== paging.value.page) await loadData(nextPage)
-}
-
-function openDetail(warning) {
-  const target = warning ?? selectedWarning.value
-  if (target) router.push(`/dashboard/warnings/${target.id}`)
-}
-
-async function confirmWarning() {
-  if (!selectedWarning.value) return
+async function confirmAndDispatch() {
+  const w = selected.value
+  if (!w || busy.value) return
+  busy.value = true
   try {
-    const result = await dashboardApi.confirmWarning(selectedWarning.value.id)
-    warnings.value = warnings.value.map((item) => (String(item.id) === String(result.id) ? result : item))
-    emit('notify', `已确认 ${selectedWarning.value.title}`)
-  } catch (error) {
-    emit('notify', error instanceof Error ? error.message : '确认失败')
-  }
-}
-
-async function dispatchWarning() {
-  if (!selectedWarning.value) return
-  try {
-    const result = await dashboardApi.dispatchWarning(selectedWarning.value.id)
-    warnings.value = warnings.value.map((item) => (String(item.id) === String(result.id) ? result : item))
-    // 后端 WarningDto 无 escalate 字段，按等级字符串判断应急联动
-    const escalated = /橙|红/.test(String(result.level ?? selectedWarning.value.level ?? ''))
-    if (escalated) {
-      emit('notify', `已派发 ${selectedWarning.value.title}，并按等级自动启动应急响应`)
-    } else {
-      emit('notify', `已派发 ${selectedWarning.value.title}，按等级采取加密巡查`)
-    }
-  } catch (error) {
-    emit('notify', error instanceof Error ? error.message : '派发失败')
-  }
-}
-
-/* ===================== 关闭 / 解除 / 忽略 三件套 =====================
- * P1 链路补齐：所有"结束当前预警生命周期"的操作均走原因弹窗，
- * 不再硬编码 '处置完成'。弹窗收集 reason 后再调用 API。
- * 后端会在关闭时一并记录原因到 close_reason 字段。
- */
-const REASON_PRESETS = {
-  close: [
-    '现场处置完成，险情解除',
-    '风险已降至关注级以下',
-    '监测数据持续平稳，建议降级',
-    '已完成应急闭环，事件终止',
-    '其他（请手动输入原因）',
-  ],
-  dismiss: [
-    '确认为误报，数据源抖动',
-    '确认为误报，阈值误触发',
-    '确认为误报，人工复核未发现异常',
-    '其他（请手动输入原因）',
-  ],
-  resolve: [
-    '监测数据恢复正常，自动解除',
-    '降雨停止，致灾条件消失',
-    '设备恢复在线，告警自动收敛',
-    '其他（请手动输入原因）',
-  ],
-}
-
-const ACTION_LABEL = {
-  close: '关闭',
-  dismiss: '标记为误报',
-  resolve: '自动解除',
-}
-const ACTION_DESC = {
-  close: '关闭此预警后，事件流转结束，请填写关闭原因。',
-  dismiss: '将此预警标记为误报，归入历史档案，请说明判定依据。',
-  resolve: '系统按既定规则自动解除预警，请记录解除依据。',
-}
-
-function openCloseDialog(warning, action) {
-  if (!warning) return
-  closeDialog.value = {
-    open: true,
-    warningId: warning.id,
-    warningTitle: warning.title,
-    action,
-    reason: '',
-    error: '',
-    saving: false,
-  }
-}
-
-function applyPreset(reason) {
-  if (reason === '其他（请手动输入原因）') {
-    closeDialog.value.reason = ''
-  } else {
-    closeDialog.value.reason = reason
-  }
-  closeDialog.value.error = ''
-}
-
-async function confirmCloseDialog() {
-  const dialog = closeDialog.value
-  const trimmed = dialog.reason.trim()
-  if (!trimmed) {
-    dialog.error = '请输入解除/关闭原因'
-    return
-  }
-  dialog.saving = true
-  dialog.error = ''
-  try {
-    let result
-    if (dialog.action === 'close') {
-      result = await dashboardApi.closeWarning(dialog.warningId, { reason: trimmed })
-    } else if (dialog.action === 'dismiss') {
-      result = await dashboardApi.dismissWarning(dialog.warningId)
-      // dismissReason 由前端拼装写入结果回显
-      if (result && typeof result === 'object') {
-        result.closeReason = trimmed
-        result.status = '已忽略'
-      }
-    } else {
-      result = await dashboardApi.resolveWarning(dialog.warningId)
-      if (result && typeof result === 'object') {
-        result.closeReason = trimmed
-        result.status = result.status ?? '已解除'
-      }
-    }
-    if (result && typeof result === 'object') {
-      warnings.value = warnings.value.map((item) =>
-        String(item.id) === String(result.id) ? { ...item, ...result } : item,
-      )
-    }
-    emit('notify', `已${ACTION_LABEL[dialog.action]}：${dialog.warningTitle}`)
-    closeDialog.value.open = false
-    // 切到归档 Tab 方便用户立刻看到刚操作的那条
-    if (statusTab.value === 'active' && activeWarnings.value.length === 0) {
-      switchTab('archived')
-    } else if (statusTab.value === 'active') {
-      selectedWarningId.value = activeWarnings.value[0]?.id ?? null
-    }
-  } catch (error) {
-    dialog.error = error instanceof Error ? error.message : `${ACTION_LABEL[dialog.action]}失败`
+    if (w.status === '待确认') await dashboardApi.confirmWarning(w.id)
+    await dashboardApi.dispatchWarning(w.id)
+    emit('notify', `已确认并派单：${w.title}`)
+  } catch (e) {
+    emit('notify', `操作失败：${e?.message || e}`)
   } finally {
-    dialog.saving = false
+    busy.value = false
+  }
+  await reload()
+}
+
+async function dispatchSelected() {
+  const w = selected.value
+  if (!w || busy.value) return
+  busy.value = true
+  try {
+    await dashboardApi.dispatchWarning(w.id)
+    emit('notify', `已派发：${w.title}`)
+  } catch (e) {
+    emit('notify', `派发失败：${e?.message || e}`)
+  } finally {
+    busy.value = false
+  }
+  await reload()
+}
+
+async function dismissSelected() {
+  const w = selected.value
+  if (!w || busy.value) return
+  const ok = await v7Confirm({ title: '忽略预警', text: `确认忽略「${w.title}」？该预警将标记为已忽略。`, ok: '忽略', danger: true })
+  if (!ok) return
+  busy.value = true
+  try {
+    await dashboardApi.dismissWarning(w.id)
+    emit('notify', `已忽略：${w.title}`)
+  } catch (e) {
+    emit('notify', `忽略失败：${e?.message || e}`)
+  } finally {
+    busy.value = false
+  }
+  await reload()
+}
+
+async function resolveSelected() {
+  const w = selected.value
+  if (!w || busy.value) return
+  const reason = await v7Ask({ title: '解除预警', label: '解除说明', placeholder: '如：现场核实险情已稳定', value: '现场核实险情已稳定', ok: '解除' })
+  if (reason == null) return
+  busy.value = true
+  try {
+    await dashboardApi.resolveWarning(w.id, { reason, operator: getAuthUser()?.realName || getAuthUser()?.username || 'admin' })
+    emit('notify', `已解除：${w.title}`)
+  } catch (e) {
+    emit('notify', `解除失败：${e?.message || e}`)
+  } finally {
+    busy.value = false
+  }
+  await reload()
+}
+
+async function closeSelected() {
+  const w = selected.value
+  if (!w || busy.value) return
+  const reason = await v7Ask({ title: '关闭预警', label: '关闭原因（含「误报」将标记为已忽略，「解除」标记为已解除）', placeholder: '请填写关闭原因', ok: '关闭', required: true })
+  if (reason == null) return
+  busy.value = true
+  try {
+    await dashboardApi.closeWarning(w.id, { reason })
+    emit('notify', `已关闭：${w.title}`)
+  } catch (e) {
+    emit('notify', `关闭失败：${e?.message || e}`)
+  } finally {
+    busy.value = false
+  }
+  await reload()
+}
+
+async function exportReport() {
+  try {
+    const res = await dashboardApi.exportWarningReport()
+    emit('notify', `已导出 ${res?.fileName || '预警报告'}`)
+  } catch (e) {
+    emit('notify', `导出失败：${e?.message || e}`)
   }
 }
 
-function cancelCloseDialog() {
-  if (closeDialog.value.saving) return
-  closeDialog.value.open = false
-  closeDialog.value.error = ''
+/* ── 新建预警 ── */
+const createOpen = ref(false)
+const saving = ref(false)
+const formError = ref('')
+const channelOptions = [
+  { k: 'station', label: '站点广播' },
+  { k: 'sms', label: '短信' },
+  { k: 'email', label: '邮件' },
+  { k: 'phone', label: '电话' },
+]
+const form = reactive({ title: '', level: 'blue', hazardCode: '', content: '', channels: { station: true, sms: true, email: false, phone: false } })
+
+function openCreate() {
+  form.title = ''
+  form.level = 'blue'
+  form.hazardCode = ''
+  form.content = ''
+  form.channels = { station: true, sms: true, email: false, phone: false }
+  formError.value = ''
+  createOpen.value = true
 }
 
-// ESC 键关闭弹窗
-useEscapeClose(cancelCloseDialog, () => closeDialog.value.open)
-
-// ===================== 预警创建弹窗控制 =====================
-/**
- * 打开预警创建弹窗
- */
-function openCreateModal() {
-  showCreateModal.value = true
-}
-
-/**
- * 关闭预警创建弹窗
- */
-function closeCreateModal() {
-  showCreateModal.value = false
-  if (modalRef.value?.reset) {
-    modalRef.value.reset()
+async function submitCreate() {
+  const h = hazards.value.find((x) => x.hazardCode === form.hazardCode)
+  if (!form.title.trim()) return (formError.value = '请填写预警标题')
+  if (!h) return (formError.value = '请选择关联灾害点')
+  if (!form.content.trim()) return (formError.value = '请填写预警内容')
+  const channels = Object.entries(form.channels).filter(([, v]) => v).map(([k]) => k)
+  if (!channels.length) return (formError.value = '请至少选择一个发布通道')
+  saving.value = true
+  formError.value = ''
+  try {
+    const u = getAuthUser()
+    suppressWarningAlarmMatch({ title: form.title.trim(), hazardCode: h.hazardCode })
+    const res = await dashboardApi.createWarning({
+      title: form.title.trim(),
+      level: form.level,
+      hazardCode: h.hazardCode,
+      hazardName: h.name,
+      hazardType: hazardTypeName(h.type, '滑坡'),
+      region: regionName(h.regionCode, '重庆市'),
+      lon: h.lon,
+      lat: h.lat,
+      bufferKm: 0.2,
+      channels,
+      content: form.content.trim(),
+      validUntil: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      operator: u?.realName || u?.username || 'admin',
+    })
+    if (res?.id) suppressWarningAlarm(res.id)
+    emit('notify', `预警创建成功${res?.warningCode ? '（' + res.warningCode + '）' : ''}`)
+    createOpen.value = false
+    saving.value = false
+    if (res?.id) selectedId.value = res.id
+    await reload(true)
+  } catch (e) {
+    formError.value = e?.message || '创建失败'
+  } finally {
+    saving.value = false
   }
 }
 
-/**
- * 弹窗创建成功后的回调
- * 1. 关闭弹窗
- * 2. 刷新预警列表
- * 3. 显示成功提示
- */
-async function handleCreateSuccess(warning) {
-  closeCreateModal()
-  emit('notify', `预警创建成功（编号 ${warning.id}），即将进入审批流程`)
-  // 重新加载预警列表
-  await loadData(1)
-}
-
-/**
- * 顶栏「新建预警」通过 ?create=1 唤起本页弹窗。
- *
- * 打开后立即用 replace 摘掉该参数：否则用户手动关掉弹窗后，
- * 再次点顶栏会 push 到完全相同的 URL，vue-router 判定为重复导航而不再触发 watch，
- * 弹窗就再也弹不出来。
- *
- * @returns {void}
- */
-function openCreateFromQuery() {
-  if (String(route.query.create) !== '1') return
-  openCreateModal()
-  const query = { ...route.query }
-  delete query.create
-  router.replace({ path: route.path, query }).catch(() => {})
-}
-
-watch(() => route.query.create, openCreateFromQuery, { immediate: true })
-
-/* ===================== 兼容旧调用入口（内部走弹窗） ===================== */
-
-async function closeWarning() {
-  if (!selectedWarning.value) return
-  openCloseDialog(selectedWarning.value, 'close')
-}
-
-async function dismissWarning() {
-  if (!selectedWarning.value) return
-  openCloseDialog(selectedWarning.value, 'dismiss')
-}
-
-async function resolveWarning() {
-  if (!selectedWarning.value) return
-  openCloseDialog(selectedWarning.value, 'resolve')
-}
-
-function translateLevel(level) {
-  if (!level) return '未知'
-  if (level === 'CRITICAL') return '极高风险'
-  if (level === 'HIGH') return '高风险'
-  if (level === 'MEDIUM') return '中等风险'
-  if (level === 'LOW') return '低风险'
-  return level
-}
-
-/* ===================== 实时刷新（其他端/后端变化自动同步） =====================
- * 预警列表原来只在 onMounted 拉一次，别的值班员确认/关闭后本页不会变。
- * 这里监听 realtimeService 写入 Pinia 的实时事件（WS 推送或轮询），
- * 发现 ID 集合变化时防抖重载当前页，避免 10s 轮询导致频繁刷新。 */
-let realtimeRefreshTimer = null
-
-function scheduleRealtimeRefresh() {
-  if (realtimeRefreshTimer !== null) {
-    return
-  }
-  realtimeRefreshTimer = window.setTimeout(() => {
-    realtimeRefreshTimer = null
-    // 实时事件已说明"服务端变了"：先失效列表缓存再拉，避免命中 SWR 旧值
-    invalidateRequestCache('/warnings')
-    loadData(paging.value.page).catch(() => {})
-  }, 800)
-}
-
-function handleRealtimePayload(payload) {
-  if (!payload || typeof payload !== 'object') {
-    return
-  }
-  const list = Array.isArray(payload.warnings)
-    ? payload.warnings
-    : payload.type === 'warning' && payload.data
-      ? [payload.data]
-      : null
-  if (!Array.isArray(list)) {
-    return
-  }
-  const incomingIds = new Set(list.map((item) => String(item.id ?? '')))
-  const currentIds = new Set(warnings.value.map((item) => String(item.id ?? '')))
-  if (incomingIds.size === currentIds.size) {
-    let changed = false
-    for (const id of incomingIds) {
-      if (!currentIds.has(id)) {
-        changed = true
-        break
-      }
-    }
-    if (!changed) {
-      return
-    }
-  }
-  scheduleRealtimeRefresh()
-}
-
-const stopRealtimeWatch = watch(
-  () => realtimeStore.lastEvent,
-  handleRealtimePayload,
-  { flush: 'post' },
-)
-
-onMounted(loadData)
-
-onBeforeUnmount(() => {
-  stopRealtimeWatch()
-  if (realtimeRefreshTimer !== null) {
-    window.clearTimeout(realtimeRefreshTimer)
-    realtimeRefreshTimer = null
-  }
-})
+onMounted(() => reload())
 </script>
-
-<template>
-  <!-- §13 视口锁定：指标带 / 主角图形 / 详情在不动层，列表卡是唯一滚动容器 -->
-  <div class="page-shell">
-    <WarningsSkeleton v-if="loading" />
-    <!-- 取数失败必须显式报错，绝不能把"加载失败"渲染成"态势平稳"（安全误导） -->
-    <div v-else-if="loadError" class="panel warning-load-error">
-      <p class="warning-load-error-title">预警列表加载失败 · 不代表态势平稳</p>
-      <p class="warning-load-error-desc">{{ loadError }}</p>
-      <button type="button" class="text-btn" @click="reload()">重新加载</button>
-    </div>
-    <template v-else>
-      <!-- 槽 3：四联指标合并为一条连续 M2 材质带（4 格 + 1px 竖分隔线，非独立白卡） -->
-      <div class="stats-grid stat-strip panel" data-tier="m2" aria-label="预警统计">
-        <div v-for="card in statCards" :key="card.key" class="stat-cell" :title="card.value == null ? `${card.label}：${card.note}` : undefined">
-          <span class="stat-cell-head">
-            <component :is="card.icon" :size="14" />
-            {{ card.label }}
-          </span>
-          <strong
-            class="stat-value"
-            :class="{ 'is-empty': card.value === 0 || card.value == null, 'is-unavailable': card.value == null }"
-          >
-            <template v-if="card.value == null">未接入</template>
-            <template v-else>{{ card.value }}<small>{{ card.unit }}</small></template>
-          </strong>
-          <em class="stat-note">{{ card.note }}</em>
-        </div>
-      </div>
-
-      <!-- 主角图形：近 24h 新增预警。形态（阶梯/趋势）由 HeroChart 按量级自动选，
-           页面不再自己画 SVG、也不再自己决定平滑与否 -->
-      <HeroChart
-        :series="heroData"
-        :title="'24h 告警趋势'"
-        :summary="heroSummary"
-        :aria-label="'近24小时新增预警趋势'"
-        :value-suffix="'起'"
-        :empty-text="'近 24h 暂无新增预警'"
-      />
-
-      <div class="content-grid">
-        <section class="panel warning-panel dg-scroll" data-scroll="main" data-tier="m2">
-          <div class="panel-header compact">
-            <div>
-              <h2>预警列表</h2>
-            </div>
-            <div class="status-tabs">
-              <button
-                type="button"
-                class="status-tab status-tab-danger"
-                :class="{ active: statusTab === 'active' }"
-                @click="switchTab('active')"
-              >
-                <Bell :size="14" />
-                活跃
-                <em>{{ activeWarnings.length }}</em>
-              </button>
-              <button
-                type="button"
-                class="status-tab status-tab-neutral"
-                :class="{ active: statusTab === 'archived' }"
-                @click="switchTab('archived')"
-              >
-                <Archive :size="14" />
-                已解除归档
-                <em>{{ archivedWarnings.length }}</em>
-              </button>
-            </div>
-            <div class="heading-actions">
-              <PermissionButton
-                class="action-secondary"
-                permission="warnings:create"
-                :icon="Send"
-                @click="({ allowed, reason }) => allowed ? openCreateModal() : emit('notify', reason)"
-              >发布预警</PermissionButton>
-            </div>
-          </div>
-          <div v-if="currentList.length === 0" class="empty-state">
-            <Inbox :size="32" />
-            <p>{{ statusTab === 'archived' ? '暂无已归档的预警事件' : '当前没有活跃预警（数据已同步）' }}</p>
-          </div>
-          <div v-else class="warning-list">
-            <article
-              v-for="warning in visibleWarnings"
-              :key="warning.id"
-              class="warning-item"
-              :class="{ 'is-archived': isArchived(warning), 'is-selected': warning.id === selectedWarningId }"
-              @click="openDetail(warning)"
-            >
-              <span class="warning-symbol" :class="`tone-${toneOf(warning)}`">
-                <Check v-if="isArchived(warning)" :size="14" />
-                <AlertTriangle v-else :size="14" />
-              </span>
-              <div class="warning-body">
-                <div class="warning-title">
-                  <strong>{{ warning.title }}</strong>
-                  <span class="level-badge" :class="`tone-${toneOf(warning)}`">
-                    <i class="level-dot"></i>{{ warning.level }}
-                  </span>
-                  <span
-                    v-if="warning.aiScore != null"
-                    class="ai-priority-tag"
-                    :title="`AI 综合分 ${warning.aiScore.toFixed(1)}（${warning.aiLevel}）`"
-                  >
-                    <ShieldAlert :size="11" /> {{ Math.round(warning.aiScore) }}
-                  </span>
-                  <span v-if="isArchived(warning)" class="archived-tag">{{ warning.status }}</span>
-                </div>
-                <div class="warning-meta">
-                  <span class="warning-desc">{{ warning.desc }}</span>
-                  <span class="warning-point"><MapPin :size="12" />{{ warning.point }}</span>
-                  <time class="warning-time">{{ formatWarningTime(warning) }}</time>
-                </div>
-                <p
-                  v-if="isArchived(warning) && (warning.closeReason || warning.closedAt)"
-                  class="archive-meta"
-                >
-                  <ArchiveRestore :size="12" />
-                  {{ warning.closeReason ?? '无原因记录' }}
-                  <em v-if="warning.closedAt">· {{ formatTimelineTime(warning.closedAt) }}</em>
-                </p>
-              </div>
-            </article>
-          </div>
-          <div class="panel-footer pagination-bar">
-            <span v-if="!showAll && hiddenByCollapse > 0">
-              当前显示最近 {{ visibleWarnings.length }} 条 / 共 {{ tabTotal }} 条
-            </span>
-            <span v-else>
-              共 {{ tabTotal }} 条<template v-if="(paging.pages || 1) > 1"> · 第 {{ paging.page }}/{{ paging.pages }} 页</template>
-            </span>
-            <div class="detail-utility">
-              <button class="secondary-btn" :disabled="paging.page <= 1" @click="changePage(-1)">上一页</button>
-              <button class="secondary-btn" :disabled="paging.page >= (paging.pages || 1)" @click="changePage(1)">下一页</button>
-            </div>
-          </div>
-          <div class="detail-utility" style="padding: 0 20px 18px;">
-            <button class="secondary-btn" @click="showAll = !showAll">
-              {{ showAll ? '收起列表' : `查看全部（${tabTotal}）` }}
-            </button>
-          </div>
-        </section>
-
-        <section class="panel system-panel is-group">
-          <header class="panel-header compact system-head">
-            <div class="system-head-title">
-              <h2>预警处置</h2>
-            </div>
-            <div class="system-head-tools">
-              <span class="health-label"><i></i>{{ selectedWarning?.status ?? '—' }}</span>
-              <button
-                v-if="selectedWarning"
-                type="button"
-                class="system-head-more"
-                @click="detailOverlayOpen = true"
-              >全部字段</button>
-              <span class="icon-btn-slot">
-                <PermissionButton
-                  permission="warnings:export"
-                  :icon="Download"
-                  aria-label="导出预警报告"
-                  @click="async ({ allowed, reason }) => {
-                    if (!allowed) return emit('notify', reason)
-                    await exportReport()
-                  }"
-                />
-              </span>
-            </div>
-          </header>
-
-          <div v-if="selectedWarning" class="system-body">
-            <!-- 当前预警概要：标题 + 处置进度条 + 分级策略 -->
-            <div class="dispatch-overview">
-              <strong class="dispatch-title">{{ selectedWarning.title }}</strong>
-              <p class="dispatch-desc">{{ selectedWarning.desc }}</p>
-              <div class="dispatch-progress">
-                <div class="dispatch-progress-track">
-                  <i :style="{ width: (disposalProgress ?? 0) + '%' }"></i>
-                </div>
-                <span class="dispatch-progress-text">
-                  {{ disposalProgress != null ? `处置进度 ${disposalProgress}%` : '处置进度待计算' }}
-                </span>
-              </div>
-              <p class="dispatch-hint"><Zap :size="13" />{{ escalationHint }}</p>
-            </div>
-
-            <!-- 基础信息：两栏紧凑网格；行数受 §13.5 的 8 行上限约束，超出走覆盖层 -->
-            <div class="system-grid">
-              <div
-                v-for="f in detailVisibleFields"
-                :key="f.key"
-                class="system-item"
-                :class="{ 'is-wide': f.wide }"
-              >
-                <span class="system-item-label"><component :is="f.icon" :size="13" />{{ f.label }}</span>
-                <strong class="system-item-value" :class="[{ 'is-time': f.isTime }, f.tone ? `tone-${f.tone}` : '']">
-                  <i v-if="f.tone" class="level-dot"></i>{{ f.value }}
-                </strong>
-              </div>
-            </div>
-
-            <!-- §13.5：入口放在区头（不占字段行高），被矮屏压实收起的行始终可达 -->
-
-          </div>
-
-          <div v-else class="system-empty">
-            <Inbox :size="22" />
-            <p>当前没有可处置的预警</p>
-          </div>
-
-          <!-- 操作区：主按钮（查看详情）+ 次要按钮（派发/确认）+ 危险 Ghost（关闭/解除） -->
-          <footer class="system-actions">
-            <PermissionButton
-              v-if="selectedWarning && (selectedWarning.status === '待确认' || selectedWarning.status === '已确认')"
-              class="action-secondary"
-              permission="warnings:confirm"
-              :icon="CheckCircle2"
-              @click="async ({ allowed, reason }) => {
-                if (!allowed) return emit('notify', reason)
-                await confirmWarning()
-              }"
-            >确认</PermissionButton>
-
-            <PermissionButton
-              v-if="selectedWarning && !isArchived(selectedWarning)"
-              class="action-secondary"
-              permission="warnings:dispatch"
-              :icon="Send"
-              @click="async ({ allowed, reason }) => {
-                if (!allowed) return emit('notify', reason)
-                await dispatchWarning()
-              }"
-            >派发</PermissionButton>
-
-            <PermissionButton
-              v-if="selectedWarning && selectedWarning.status === '待确认'"
-              class="action-danger"
-              permission="warnings:close"
-              @click="async ({ allowed, reason }) => {
-                if (!allowed) return emit('notify', reason)
-                await dismissWarning()
-              }"
-            >标记误报</PermissionButton>
-
-            <PermissionButton
-              v-if="selectedWarning && (selectedWarning.status === '处理中' || selectedWarning.status === '已派发')"
-              class="action-danger"
-              permission="warnings:close"
-              @click="async ({ allowed, reason }) => {
-                if (!allowed) return emit('notify', reason)
-                await resolveWarning()
-              }"
-            >自动解除</PermissionButton>
-
-            <PermissionButton
-              v-if="selectedWarning && !ARCHIVED_STATUSES.includes(selectedWarning.status)"
-              class="action-danger"
-              permission="warnings:close"
-              @click="async ({ allowed, reason }) => {
-                if (!allowed) return emit('notify', reason)
-                await closeWarning()
-              }"
-            >关闭</PermissionButton>
-
-            <button class="action-primary" type="button" @click="openDetail">
-              查看详情<ArrowRight :size="14" />
-            </button>
-          </footer>
-        </section>
-      </div>
-
-      <!-- ============== 解除归档 / 关闭原因弹窗 ============== -->
-      <!-- §13：portal 到 body，避免 fixed 弹层落在滚动容器内 -->
-      <Teleport to="body">
-      <div v-if="closeDialog.open" class="close-dialog-mask" @click.self="cancelCloseDialog">
-        <div class="close-dialog" role="dialog" aria-modal="true">
-          <div class="close-dialog-head">
-            <strong>{{ ACTION_LABEL[closeDialog.action] }}预警</strong>
-            <button class="close-dialog-x" @click="cancelCloseDialog" aria-label="关闭">×</button>
-          </div>
-          <div class="close-dialog-body">
-            <p class="close-dialog-target">
-              <AlertTriangle :size="14" />
-              <span>{{ closeDialog.warningTitle }}</span>
-            </p>
-            <p class="close-dialog-hint">{{ ACTION_DESC[closeDialog.action] }}</p>
-
-            <div class="close-dialog-presets">
-              <button
-                v-for="preset in REASON_PRESETS[closeDialog.action]"
-                :key="preset"
-                type="button"
-                class="preset-chip"
-                :class="{ active: closeDialog.reason === preset }"
-                @click="applyPreset(preset)"
-              >
-                {{ preset }}
-              </button>
-            </div>
-
-            <label class="close-dialog-field">
-              <span>解除/关闭原因<em>*</em></span>
-              <textarea
-                v-model="closeDialog.reason"
-                rows="3"
-                :placeholder="closeDialog.action === 'close' ? '现场处置完成，险情解除' : closeDialog.action === 'dismiss' ? '确认为误报，数据源抖动' : '监测数据恢复正常，自动解除'"
-              ></textarea>
-            </label>
-
-            <p v-if="closeDialog.error" class="close-dialog-error">{{ closeDialog.error }}</p>
-          </div>
-          <div class="close-dialog-foot">
-            <button class="secondary-btn" :disabled="closeDialog.saving" @click="cancelCloseDialog">取消</button>
-            <button class="primary-btn" :disabled="closeDialog.saving" @click="confirmCloseDialog">
-              {{ closeDialog.saving ? '提交中...' : `确认${ACTION_LABEL[closeDialog.action]}` }}
-            </button>
-          </div>
-        </div>
-      </div>
-      </Teleport>
-
-      <!-- ============== 预警创建弹窗 ============== -->
-      <WarningCreateModal
-        v-if="showCreateModal"
-        ref="modalRef"
-        @success="handleCreateSuccess"
-        @close="closeCreateModal"
-      />
-    </template>
-
-    <!-- §13 第四类「覆盖层」：详情字段超 8 项的部分在此展开，不进页面滚动容器 -->
-    <DetailOverlay
-      :open="detailOverlayOpen"
-      title="预警全部字段"
-      :subtitle="selectedWarning?.title ?? ''"
-      :fields="detailFields"
-      @close="detailOverlayOpen = false"
-    />
-  </div>
-</template>
-
-<style scoped>
-/* ═══════════════════════════════════════════════════════════
-   预警中心列表页 —— 与详情页同一套 UI 语言
-   tokens 来源：frontend/design-system/disasterguard/tokens.css
-   规则：小字一律 --color-foreground / --color-muted-foreground；
-        莫兰迪色调只落在图形（图标 / 底色 / 描边）上，避免浅底文字对比度不足。
-   ═══════════════════════════════════════════════════════════ */
-
-/* §13 视口锁定：指标带 + 主角图形 + 详情在不动层，列表卡唯一滚动。
-   同时是本页的高度容器：主角图档位与矮屏降级都按「可用高度」判定，
-   而不是按视口宽度写三套断点。 */
-.page-shell {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  block-size: 100%;
-  min-block-size: 0;
-  overflow: hidden;
-  container-type: size;
-  container-name: page;
-}
-
-.page-shell > .stat-strip,
-.page-shell > .hero-chart,
-.page-shell > .loading-container,
-.page-shell > .warning-load-error {
-  flex: 0 0 auto;
-}
-
-.page-shell > .content-grid {
-  flex: 1 1 auto;
-  min-block-size: var(--stack-gutter, 240px);
-  grid-template-rows: minmax(0, 1fr);
-
-  /* §13.6 断点语义：基准双列由本页声明，压过全局 @media(width<=1180)/(<=1024) 的 1fr。
-     单列只在「可用宽度不足」时出现 —— 判定走容器查询，不再按视口写补丁。 */
-  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 0.85fr);
-  container-type: inline-size;
-  container-name: content;
-}
-
-/* 容器查询不能作用于容器自身：列切换声明在等宽的父容器 page 上（两者 inline-size 相同）。
-   660px ≈ 1180 视口减去 260 侧栏与 48 内边距后仍能放下 280px 详情列的下限。 */
-@container page (width < 660px) {
-  .page-shell > .content-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* 列表卡 = 本页唯一 overflow-y:auto 容器；状态 tab + 分页条 sticky */
-.warning-panel.dg-scroll {
-  min-block-size: 0;
-  overflow-x: hidden;
-}
-
-.warning-panel .panel-header.compact {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky, 20);
-  flex: 0 0 auto;
-  background: var(--c-surface);
-}
-
-.warning-panel .pagination-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: var(--z-sticky, 20);
-  flex: 0 0 auto;
-  background: var(--c-surface);
-}
-
-.page-shell svg,
-.page-shell img {
-  min-width: 0;
-}
-
-@media (width <= 900px) {
-  .page-shell,
-  .page-shell > .content-grid,
-  .warning-panel.dg-scroll {
-    block-size: auto;
-    min-block-size: 0;
-    overflow: visible;
-  }
-
-  /* 解锁后父链（content-slot）在 auto 高度里塌成 0，page-shell 跟着 0。
-     两个修法叠加：flex-basis 回到 auto + 给一屏下限，页面才有可滚动的高度。
-     900×900 实测：修复前 shell=0 / list=0 / detail=16，修复后 shell≥900 / list=1187 / detail=383。 */
-  .page-shell {
-    flex: 0 0 auto;
-    min-block-size: 100dvh;
-  }
-
-  /* 解锁态唯一布局：单列整页滚动（视口语义，容器查询管不到「是否锁定」）。
-     flex 必须回到 0 0 auto：锁定态用 1 1 auto 把网格钉在剩余高度里，
-     而网格项带 overflow:hidden 时自动最小尺寸为 0，行会被压到装不下内容
-     （900×900 实测：详情面板 549 的内容被压成 304 并裁切）。 */
-  .page-shell > .content-grid {
-    flex: 0 0 auto;
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-  }
-
-  .warning-panel .panel-header.compact,
-  .warning-panel .pagination-bar {
-    position: static;
-  }
-
-}
-
-.loading-container {
-  padding: var(--space-lg);
-}
-
-/* 加载失败态：明确告知"无法确认预警状态"，避免被误读为无预警 */
-.warning-load-error {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 24px;
-  border: 1px solid var(--c-danger, #c48b8b);
-  background: var(--c-danger-mist, #fdf3f2);
-}
-
-.warning-load-error-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--c-danger-ink, #8c3b3b);
-}
-
-.warning-load-error-desc {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-main, #16291f);
-}
-
-
-/* ═══════════════════════════════════════════════════════════
-   1. 槽 3：四联指标合并为一条连续 M2 材质带
-   （4 格 + 1px 竖分隔线；不产生裸块，glass 开/关两态均为整带）
-   ═══════════════════════════════════════════════════════════ */
-.stats-grid.stat-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  min-height: 84px;
-  padding: 18px 24px;
-  margin-bottom: var(--space-md);
-  background: var(--c-surface);
-  border: 1px solid var(--c-border-2);
-  border-radius: var(--radius-container, 20px);
-}
-
-.stat-cell {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 24px;
-  border-left: 1px solid var(--c-border-2);
-}
-
-.stat-cell:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.stat-cell-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--c-text-3-ink);
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  white-space: nowrap;
-}
-
-.stat-cell-head :deep(svg) {
-  color: var(--color-primary);
-  stroke-width: 1.75;
-}
-
-/* 指标让位给唯一的图形主角：保留 4 个数字，降到 24px tabular-nums */
-.stat-value {
-  color: var(--c-ink-1);
-  font-size: 24px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.stat-value small {
-  margin-left: 4px;
-  color: var(--c-text-3-ink);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.stat-value.is-empty {
-  color: var(--color-muted-foreground);
-}
-
-.stat-value.is-unavailable {
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-
-.stat-note {
-  color: var(--c-text-3-ink);
-  font-size: var(--text-xs);
-  font-style: normal;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ═══════════════════════════════════════════════════════════
-   2. 按钮体系：主 / 次 / 危险 Ghost / 图标
-   ═══════════════════════════════════════════════════════════ */
-
-/* 主按钮：查看详情 */
-.action-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 16px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.action-primary:hover {
-  background: var(--color-primary-hover);
-  box-shadow: var(--shadow-md);
-}
-
-.action-primary:active {
-  background: var(--color-primary-active);
-  transform: scale(0.98);
-}
-
-.action-primary:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-/* 次要按钮：派发 / 确认 / 发布预警 */
-.action-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-1);
-  color: var(--color-foreground);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.action-secondary:hover {
-  background: var(--color-primary-soft);
-  border-color: var(--color-border-hover);
-  color: var(--color-primary);
-}
-
-.action-secondary:active {
-  transform: scale(0.98);
-}
-
-.action-secondary:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-/* 危险 Ghost：纯文本，悬停才变红 */
-.action-danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-muted-foreground);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--font-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
-}
-
-.action-danger:hover {
-  color: var(--color-destructive-strong);
-  background: var(--color-destructive-bg);
-}
-
-.action-danger:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-/* 权限被拒时的降级态（PermissionButton 会加 .is-denied） */
-.action-secondary.is-denied,
-.action-danger.is-denied {
-  background: var(--color-surface-1);
-  border-color: var(--color-border);
-  color: var(--color-muted-foreground);
-}
-
-/* 列表头部的「发布预警」沿用次要按钮外观 */
-.heading-actions .action-secondary {
-  min-height: 32px;
-  padding: 0 12px;
-}
-
-/* ═══════════════════════════════════════════════════════════
-   3. 左侧预警列表
-   ═══════════════════════════════════════════════════════════ */
-.warning-list {
-  padding: 0 var(--space-lg) var(--space-sm);
-}
-
-.warning-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  min-height: 68px; /* 行高统一：状态列/分值列固定宽后不再因内容抖动 */
-
-  /* 左侧留 3px 给选中态边框，padding 相应减去 3px 保证文字对齐不跳动 */
-  padding: var(--space-md) var(--space-sm) var(--space-md) calc(var(--space-md) - 3px);
-  border-bottom: 1px solid var(--color-border);
-  border-left: 3px solid transparent;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-
-.warning-item:last-child {
-  border-bottom: 0;
-}
-
-.warning-item:hover {
-  background: var(--color-surface-1);
-  border-bottom-color: var(--color-border-hover);
-  box-shadow: var(--shadow-sm);
-}
-
-/* 选中态：右侧面板正在展示的那一条 */
-.warning-item.is-selected {
-  border-left-color: var(--color-primary);
-  background: var(--color-primary-mist);
-}
-
-.warning-item.is-selected:hover {
-  background: var(--color-primary-soft);
-}
-
-/* 归档项整体弱化，但文字仍保持可读 */
-.warning-item.is-archived {
-  opacity: 0.82;
-}
-
-.warning-item.is-archived .warning-symbol {
-  color: var(--color-success-strong);
-  background: var(--color-success-bg);
-}
-
-/* 等级图标：色调只落在这里（图形，可接受 3:1） */
-.warning-symbol {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-full);
-}
-
-.warning-symbol.tone-destructive {
-  color: var(--color-destructive-strong);
-  background: var(--color-destructive-bg);
-}
-
-.warning-symbol.tone-warning {
-  color: var(--color-warning-ink);
-  background: var(--color-warning-bg);
-}
-
-.warning-symbol.tone-caution {
-  color: var(--color-warning-ink);
-  background: var(--color-warning-bg);
-}
-
-.warning-symbol.tone-info {
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
-}
-
-.warning-symbol.tone-neutral {
-  color: var(--color-muted-foreground);
-  background: var(--color-surface-2);
-}
-
-.warning-body {
-  min-width: 0;
-  flex: 1;
-}
-
-.warning-title {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-.warning-title strong {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-foreground);
-  font-size: var(--text-base);
-  font-weight: var(--font-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* 等级徽章：文字用前景色，色调由色点承担 */
-.level-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  flex: 0 0 64px; /* 状态列固定宽：不同等级不挤动标题与分值 */
-  width: 64px;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  font-size: var(--text-xs);
-  font-weight: var(--font-medium);
-  line-height: 1.7;
-  white-space: nowrap;
-}
-
-.level-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-radius: var(--radius-full);
-  background: var(--color-muted-foreground);
-}
-
-.level-badge.tone-destructive {
-  color: var(--color-foreground);
-  background: var(--color-destructive-bg);
-}
-
-.level-badge.tone-destructive .level-dot {
-  background: var(--color-destructive-strong);
-}
-
-.level-badge.tone-warning {
-  color: var(--color-foreground);
-  background: var(--color-warning-bg);
-}
-
-.level-badge.tone-warning .level-dot {
-  background: var(--color-warning-ink);
-}
-
-.level-badge.tone-caution {
-  color: var(--color-foreground);
-  background: var(--color-warning-bg);
-}
-
-.level-badge.tone-caution .level-dot {
-  background: var(--color-warning-ink);
-}
-
-.level-badge.tone-info {
-  color: var(--color-foreground);
-  background: var(--color-accent-soft);
-}
-
-.level-badge.tone-info .level-dot {
-  background: var(--color-accent);
-}
-
-.level-badge.tone-neutral {
-  color: var(--color-foreground);
-  background: var(--color-surface-2);
-}
-
-/* AI 综合分：小标签，图标承担强调色 */
-.ai-priority-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  flex: 0 0 52px; /* 分值列固定宽：AI 分 0~100 不挤动其余列 */
-  width: 52px;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-2);
-  color: var(--color-foreground);
-  font-size: var(--text-xs);
-  font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.ai-priority-tag svg {
-  color: var(--color-primary);
-}
-
-.archived-tag {
-  flex: 0 0 auto;
-  padding: 1px 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface-2);
-  color: var(--color-foreground);
-  font-size: var(--text-xs);
-  font-weight: var(--font-medium);
-}
-
-/* 次级信息行：描述 + 地点 + 时间戳 */
-.warning-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-  margin-top: var(--space-xs);
-  color: var(--color-muted-foreground);
-  font-size: var(--text-sm);
-}
-
-.warning-desc {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.warning-point {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex: 0 0 auto;
-  color: var(--color-muted-foreground);
-  white-space: nowrap;
-}
-
-.warning-time {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding-left: var(--space-sm);
-  color: var(--color-muted-foreground);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* 归档原因：第三行弱化说明 */
-.warning-body .archive-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: var(--space-xs);
-  padding-left: 0;
-  border-left: 0;
-  color: var(--color-muted-foreground);
-  font-size: var(--text-xs);
-}
-
-.warning-body .archive-meta em {
-  font-style: normal;
-  color: var(--c-text-3-ink);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   4. 右侧「预警处置」面板
-   ═══════════════════════════════════════════════════════════ */
-.system-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-sm);
-}
-
-.system-head-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex: 0 0 auto;
-}
-
-.health-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-muted-foreground);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-}
-
-/* 导出：纯图标按钮 */
-.icon-btn-slot {
-  display: inline-flex;
-}
-
-.icon-btn-slot :deep(.ios-btn) {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-muted-foreground);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.icon-btn-slot :deep(.ios-btn:hover) {
-  background: var(--color-surface-1);
-  border-color: var(--color-border);
-  color: var(--color-primary);
-}
-
-.icon-btn-slot :deep(.ios-btn:focus-visible) {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.system-body {
-  padding: 0 var(--space-lg) var(--space-md);
-}
-
-/* 当前预警概要 */
-.dispatch-overview {
-  padding: var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-1);
-}
-
-.dispatch-title {
-  display: block;
-  color: var(--color-foreground);
-  font-size: var(--text-lg);
-  font-weight: var(--font-semibold);
-  letter-spacing: -0.01em;
-  line-height: 1.35;
-}
-
-.dispatch-desc {
-  margin: var(--space-xs) 0 0;
-  color: var(--color-muted-foreground);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-
-/* 处置进度条：替换原来的巨大圆环 */
-.dispatch-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
-}
-
-.dispatch-progress-track {
-  flex: 1;
-  height: 4px;
-  overflow: hidden;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
-}
-
-.dispatch-progress-track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--color-primary);
-  transition: width var(--duration-slow) var(--ease-out);
-}
-
-.dispatch-progress-text {
-  flex: 0 0 auto;
-  color: var(--color-primary);
-  font-size: var(--text-xs);
-  font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* 分级策略提示：与详情页的应急标签同一套配色 */
-.dispatch-hint {
-  display: flex;
-  align-items: flex-start;
-  gap: 5px;
-  margin: var(--space-sm) 0 0;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-bg);
-  color: var(--color-foreground);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
-.dispatch-hint svg {
-  flex: 0 0 auto;
-  margin-top: 1px;
-  color: var(--c-warning-ink);
-}
-
-/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（glass 开/关两态一致）
-   §13：详情区在不动层，本身不滚动 */
-.system-panel.is-group {
-  overflow: hidden;
-  padding-top: 32px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.system-panel.is-group .system-head-title h2 {
-  color: var(--c-ink-1);
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.system-panel {
-  container-type: size;
-  container-name: system-panel;
-}
-
-/* 基础信息：两栏紧凑网格
-   右栏在双栏布局下最窄只有 280px，固定两栏会把「触发点位 / 触发时间 /
-   AI 综合评分」压成省略号；用容器查询按面板自身宽度降为一栏，
-   而单栏布局时面板很宽，仍保持两栏不拉伸 */
-.system-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
-}
-
-@container system-panel (width <= 360px) {
-  .system-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* §13.5 详情「全部字段」入口：放在区头，不占字段行高（矮屏下不挤压列表/字段） */
-.system-head-more {
-  padding: 2px 6px;
-  color: var(--c-text-3-ink);
-  font-size: 12px;
-  background: none;
-  border: 0;
-  border-radius: var(--r-sm, 8px);
-  cursor: pointer;
-}
-
-.system-head-more:hover {
-  background: var(--c-brand-mist);
-  color: var(--c-ink-1);
-}
-
-
-.system-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: var(--space-sm) 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-card);
-}
-
-.system-item.is-wide {
-  grid-column: 1 / -1;
-}
-
-.system-item-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--color-muted-foreground);
-  font-size: var(--text-xs);
-}
-
-.system-item-label svg {
-  flex: 0 0 auto;
-  color: var(--c-text-3-ink);
-}
-
-.system-item-value {
-  overflow: hidden;
-  color: var(--color-foreground);
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.system-item-value.is-time {
-  font-variant-numeric: tabular-nums;
-}
-
-/* 等级文字用前景色保证可读，色调交给前面的色点（同列表项的等级徽章） */
-.system-item-value .level-dot {
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: 5px;
-}
-
-.system-item-value.tone-destructive .level-dot {
-  background: var(--color-destructive-strong);
-}
-
-.system-item-value.tone-warning .level-dot {
-  background: var(--color-warning-ink);
-}
-
-.system-item-value.tone-caution .level-dot {
-  background: var(--color-warning-ink);
-}
-
-.system-item-value.tone-info .level-dot {
-  background: var(--color-accent);
-}
-
-.system-item-value.tone-neutral .level-dot {
-  background: var(--color-muted-foreground);
-}
-
-.system-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-2xl) var(--space-lg);
-  color: var(--c-text-3-ink);
-}
-
-.system-empty p {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-/* 操作区 */
-.system-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-  padding: var(--space-md) var(--space-lg);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface-1);
-}
-
-.system-actions .action-primary {
-  margin-left: auto;
-}
-
-/* Tab 计数按语义分色：活跃=危险红、归档=中性绿 */
-.status-tab-danger em {
-  background: var(--c-danger-bg);
-  color: var(--c-danger-ink);
-}
-
-.status-tab-neutral em {
-  background: var(--c-brand-soft);
-  color: var(--c-brand-deep);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   5. 响应式
-   ═══════════════════════════════════════════════════════════ */
-@media (width <= 1180px) {
-  .stat-note {
-    display: none;
-  }
-
-  /* 列数不在这里定：改用 @container page 按可用宽度判定（§13.6）。
-     本块只处理「窄列下」的排版细节 —— Tab 换行、文案不竖排、数值格两列。 */
-  .stats-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .panel-header.compact {
-    flex-wrap: wrap;
-    row-gap: var(--space-sm);
-  }
-
-  .status-tabs {
-    flex-shrink: 0;
-  }
-
-  .status-tab {
-    white-space: nowrap;
-  }
-}
-
-@media (width <= 760px) {
-  .stats-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .system-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .warning-meta {
-    flex-wrap: wrap;
-  }
-
-  .warning-time {
-    margin-left: 0;
-    padding-left: 0;
-  }
-}
-
-/* 矮屏压实（§13.5）：详情列高度不足（1440×900 / 1366×768 都会触发）时，
-   字段从「卡片」压成「行」，辅助块收紧；列数仍由上方宽度查询决定
-   （宽列 2 列 → 8 项 4 行；窄列 1 列 → 逐级减少内联行数）。
-   被收起的行全部由「查看全部」覆盖层承载 —— 不裁切，也不新增第二个滚动容器。 */
-@container system-panel (height < 560px) {
-  /* 真实数据比 fixture 多一行（关闭原因/等级说明），426 装 428 差 2px 会裁切：
-     收掉详情区底部内边距，给行内容留余量 */
-  .system-body {
-    padding-bottom: 0;
-  }
-
-  .dispatch-overview {
-    padding: 10px 12px;
-  }
-
-  .dispatch-desc {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-
-  .dispatch-progress {
-    margin-top: 8px;
-  }
-
-  .dispatch-hint {
-    display: none;
-  }
-
-  .system-grid {
-    gap: 0;
-    margin-top: 4px;
-  }
-
-  .system-item {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 0;
-    background: none;
-    border: 0;
-    border-bottom: 1px solid var(--color-border);
-    border-radius: 0;
-  }
-
-  /* 行式排布下标签与值各占一半：值收 12px 并允许显示完整编号（不再被省略号截断） */
-  .system-item-label {
-    flex: 0 0 auto;
-    font-size: 11px;
-  }
-
-  .system-item-value {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: visible;
-    font-size: 12px;
-    text-align: right;
-  }
-
-  .system-item.is-wide {
-    grid-column: auto;
-  }
-
-  .system-actions {
-    gap: 6px;
-    padding: 6px 12px;
-  }
-
-  .system-actions .action-primary,
-  .system-actions .secondary-btn,
-  .system-actions .action-secondary,
-  .system-actions .action-danger {
-    height: 26px;
-    padding-inline: 8px;
-    font-size: 12px;
-  }
-
-}
-
-/* 再矮一档（详情列 < 420px：1366×768 实测 332px、1024×768 实测 371px）：
-   操作区在 356px 宽会折成两行（4 个按钮 + 主按钮 margin-left:auto），
-   光靠收内边距不够；字段再收一行，把高度真正让出来。
-   收起的行都在「全部字段」覆盖层（DetailOverlay）里，不丢信息。 */
-@container system-panel (height < 420px) {
-  .system-head {
-    padding-block: 4px;
-  }
-
-  .system-item:nth-child(n + 4) {
-    display: none;
-  }
-
-  /* 概要块再收一圈：1366×768 实测收到 335/332 还差 3px，
-     压内边距比再砍一行字段更划算（少丢信息） */
-  .dispatch-overview {
-    padding: 8px 10px;
-  }
-
-  .dispatch-progress {
-    margin-top: 6px;
-  }
-}
-
-/* 窄列 + 更矮（1366×768 的详情列）：内联字段收到 5 行，其余进覆盖层 */
-@container system-panel (width <= 360px) and (height < 520px) {
-  .system-item:nth-child(n + 6) {
-    display: none;
-  }
-}
-
-/* 再矮一档（960–1024 锁定双列，详情列 280px）：5 行仍差 10px，再收一行；
-   实测 960×900 详情 473 > 463 会裁切，收掉第 5 行后 443 < 463。 */
-@container system-panel (width <= 360px) and (height < 500px) {
-  .system-item:nth-child(n + 5) {
-    display: none;
-  }
-}
-
-/* 容器不能样式化自己：详情区上留白改由页面级容器（.page-shell）判定 */
-@container page (height < 700px) {
-  .system-panel.is-group {
-    padding-top: 16px;
-  }
-}
-
-/* §13 解锁态（≤900）：详情面板在锁定态是 size 容器（供「矮屏压实」的高度查询）。
-   size containment 会让 auto 高度「当作没有内容」来算 —— 解锁态没有可分配高度，
-   面板只剩 padding+区头（实测 92 / 32px），内容被 overflow:hidden 裁掉。
-   解锁态不需要高度查询，直接取消容器化；配合上面网格的 flex 0 0 auto，
-   面板才回到内容高度（实测 583 / 526，内容 549 / 480 不再裁切）。
-   **必须写在 .system-panel 基类之后**：同特异性下靠源序取胜，写前面会被覆盖。 */
-@media (width <= 900px) {
-  .system-panel {
-    container-type: normal;
-  }
-}
-</style>

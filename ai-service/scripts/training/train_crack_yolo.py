@@ -33,6 +33,9 @@ import sys
 import time
 from pathlib import Path
 
+AI_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_PRETRAINED = AI_ROOT / "models" / "pretrained" / "yolov8n.pt"
+
 
 def read_classes(data_root: Path) -> list[str]:
     """从 dataset.yaml 读类别名，缺失时回退到目录推断并在 stdout 明确说明。"""
@@ -91,6 +94,10 @@ def train(args) -> Path:
 
     device = pick_device(args.device)
     model = YOLO(args.model)
+    # Ultralytics 会把相对 project 拼到其全局 runs_dir 下（产生 runs/detect/runs/detect 嵌套），
+    # 这里统一转成绝对路径，确保 best.pt 位置与脚本计算结果一致。
+    project_dir = str(Path(args.project).resolve())
+    name = args.name
 
     # 滑坡目标常占画面较大比例且纹理破碎，增强以几何/光照为主，避免过度破坏语义
     t0 = time.time()
@@ -101,8 +108,8 @@ def train(args) -> Path:
         batch=args.batch,
         device=device,
         workers=args.workers,
-        project=args.project,
-        name=args.name,
+        project=project_dir,
+        name=name,
         exist_ok=True,
         patience=args.patience,
         cache=args.cache,
@@ -122,7 +129,7 @@ def train(args) -> Path:
         hsv_v=0.4,
     )
     elapsed = time.time() - t0
-    best = Path(args.project) / args.name / "weights" / "best.pt"
+    best = Path(project_dir) / name / "weights" / "best.pt"
     print(f"[train] 训练结束，用时 {elapsed / 60:.1f} 分钟，最佳权重: {best}")
     return best
 
@@ -132,6 +139,7 @@ def run_eval(weights: Path, args) -> dict:
     from ultralytics import YOLO
 
     model = YOLO(str(weights))
+    project_dir = str(Path(args.project).resolve())
     metrics = model.val(
         data=str(args.data_yaml),
         split="test",
@@ -139,7 +147,7 @@ def run_eval(weights: Path, args) -> dict:
         batch=args.batch,
         device=pick_device(args.device),
         workers=args.workers,
-        project=args.project,
+        project=project_dir,
         name=f"{args.name}_test",
         exist_ok=True,
     )
@@ -172,20 +180,29 @@ def run_eval(weights: Path, args) -> dict:
     }
     print("[eval] test 集指标：")
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-    out = Path(args.project) / args.name / "test_metrics.json"
+    out = Path(project_dir) / f"{args.name}_test" / "test_metrics.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[eval] 指标已写入 {out}")
     return summary
 
 
-def export_onnx(pt_path: Path, imgsz: int, output_path: Path, classes: list[str]):
+def export_onnx(pt_path: Path, imgsz: int, output_path: Path, classes: list[str], models_dir: Path):
     from ultralytics import YOLO
 
     model = YOLO(str(pt_path))
     exported = model.export(format="onnx", imgsz=imgsz, simplify=True, opset=17, dynamic=False)
     exported = Path(exported)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    # 覆盖线上 ONNX 前先把旧版本归档到 models/history/，避免训练失败或回归时无法回滚
+    if output_path.exists():
+        history_dir = models_dir / "history"
+        history_dir.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime())
+        shutil.copy2(output_path, history_dir / f"yolo_crack.backup.{stamp}.onnx")
+        old_meta = output_path.with_suffix(".meta.json")
+        if old_meta.exists():
+            shutil.copy2(old_meta, history_dir / f"yolo_crack.meta.backup.{stamp}.json")
     if exported.resolve() != output_path.resolve():
         shutil.copy2(exported, output_path)
     # 一并写出类别元数据，供 ai-service 校验 ONNX 是否为本业务模型
@@ -207,7 +224,11 @@ def export_onnx(pt_path: Path, imgsz: int, output_path: Path, classes: list[str]
 def main() -> None:
     parser = argparse.ArgumentParser(description="YOLOv8 裂缝/滑坡检测训练")
     parser.add_argument("--data", required=True, help="数据集根目录（含 images/labels/dataset.yaml）")
-    parser.add_argument("--model", default="yolov8n.pt", help="预训练权重，如 yolov8n.pt / yolov8s.pt")
+    parser.add_argument(
+        "--model",
+        default=str(DEFAULT_PRETRAINED) if DEFAULT_PRETRAINED.exists() else "yolov8n.pt",
+        help="预训练权重路径（默认优先使用 models/pretrained/yolov8n.pt）",
+    )
     parser.add_argument("--epochs", type=int, default=80)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=16)
@@ -223,7 +244,7 @@ def main() -> None:
     )
     parser.set_defaults(plots=True)
 
-    parser.add_argument("--project", default="runs/detect")
+    parser.add_argument("--project", default=str(AI_ROOT / "runs" / "detect"))
     parser.add_argument("--name", default="disaster-v2-n")
     parser.add_argument("--export-onnx", action="store_true", help="训练完成后导出 ONNX 到 models/")
     parser.add_argument("--eval-only", default="", help="仅评估指定权重的 test 集指标")
@@ -247,14 +268,40 @@ def main() -> None:
         run_eval(Path(args.eval_only), args)
         return
 
+    train_started = time.time()
     best = train(args)
+    train_seconds = round(time.time() - train_started, 2)
     if not best.exists():
         print(f"[ERROR] 未找到最佳权重 {best}")
         sys.exit(1)
 
+    result = {
+        "status": "trained",
+        "family": "yolo",
+        "weights": str(best),
+        "dataset": str(data_root.resolve()),
+        "dataset_images": {
+            split: len(list((data_root / "images" / split).glob("*")))
+            for split in ("train", "val", "test")
+            if (data_root / "images" / split).exists()
+        },
+        "classes": args.classes,
+        "epochs": int(args.epochs),
+        "imgsz": int(args.imgsz),
+        "batch": int(args.batch),
+        "device": str(args.device),
+        "train_seconds": train_seconds,
+        "synthetic": False,
+        "export_onnx": bool(args.export_onnx),
+    }
+
     if args.export_onnx:
-        run_eval(best, args)
-        export_onnx(best, args.imgsz, Path(args.models_dir) / "yolo_crack.onnx", args.classes)
+        test_metrics = run_eval(best, args)
+        models_dir = Path(args.models_dir)
+        export_onnx(best, args.imgsz, models_dir / "yolo_crack.onnx", args.classes, models_dir)
+        result["test_metrics"] = test_metrics
+        result["onnx_path"] = str(models_dir / "yolo_crack.onnx")
+    print("TRAIN_RESULT_JSON=" + json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

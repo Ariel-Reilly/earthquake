@@ -53,7 +53,8 @@ public class UserProfileService {
   public UserProfileDto getProfile(String username) {
     SysUser u = loadSysUser(username);
     UserProfile p = profileRepository.findByUsername(username).orElse(null);
-    String displayName = pickFirstNonNull(p == null ? null : p.getDisplayName(), u.getRealName());
+    // 姓名属于实名认证信息，以 sys_user.real_name 为准，不接受个人资料覆盖
+    String displayName = pickFirstNonNull(u.getRealName(), p == null ? null : p.getDisplayName());
     String phone       = pickFirstNonNull(p == null ? null : p.getPhone(), u.getPhone());
     return new UserProfileDto(
         u.getId(),
@@ -68,19 +69,24 @@ public class UserProfileService {
     );
   }
 
+  /**
+   * 更新个人可自助修改的资料：手机号、邮箱、头像。
+   *
+   * <p>全平台实名认证：用户名（登录账号）、姓名（实名信息）、部门与角色
+   * 均不允许在个人中心修改，这里刻意忽略 payload 中的 username / name /
+   * department / role，避免自助入口越权改写。
+   */
   @Transactional
   public UserProfileDto updateProfile(String username, Map<String, Object> payload) {
-    SysUser u = loadSysUser(username);
+    loadSysUser(username);
     UserProfile p = profileRepository.findByUsername(username).orElseGet(() -> {
       UserProfile np = new UserProfile();
       np.setUsername(username);
       np.setCreatedAt(OffsetDateTime.now());
       return np;
     });
-    if (payload.containsKey("name"))       p.setDisplayName(asString(payload.get("name")));
     if (payload.containsKey("phone"))      p.setPhone(asString(payload.get("phone")));
     if (payload.containsKey("email"))      p.setEmail(asString(payload.get("email")));
-    if (payload.containsKey("department")) p.setDepartment(asString(payload.get("department")));
     if (payload.containsKey("avatar"))     p.setAvatar(asString(payload.get("avatar")));
     p.setUpdatedAt(OffsetDateTime.now());
     profileRepository.save(p);
@@ -88,6 +94,7 @@ public class UserProfileService {
     return getProfile(username);
   }
 
+  
   /**
    * 修改当前用户密码（R4 P0-1 修复）。
    *

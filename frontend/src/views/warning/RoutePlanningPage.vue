@@ -48,9 +48,9 @@ function project(lng, lat) {
 }
 
 const styleByMode = {
-  fastest:  { color: '#9dc0aa', dash: 'none', label: '最快' },
-  safest:   { color: '#10b981', dash: '6 4',  label: '最安全' },
-  shortest: { color: '#f59e0b', dash: '2 4',  label: '最短' },
+  fastest:  { color: '#43a65a', dash: 'none', label: '最快' },
+  safest:   { color: '#6cc283', dash: '6 4',  label: '最安全' },
+  shortest: { color: '#f2b233', dash: '2 4',  label: '最短' },
 }
 
 const projectedRoutes = computed(() => {
@@ -196,78 +196,90 @@ onMounted(async () => {
 })
 </script>
 
+
 <template>
-  <div class="route-page">
-    <header class="head">
-      <div>
+  <div class="b-page is-locked">
+    <header class="b-head">
+      <h1>路径规划</h1>
+      <span class="b-head-meta">
+        {{ routes.length ? `${routes.length} 条方案 · 当前选中：${activeRoute?.mode ?? '—'}` : '尚未计算' }}{{ loading ? ' · 计算中…' : '' }}
+      </span>
+      <div class="b-head-actions">
+        <label class="rp-toggle">
+          <input type="checkbox" v-model="showRiskArea" />
+          <Layers :size="13" aria-hidden="true" />显示避障区域
+        </label>
+        <button type="button" class="b-btn" :disabled="!activeRoute" @click="exportRoute(activeRoute)">
+          <Download :size="13" aria-hidden="true" />导出 GeoJSON
+        </button>
+        <button type="button" class="b-btn" :disabled="!activeRoute" @click="shareRoute(activeRoute)">
+          <Share2 :size="13" aria-hidden="true" />分享链接
+        </button>
       </div>
-      <label class="toggle">
-        <input type="checkbox" v-model="showRiskArea" />
-        <Layers :size="14" /> 显示避障区域
-      </label>
     </header>
 
-    <div class="grid">
-      <!-- 左侧：表单 -->
-      <section class="panel form-panel">
-        <h3>规划参数</h3>
-        <RouteForm
-          :obstacles="obstacles"
-          :resources="resources"
-          :loading="loading"
-          @add-obstacle="(o) => obstacles.push(o)"
-          @calculate="calculate"
-        />
-        <div v-if="planError" class="err">{{ planError }}</div>
+    <div class="rp-grid">
+      <!-- 左：规划参数 -->
+      <section class="b-sec rp-form">
+        <div class="b-sec-h">规划参数</div>
+        <div class="b-sec-b rp-scroll">
+          <RouteForm
+            :obstacles="obstacles"
+            :resources="resources"
+            :loading="loading"
+            @add-obstacle="(o) => obstacles.push(o)"
+            @calculate="calculate"
+          />
+          <p v-if="planError" class="rp-err" role="alert">{{ planError }}</p>
+        </div>
       </section>
 
-      <!-- 中间：地图 -->
-      <section class="panel map-panel">
-        <div class="map-header">
-          <h3>路径总览</h3>
-          <span class="meta">
-            <span v-if="loading"><Loader2 :size="13" class="spin" /> 计算中…</span>
-            <span v-else-if="routes.length">{{ routes.length }} 条方案 · 当前选中：{{ activeRoute?.mode ?? '—' }}</span>
-            <span v-else>未计算</span>
+      <!-- 中：路径总览 -->
+      <section class="b-sec rp-map-sec">
+        <div class="b-sec-h">
+          路径总览
+          <span class="d">
+            <template v-if="loading">计算中…</template>
+            <template v-else>{{ routes.length }} 条方案 · 起点 {{ startPoint.label }} · 终点 {{ endPoint.label }}</template>
           </span>
         </div>
-        <div class="map-wrap">
-          <svg :viewBox="`0 0 ${MAP_W} ${MAP_H}`" preserveAspectRatio="xMidYMid meet">
+        <div class="rp-map">
+          <svg :viewBox="`0 0 ${MAP_W} ${MAP_H}`" preserveAspectRatio="xMidYMid meet" role="img" aria-label="路径规划示意">
             <defs>
-              <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1" />
+              <pattern id="rp-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1" />
               </pattern>
-              <radialGradient id="bg" cx="50%" cy="50%" r="80%">
-                <stop offset="0%" stop-color="#1f2a4a" />
-                <stop offset="100%" stop-color="#0a1230" />
+              <radialGradient id="rp-bg" cx="50%" cy="50%" r="80%">
+                <stop offset="0%" stop-color="#101815" />
+                <stop offset="100%" stop-color="#070b09" />
               </radialGradient>
             </defs>
-            <rect width="100%" height="100%" fill="url(#bg)" />
-            <rect width="100%" height="100%" fill="url(#grid)" />
+            <rect width="100%" height="100%" fill="url(#rp-bg)" />
+            <rect width="100%" height="100%" fill="url(#rp-grid)" />
 
-            <!-- 避障多边形 -->
             <g v-if="showRiskArea">
               <polygon
                 v-for="o in projectedObstacles"
                 :key="o.id"
                 :points="o._points"
-                fill="rgba(239,68,68,0.18)"
-                stroke="rgba(239,68,68,0.65)"
+                fill="rgba(229,72,77,0.16)"
+                stroke="rgba(229,72,77,0.6)"
                 stroke-width="1.5"
               />
               <text
                 v-for="o in projectedObstacles"
                 :key="`l-${o.id}`"
-                :x="(parseFloat(o._points.split(' ')[0].split(',')[0])) + 6"
-                :y="(parseFloat(o._points.split(' ')[0].split(',')[1])) - 6"
-                fill="#fca5a5" font-size="11"
+                :x="parseFloat(o._points.split(' ')[0].split(',')[0]) + 6"
+                :y="parseFloat(o._points.split(' ')[0].split(',')[1]) - 6"
+                fill="#ff8f8f"
+                font-size="11"
               >⚠ {{ o.name }}</text>
             </g>
 
             <g>
               <g v-for="r in resources" :key="r.id">
-                <circle :cx="project(r.lng, r.lat)[0]" :cy="project(r.lng, r.lat)[1]" r="6" fill="#8a9c90" stroke="#fff" stroke-width="1.5" />
-                <text :x="project(r.lng, r.lat)[0] + 9" :y="project(r.lng, r.lat)[1] + 4" fill="#bfe0c6" font-size="11">{{ r.name }}</text>
+                <circle :cx="project(r.lng, r.lat)[0]" :cy="project(r.lng, r.lat)[1]" r="5" fill="#43a65a" stroke="#0d1210" stroke-width="1.5" />
+                <text :x="project(r.lng, r.lat)[0] + 9" :y="project(r.lng, r.lat)[1] + 4" fill="#a9b6b0" font-size="11">{{ r.name }}</text>
               </g>
             </g>
 
@@ -280,242 +292,172 @@ onMounted(async () => {
                 :stroke="styleByMode[r.mode]?.color"
                 :stroke-width="activeId === r.id ? 4 : 2"
                 :stroke-dasharray="styleByMode[r.mode]?.dash"
-                stroke-linecap="round" stroke-linejoin="round"
-                opacity="0.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                opacity="0.92"
               />
             </g>
 
-            <!-- waypoints -->
             <g v-if="activeRoute">
               <circle
                 v-for="(w, i) in (activeRoute.waypoints ?? [])"
                 :key="i"
                 :cx="project(w.lng, w.lat)[0]"
                 :cy="project(w.lng, w.lat)[1]"
-                :r="w.type === 'start' || w.type === 'end' ? 8 : 5"
-                :fill="w.type === 'start' ? '#9dc0aa' : (w.type === 'end' ? '#ef4444' : '#fbbf24')"
-                stroke="#fff" stroke-width="1.5"
+                :r="w.type === 'start' || w.type === 'end' ? 7 : 4"
+                :fill="w.type === 'start' ? '#43a65a' : w.type === 'end' ? '#e5484d' : '#f2b233'"
+                stroke="#0d1210"
+                stroke-width="1.5"
               />
               <text
                 v-for="(w, i) in (activeRoute.waypoints ?? [])"
                 :key="`t-${i}`"
                 :x="project(w.lng, w.lat)[0] + 10"
                 :y="project(w.lng, w.lat)[1] + 4"
-                fill="#e5e7eb" font-size="11"
+                fill="#e9eeeb"
+                font-size="11"
               >{{ w.name }}</text>
             </g>
 
-            <!-- start / end 大标记 -->
             <g>
-              <circle :cx="startPoint.x" :cy="startPoint.y" r="10" fill="#9dc0aa" stroke="#fff" stroke-width="2" />
-              <text :x="startPoint.x + 12" :y="startPoint.y + 5" fill="#fff" font-size="13" font-weight="600">起点</text>
-              <circle :cx="endPoint.x" :cy="endPoint.y" r="10" fill="#ef4444" stroke="#fff" stroke-width="2" />
-              <text :x="endPoint.x + 12" :y="endPoint.y + 5" fill="#fff" font-size="13" font-weight="600">灾区</text>
+              <circle :cx="startPoint.x" :cy="startPoint.y" r="9" fill="#43a65a" stroke="#0d1210" stroke-width="2" />
+              <text :x="startPoint.x + 12" :y="startPoint.y + 5" fill="#e9eeeb" font-size="13" font-weight="600">起点</text>
+              <circle :cx="endPoint.x" :cy="endPoint.y" r="9" fill="#e5484d" stroke="#0d1210" stroke-width="2" />
+              <text :x="endPoint.x + 12" :y="endPoint.y + 5" fill="#e9eeeb" font-size="13" font-weight="600">灾区</text>
             </g>
 
             <g transform="translate(20, 480)">
-              <rect x="-8" y="-22" width="290" height="46" rx="6" fill="rgba(15,23,42,0.65)" stroke="rgba(148,163,184,0.3)" />
+              <rect x="-8" y="-22" width="290" height="46" rx="4" fill="rgba(8,11,9,0.78)" stroke="rgba(255,255,255,0.08)" />
               <g v-for="(mode, key) in styleByMode" :key="key" :transform="`translate(${[0, 90, 180][Object.keys(styleByMode).indexOf(key)]}, 0)`">
                 <line x1="0" y1="0" x2="22" y2="0" :stroke="mode.color" :stroke-dasharray="mode.dash" stroke-width="3" />
-                <text x="28" y="4" fill="#bfe0c6" font-size="12">{{ mode.label }}</text>
+                <text x="28" y="4" fill="#a9b6b0" font-size="12">{{ mode.label }}</text>
               </g>
             </g>
           </svg>
+          <div v-if="loading" class="rp-map-state"><Loader2 :size="16" class="rp-spin" aria-hidden="true" />计算中…</div>
+          <div v-else-if="!routes.length" class="rp-map-state"><MapIcon :size="24" aria-hidden="true" /><span>填写起终点后计算路径</span></div>
         </div>
       </section>
 
-      <!-- 右侧：方案 -->
-      <section class="panel route-panel">
-        <div class="route-head">
-          <h3>方案列表</h3>
-          <div class="route-actions">
-            <button class="ghost" :disabled="!activeRoute" @click="exportRoute(activeRoute)">
-              <Download :size="13" /> 导出 GeoJSON
-            </button>
-            <button class="ghost" :disabled="!activeRoute" @click="shareRoute(activeRoute)">
-              <Share2 :size="13" /> 分享链接
-            </button>
-          </div>
+      <!-- 右：方案列表 -->
+      <section class="b-sec rp-compare">
+        <div class="b-sec-h">
+          方案列表
+          <span class="d">{{ routes.length }} 条</span>
         </div>
-        <RouteCompareCard
-          :routes="routes"
-          :active-id="activeId"
-          @select="(r) => activeId = r.id"
-          @export="exportRoute"
-          @share="shareRoute"
-        />
+        <div class="b-sec-b rp-scroll">
+          <RouteCompareCard
+            :routes="routes"
+            :active-id="activeId"
+            @select="(r) => activeId = r.id"
+            @export="exportRoute"
+            @share="shareRoute"
+          />
+        </div>
       </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.route-page {
-  padding: 22px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  height: 100%;
+.rp-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--dg-ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rp-toggle input {
+  accent-color: var(--dg-green-400);
+}
+
+.rp-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 280px minmax(0, 1fr) 300px;
+  min-height: 0;
+}
+
+.rp-grid > .b-sec + .b-sec {
+  border-left: 1px solid var(--dg-line);
+}
+
+.rp-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px 18px;
   overflow: auto;
 }
 
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  padding-bottom: 12px;
-}
-
-.head h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 20px;
-}
-
-.head p {
-  margin: 4px 0 0;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 13px;
-  max-width: 600px;
-}
-
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--dashboard-border, var(--c-brand-tint));
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
+.rp-err {
+  margin: 10px 0 0;
   font-size: 12px;
-  color: var(--dashboard-muted, var(--c-ink-1));
-  cursor: pointer;
+  color: var(--dg-red-bright);
 }
 
-.toggle input {
-  accent-color: var(--c-brand-tint);
+.rp-map-sec {
+  min-width: 0;
+  min-height: 0;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: 320px 1fr 320px;
-  gap: 16px;
+.rp-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #070b09;
 }
 
-@media (width <= 1180px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
+.rp-map > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.panel {
-  background: var(--dashboard-card-bg, var(--c-surface));
-  border: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  border-radius: var(--r-lg);
-  padding: 16px 18px;
+.rp-map-state {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 4%);
-}
-
-.panel h3 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.map-panel {
-  padding: 0;
-  overflow: hidden;
-}
-
-.map-header {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--c-border);
-  background: linear-gradient(135deg, #1f2a4a, #13193b);
-  color: var(--c-on-brand);
-}
-
-.map-header h3 {
-  color: var(--c-on-brand);
-}
-
-.meta {
+  justify-content: center;
+  gap: 8px;
+  color: var(--dg-ink-3);
   font-size: 12px;
-  color: var(--c-brand-tint);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  pointer-events: none;
 }
 
-.map-wrap {
-  background: #0a1230;
+.rp-spin {
+  animation: rp-rotate 1s linear infinite;
 }
 
-.map-wrap svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.route-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.route-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.ghost {
-  background: transparent;
-  color: var(--dashboard-muted, var(--c-ink-1));
-  border: 1px solid var(--dashboard-border, var(--c-brand-tint));
-  padding: 4px 10px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.ghost:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.ghost:hover:not(:disabled) {
-  border-color: var(--c-brand-tint);
-  color: var(--c-brand-deep);
-}
-
-.err {
-  color: var(--c-danger);
-  font-size: 12px;
-  padding: 6px 10px;
-  background: var(--c-danger-bg);
-  border-radius: var(--r-sm);
-}
-
-.spin {
-  animation: rotate 1s linear infinite;
-}
-
-@keyframes rotate {
-  from {
-    transform: rotate(0deg);
-  }
-
+@keyframes rp-rotate {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (width <= 1200px) {
+  .rp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rp-grid > .b-sec + .b-sec {
+    border-left: 0;
+    border-top: 1px solid var(--dg-line);
+  }
+
+  .rp-map {
+    min-height: 320px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-spin {
+    animation: none;
   }
 }
 </style>

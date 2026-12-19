@@ -87,10 +87,10 @@ public final class PermissionRegistry {
           "devices:export", "devices:control", "devices:ota", "datasource:view",
           "sync:view", "data:catalog:view", "weather:view", "weather:refresh",
           "analytics:view", "emergency:view", "emergency:dispatch", "resource:view",
-          "resource:assign",
-          "route:view", "inspection:view", "inspection:submit", "personnel:view",
-          "personnel:report", "monitor:view", "messages:view", "todo:view",
-          "settings:view", "profile:view", "profile:edit", "tasks:view"
+          "resource:assign", "route:view", "inspection:view", "inspection:submit",
+          "personnel:view", "personnel:report", "monitor:view", "messages:view",
+          "todo:view", "settings:view", "profile:view", "profile:edit",
+          "tasks:view"
       ),
       "system_admin", Set.of(
           "overview:view", "overview:export", "analytics:view", "analytics:export",
@@ -103,19 +103,19 @@ public final class PermissionRegistry {
       ),
       "emergency_commander", Set.of(
           "overview:view", "overview:export", "map:view", "map:edit",
-          "zone:view", "ai:task:view", "ai:result:view", "ai:forecast:view",
-          "hazards:view", "hazards:create", "hazards:edit", "confirmation:view",
-          "inspection:view", "personnel:view", "events:view", "events:transition",
-          "events:reopen", "sign:view", "sign:create", "sign:confirm",
-          "warnings:view", "warnings:dispatch", "warnings:close", "warnings:create",
-          "warnings:export", "warnings:resend", "notice:view", "emergency:view",
-          "emergency:start", "emergency:dispatch", "emergency:close", "resource:view",
-          "resource:dispatch", "resource:assign", "resource:create", "resource:edit",
-          "route:view", "route:plan", "route:approve", "route:export",
-          "devices:view", "approval:view", "approval:approve", "approval:reject",
-          "analytics:view", "analytics:export", "profile:view", "profile:edit",
-          "tasks:view", "plans:view", "plans:edit", "plans:launch",
-          "reports:view", "satellite:view"
+          "zone:view", "ai:task:view", "ai:insight:view", "ai:result:view",
+          "ai:forecast:view", "hazards:view", "hazards:create", "hazards:edit",
+          "confirmation:view", "inspection:view", "personnel:view", "events:view",
+          "events:transition", "events:reopen", "sign:view", "sign:create",
+          "sign:confirm", "warnings:view", "warnings:dispatch", "warnings:close",
+          "warnings:create", "warnings:export", "warnings:resend", "notice:view",
+          "emergency:view", "emergency:start", "emergency:dispatch", "emergency:close",
+          "resource:view", "resource:dispatch", "resource:assign", "resource:create",
+          "resource:edit", "route:view", "route:plan", "route:approve",
+          "route:export", "devices:view", "approval:view", "approval:approve",
+          "approval:reject", "analytics:view", "analytics:export", "profile:view",
+          "profile:edit", "tasks:view", "plans:view", "plans:edit",
+          "plans:launch", "reports:view", "satellite:view"
       ),
       "ai_engineer", Set.of(
           "overview:view", "analytics:view", "ai:task:view", "ai:task:create",

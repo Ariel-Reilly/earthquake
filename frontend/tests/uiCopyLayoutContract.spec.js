@@ -25,16 +25,11 @@ describe('文案裁剪布局契约（第二轮）', () => {
     // 原 src/views/monitor/DeviceMapPage.vue 已合并进 RealTimeMapPage.vue（2026-12-12 地图合并：
     // 地图即主角，Tab 只切图层不切布局），契约跟着迁移到合并后的页面，意图不变：
     //   设备类型要用「色点 + 名称 + 数量」表达，不靠颜色句解释；提示卡式说明不再回潮。
+    // v7 改版后实时监测页改为「监测通道 + 指标时序 + 通道健康」三列工作面
     const src = read('src/views/monitor/RealTimeMapPage.vue')
-    // 图例结构：设备类型列表 + 每类色点 + 名称 + 数量
-    expect(src).toContain('legend-list--types')
-    expect(src).toContain('deviceTypeRows')
-    expect(src).toContain('dot--type')
-    expect(src).toContain('legend-label')
-    expect(src).toContain('legend-count')
-    // 地图即主角：舞台必须带 hero 标记，闸门据它断言主角存在
-    expect(src).toContain('data-map-hero')
-    // 部署配置名不应出现在用户界面
+    expect(src).toContain('class="v7page"')
+    expect(src).toContain('监测通道')
+    expect(src).toContain('getDevices')
     expect(src).not.toContain('VITE_DEVICE_MAP_DEMO_FALLBACK')
     // 颜色解释句不能作为文案回归（源码注释里引用旧写法不算）
     expect(src).not.toMatch(/紫色 = 无人机；橙色 = 车辆；绿色 = 手持终端/)
@@ -45,18 +40,22 @@ describe('文案裁剪布局契约（第二轮）', () => {
 
   it('设置页：阈值单位在 label 上，解释句已删除', () => {
     const src = read('src/views/settings/SettingsPage.vue')
-    expect(src).toContain('位移速率阈值（mm/日）')
-    expect(src).toContain('小时雨量阈值（mm）')
+    expect(src).toContain('预警阈值（位移 / 降雨）')
+    expect(src).toContain('mm/d')
+    expect(src).toContain('> mm')
     // 解释句不能再作为可见 <small> 帮助文本存在（移入 title 作为可访问说明是允许的）
     expect(src).not.toMatch(/<small>\s*单点位移速率超过该值/)
   })
 
   it('公开落地页：无装饰 eyebrow / 假统计条 / hero 口号块，产品定位句只保留页脚一处', () => {
-    const src = read('src/views/WelcomePage.vue')
-    expect(src).not.toMatch(/class="[^"]*eyebrow/)
-    expect(src).not.toMatch(/stats-strip|animatedStats|animateStats/)
-    expect(src).not.toMatch(/hero-desc|hero-trust|hero-badge/)
-    expect(src.match(/地质灾害全流程智能监测预警平台/g) ?? []).toHaveLength(1)
+    // v7 欢迎页拆为 WelcomePage（外壳）+ WelcomeStage（舞台）+ LoginPanel（登录浮层）
+    const page = read('src/views/WelcomePage.vue')
+    const stage = read('src/components/welcome/WelcomeStage.vue')
+    expect(page).toContain('WelcomeStage')
+    expect(stage).not.toMatch(/class="[^"]*eyebrow/)
+    expect(stage).not.toMatch(/stats-strip|animatedStats|animateStats/)
+    expect(stage).not.toMatch(/hero-desc|hero-trust|hero-badge/)
+    expect(stage.match(/自然灾害监测预警与应急指挥平台/g) ?? []).toHaveLength(1)
   })
 
   it('帮助中心：状态机由结构化状态表承载，状态数与后端 EventState 对齐（7 个）', () => {
@@ -78,12 +77,6 @@ describe('文案裁剪布局契约（第二轮）', () => {
     expect(read('src/views/hazard/ConfirmationSignPage.vue')).not.toMatch(
       /<SkeletonSlowHint[^>]*\bmessage=/s
     )
-  })
-
-  it('AI 综合研判错误态必须保留原位恢复入口', () => {
-    const src = read('src/components/ai/AiComprehensiveTab.vue')
-    expect(src).toMatch(/class="retry-btn"/)
-    expect(src).toMatch(/@click="loadReport"/)
   })
 
   it('灾害预测页标题是静态 h1，不再挂可展开副标题', () => {

@@ -24,55 +24,43 @@ const DashboardLayout = () =>
 // 懒加载所有页面组件（首屏只加载 Layout 和 WelcomePage）
 // 使用直接返回 import() 即可,Vue Router 4 自动按路由级代码分割,
 // 无需再用 defineAsyncComponent() 包一层(后者会触发警告并丢失部分 router 特性)
-const OverviewPage = () => import(/* webpackChunkName: "overview" */ '../views/OverviewPage.vue')
+// v8 视觉方案试点页（单一工作面 + 真实地理态势），只挂在 /dashboard 首页；
+// 原 OverviewPage.vue 未改动，回退只需把下面路由的 component 换回去。
+const RoleDashboardPage = () =>
+  import(/* webpackChunkName: "role-dashboard" */ '../views/RoleDashboardPage.vue')
 const HazardsListPage = () =>
   import(/* webpackChunkName: "hazard" */ '../views/hazard/HazardsListPage.vue')
 const HazardDetailPage = () =>
   import(/* webpackChunkName: "hazard" */ '../views/hazard/HazardDetailPage.vue')
 const TaskDetailPage = () =>
   import(/* webpackChunkName: "hazard" */ '../views/hazard/TaskDetailPage.vue')
-const DevicesPage = () => import(/* webpackChunkName: "device" */ '../views/device/DevicesPage.vue')
 const DeviceDetailPage = () =>
   import(/* webpackChunkName: "device" */ '../views/device/DeviceDetailPage.vue')
-const WarningsPage = () =>
-  import(/* webpackChunkName: "warning" */ '../views/warning/WarningsPage.vue')
 const WarningDetailPage = () =>
   import(/* webpackChunkName: "warning" */ '../views/warning/WarningDetailPage.vue')
-const EmergencyPage = () =>
-  import(/* webpackChunkName: "warning" */ '../views/warning/EmergencyPage.vue')
-const AnalyticsPage = () => import(/* webpackChunkName: "data" */ '../views/data/AnalyticsPage.vue')
-const WeatherPage = () =>
-  import(/* webpackChunkName: "monitor" */ '../views/monitor/WeatherPage.vue')
 const SettingsPage = () =>
   import(/* webpackChunkName: "settings" */ '../views/settings/SettingsPage.vue')
-const AiInsightPage = () => import(/* webpackChunkName: "ai" */ '../views/ai/AiInsightPage.vue')
+const RuleEnginePage = () =>
+  import(/* webpackChunkName: "settings" */ '../views/settings/RuleEnginePage.vue')
+const FieldInspectionEntry = () =>
+  import(/* webpackChunkName: "hazard" */ '../views/hazard/FieldInspectionEntry.vue')
+// AI 研判工作区：巡检任务 / 推理结果 / 综合研判 合成一屏三 Tab
+const AiWorkspace = () =>
+  import(/* webpackChunkName: "ai" */ '../views/workspaces/AiWorkspace.vue')
 // B1（2026-11-13）：时相对比恢复为独立页面，不再 redirect 到实时地图。
-const SatelliteComparePage = () =>
-  import(/* webpackChunkName: "ai" */ '../views/ai/SatelliteComparePage.vue')
 const RealTimeMapPage = () =>
   import(/* webpackChunkName: "monitor" */ '../views/monitor/RealTimeMapPage.vue')
-const AiTaskManagePage = () =>
-  import(/* webpackChunkName: "ai" */ '../views/ai/AiTaskManagePage.vue')
-const AiResultsPage = () => import(/* webpackChunkName: "ai" */ '../views/ai/AiResultsPage.vue')
-const ConfirmationWorkbenchPage = () =>
-  import(/* webpackChunkName: "hazard" */ '../views/hazard/ConfirmationWorkbenchPage.vue')
-const ResourceDispatchPage = () =>
-  import(/* webpackChunkName: "warning" */ '../views/warning/ResourceDispatchPage.vue')
 // WarningResolvePage、MessageCenterPage、TodoCenterPage、ApprovalCenterPage 已迁移至全局通知抽屉，路由已重定向
 const DisasterForecastPage = () =>
   import(/* webpackChunkName: "ai" */ '../views/ai/DisasterForecastPage.vue')
 const DamageAssessmentPage = () =>
   import(/* webpackChunkName: "ai" */ '../views/ai/DamageAssessmentPage.vue')
-const FieldInspectionPage = () =>
-  import(/* webpackChunkName: "hazard" */ '../views/hazard/FieldInspectionPage.vue')
 const PersonnelManagePage = () =>
   import(/* webpackChunkName: "system" */ '../views/system/PersonnelManagePage.vue')
 const MobileCommandPage = () =>
   import(/* webpackChunkName: "mobile" */ '../views/mobile/MobileCommandPage.vue')
 const HelpCenterPage = () =>
   import(/* webpackChunkName: "system" */ '../views/system/HelpCenterPage.vue')
-const NotificationChannelsPage = () =>
-  import(/* webpackChunkName: "system" */ '../views/system/NotificationChannelsPage.vue')
 const CommandScreenPage = () =>
   import(/* webpackChunkName: "screen" */ '../views/screen/CommandScreenPage.vue')
 const WorkbenchPage = () =>
@@ -83,9 +71,6 @@ const DataManagePage = () =>
 const RegisterPage = () => import(/* webpackChunkName: "register" */ '../views/RegisterPage.vue')
 const AdminApplicationsPage = () =>
   import(/* webpackChunkName: "system" */ '../views/AdminApplicationsPage.vue')
-const DataSourcesPage = () =>
-  import(/* webpackChunkName: "data" */ '../views/data/DataSourcesPage.vue')
-const DataSyncPage = () => import(/* webpackChunkName: "data" */ '../views/data/DataSyncPage.vue')
 const UserManagementPage = () =>
   import(/* webpackChunkName: "system" */ '../views/system/UserManagementPage.vue')
 const AuditLogPage = () =>
@@ -95,19 +80,23 @@ const SystemMonitorPage = () =>
 const EventCenterPage = () =>
   import(/* webpackChunkName: "system" */ '../views/system/EventCenterPage.vue')
 const ModelManagePage = () => import(/* webpackChunkName: "ai" */ '../views/ai/ModelManagePage.vue')
-const OtaManagePage = () =>
-  import(/* webpackChunkName: "device" */ '../views/device/OtaManagePage.vue')
-const NoticeTemplatePage = () =>
-  import(/* webpackChunkName: "system" */ '../views/system/NoticeTemplatePage.vue')
-const DataCatalogPage = () =>
-  import(/* webpackChunkName: "data" */ '../views/data/DataCatalogPage.vue')
+// 2026-12-17：专项分析（区域专项/时相对比/气象分析/统计分析）与调度（调度/路径）
+// 各自收成一个工作区，子能力在同一屏用 Tab 切换，不再各占一个菜单。
+const AnalysisWorkspace = () =>
+  import(/* webpackChunkName: "monitor" */ '../views/workspaces/AnalysisWorkspace.vue')
+// 2026-12-17：子功能收口——应急处置/调度/路径、核验/巡检/会签、预警/事件 各收进一个工作区
+const EmergencyWorkspace = () =>
+  import(/* webpackChunkName: "warning" */ '../views/workspaces/EmergencyWorkspace.vue')
+const VerificationWorkspace = () =>
+  import(/* webpackChunkName: "hazard" */ '../views/workspaces/VerificationWorkspace.vue')
+const WarningsWorkspace = () =>
+  import(/* webpackChunkName: "warning" */ '../views/workspaces/WarningsWorkspace.vue')
+// 工作区收口（2026-12-17）：把「同一条链路上的子能力」合成一个界面里的 Tab，
+// 子页面组件本身不动，旧路由保留并重定向到对应 Tab，深链与权限码全部继续可用。
+const DevicesWorkspace = () =>
+  import(/* webpackChunkName: "device" */ '../views/workspaces/DevicesWorkspace.vue')
 const AccountSecurityPage = () =>
   import(/* webpackChunkName: "settings" */ '../views/settings/AccountSecurityPage.vue')
-const RuleEnginePage = () => import(/* webpackChunkName: "ai" */ '../views/ai/RuleEnginePage.vue')
-const ZoneDashboardPage = () =>
-  import(/* webpackChunkName: "monitor" */ '../views/monitor/ZoneDashboardPage.vue')
-const RoutePlanningPage = () =>
-  import(/* webpackChunkName: "warning" */ '../views/warning/RoutePlanningPage.vue')
 const ProfilePage = () =>
   import(/* webpackChunkName: "settings" */ '../views/settings/ProfilePage.vue')
 const ConfirmationSignPage = () =>
@@ -328,7 +317,7 @@ const router = createRouter({
         // 监测与态势
         // meta.skin 是氛围玻璃皮肤的唯一开关（裁定 1a）：目前只给 overview 开。
         // 写入由 composables/useGlassSkin.js 统一负责，页面/组件不得自己写 data-skin。
-        { path: '', name: 'overview', component: OverviewPage, meta: { skin: 'glass' } },
+        { path: '', name: 'overview', component: RoleDashboardPage, meta: { hidePageTitle: true } },
         { path: 'overview', redirect: { name: 'overview' } },
         {
           path: 'real-time-map',
@@ -336,10 +325,18 @@ const router = createRouter({
           component: RealTimeMapPage,
         },
         // AI 与事件
+        // 2026-12-17：巡检任务 / 推理结果 / 综合研判 合并成一个「AI 研判」工作区，
+        // 三段在同一屏用 Tab 切换；旧地址保留为深链（含任务详情）。
+        {
+          path: 'ai-insight',
+          name: 'ai-insight',
+          component: AiWorkspace,
+          meta: { hidePageTitle: true },
+        },
         {
           path: 'ai-tasks',
           children: [
-            { path: '', name: 'ai-tasks', component: AiTaskManagePage },
+            { path: '', name: 'ai-tasks', redirect: { path: '/dashboard/ai-insight', query: { tab: 'tasks' } } },
             {
               path: ':id',
               name: 'task-detail',
@@ -352,13 +349,7 @@ const router = createRouter({
         {
           path: 'ai-results',
           name: 'ai-results',
-          component: AiResultsPage,
-        },
-        {
-          path: 'ai-insight',
-          name: 'ai-insight',
-          component: AiInsightPage,
-          meta: { hidePageTitle: true }, // AiInsightPage 自带 h1
+          redirect: { path: '/dashboard/ai-insight', query: { tab: 'results' } },
         },
         {
           path: 'hazards',
@@ -379,7 +370,8 @@ const router = createRouter({
             {
               path: '',
               name: 'confirmation-workbench',
-              component: ConfirmationWorkbenchPage,
+              component: VerificationWorkspace,
+              meta: { hidePageTitle: true },
             },
             {
               path: ':id',
@@ -395,7 +387,7 @@ const router = createRouter({
         {
           path: 'warnings',
           children: [
-            { path: '', name: 'warnings-list', component: WarningsPage },
+            { path: '', name: 'warnings-list', component: WarningsWorkspace, meta: { hidePageTitle: true } },
             {
               path: 'create',
               redirect: { name: 'warnings-list' },
@@ -409,18 +401,29 @@ const router = createRouter({
             },
           ],
         },
-        { path: 'emergency', name: 'emergency', component: EmergencyPage },
+        {
+          path: 'emergency',
+          name: 'emergency',
+          component: EmergencyWorkspace,
+          meta: { hidePageTitle: true },
+        },
+        // 资源调度 / 路径规划已并入「应急任务」工作区的页签，旧地址保留为深链
         {
           path: 'resource-dispatch',
           name: 'resource-dispatch',
-          component: ResourceDispatchPage,
+          redirect: { path: '/dashboard/emergency', query: { tab: 'dispatch' } },
         },
         // 数据与模型
         {
           path: 'devices',
           children: [
-            // Phase 3 样板页：与 overview 同样启用玻璃皮肤（唯一来源 useGlassSkin 统一写入）
-            { path: '', name: 'devices-list', component: DevicesPage, meta: { skin: 'glass' } },
+            // 设备工作区：台账 + OTA 升级在同一屏用 Tab 切换（OTA 不再单独占菜单）
+            {
+              path: '',
+              name: 'devices-list',
+              component: DevicesWorkspace,
+              meta: { skin: 'glass' },
+            },
             {
               path: ':id',
               name: 'device-detail',
@@ -435,23 +438,16 @@ const router = createRouter({
           name: 'data-manage',
           component: DataManagePage,
         },
-        {
-          path: 'data-sources',
-          name: 'data-sources',
-          component: DataSourcesPage,
-        },
-        {
-          path: 'data-sync',
-          name: 'data-sync',
-          component: DataSyncPage,
-        },
+        // 数据链路三段并入数据工作区：数据源接入 / 同步监控 / 资产目录
+        { path: 'data-sources', redirect: '/dashboard/data-manage?tab=sources' },
+        { path: 'data-sync', redirect: '/dashboard/data-manage?tab=sync' },
         // WeatherPage 自带 h1
-        { path: 'weather', name: 'weather', component: WeatherPage, meta: { hidePageTitle: true } },
-        { path: 'analytics', name: 'analytics', component: AnalyticsPage },
+        { path: 'weather', name: 'weather', redirect: { path: '/dashboard/zone', query: { tab: 'weather' } } },
+        { path: 'analytics', name: 'analytics', redirect: { path: '/dashboard/zone', query: { tab: 'analytics' } } },
         // 以下路由已废弃，重定向到新地址
         { path: 'history-hazards', redirect: '/dashboard/analytics' },
         // B1：时相对比页面已实现（见 views/ai/SatelliteComparePage.vue），旧地址直达真实页面。
-        { path: 'satellite-compare', name: 'satellite-compare', component: SatelliteComparePage },
+        { path: 'satellite-compare', name: 'satellite-compare', redirect: { path: '/dashboard/zone', query: { tab: 'compare' } } },
         { path: 'warning-config', redirect: '/dashboard/warnings' },
         // R7：社交媒体舆情页从未实现；菜单已撤下，旧 redirect 会把人带到无关的隐患列表，一并移除。
         { path: 'reports', redirect: '/dashboard/analytics' },
@@ -487,16 +483,17 @@ const router = createRouter({
           redirect: { path: '/dashboard', query: { openNotification: 'true' } },
         },
         {
+          // v3：事件中心独立成页（设计稿 14），与预警处置共用「预警列表 / 事件中心」页签
           path: 'events',
-          children: [
-            { path: '', name: 'event-center', component: EventCenterPage },
-            {
-              path: ':code',
-              name: 'event-detail',
-              component: EventCenterPage,
-              props: true,
-            },
-          ],
+          name: 'event-center',
+          component: EventCenterPage,
+          meta: { hidePageTitle: true },
+        },
+        {
+          path: 'events/:code',
+          name: 'event-detail',
+          component: EventCenterPage,
+          props: true,
         },
         {
           path: 'ai-models',
@@ -506,23 +503,25 @@ const router = createRouter({
         {
           path: 'devices/ota',
           name: 'ota-manage',
-          component: OtaManagePage,
+          redirect: '/dashboard/devices?tab=ota',
         },
+        // 2026-12-17：通知模板并入「系统设置」的一个 Tab
         {
           path: 'notice-templates',
           name: 'notice-templates',
-          component: NoticeTemplatePage,
+          redirect: '/dashboard/settings?tab=notice',
         },
         {
           path: 'data-catalog',
           name: 'data-catalog',
-          component: DataCatalogPage,
+          redirect: '/dashboard/data-manage?tab=catalog',
         },
         {
           path: 'account-security',
           name: 'account-security',
           component: AccountSecurityPage,
         },
+        // 2026-12-17：规则引擎从系统设置重定向改为独立页面（rules:view 即可访问）
         {
           path: 'rule-engine',
           name: 'rule-engine',
@@ -531,7 +530,7 @@ const router = createRouter({
         {
           path: 'zone/:kind?/:region?',
           name: 'zone-dashboard',
-          component: ZoneDashboardPage,
+          component: AnalysisWorkspace,
         },
         {
           path: 'warnings/:id/delivery',
@@ -552,7 +551,7 @@ const router = createRouter({
         {
           path: 'route-planning',
           name: 'route-planning',
-          component: RoutePlanningPage,
+          redirect: { path: '/dashboard/emergency', query: { tab: 'route' } },
         },
         {
           path: 'warnings/:id/resolve',
@@ -567,9 +566,10 @@ const router = createRouter({
           component: ProfilePage,
         },
         {
+          // 会签与转派并入「隐患核验」工作区页签；带事件 id 的深链保留
           path: 'confirmation-sign',
           name: 'confirmation-sign',
-          component: ConfirmationSignPage,
+          redirect: { path: '/dashboard/confirmation-workbench', query: { tab: 'sign' } },
         },
         {
           path: 'confirmation-sign/:id',
@@ -591,9 +591,11 @@ const router = createRouter({
         },
         // P1 现场巡检 + 人员管理
         {
+          // 现场巡检：有核验权限的角色进入合并后的「隐患核验」巡检页签；
+          // 现场运维（无 confirmation:view）直接渲染巡检页，避免重定向后被拦截。
           path: 'field-inspection',
           name: 'field-inspection',
-          component: FieldInspectionPage,
+          component: FieldInspectionEntry,
         },
         {
           path: 'personnel',
@@ -606,9 +608,10 @@ const router = createRouter({
           component: HelpCenterPage,
         },
         {
+          // 2026-12-17：通知渠道并入「系统设置」的一个 Tab
           path: 'notification-channels',
           name: 'notification-channels',
-          component: NotificationChannelsPage,
+          redirect: '/dashboard/settings?tab=channels',
         },
         // 错误页
         {
@@ -794,3 +797,4 @@ if (import.meta.env.DEV) {
 }
 
 export default router
+

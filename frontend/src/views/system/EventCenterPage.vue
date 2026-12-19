@@ -1,915 +1,317 @@
-<script setup>
-/**
- * 统一事件中心主页面（EventCenterPage.vue）。
- *
- * 路由：/dashboard/events
- *
- * 页面布局：
- *   ┌──────────────────────────────────────────────────────┐
- *   │  7 状态 KPI 卡片（一排）                              │
- *   ├────────────────────┬─────────────────────────────────┤
- *   │  状态机可视化       │  过滤栏                          │
- *   │  7 状态 + 16 流转   │  ────────────────────────────   │
- *   │                    │  事件列表（卡片式 / 表格）        │
- *   │  可点击节点过滤     │  - 事件号 / 状态 / 关联           │
- *   │                    │  - 点击打开右侧抽屉              │
- *   └────────────────────┴─────────────────────────────────┘
- *
- * 数据契约：
- *   dashboardApi.listUnifiedEvents({ state, source, keyword, page, size })
- *   dashboardApi.getUnifiedEventStats()
- *   dashboardApi.getUnifiedEventDetail(code)
- *   dashboardApi.transitionUnifiedEvent(code, payload)
- *   dashboardApi.getStateMachineGraph()
- *
- * 设计原则：
- *   - 顶栏 KPI + 状态机 + 列表三者状态联动：点 KPI / 节点都能筛选列表
- *   - 列表卡片突出"事件号 + 当前状态 + 关联实体" 三件套
- *   - 实时刷新：进入页面拉一次 + 每 30 秒拉一次（轻量）
- *   - 离线 mock 兜底：dashboardApi 内部 mock.workflow 已有种子数据
- */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { useRoute } from "vue-router";
-import {
-  Radar,
-  Archive,
-  Bell,
-  CheckCircle2,
-  ClipboardCheck,
-  Eye,
-  Filter,
-  GitBranch,
-  Loader2,
-  MapPin,
-  RefreshCw,
-  Search,
-  Truck,
-  XCircle,
-  X,
-} from "lucide-vue-next";
-import StateMachineDiagram from "../../components/event/StateMachineDiagram.vue";
-import EventDetailDrawer from "../../components/event/EventDetailDrawer.vue";
-import { dashboardApi } from "../../services/dashboardApi";
-import { createVisibilityAwareInterval } from "../../utils/visibilityPolling";
-
-const props = defineProps({
-  searchTerm: { type: String, default: "" },
-  userRole: { type: String, default: "admin" },
-});
-const emit = defineEmits(["notify"]);
-
-const route = useRoute();
-
-const STATE_META = {
-  DETECTED:         { label: "已发现",      color: "#6f9e7f", icon: Eye,                tone: "blue" },
-  CONFIRMING:       { label: "确认中",      color: "#cbaa76", icon: ClipboardCheck,     tone: "yellow" },
-  CONFIRMED:        { label: "已确认",      color: "#638fc2", icon: CheckCircle2,       tone: "blue" },
-  WARNING_ISSUED:   { label: "预警发布",    color: "#d88561", icon: Bell,                tone: "orange" },
-  EMERGENCY_ACTIVE: { label: "应急处置",    color: "#e06060", icon: Truck,               tone: "red" },
-  CLOSED:           { label: "已关闭",      color: "#9aab9f", icon: Archive,             tone: "gray" },
-  REJECTED:         { label: "已驳回",      color: "#76847a", icon: XCircle,             tone: "gray" },
-};
-
-const SOURCE_LABEL = {
-  AI_AUTO: "AI 自动",
-  RULE_ENGINE: "规则引擎",
-  MANUAL: "人工上报",
-};
-const SOURCE_COLOR = {
-  AI_AUTO: "#638fc2",
-  RULE_ENGINE: "#9b761e",
-  MANUAL: "#2c7a3f",
-};
-
-const loading = ref(false);
-const refreshing = ref(false);
-const items = ref([]);
-const total = ref(0);
-const stats = ref({
-  DETECTED: 0, CONFIRMING: 0, CONFIRMED: 0,
-  WARNING_ISSUED: 0, EMERGENCY_ACTIVE: 0,
-  CLOSED: 0, REJECTED: 0,
-  total: 0, active: 0,
-});
-const graph = dashboardApi.getStateMachineGraph();
-const listError = ref("");
-const detailError = ref("");
-const detailLoading = ref(false);
-const selectedEvent = ref(null);
-const drawerVisible = ref(false);
-
-const filter = reactive({
-  state: "",
-  source: "",
-  keyword: "",
-});
-
-const SOURCE_OPTIONS = [
-  { value: "", label: "全部来源" },
-  { value: "AI_AUTO", label: "AI 自动" },
-  { value: "RULE_ENGINE", label: "规则引擎" },
-  { value: "MANUAL", label: "人工上报" },
-];
-
-let pollTimer = null;
-let listRequestId = 0;
-let detailRequestId = 0;
-
-const highlightedStates = computed(() =>
-  Object.entries(stats.value)
-    .filter(([k, v]) => /^[A-Z_]+$/.test(k) && Number(v) > 0)
-    .map(([k]) => k),
-);
-
-const filteredItems = computed(() => items.value);
-
-const sortedItems = computed(() => {
-  const order = ["EMERGENCY_ACTIVE", "WARNING_ISSUED", "CONFIRMED", "CONFIRMING", "DETECTED", "REJECTED", "CLOSED"];
-  return [...filteredItems.value].sort((a, b) => {
-    const oa = order.indexOf(a.state);
-    const ob = order.indexOf(b.state);
-    if (oa !== ob) return oa - ob;
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-  });
-});
-
-async function loadAll() {
-  const requestId = ++listRequestId;
-  loading.value = true;
-  try {
-    const [listData, statsData] = await Promise.all([
-      dashboardApi.listUnifiedEvents({ state: filter.state || undefined, source: filter.source || undefined, keyword: filter.keyword || undefined }),
-      dashboardApi.getUnifiedEventStats(),
-    ]);
-    if (requestId !== listRequestId) return;
-    listError.value = "";
-    items.value = listData.items ?? [];
-    total.value = listData.total ?? 0;
-    stats.value = {
-      DETECTED: statsData.DETECTED ?? 0,
-      CONFIRMING: statsData.CONFIRMING ?? 0,
-      CONFIRMED: statsData.CONFIRMED ?? 0,
-      WARNING_ISSUED: statsData.WARNING_ISSUED ?? 0,
-      EMERGENCY_ACTIVE: statsData.EMERGENCY_ACTIVE ?? 0,
-      CLOSED: statsData.CLOSED ?? 0,
-      REJECTED: statsData.REJECTED ?? 0,
-      total: 0,
-      active: 0,
-    };
-    stats.value.total = Object.keys(STATE_META).reduce((sum, state) => sum + stats.value[state], 0);
-    stats.value.active = stats.value.total - stats.value.CLOSED - stats.value.REJECTED;
-  } catch (e) {
-    if (requestId === listRequestId) listError.value = e?.message ?? "加载事件数据失败";
-  } finally {
-    if (requestId === listRequestId) loading.value = false;
-  }
-}
-
-async function refresh() {
-  refreshing.value = true;
-  try { await loadAll(); }
-  finally { refreshing.value = false; }
-}
-
-function onStateClick(stateId) {
-  if (filter.state === stateId) {
-    filter.state = "";
-  } else {
-    filter.state = stateId;
-  }
-}
-
-function clearFilter() {
-  filter.state = "";
-  filter.source = "";
-  filter.keyword = "";
-}
-
-async function openEventByCode(code, item = null) {
-  const requestId = ++detailRequestId;
-  detailLoading.value = true;
-  detailError.value = "";
-  selectedEvent.value = item;
-  drawerVisible.value = Boolean(item);
-  try {
-    const detail = await dashboardApi.getUnifiedEventDetail(code);
-    if (requestId !== detailRequestId) return;
-    if (!detail) {
-      detailError.value = `未找到事件 ${code}`;
-      return;
-    }
-    selectedEvent.value = detail;
-    drawerVisible.value = true;
-  } catch (error) {
-    if (requestId === detailRequestId) {
-      detailError.value = `事件 ${code} 加载失败：${error?.message || "请稍后重试"}`;
-    }
-  } finally {
-    if (requestId === detailRequestId) detailLoading.value = false;
-  }
-}
-
-function onItemClick(item) {
-  openEventByCode(item.eventCode, item);
-}
-
-function closeDrawer() {
-  detailRequestId++;
-  detailLoading.value = false;
-  drawerVisible.value = false;
-}
-
-async function onTransitioned(payload) {
-  emit("notify", `事件 ${payload.code} 已流转：${payload.trigger}`);
-  await refresh();
-}
-
-const filterActive = computed(() => !!(filter.state || filter.source || filter.keyword));
-
-function formatTime(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  const diff = Date.now() - d.getTime();
-  if (diff < 60_000) return "刚刚";
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
-  return `${Math.floor(diff / 86_400_000)} 天前`;
-}
-
-const linkedEventCode = computed(() => route.params.code || route.query.code);
-watch(linkedEventCode, (code) => {
-  if (typeof code === "string" && code) openEventByCode(code);
-  else {
-    closeDrawer();
-    detailError.value = "";
-  }
-}, { immediate: true });
-
-onMounted(() => {
-  loadAll();
-  // 事件中心 30s 自动刷新；页面隐藏时暂停，恢复后补一次
-  pollTimer = createVisibilityAwareInterval(refresh, 30_000);
-});
-
-onBeforeUnmount(() => {
-  listRequestId++;
-  detailRequestId++;
-  pollTimer?.stop();
-  pollTimer = null;
-  if (filterTimer) clearTimeout(filterTimer);
-});
-
-// 监听过滤变化，自动重新加载（避免大量数据本地筛选）
-let filterTimer = null;
-watch(
-  () => [filter.state, filter.source, filter.keyword],
-  () => {
-    clearTimeout(filterTimer);
-    filterTimer = setTimeout(loadAll, 200);
-  },
-);
-
-// 暴露外部搜索词（顶栏 searchTerm）
-watch(
-  () => props.searchTerm,
-  (v) => {
-    if (typeof v === "string" && v !== filter.keyword) {
-      filter.keyword = v;
-    }
-  },
-);
-
-function stateMeta(id) {
-  return STATE_META[id] ?? { label: id, color: "#6f9e7f", icon: GitBranch, tone: "blue" };
-}
-</script>
-
 <template>
-  <div class="event-center">
-    <!-- 7 状态 KPI -->
-    <section class="kpi-row">
-      <button
-        v-for="stateId in ['DETECTED', 'CONFIRMING', 'CONFIRMED', 'WARNING_ISSUED', 'EMERGENCY_ACTIVE', 'CLOSED', 'REJECTED']"
-        :key="stateId"
-        class="kpi-card"
-        :class="[`tone-${stateMeta(stateId).tone}`, { active: filter.state === stateId }]"
-        :style="{ '--tone-color': stateMeta(stateId).color }"
-        :title="`筛选${stateMeta(stateId).label}事件`"
-        :aria-pressed="filter.state === stateId"
-        @click="onStateClick(stateId)"
-      >
-        <span class="kpi-icon">
-          <component :is="stateMeta(stateId).icon" :size="18" />
-        </span>
-        <span class="kpi-body">
-          <span class="kpi-label">{{ stateMeta(stateId).label }}</span>
-          <strong class="kpi-value">{{ stats[stateId] ?? 0 }}</strong>
-        </span>
-      </button>
-      <div class="kpi-card summary">
-        <span class="kpi-icon"><Radar :size="18" /></span>
-        <span class="kpi-body">
-          <span class="kpi-label">事件总数</span>
-          <strong class="kpi-value">{{ stats.total }}</strong>
-          <small class="kpi-sub">活动 {{ stats.active }} · 终态 {{ (stats.total ?? 0) - (stats.active ?? 0) }}</small>
-        </span>
+  <!-- 14 事件中心（v7 设计稿 + 真实统一事件 / 状态流转 / 台账导出） -->
+  <div class="v7page">
+    <div class="stage" style="gap:14px">
+      <div class="ph">
+        <div>
+          <h1>事件中心</h1>
+          <p>事件库　·　共 {{ total }} 起　·　在办 {{ statActive }} 起　·　已闭环 {{ statClosed }} 起　·　已驳回 {{ statRejected }} 起</p>
+        </div>
+        <div class="sp"></div>
+        <div class="seg">
+          <span v-for="r in RANGES" :key="r.label" :class="{ on: rangeDays === r.days }" style="cursor:pointer" @click="rangeDays = r.days">{{ r.label }}</span>
+        </div>
+        <span class="btn gh" @click="exportLedger">导出事件台账</span>
       </div>
-    </section>
 
-    <!-- 状态机图（全宽横向流程，避免窄侧栏裁切） -->
-    <section class="ec-state-machine">
-      <StateMachineDiagram
-        :states="graph.states"
-        :transitions="graph.transitions"
-        :active-state="filter.state"
-        :counts="stats"
-        :highlighted-states="highlightedStates"
-        @select-state="onStateClick"
-      />
-      <!-- 当前过滤状态提示 -->
-      <div v-if="filterActive" class="active-filter">
-        <Filter :size="13" />
-        <span>
-          <template v-if="filter.state">状态: {{ stateMeta(filter.state).label }}</template>
-          <template v-if="filter.source"> · 来源: {{ SOURCE_LABEL[filter.source] }}</template>
-          <template v-if="filter.keyword"> · 关键字: "{{ filter.keyword }}"</template>
-        </span>
-        <button class="clear-filter" @click="clearFilter">
-          <X :size="12" /> 清除
-        </button>
+      <div class="v7err" v-if="error"><span>数据加载失败：{{ error }}</span><a class="lnk" @click="reload">重试</a></div>
+
+      <div class="tabs" style="flex:none">
+        <span @click="go('/dashboard/warnings')">预警列表 <em>{{ warningTotal }}</em></span>
+        <span class="on">事件中心 <em>{{ total }}</em></span>
       </div>
-    </section>
 
-    <!-- 列表 -->
-    <div class="ec-grid">
-      <!-- 过滤 + 列表 -->
-      <section class="ec-list">
-        <header class="list-toolbar">
-          <div class="filter-group">
-            <select v-model="filter.source" aria-label="按事件来源筛选">
-              <option v-for="opt in SOURCE_OPTIONS" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
-            <div class="search-input">
-              <Search :size="14" />
-              <input v-model="filter.keyword" placeholder="搜索事件号或标题" />
-              <button v-if="filter.keyword" class="clear-input" title="清除搜索" aria-label="清除搜索" @click="filter.keyword = ''">
-                <X :size="12" />
-              </button>
+      <!-- 单一工作面：事件台账 + 右侧详情 -->
+      <div class="panel" style="flex:1;min-height:0;display:grid;grid-template-columns:1fr 316px;gap:0;overflow:hidden">
+        <!-- 左：台账 -->
+        <div style="display:flex;flex-direction:column;min-height:0;min-width:0">
+          <div style="flex:none;display:flex;align-items:center;gap:16px;padding:0 18px;height:46px;border-bottom:1px solid var(--line)">
+            <b style="font-size:13px;font-weight:600">事件台账</b>
+            <span style="font-size:12.5px;color:var(--ink3)">共 {{ ranged.length }} 起</span>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:18px;font-size:12.5px">
+              <span v-for="t in tableTabs" :key="t.key" style="cursor:pointer;display:inline-flex;align-items:center;height:44px" :style="tableFilter === t.key ? { color: 'var(--ink)', borderBottom: '2px solid var(--green2)' } : { color: 'var(--ink3)' }" @click="tableFilter = t.key; page = 1">
+                {{ t.label }} <em class="mono" style="font-style:normal;margin-left:5px;font-size:11.5px;color:var(--ink3)">{{ t.count }}</em>
+              </span>
             </div>
           </div>
-          <div class="toolbar-actions">
-            <span class="total-label">
-              共 <strong>{{ total }}</strong> 条事件
-              <small v-if="filterActive">（已过滤）</small>
+          <div class="scrolly" style="flex:1;min-height:0">
+            <table>
+              <colgroup><col style="width:29%"><col style="width:8%"><col style="width:10%"><col style="width:11%"><col style="width:15%"><col style="width:11%"><col style="width:16%"></colgroup>
+              <thead><tr><th>事件 / 编号</th><th>类型</th><th>等级</th><th>状态</th><th>责任人</th><th>时长</th><th>发生时间</th></tr></thead>
+              <tbody>
+                <tr v-if="loading && !items.length"><td colspan="7" style="text-align:center;color:var(--ink3);padding:30px 0">正在加载事件台账…</td></tr>
+                <tr v-else-if="!paged.length"><td colspan="7" style="text-align:center;color:var(--ink3);padding:30px 0">该条件下暂无事件</td></tr>
+                <tr v-for="e in paged" :key="e.eventCode" :class="{ sel: selCode === e.eventCode }" style="cursor:pointer" @click="select(e.eventCode)">
+                  <td>
+                    <span class="pri">{{ e.title || e.eventCode }}</span>
+                    <div class="mono" style="font-size:11px;color:var(--ink3);margin-top:2px;font-weight:400">{{ e.eventCode }}</div>
+                  </td>
+                  <td>{{ hazardTypeName(e.hazardType, '其他') }}</td>
+                  <td><span class="bd" :class="riskTone(e.riskLevel)">{{ e.riskLevel || '—' }}</span></td>
+                  <td><span class="st" :class="stateInfo(e.state).dot"><i></i>{{ stateInfo(e.state).label }}</span></td>
+                  <td style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0" :title="e.owner">{{ e.owner || '—' }}</td>
+                  <td class="mono">{{ durationText(e) }}</td>
+                  <td class="mono c-k">{{ fmtMd(e.discoveredAt || e.createdAt) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:auto;flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--ink3)">
+            <span>显示第 {{ ranged.length ? (page - 1) * pageSize + 1 : 0 }} – {{ Math.min(page * pageSize, filtered.length) }} 条 · 共 {{ filtered.length }} 起</span>
+            <span style="display:inline-flex;gap:14px">
+              <a class="lnk" :class="{ k: page <= 1 }" style="cursor:pointer" @click="prevPage">上一页</a>
+              <a class="lnk" :class="{ k: page >= totalPages }" style="cursor:pointer" @click="nextPage">下一页 →</a>
             </span>
-            <button class="refresh-btn" :disabled="refreshing" @click="refresh">
-              <RefreshCw :size="14" :class="{ spin: refreshing }" />
-              {{ refreshing ? "刷新中" : "刷新" }}
-            </button>
           </div>
-        </header>
-
-        <div v-if="detailLoading && linkedEventCode && !drawerVisible" class="loading-block" role="status">
-          <Loader2 :size="20" class="spin" /> 正在打开事件 {{ linkedEventCode }}…
-        </div>
-        <div v-if="detailError" class="loading-block" role="alert">
-          {{ detailError }}
-          <button v-if="linkedEventCode" class="ec-refresh" @click="openEventByCode(linkedEventCode)">重试详情</button>
-        </div>
-        <div v-if="listError" class="loading-block" role="alert">事件列表加载失败：{{ listError }}</div>
-        <div v-else-if="loading && items.length === 0" class="loading-block">
-          <Loader2 :size="20" class="spin" /> 加载事件数据…
         </div>
 
-        <div v-else-if="!sortedItems.length" class="empty-block">
-          <GitBranch :size="36" />
-          <p>{{ filterActive ? "没有符合条件的事件" : "暂无事件" }}</p>
-          <button v-if="filterActive" class="link" @click="clearFilter">清除筛选</button>
-        </div>
-
-        <div v-else class="event-cards">
-          <article
-            v-for="item in sortedItems"
-            :key="item.eventCode"
-            class="event-card"
-            :class="[`tone-${stateMeta(item.state).tone}`]"
-            @click="onItemClick(item)"
-          >
-            <header class="ec-head">
-              <div class="ec-state">
-                <span class="state-dot" :style="{ background: stateMeta(item.state).color }"></span>
-                <strong>{{ stateMeta(item.state).label }}</strong>
+        <!-- 右：事件详情 -->
+        <div style="display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)">
+          <template v-if="detail">
+            <div style="flex:none;padding:14px 18px 12px;border-bottom:1px solid var(--line)">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="bd" :class="riskTone(detail.riskLevel)">{{ detail.riskLevel || '未分级' }}</span>
+                <b class="mono" style="font-size:13px;font-weight:600">{{ detail.eventCode }}</b>
+                <span class="bd" :class="stateInfo(detail.state).tone" style="margin-left:auto">{{ stateInfo(detail.state).label }}</span>
               </div>
-              <code class="ec-code">{{ item.eventCode }}</code>
-            </header>
-
-            <h3 class="ec-title">{{ item.title }}</h3>
-
-            <div class="ec-meta">
-              <span v-if="item.hazardCode" class="meta-tag">
-                <MapPin :size="12" /> {{ item.hazardCode }}
-              </span>
-              <span v-if="item.warningCode" class="meta-tag warning">
-                <Bell :size="12" /> {{ item.warningCode }}
-              </span>
-              <span v-if="item.emergencyCode" class="meta-tag emergency">
-                <Truck :size="12" /> {{ item.emergencyCode }}
-              </span>
+              <h3 style="font-size:17px;font-weight:600;margin-top:10px;line-height:1.4">{{ detail.title || detail.eventCode }}</h3>
+              <div style="font-size:12.5px;color:var(--ink3);margin-top:4px">{{ regionName(detail.regionCode) }} · {{ hazardTypeName(detail.hazardType, '未分类') }} · {{ detail.name || '—' }}</div>
             </div>
-
-            <footer class="ec-foot">
-              <span class="ec-source" :style="{ color: SOURCE_COLOR[item.source] ?? 'var(--c-info)' }">
-                <span class="src-dot" :style="{ background: SOURCE_COLOR[item.source] ?? 'var(--c-info)' }"></span>
-                {{ SOURCE_LABEL[item.source] ?? item.source }}
-              </span>
-              <span class="ec-time">
-                {{ formatTime(item.updatedAt) }}
-              </span>
-            </footer>
-          </article>
+            <div style="flex:none;padding:8px 18px 10px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:13px">
+              <span style="color:var(--ink3)">关联隐患</span><span>{{ detail.hazardCode || '—' }}</span>
+              <span style="color:var(--ink3)">关联预警</span><span class="mono">{{ detail.warningCode || '—' }}</span>
+              <span style="color:var(--ink3)">关联应急</span><span class="mono">{{ detail.emergencyCode || '—' }}</span>
+              <span style="color:var(--ink3)">责任单位</span><span>{{ detail.owner || '—' }}</span>
+              <span style="color:var(--ink3)">数据来源</span><span>{{ sourceLabel(detail.source) }}</span>
+              <span style="color:var(--ink3)">处置时长</span><span class="mono">{{ durationText(detail) }}</span>
+            </div>
+            <div class="scrolly" style="flex:1;min-height:0;padding:12px 18px 0">
+              <div style="font-size:13px;font-weight:600;margin-bottom:8px">流转记录 <span class="mono" style="font-weight:400;color:var(--ink3);margin-left:5px;font-size:12px">{{ timeline.length }} 条</span></div>
+              <div v-for="(t, i) in timeline" :key="i" style="display:flex;gap:10px;padding:0 0 9px">
+                <span style="width:7px;height:7px;border-radius:50%;margin-top:5px;flex:none" :style="{ background: t.color }"></span>
+                <div>
+                  <div style="font-size:13px"><b style="font-weight:500">{{ t.title }}</b><span class="mono" style="font-size:11.5px;color:var(--ink3);margin-left:8px">{{ fmtMd(t.time) }}</span></div>
+                  <div style="font-size:12px;color:var(--ink3);margin-top:1px">{{ t.desc }}</div>
+                </div>
+              </div>
+            </div>
+            <div style="flex:none;padding:14px 18px 16px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap">
+              <template v-if="triggers.length">
+                <span v-for="(t, i) in triggers" :key="t.trigger" class="btn" :class="{ gh: i > 0 }" :style="i === 0 ? 'flex:1' : 'flex:1'" @click="doTransition(t)">{{ t.label }}</span>
+              </template>
+              <span v-else style="font-size:12.5px;color:var(--ink3)">当前状态「{{ stateInfo(detail.state).label }}」暂无可用流转操作</span>
+            </div>
+          </template>
+          <div v-else class="v7empty" style="flex:1"><b>请选择左侧事件查看详情</b><span>支持按状态筛选与状态流转</span></div>
         </div>
-      </section>
+      </div>
     </div>
-
-    <!-- 右侧抽屉 -->
-    <EventDetailDrawer
-      :event="selectedEvent"
-      :visible="drawerVisible"
-      @close="closeDrawer"
-      @transitioned="onTransitioned"
-      @notify="(msg) => emit('notify', msg)"
-    />
   </div>
 </template>
 
-<style scoped>
-.event-center {
-  padding-bottom: 12px;
+<script setup>
+import { computed, ref, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { dashboardApi } from '../../services/dashboardApi'
+import { getAuthUser } from '../../stores/auth'
+import { v7Confirm, v7Ask } from '../../composables/useV7Ui'
+import { fmtMd, hoursBetween, regionName, hazardTypeName, riskTone, eventStateInfo } from '../../utils/v7Format'
+
+const emit = defineEmits(['notify'])
+const router = useRouter()
+const me = getAuthUser() || {}
+
+const RANGES = [
+  { label: '全部', days: 0 },
+  { label: '近 7 天', days: 7 },
+  { label: '近 30 天', days: 30 },
+]
+const SOURCE_LABEL = { AI_AUTO: 'AI 自动识别', MANUAL_REPORT: '人工上报', DEVICE: '设备触发', SYSTEM: '系统生成', MANUAL: '人工录入' }
+const TRIGGER_LABEL = {
+  AI_DETECT: 'AI 识别', MANUAL_REPORT: '人工上报', START_CONFIRM: '开始确认', CONFIRM: '人工确认', REJECT: '驳回', DISMISS: '忽略',
+  ISSUE_WARNING: '发布预警', TRIGGER_EMERGENCY: '启动应急', CLOSE: '关闭', REOPEN: '重新打开',
 }
 
-/* KPI 行 */
-.kpi-row {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 10px;
-  margin-bottom: 16px;
+const error = ref('')
+const loading = ref(false)
+const items = ref([])
+const total = ref(0)
+const stats = ref({})
+const warningTotal = ref(0)
+const rangeDays = ref(0)
+const tableFilter = ref('all')
+const page = ref(1)
+const pageSize = 10
+const selCode = ref('')
+const detail = ref(null)
+const detailLoading = ref(false)
+
+function go(p) {
+  router.push(p)
+}
+function stateInfo(s) {
+  return eventStateInfo(s)
+}
+function sourceLabel(s) {
+  return SOURCE_LABEL[s] || s || '—'
+}
+function triggerLabel(t) {
+  return TRIGGER_LABEL[t] || t || '—'
+}
+function durationText(e) {
+  if (!e) return '—'
+  const end = ['CLOSED', 'REJECTED'].includes(e.state) ? (e.currentStateSince || e.updatedAt) : Date.now()
+  const h = hoursBetween(e.discoveredAt || e.createdAt, end)
+  if (h == null) return '—'
+  return h >= 1 ? h.toFixed(1) + ' h' : Math.max(1, Math.round(h * 60)) + ' min'
 }
 
-.kpi-card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-  background: var(--c-surface);
-  border: 1.5px solid var(--c-border);
-  border-radius: var(--r-md);
-  cursor: pointer;
-  transition: all 0.16s;
-  text-align: left;
-  font-family: inherit;
-  color: inherit;
-  position: relative;
-  overflow: hidden;
-}
+const IN_ACTIVE = new Set(['DETECTED', 'CONFIRMING', 'CONFIRMED', 'WARNING_ISSUED', 'EMERGENCY_ACTIVE'])
+const statActive = computed(() => IN_ACTIVE ? Object.entries(stats.value || {}).filter(([k]) => IN_ACTIVE.has(k)).reduce((a, [, v]) => a + (Number(v) || 0), 0) : 0)
+const statClosed = computed(() => Number(stats.value?.CLOSED || 0))
+const statRejected = computed(() => Number(stats.value?.REJECTED || 0))
 
-.kpi-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--tone-color, var(--c-brand));
-  opacity: 0;
-  transition: opacity 0.18s;
-}
+const ranged = computed(() => {
+  if (!rangeDays.value) return items.value
+  const cutoff = Date.now() - rangeDays.value * 86400000
+  return items.value.filter((e) => {
+    const t = new Date(e.discoveredAt || e.createdAt).getTime()
+    return !isNaN(t) && t >= cutoff
+  })
+})
+const tableTabs = computed(() => {
+  const arr = ranged.value
+  return [
+    { key: 'all', label: '全部', count: arr.length },
+    { key: 'active', label: '在办', count: arr.filter((e) => IN_ACTIVE.has(e.state)).length },
+    { key: 'closed', label: '已闭环', count: arr.filter((e) => e.state === 'CLOSED').length },
+    { key: 'rejected', label: '已驳回', count: arr.filter((e) => e.state === 'REJECTED').length },
+  ]
+})
+const filtered = computed(() => {
+  const arr = ranged.value
+  if (tableFilter.value === 'active') return arr.filter((e) => IN_ACTIVE.has(e.state))
+  if (tableFilter.value === 'closed') return arr.filter((e) => e.state === 'CLOSED')
+  if (tableFilter.value === 'rejected') return arr.filter((e) => e.state === 'REJECTED')
+  return arr
+})
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)))
+const paged = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 
-.kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgb(46 67 93 / 10%);
-  border-color: var(--tone-color, var(--c-brand));
-}
+const triggers = computed(() => (detail.value ? dashboardApi.computeAvailableTriggers(detail.value.state) : []))
 
-.kpi-card:hover::before {
-  opacity: 1;
-}
-
-.kpi-card.active {
-  border-color: var(--tone-color, var(--c-brand));
-  background: var(--c-surface);
-  box-shadow: var(--tech-brand-shadow);
-}
-
-.kpi-card.active::before {
-  opacity: 1;
-}
-
-.kpi-card.summary {
-  grid-column: span 1;
-  background: linear-gradient(135deg, var(--c-brand-mist), var(--c-info-bg));
-}
-
-.kpi-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--glass-regular);
-  border-radius: var(--r-sm);
-  color: var(--tone-color, var(--c-brand));
-  flex-shrink: 0;
-  border: 1px solid var(--c-border);
-}
-
-.kpi-body {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.kpi-label {
-  font-size: 11px;
-  color: var(--c-text-2);
-  letter-spacing: 0.3px;
-}
-
-.kpi-value {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--c-ink-1);
-  font-feature-settings: "tnum";
-}
-
-.kpi-sub {
-  font-size: 10.5px;
-  color: var(--c-text-3-ink);
-  margin-top: 1px;
-}
-
-/* 双栏布局 */
-.ec-state-machine {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.ec-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.active-filter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--c-ink-2);
-  background: var(--c-brand-mist);
-  border: 1px dashed var(--c-brand-tint);
-  padding: 8px 10px;
-  border-radius: var(--r-sm);
-}
-
-.active-filter span {
-  flex: 1;
-}
-
-.clear-filter {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--c-brand);
-  font-size: 11px;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px;
-}
-
-.clear-filter:hover {
-  color: var(--c-danger-strong);
-}
-
-/* 列表 */
-.ec-list {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  overflow: hidden;
-}
-
-.list-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--c-border);
-  flex-wrap: wrap;
-  gap: 10px;
-  background: var(--glass-thin);
-}
-
-.filter-group {
-  display: flex;
-  gap: 8px;
-  flex: 1;
-  align-items: center;
-}
-
-.filter-group select {
-  padding: 6px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
-  font-size: 12px;
-  background: var(--c-surface);
-  color: var(--c-ink-1);
-  cursor: pointer;
-}
-
-.search-input {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
-  flex: 1;
-  max-width: 320px;
-  color: var(--c-text-3-ink);
-}
-
-.search-input:focus-within {
-  border-color: var(--c-brand);
-  box-shadow: var(--tech-ring-focus-soft);
-}
-
-.search-input input {
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 12px;
-  color: var(--c-ink-1);
-  flex: 1;
-  font-family: inherit;
-}
-
-.clear-input {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--c-text-3-ink);
-  padding: 0;
-  display: inline-flex;
-}
-
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.total-label {
-  font-size: 12px;
-  color: var(--c-text-2);
-}
-
-.total-label strong {
-  color: var(--c-ink-1);
-  font-size: 14px;
-}
-
-.refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  border: 1px solid var(--c-border);
-  background: var(--c-surface);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--c-ink-2);
-  font-family: inherit;
-  transition: all 0.15s;
-}
-
-.refresh-btn:hover:not(:disabled) {
-  border-color: var(--c-brand);
-  color: var(--c-brand);
-}
-
-.refresh-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* 事件卡片 */
-.event-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 10px;
-  padding: 12px 14px;
-}
-
-.event-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
-  padding: 12px 14px;
-  cursor: pointer;
-  transition: all 0.16s;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  position: relative;
-}
-
-.event-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-}
-
-.event-card.tone-blue::before {
-  background: var(--sys-blue);
-}
-
-.event-card.tone-yellow::before {
-  background: var(--c-warning);
-}
-
-.event-card.tone-orange::before {
-  background: var(--c-warning-strong);
-}
-
-.event-card.tone-red::before {
-  background: var(--c-danger);
-}
-
-.event-card.tone-gray::before {
-  background: var(--c-text-4);
-}
-
-.event-card:hover {
-  border-color: var(--c-brand);
-  transform: translateY(-2px);
-  box-shadow: var(--tech-brand-shadow-xs);
-}
-
-.ec-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.ec-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--c-ink-1);
-}
-
-.state-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.ec-code {
-  font-size: 10.5px;
-  color: var(--c-text-2);
-  font-family: ui-monospace, monospace;
-  background: var(--c-border-2);
-  padding: 2px 6px;
-  border-radius: 3px;
-  letter-spacing: 0.3px;
-}
-
-.ec-title {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--c-ink-1);
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.ec-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.meta-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  font-size: 11px;
-  background: var(--c-border-2);
-  color: var(--c-ink-2);
-  border-radius: var(--r-xs);
-  font-family: ui-monospace, monospace;
-}
-
-.meta-tag.warning {
-  background: var(--c-warning-bg);
-  color: var(--c-warning-ink);
-}
-
-.meta-tag.emergency {
-  background: var(--c-danger-bg);
-  color: var(--c-danger-strong);
-}
-
-.ec-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 6px;
-  border-top: 1px dashed var(--c-border);
-}
-
-.ec-source {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.src-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.ec-time {
-  font-size: 11px;
-  color: var(--c-text-3-ink);
-}
-
-/* Loading / Empty */
-.loading-block,
-.empty-block {
-  padding: 48px 16px;
-  text-align: center;
-  color: var(--c-text-3-ink);
-  font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.empty-block svg {
-  color: var(--c-border);
-}
-
-.empty-block .link {
-  background: transparent;
-  border: 1px solid var(--c-brand);
-  color: var(--c-brand);
-  padding: 4px 12px;
-  border-radius: var(--r-xs);
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0);
+const timeline = computed(() => {
+  const d = detail.value
+  if (!d) return []
+  const list = []
+  list.push({
+    title: '事件生成', time: d.discoveredAt || d.createdAt, color: '#F2725D',
+    desc: `${sourceLabel(d.source)} · ${d.title || d.eventCode}${d.detectionConfidence ? ' · 检测置信度 ' + Number(d.detectionConfidence).toFixed(2) : ''}`,
+  })
+  if (d.lastTransitionAt || d.currentStateSince) {
+    const st = stateInfo(d.state)
+    const color = st.dot === 'r' ? '#F2725D' : st.dot === 'g' ? '#2EC4A6' : st.dot === 'y' ? '#E2AE58' : '#5CC0DF'
+    list.push({ title: `进入「${st.label}」`, time: d.currentStateSince || d.lastTransitionAt, color, desc: `触发动作：${triggerLabel(d.lastTrigger)}` })
   }
+  if (['CLOSED', 'REJECTED'].includes(d.state)) {
+    list.push({ title: '闭环处理', time: d.currentStateSince || d.updatedAt || d.lastTransitionAt, color: '#2EC4A6', desc: `处理人 ${d.closedBy || '系统'}${d.closeReason ? ' · 原因 ' + d.closeReason : ''}` })
+  }
+  const av = dashboardApi.computeAvailableTriggers(d.state).map((t) => t.label).join(' / ')
+  list.push({ title: av ? '待流转' : '终态', time: d.updatedAt || d.lastTransitionAt || d.createdAt, color: av ? '#E2AE58' : '#7F8990', desc: av ? `可用操作：${av}` : '当前状态无可用流转' })
+  return list.filter((t) => t.time)
+})
 
-  to {
-    transform: rotate(360deg);
+function prevPage() {
+  if (page.value > 1) page.value--
+}
+function nextPage() {
+  if (page.value < totalPages.value) page.value++
+}
+
+async function select(code) {
+  selCode.value = code
+  detailLoading.value = true
+  try {
+    detail.value = await dashboardApi.getUnifiedEventDetail(code)
+  } catch (e) {
+    detail.value = items.value.find((i) => i.eventCode === code) || null
+    emit('notify', `加载事件详情失败：${e?.message || e}`)
+  } finally {
+    detailLoading.value = false
   }
 }
 
-/* 响应式 */
-@media (width <= 1280px) {
-  .kpi-row {
-    grid-template-columns: repeat(4, 1fr);
+async function doTransition(t) {
+  const d = detail.value
+  if (!d) return
+  const danger = ['REJECT', 'DISMISS', 'CLOSE'].includes(t.trigger)
+  let reason = ''
+  if (danger) {
+    const r = await v7Ask({ title: `${t.label}事件`, label: `事件 ${d.eventCode} · ${d.title}`, placeholder: '请输入原因（必填）', ok: t.label })
+    if (r == null) return
+    reason = String(r).trim()
+    if (!reason) return emit('notify', '请填写原因')
+  } else {
+    const ok = await v7Confirm({ title: `${t.label}事件`, text: `确认对事件「${d.title || d.eventCode}」执行「${t.label}」？`, ok: t.label, danger: t.trigger === 'TRIGGER_EMERGENCY' })
+    if (!ok) return
+  }
+  try {
+    await dashboardApi.transitionUnifiedEvent(d.eventCode, { trigger: t.trigger, operator: me.username || me.realName || 'admin', reason: reason || t.label })
+    emit('notify', `事件 ${d.eventCode} 已执行「${t.label}」`)
+    await reload()
+    await select(d.eventCode)
+  } catch (e) {
+    emit('notify', `流转失败：${e?.message || e}`)
   }
 }
-</style>
+
+function csvCell(v) {
+  const s = String(v ?? '')
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+function exportLedger() {
+  const rows = filtered.value
+  if (!rows.length) return emit('notify', '当前筛选下没有可导出的事件')
+  const head = ['事件编号', '标题', '隐患点', '类型', '风险等级', '状态', '区域', '责任单位', '来源', '发生时间', '处置时长']
+  const lines = [head.join(',')].concat(rows.map((e) => [
+    e.eventCode, e.title, e.name, hazardTypeName(e.hazardType, ''), e.riskLevel, stateInfo(e.state).label, regionName(e.regionCode, ''), e.owner, sourceLabel(e.source), fmtMd(e.discoveredAt || e.createdAt), durationText(e),
+  ].map(csvCell).join(',')))
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `event-ledger-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  emit('notify', `已导出事件台账（${rows.length} 起）`)
+}
+
+watch([rangeDays, tableFilter], () => { page.value = 1 })
+watch(totalPages, (n) => { if (page.value > n) page.value = n })
+
+async function reload() {
+  loading.value = true
+  error.value = ''
+  const keep = selCode.value
+  try {
+    const [res, st, ws] = await Promise.all([
+      dashboardApi.listUnifiedEvents({ page: 1, size: 200 }),
+      dashboardApi.getUnifiedEventStats().catch(() => ({})),
+      dashboardApi.getWarningStats().catch(() => ({})),
+    ])
+    const list = res?.items ?? []
+    items.value = list
+    total.value = Number(res?.total ?? list.length)
+    stats.value = st || {}
+    warningTotal.value = Number(ws?.total ?? 0)
+    const code = keep && list.some((i) => i.eventCode === keep) ? keep : list[0]?.eventCode
+    if (code) await select(code)
+    else { selCode.value = ''; detail.value = null }
+  } catch (e) {
+    error.value = e?.message || '未知错误'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(reload)
+</script>

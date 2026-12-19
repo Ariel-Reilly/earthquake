@@ -81,3 +81,47 @@ def test_任务表按上限淘汰最旧记录():
     assert registry.get(ids[1]) is not None
     assert registry.get(ids[2]) is not None
     assert len(registry.list_recent(10)) == 2
+
+
+def _yolo_runner(job):
+    payload = {
+        "status": "trained", "family": "yolo", "weights": "best.pt",
+        "epochs": 1, "synthetic": False, "export_onnx": False,
+    }
+    # 模拟 Ultralytics 日志里带花括号，最后再输出结构化结果
+    return 0, "box_loss={0.1}\nTRAIN_RESULT_JSON=" + json.dumps(payload) + "\n", ""
+
+
+def test_多模型族参数与YOLO结果解析():
+    registry = RetrainJobRegistry(max_jobs=10)
+    job = registry.submit(
+        "yolov8n-business", "冒烟", family="YOLO 图像检测", dataset="disaster_v2",
+        epochs=1, params={"imgsz": 160, "batchSize": 32, "workers": 0, "noPlots": True,
+                          "exportOnnx": False, "device": "cpu", "_dataset_path": "x"},
+        runner=_yolo_runner,
+    )
+    assert job["family"] == "YOLO 图像检测"
+    assert job["params"]["imgsz"] == 160
+    assert "_dataset_path" not in job["params"], "内部数据路径不暴露给前端"
+    done = registry.wait(job["jobId"], timeout=10)
+    assert done["status"] == "SUCCEEDED"
+    assert done["result"]["family"] == "yolo"
+    assert "未覆盖线上 ONNX" in done["progressNote"]
+
+
+def test_数据集不在白名单被拒绝():
+    import pytest
+
+    registry = RetrainJobRegistry(max_jobs=10)
+    with pytest.raises(ValueError, match="白名单"):
+        registry.submit("lstm_displacement", "x", family="LSTM 位移预测", dataset="disaster_v2",
+                        runner=_ok_runner)
+    with pytest.raises(ValueError, match="不支持的模型族"):
+        registry.submit("m", "x", family="Transformer 未知族", runner=_ok_runner)
+    # 合法的真实数据集代码应通过并持久化到任务
+    job = registry.submit("lstm_displacement", "真实训练", family="LSTM 位移预测",
+                          dataset="lstm_displacement_rate", epochs=20,
+                          params={"hiddenSize": 64, "inputSize": 30, "horizon": 7},
+                          runner=_ok_runner)
+    assert job["dataset"] == "lstm_displacement_rate"
+    assert job["params"]["hiddenSize"] == 64

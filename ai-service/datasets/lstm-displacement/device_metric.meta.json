@@ -1,0 +1,18 @@
+{
+  "dataset": "device_metric_real",
+  "source": "PostgreSQL device_metric",
+  "metric": "displacement_rate",
+  "rows": 1215,
+  "devices": {
+    "SB-GNSS-01": 1215
+  },
+  "min_rows_filter": 42,
+  "columns": [
+    "device_code",
+    "metric_code",
+    "recorded_at",
+    "value"
+  ],
+  "exported_at": "2026-12-18T00:16:52.567466+00:00",
+  "note": "真实监测数据导出；训练脚本不会在缺少数据时静默使用合成数据"
+}

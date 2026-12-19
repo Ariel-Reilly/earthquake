@@ -78,6 +78,7 @@
 // （Arduino IDE 对 __has_include 的依赖探测不可靠，会误判成"缺库"，所以不做探测）
 #include <DHT.h>
 #include <Adafruit_BMP280.h>
+#include "wifi_link.h"             // WiFi + MQTT 直连（与 wifi_config.h 配套）
 #define HAVE_DHT 1
 #define HAVE_BMP 1
 
@@ -94,6 +95,7 @@ static unsigned long g_seq       = 0;
 static unsigned long g_lastPub   = 0;
 static unsigned long g_tips      = 0;       // 翻斗数（等价降雨）
 static float         g_rainMm    = 0.0f;
+static int           g_level     = 0;      // 0待机 1注意 2警示 3危险（平台/脚本下发）
 static bool          g_pumpOn    = false;
 static unsigned long g_pumpSince = 0;
 
@@ -105,6 +107,22 @@ static int jf(char *dst, size_t n, float v, int dec) {
 }
 
 // 从一行 JSON 里取数字："key": 后面跟 atof
+/** 从 JSON 里取字符串值（wifi 配置用）。 */
+static bool jstr(const char *line, const char *key, char *out, size_t n) {
+  char pat[32];
+  snprintf(pat, sizeof(pat), "\"%s\":", key);
+  const char *p = strstr(line, pat);
+  if (!p) return false;
+  p += strlen(pat);
+  while (*p == ' ') p++;
+  if (*p != '"') return false;
+  p++;
+  size_t i = 0;
+  while (*p && *p != '"' && i + 1 < n) out[i++] = *p++;
+  out[i] = 0;
+  return true;
+}
+
 static bool jsonNum(const char *line, const char *key, float *out) {
   char pat[32];
   snprintf(pat, sizeof(pat), "\"%s\":", key);
@@ -201,9 +219,78 @@ static void publish() {
            "\"temp_c\":%s,\"humidity\":%s,\"rain_tips\":%lu,\"pump\":%d,\"send_ms\":%lu}",
            NODE_NAME, ++g_seq, d1, d2, w1, w2, pond, ts, hs, g_tips, g_pumpOn ? 1 : 0, millis());
   Serial.println(buf);
+
+  // ── 无线直连：按设备码拆三路发 ──
+  float wlCm = w1 / 10.0f;                      // mm → cm
+  if (!(wlCm > 0)) wlCm = 0;
+  if (wlCm > 50) wlCm = 50;
+  char mq[224];
+  snprintf(mq, sizeof(mq),
+           "{\"metrics\":{\"rainfall_1h\":%.1f,\"rainfall_6h\":%.1f,\"rainfall_24h\":%.1f,\"rainfall_30d\":%.1f}}",
+           g_rainMm, g_rainMm, g_rainMm, g_rainMm);
+  dgPublish("disasterguard/SB-RAIN-01/data", mq);
+  snprintf(mq, sizeof(mq),
+           "{\"metrics\":{\"water_level\":%.1f,\"rainfall_6h\":%.1f}}", wlCm, g_rainMm);
+  dgPublish("disasterguard/WS-RIVER-01/data", mq);
+  snprintf(mq, sizeof(mq),
+           "{\"metrics\":{\"ponding_depth\":%.1f,\"rainfall_1h\":%.1f}}", pond, g_rainMm);
+  dgPublish("disasterguard/SB-FLOOD-01/data", mq);
+
+  // 执行器状态回传（平台/脚本可远程确认指令是否真的生效）
+  char st[96];
+  snprintf(st, sizeof(st), "{\"level\":%d,\"pump\":%d}",
+           g_level, g_pumpOn ? 1 : 0);
+  dgPublish("disasterguard/Node-A/state", st);
 }
 
 // ===================== 9. 串口下行 =====================
+/**
+ * 阶段化洒水量：
+ *   0 待机 / 1 注意 —— 不洒水（土壤还没到饱和）
+ *   2 警示          —— 间歇滴灌：开 2s、停 4s，湿而不涝
+ *   3 危险          —— 大流量：开 20s、歇 5s（配合 30s 硬保护，防止泵过热）
+ * 只在等级驱动下生效；串口/平台显式 pump=1/0 仍可手动接管。
+ */
+static void pumpStageTick() {
+  static unsigned long tMark = 0;
+  if (g_level <= 1) {
+    if (g_pumpOn) pumpWrite(false);
+    return;
+  }
+  unsigned long now = millis();
+  unsigned long onMs  = (g_level >= 3) ? 20000UL : 2000UL;
+  unsigned long offMs = (g_level >= 3) ?  5000UL : 4000UL;
+  if (g_pumpOn && now - tMark >= onMs)  { pumpWrite(false); tMark = now; }
+  else if (!g_pumpOn && now - tMark >= offMs) { pumpWrite(true); tMark = now; }
+}
+
+static void handleJsonLine(const char *line) {
+  float v;
+  if (jsonNum(line, "level", &v)) {
+    g_level = (int)constrain(v, 0, 3);
+    Serial.printf("[CMD] 阶段 -> %d（%s）\n", g_level,
+                  g_level == 0 ? "待机/不洒水" : g_level == 1 ? "注意/不洒水" :
+                  g_level == 2 ? "警示/间歇滴灌" : "危险/大流量");
+  }
+  if (jsonNum(line, "pump", &v)) {
+    pumpWrite(v > 0);
+    Serial.printf("[CMD] 水泵 -> %s\n", g_pumpOn ? "开" : "关");
+  }
+  if (strstr(line, "\"wifi\"")) {
+    char s1[64] = "", s2[128] = "", s3[64] = "";
+    jstr(line, "ssid", s1, sizeof(s1));
+    jstr(line, "pass", s2, sizeof(s2));
+    jstr(line, "host", s3, sizeof(s3));
+    dgPrefSet(s1, s2, s3, nullptr, nullptr);
+  }
+}
+
+static void onWirelessCmd(const char *payload) {
+  static char tmp[512];
+  strlcpy(tmp, payload, sizeof(tmp));
+  if (tmp[0] == '{') handleJsonLine(tmp);
+}
+
 static void handleSerialCmd() {
   static char line[256];
   static size_t len = 0;
@@ -212,14 +299,8 @@ static void handleSerialCmd() {
     if (c == '\n' || c == '\r') {
       line[len] = 0;
       if (len > 0) {
-        if (line[0] == '{') {                       // 网关下发
-          float v;
-          if (jsonNum(line, "pump", &v)) {
-            pumpWrite(v > 0);
-            Serial.printf("[CMD] 水泵 -> %s\n", g_pumpOn ? "开" : "关");
-          } else {
-            Serial.println(F("[CMD] 收到 JSON 但没有 pump 字段"));
-          }
+        if (line[0] == '{') {                       // 串口/网格下发
+          handleJsonLine(line);
         } else {                                    // 本地单字母
           char k = line[0];
           if (k >= 'A' && k <= 'Z') k = (char)(k + 32);
@@ -268,6 +349,9 @@ void setup() {
   #endif
 
   Serial.println();
+  g_dgCmd = onWirelessCmd;      // 无线下行与串口共用一套解析
+  dgWifiBegin();
+
   Serial.println(F("[BOOT] DisasterGuard · 板 A 节点（Node-A）"));
   Serial.printf("[BOOT] 引脚: 超声① 4/5  超声② 6/7  DHT11 8  I2C 9/10  继电器 14(%s)\n",
                 RELAY_ACTIVE_LOW ? "低电平吸合" : "高电平吸合");
@@ -285,6 +369,8 @@ void setup() {
 // ===================== 11. 主循环 =====================
 void loop() {
   handleSerialCmd();
+  dgLinkTick();                 // 无线发送/接收
+  pumpStageTick();              // 阶段洒水量
 
   // 单次喷淋 30 秒保护
   if (g_pumpOn && (millis() - g_pumpSince > PUMP_MAX_ON_MS)) {

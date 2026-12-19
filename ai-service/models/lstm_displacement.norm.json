@@ -1,1 +1,7 @@
-{"mean": 3.1189467906951904, "std": 2.4242935180664062, "input_size": 30, "output_steps": 7}
+{
+  "mean": 0.7568888664245605,
+  "std": 1.8804179530007934,
+  "input_size": 30,
+  "output_steps": 7,
+  "hidden_size": 64
+}

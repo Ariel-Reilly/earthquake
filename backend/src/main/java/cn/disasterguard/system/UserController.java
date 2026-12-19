@@ -2,7 +2,9 @@ package cn.disasterguard.system;
 
 import cn.disasterguard.common.api.Pagination;
 import cn.disasterguard.auth.entity.SysUser;
+import cn.disasterguard.auth.entity.UserProfile;
 import cn.disasterguard.auth.repository.SysUserRepository;
+import cn.disasterguard.auth.repository.UserProfileRepository;
 import cn.disasterguard.audit.entity.OperationLog;
 import cn.disasterguard.audit.repository.OperationLogRepository;
 import cn.disasterguard.common.api.ApiResponse;
@@ -57,13 +59,16 @@ public class UserController {
   );
 
   private final SysUserRepository userRepository;
+  private final UserProfileRepository profileRepository;
   private final PasswordEncoder passwordEncoder;
   private final OperationLogRepository operationLogRepository;
 
   public UserController(SysUserRepository userRepository,
+                        UserProfileRepository profileRepository,
                         PasswordEncoder passwordEncoder,
                         OperationLogRepository operationLogRepository) {
     this.userRepository = userRepository;
+    this.profileRepository = profileRepository;
     this.passwordEncoder = passwordEncoder;
     this.operationLogRepository = operationLogRepository;
   }
@@ -90,12 +95,16 @@ public class UserController {
         })
         .toList();
 
+    Map<String, String> deptByUsername = profileRepository.findAll().stream()
+        .filter(p -> p.getUsername() != null && p.getDepartment() != null)
+        .collect(Collectors.toMap(UserProfile::getUsername, UserProfile::getDepartment, (a, b) -> b));
+
     int safeSize = Pagination.safeSize(size);
     int safePage = Pagination.safePage(page);
     int fromIndex = Pagination.fromIndex(page, size, filtered.size());
     int toIndex = Pagination.toIndex(page, size, filtered.size());
     List<Map<String, Object>> items = filtered.subList(fromIndex, toIndex).stream()
-        .map(this::toDto)
+        .map(u -> toDto(u, deptByUsername.getOrDefault(u.getUsername(), "")))
         .collect(Collectors.toList());
 
     Map<String, Object> result = new LinkedHashMap<>();
@@ -132,6 +141,12 @@ public class UserController {
     if (!ALLOWED_ROLE_CODES.contains(roleCode)) {
       return ApiResponse.fail(400, "角色不合法，允许值：" + String.join(" / ", ALLOWED_ROLE_CODES));
     }
+    String department = str(body.get("department"));
+    boolean assignsRole = !"attendant".equals(roleCode);
+    boolean assignsDept = department != null && !department.isBlank();
+    if ((assignsRole || assignsDept) && !isSuperAdmin()) {
+      return ApiResponse.fail(403, "仅超级管理员可分配角色与部门");
+    }
     user.setRoleCode(roleCode);
     user.setRegionCode(String.valueOf(body.getOrDefault("regionCode", "")));
     user.setStatus(String.valueOf(body.getOrDefault("status", "启用")));
@@ -139,7 +154,10 @@ public class UserController {
     user.setUpdatedAt(OffsetDateTime.now());
 
     user = userRepository.save(user);
-    Map<String, Object> dto = toDto(user);
+    if (assignsDept) {
+      saveDepartment(user.getUsername(), department.trim());
+    }
+    Map<String, Object> dto = toDto(user, assignsDept ? department.trim() : "");
     return ApiResponse.success("创建成功", dto);
   }
 
@@ -153,8 +171,10 @@ public class UserController {
     if (user == null) {
       return ApiResponse.fail(404, "用户不存在");
     }
+    UserProfile profile = profileRepository.findByUsername(user.getUsername()).orElse(null);
+    String currentDept = profile == null ? "" : str(profile.getDepartment());
     if (body.containsKey("realName")) {
-      user.setRealName(String.valueOf(body.get("realName")));
+      // 姓名属于实名认证信息，创建后不可修改，这里刻意忽略 realName 变更
     }
     if (body.containsKey("phone")) {
       user.setPhone(String.valueOf(body.get("phone")));
@@ -164,7 +184,19 @@ public class UserController {
       if (!ALLOWED_ROLE_CODES.contains(roleCode)) {
         return ApiResponse.fail(400, "角色不合法，允许值：" + String.join(" / ", ALLOWED_ROLE_CODES));
       }
+      boolean roleChanged = !roleCode.equals(user.getRoleCode());
+      if (roleChanged && !isSuperAdmin()) {
+        return ApiResponse.fail(403, "仅超级管理员可分配角色与部门");
+      }
       user.setRoleCode(roleCode);
+    }
+    String nextDept = null;
+    if (body.containsKey("department")) {
+      nextDept = str(body.get("department"));
+      nextDept = nextDept == null ? "" : nextDept.trim();
+      if (!nextDept.equals(currentDept) && !isSuperAdmin()) {
+        return ApiResponse.fail(403, "仅超级管理员可分配角色与部门");
+      }
     }
     if (body.containsKey("regionCode")) {
       user.setRegionCode(String.valueOf(body.get("regionCode")));
@@ -180,7 +212,33 @@ public class UserController {
     }
     user.setUpdatedAt(OffsetDateTime.now());
     user = userRepository.save(user);
-    return ApiResponse.success("更新成功", toDto(user));
+    if (nextDept != null) {
+      saveDepartment(user.getUsername(), nextDept);
+      currentDept = nextDept;
+    }
+    return ApiResponse.success("更新成功", toDto(user, currentDept));
+  }
+
+  /** 写入/更新用户所属部门（存于 user_profile.department，由超级管理员分配）。 */
+  private void saveDepartment(String username, String department) {
+    UserProfile p = profileRepository.findByUsername(username).orElseGet(() -> {
+      UserProfile np = new UserProfile();
+      np.setUsername(username);
+      np.setCreatedAt(OffsetDateTime.now());
+      return np;
+    });
+    p.setDepartment(department == null || department.isBlank() ? null : department.trim());
+    p.setUpdatedAt(OffsetDateTime.now());
+    profileRepository.save(p);
+  }
+
+  /** 当前操作人是否为超级管理员（admin）。 */
+  private boolean isSuperAdmin() {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    if (auth == null || auth.getAuthorities() == null) {
+      return false;
+    }
+    return auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
   }
 
   @DeleteMapping("/{id}")
@@ -262,11 +320,16 @@ public class UserController {
   }
 
   private Map<String, Object> toDto(SysUser u) {
+    return toDto(u, "");
+  }
+
+  private Map<String, Object> toDto(SysUser u, String department) {
     Map<String, Object> dto = new LinkedHashMap<>();
     dto.put("id", u.getId());
     dto.put("username", u.getUsername());
     dto.put("realName", u.getRealName());
     dto.put("phone", u.getPhone());
+    dto.put("department", department == null ? "" : department);
     dto.put("roleCode", u.getRoleCode());
     dto.put("regionCode", u.getRegionCode());
     dto.put("status", u.getStatus());

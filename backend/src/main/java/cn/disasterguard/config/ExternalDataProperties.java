@@ -18,7 +18,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * <pre>
  *   enabled            = true                                # 是否启用外部数据源
- *   timeoutSeconds     = 10                                  # HTTP 超时秒数
+ *   timeoutSeconds     = 3                                   # HTTP 超时秒数（AI 增强外部源，失败快速降级）
  *   cacheTtlSeconds    = 300                                 # 缓存 TTL（5 分钟）
  *   openMeteoUrl       = https://api.open-meteo.com/v1/forecast
  *   usgsUrl            = https://earthquake.usgs.gov/fdsnws/event/1/query

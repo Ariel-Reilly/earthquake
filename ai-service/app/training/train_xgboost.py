@@ -292,6 +292,7 @@ def train_xgboost(
 
     # 元数据（供 model_info 端点读取）
     meta_obj = {
+        "status": "trained",
         "version": "1.5.0",
         # 与推理端契约对齐（app/models/model_contract.py）：
         # 本脚本训练的是二分类，原生输出是 P(发生)，推理端必须 ×100 才进入
@@ -340,6 +341,11 @@ def main() -> int:
     parser.add_argument("--samples", type=int, default=1500, help="目标训练样本数")
     parser.add_argument("--val-ratio", type=float, default=0.2)
     parser.add_argument("--force", action="store_true", help="即使样本不足也尝试训练")
+    parser.add_argument(
+        "--allow-synthetic",
+        action="store_true",
+        help="真实带征样本不足时允许用物理规则合成样本补足（结果会记录 synthetic_ratio）",
+    )
     args = parser.parse_args()
 
     result = train_xgboost(
@@ -348,9 +354,10 @@ def main() -> int:
         meta_path=Path(args.meta_path),
         target_samples=max(50, args.samples) if args.force else args.samples,
         val_ratio=args.val_ratio,
+        allow_synthetic=bool(args.allow_synthetic),
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0 if result["status"] == "trained" else 1
+    return 0 if result.get("status") == "trained" else 1
 
 
 if __name__ == "__main__":

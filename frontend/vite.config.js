@@ -215,9 +215,9 @@ export default defineConfig({
     preloadFirstScreenChunks(),
   ],
   server: {
-    // 显式监听 IPv4 双栈：默认只绑 [::1] 会导致 127.0.0.1 无法访问，
-    // 内置预览面板与部分抓包工具走 IPv4，会表现为“打不开”。
-    host: '127.0.0.1',
+    // 默认绑定 0.0.0.0：本机 127.0.0.1 与局域网内其他设备（手机/平板/其他电脑）都可访问。
+    // 如需仅限本机调试，可设置环境变量 VITE_DEV_HOST=127.0.0.1 覆盖。
+    host: process.env.VITE_DEV_HOST || '0.0.0.0',
     port: 5173,
     strictPort: true,
     // 忽略编辑器/工具链的原子写临时目录（如 .foo.vue.<pid>.tmpdir）。

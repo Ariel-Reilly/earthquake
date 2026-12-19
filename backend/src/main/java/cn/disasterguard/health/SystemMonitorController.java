@@ -11,6 +11,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,6 +90,13 @@ public class SystemMonitorController {
   /** TCP 探测超时（毫秒）。 */
   private static final int PROBE_TIMEOUT_MS = 1200;
 
+  /** 依赖服务并行探测线程池：避免多个不可达依赖串行累加超过 6 秒。 */
+  private static final ExecutorService MONITOR_POOL = Executors.newFixedThreadPool(6, r -> {
+    Thread t = new Thread(r, "system-monitor-probe");
+    t.setDaemon(true);
+    return t;
+  });
+
   /** JVM 启动预热窗口（秒）：窗口内不报 CPU 告警，规避 JMX 首采样偏高。 */
   private static final long CPU_WARMUP_SECONDS = 60;
 
@@ -135,29 +146,6 @@ public class SystemMonitorController {
   private List<Map<String, Object>> probeServices() {
     List<Map<String, Object>> list = new ArrayList<>();
 
-    // PostgreSQL：复用连接池，顺带测一次 SELECT 1 的往返
-    Map<String, Object> pg = new LinkedHashMap<>();
-    pg.put("name", "PostgreSQL");
-    long pgStart = System.nanoTime();
-    boolean pgOk = checkDatabase();
-    pg.put("state", pgOk ? "UP" : "DOWN");
-    pg.put("latency", pgOk ? (System.nanoTime() - pgStart) / 1_000_000 : -1);
-    list.add(pg);
-
-    // Redis / MinIO / AI Service / EMQX：TCP 探测
-    list.add(tcpProbe("Redis", redisHost, redisPort, true));
-    list.add(tcpProbe("MinIO", resolveHost(minioEndpoint), resolvePort(minioEndpoint, 9000), true));
-    list.add(tcpProbe(
-        "AI Service",
-        resolveHost(aiServiceBaseUrl),
-        resolvePort(aiServiceBaseUrl, 8001),
-        aiEnabled));
-    list.add(tcpProbe(
-        "EMQX",
-        resolveHost(emqxMqttUrl),
-        resolvePort(emqxMqttUrl, 1883),
-        emqxEnabled));
-
     // 后端自身
     Map<String, Object> backend = new LinkedHashMap<>();
     backend.put("name", "Backend API");
@@ -165,7 +153,51 @@ public class SystemMonitorController {
     backend.put("latency", 0);
     list.add(0, backend);
 
+    // 依赖服务全部并行探测，失败/超时互不阻塞
+    CompletableFuture<Map<String, Object>> pgF =
+        CompletableFuture.supplyAsync(this::probePostgres, MONITOR_POOL);
+    CompletableFuture<Map<String, Object>> redisF =
+        CompletableFuture.supplyAsync(() -> tcpProbe("Redis", redisHost, redisPort, true), MONITOR_POOL);
+    CompletableFuture<Map<String, Object>> minioF =
+        CompletableFuture.supplyAsync(() -> tcpProbe("MinIO", resolveHost(minioEndpoint),
+            resolvePort(minioEndpoint, 9000), true), MONITOR_POOL);
+    CompletableFuture<Map<String, Object>> aiF =
+        CompletableFuture.supplyAsync(() -> tcpProbe("AI Service", resolveHost(aiServiceBaseUrl),
+            resolvePort(aiServiceBaseUrl, 8001), aiEnabled), MONITOR_POOL);
+    CompletableFuture<Map<String, Object>> emqxF =
+        CompletableFuture.supplyAsync(() -> tcpProbe("EMQX", resolveHost(emqxMqttUrl),
+            resolvePort(emqxMqttUrl, 1883), emqxEnabled), MONITOR_POOL);
+
+    list.add(awaitProbe(pgF, "PostgreSQL"));
+    list.add(awaitProbe(redisF, "Redis"));
+    list.add(awaitProbe(minioF, "MinIO"));
+    list.add(awaitProbe(aiF, "AI Service"));
+    list.add(awaitProbe(emqxF, "EMQX"));
     return list;
+  }
+
+  /** PostgreSQL：复用连接池，顺带测一次 SELECT 1 的往返。 */
+  private Map<String, Object> probePostgres() {
+    Map<String, Object> pg = new LinkedHashMap<>();
+    pg.put("name", "PostgreSQL");
+    long pgStart = System.nanoTime();
+    boolean pgOk = checkDatabase();
+    pg.put("state", pgOk ? "UP" : "DOWN");
+    pg.put("latency", pgOk ? (System.nanoTime() - pgStart) / 1_000_000 : -1);
+    return pg;
+  }
+
+  private Map<String, Object> awaitProbe(CompletableFuture<Map<String, Object>> future, String name) {
+    try {
+      return future.get(2, TimeUnit.SECONDS);
+    } catch (Exception e) {
+      future.cancel(true);
+      Map<String, Object> item = new LinkedHashMap<>();
+      item.put("name", name);
+      item.put("state", "DOWN");
+      item.put("latency", -1);
+      return item;
+    }
   }
 
   /**

@@ -53,6 +53,27 @@ public interface DeviceMetricRepository extends JpaRepository<DeviceMetric, Long
 
   List<DeviceMetric> findByDeviceCodeAndMetricCodeOrderByRecordedAtDesc(String deviceCode, String metricCode);
 
+  /**
+   * 某灾害点某「小时累计型」指标：按小时取最大值再求和。
+   *
+   * <p>网关每 2 秒重复上报同一个小时累计值（rainfall_1h），若直接 SUM(value)，
+   * 同一小时会被累加几百次——实测 24h 报 3712mm、7d 报 3852mm，把 AI 的
+   * 降雨饱和指数顶到 1.0。这里先按小时压成 MAX，再跨小时求和，口径才是真雨量。
+   */
+  @Query(value = """
+      SELECT COALESCE(SUM(h.mx), 0) FROM (
+        SELECT date_trunc('hour', recorded_at) AS hh, MAX(value) AS mx
+        FROM device_metric
+        WHERE hazard_code = :hazardCode
+          AND metric_code = :metricCode
+          AND recorded_at > NOW() - make_interval(hours => :windowHours)
+        GROUP BY hh
+      ) h
+      """, nativeQuery = true)
+  Double sumHourlyMaxByHazard(@Param("hazardCode") String hazardCode,
+                              @Param("metricCode") String metricCode,
+                              @Param("windowHours") int windowHours);
+
   /** 获取最近 N 条指标值（按时间升序），供 AI 时序预测。 */
   @Query(value = """
       SELECT m.value FROM device_metric m

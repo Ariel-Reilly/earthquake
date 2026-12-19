@@ -1642,17 +1642,6 @@ CREATE INDEX IF NOT EXISTS idx_login_session_user_id ON login_session(user_id);
 CREATE INDEX IF NOT EXISTS idx_login_history_user_id ON login_history_entry(user_id);
 CREATE INDEX IF NOT EXISTS idx_account_audit_user_id ON account_audit_entry(user_id);
 
--- 预警送达记录（原 deliveryRecords: Map<预警id, List<Map>> 拆为行表，
--- record_id 即预警 id，另有自增记录 id 主键）
-CREATE TABLE IF NOT EXISTS warning_delivery_record (
-  id BIGINT PRIMARY KEY,
-  record_id BIGINT NOT NULL,
-  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_wdr_record_id ON warning_delivery_record(record_id);
-
 -- 注册申请单：用户提交申请 -> 待审核 -> 管理员通过后创建 sys_user
 -- 约定：
 --   - password_hash / id_card_enc 为敏感字段，禁止出现在任何响应 DTO 中

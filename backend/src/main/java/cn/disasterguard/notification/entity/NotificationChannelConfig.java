@@ -17,15 +17,18 @@ public class NotificationChannelConfig {
   @Column(name = "level", length = 20)
   private String level;
 
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
   @Column(columnDefinition = "JSON")
   private String channels;
 
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
   @Column(name = "template_mapping", columnDefinition = "JSON")
   private String templateMapping;
 
   @Column
   private Boolean enabled = true;
 
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
   @Column(name = "priority_channels", columnDefinition = "JSON")
   private String priorityChannels;
 

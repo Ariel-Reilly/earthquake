@@ -1,0 +1,272 @@
+[
+  {
+    "jobId": "retrain-ca81eb58",
+    "modelId": "xgboost_fusion",
+    "reason": "模型仓库演示训练任务（合成补足已标注）",
+    "dataset": "feedback_augmented",
+    "family": "XGBoost 综合研判",
+    "epochs": 50,
+    "lr": 0.001,
+    "batchSize": 32,
+    "allowSynthetic": true,
+    "params": {},
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "progressNote": "训练完成，模型文件已更新",
+    "createdAt": "2026-12-17T20:06:00.149707+00:00",
+    "startedAt": "2026-12-17T20:06:00.177997+00:00",
+    "finishedAt": "2026-12-17T20:06:01.650525+00:00",
+    "logs": [
+      "[2026-12-17T20:06:00.177997+00:00] 任务启动：model=xgboost_fusion reason=模型仓库演示训练任务（合成补足已标注）",
+      "dataset=feedback_augmented（审计标记）；训练数据由 FeedbackStore 真实反馈加载，合成补足=开启",
+      "epochs/lr/batchSize 仅记录为任务配置；当前 train_xgboost.py 脚本使用固定超参",
+      "stdout|   },",
+      "stdout|   \"model_path\": \"E:\\\\Projects\\\\DisasterGuard\\\\ai-service\\\\models\\\\xgboost_fusion.json\",",
+      "stdout|   \"archive_path\": \"E:\\\\Projects\\\\DisasterGuard\\\\ai-service\\\\models\\\\history\\\\xgboost_fusion-20261217-200600.json\",",
+      "stdout|   \"training_seconds\": 1.06,",
+      "stdout|   \"dataset\": {",
+      "stdout|     \"real_samples\": 0,",
+      "stdout|     \"skipped_no_features\": 174,",
+      "stdout|     \"synthetic_samples\": 1500,",
+      "stdout|     \"synthetic_ratio\": 1.0,",
+      "stdout|     \"allow_synthetic\": true",
+      "stdout|   }",
+      "stdout| }",
+      "[2026-12-17T20:06:01.650525+00:00] 训练成功"
+    ],
+    "error": null,
+    "returncode": 0,
+    "result": {
+      "status": "trained",
+      "version": "1.5.0",
+      "objective": "binary:logistic",
+      "output_type": "classification",
+      "output_scale": "probability_x100",
+      "model_id": "xgboost-fusion-binary",
+      "n_features": 7,
+      "trained_at": "2026-12-17T20:06:00.456973+00:00",
+      "samples_total": 1500,
+      "samples_train": 1200,
+      "samples_val": 300,
+      "pos_rate_train": 0.325,
+      "scale_pos_weight": 2.0769,
+      "best_iteration": 7,
+      "feature_names": [
+        "displacement_rate",
+        "displacement_total",
+        "rainfall_24h",
+        "rainfall_7d",
+        "crack_width",
+        "earthquake_mag",
+        "site_grade"
+      ],
+      "norm_max": {
+        "displacement_rate": 30.0,
+        "displacement_total": 200.0,
+        "rainfall_24h": 150.0,
+        "rainfall_7d": 400.0,
+        "crack_width": 50.0,
+        "earthquake_mag": 7.0,
+        "site_grade": 5.0
+      },
+      "feature_importance": [
+        {
+          "feature": "earthquake_mag",
+          "importance": 232.5671
+        },
+        {
+          "feature": "site_grade",
+          "importance": 164.3465
+        },
+        {
+          "feature": "displacement_total",
+          "importance": 139.9932
+        },
+        {
+          "feature": "crack_width",
+          "importance": 92.3996
+        },
+        {
+          "feature": "displacement_rate",
+          "importance": 51.0931
+        },
+        {
+          "feature": "rainfall_24h",
+          "importance": 14.6159
+        },
+        {
+          "feature": "rainfall_7d",
+          "importance": 2.3663
+        }
+      ],
+      "train_metrics": {
+        "accuracy": 0.9975,
+        "precision": 0.9924,
+        "recall": 1.0,
+        "f1": 0.9962,
+        "logloss": 0.0652
+      },
+      "val_metrics": {
+        "accuracy": 0.99,
+        "precision": 0.9806,
+        "recall": 0.9902,
+        "f1": 0.9854,
+        "logloss": 0.0802
+      },
+      "model_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\xgboost_fusion.json",
+      "archive_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\history\\xgboost_fusion-20261217-200600.json",
+      "training_seconds": 1.06,
+      "dataset": {
+        "real_samples": 0,
+        "skipped_no_features": 174,
+        "synthetic_samples": 1500,
+        "synthetic_ratio": 1.0,
+        "allow_synthetic": true
+      }
+    }
+  },
+  {
+    "jobId": "retrain-5fe55f90",
+    "modelId": "lstm_displacement",
+    "reason": "验证多模型族 LSTM 真实训练链路",
+    "dataset": "lstm_displacement_rate",
+    "family": "LSTM 位移预测",
+    "epochs": 40,
+    "lr": 0.001,
+    "batchSize": 32,
+    "allowSynthetic": false,
+    "params": {
+      "hiddenSize": 64,
+      "inputSize": 30,
+      "epochs": 40,
+      "lr": 0.001,
+      "horizon": 7,
+      "batchSize": 32
+    },
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "progressNote": "训练完成，模型文件已更新",
+    "createdAt": "2026-12-18T00:26:04.574368+00:00",
+    "startedAt": "2026-12-18T00:26:04.607731+00:00",
+    "finishedAt": "2026-12-18T00:26:30.537515+00:00",
+    "logs": [
+      "[2026-12-18T00:26:04.607731+00:00] 任务启动：model=lstm_displacement reason=验证多模型族 LSTM 真实训练链路",
+      "dataset=lstm_displacement_rate（真实位移速率时序（PostgreSQL device_metric 导出））",
+      "[runner] family=LSTM 位移预测 cmd=E:\\Projects\\DisasterGuard\\ai-service\\scripts\\training\\train_lstm_displacement.py --data E:\\Projects\\DisasterGuard\\ai-service\\datasets\\lstm-displacement\\device_metric.csv --metric displacement_rate --input-size 30 --horizon 7 --epochs 40 --lr 0.001 --hidden-size 64 --output-dir E:\\Projects\\DisasterGuard\\ai-service\\models",
+      "stdout| [train] 加载 1 台设备，metric=['displacement_rate']，总有效点=1215",
+      "stdout| [train] 数据集: train=(1003, 30, 1), val=(176, 30, 1), horizon=7",
+      "stdout| [train] epoch 1/40, train_loss=0.947506, val_loss=0.096828, val_mae=0.2563",
+      "stdout| [train] epoch 21/40, train_loss=0.002806, val_loss=0.053528, val_mae=0.1542",
+      "stdout| [train] epoch 40/40, train_loss=0.002609, val_loss=0.053581, val_mae=0.1541",
+      "stdout| [train] 模型已保存: E:\\Projects\\DisasterGuard\\ai-service\\models\\lstm_displacement.pt",
+      "stdout| [train] 归一化参数: E:\\Projects\\DisasterGuard\\ai-service\\models\\lstm_displacement.norm.json",
+      "stdout| [train] 元数据: E:\\Projects\\DisasterGuard\\ai-service\\models\\lstm_displacement.meta.json",
+      "stdout| TRAIN_RESULT_JSON={\"status\": \"trained\", \"version\": \"1.1.0\", \"trained_at\": \"2026-12-18T00:26:30.122966+00:00\", \"input_size\": 30, \"hidden_size\": 64, \"output_steps\": 7, \"epochs\": 40, \"lr\": 0.001, \"best_epoch\": 3, \"n_samples\": 1179, \"train_samples\": 1003, \"val_samples\": 176, \"train_loss\": 0.002609, \"val_loss\": 0.052782, \"val_mae_normalized\": 0.154128, \"val_mae\": 0.289825, \"norm_mean\": 0.7568888664245605, \"norm_std\": 1.8804179530007934, \"device_count\": 1, \"devices\": {\"SB-GNSS-01\": 1215}, \"skipped_devices\": {}, \"synthetic\": false, \"dataset\": {\"rows\": 1215, \"devices\": {\"SB-GNSS-01\": 1215}}, \"model_path\": \"E:\\\\Projects\\\\DisasterGuard\\\\ai-service\\\\models\\\\lstm_displacement.pt\", \"note\": \"真实 device_metric 时序训练；val 集按时间顺序切分，val_mae 单位与原始指标一致\"}",
+      "[2026-12-18T00:26:30.537515+00:00] 训练成功"
+    ],
+    "error": null,
+    "returncode": 0,
+    "result": {
+      "status": "trained",
+      "version": "1.1.0",
+      "trained_at": "2026-12-18T00:26:30.122966+00:00",
+      "input_size": 30,
+      "hidden_size": 64,
+      "output_steps": 7,
+      "epochs": 40,
+      "lr": 0.001,
+      "best_epoch": 3,
+      "n_samples": 1179,
+      "train_samples": 1003,
+      "val_samples": 176,
+      "train_loss": 0.002609,
+      "val_loss": 0.052782,
+      "val_mae_normalized": 0.154128,
+      "val_mae": 0.289825,
+      "norm_mean": 0.7568888664245605,
+      "norm_std": 1.8804179530007934,
+      "device_count": 1,
+      "devices": {
+        "SB-GNSS-01": 1215
+      },
+      "skipped_devices": {},
+      "synthetic": false,
+      "dataset": {
+        "rows": 1215,
+        "devices": {
+          "SB-GNSS-01": 1215
+        }
+      },
+      "model_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\lstm_displacement.pt",
+      "note": "真实 device_metric 时序训练；val 集按时间顺序切分，val_mae 单位与原始指标一致"
+    }
+  },
+  {
+    "jobId": "retrain-843313dd",
+    "modelId": "yolov8n-business",
+    "reason": "YOLO 真实训练链路冒烟（1 epoch，不覆盖线上 ONNX）",
+    "dataset": "disaster_v2",
+    "family": "YOLO 图像检测",
+    "epochs": 1,
+    "lr": null,
+    "batchSize": 32,
+    "allowSynthetic": false,
+    "params": {
+      "epochs": 1,
+      "device": "cpu",
+      "imgsz": 160,
+      "noPlots": true,
+      "exportOnnx": false,
+      "workers": 0,
+      "batchSize": 32
+    },
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "progressNote": "训练完成，模型文件已更新",
+    "createdAt": "2026-12-18T00:26:37.364207+00:00",
+    "startedAt": "2026-12-18T00:26:37.395166+00:00",
+    "finishedAt": "2026-12-18T00:26:58.409467+00:00",
+    "logs": [
+      "[2026-12-18T00:26:37.395852+00:00] 任务启动：model=yolov8n-business reason=YOLO 真实训练链路冒烟（1 epoch，不覆盖线上 ONNX）",
+      "dataset=disaster_v2（disaster-v2 真实标注数据集（770 图 / 2632 框））",
+      "[runner] family=YOLO 图像检测 cmd=E:\\Projects\\DisasterGuard\\ai-service\\scripts\\training\\train_crack_yolo.py --data E:\\Projects\\DisasterGuard\\ai-service\\datasets\\disaster-v2 --model E:\\Projects\\DisasterGuard\\ai-service\\models\\pretrained\\yolov8n.pt --epochs 1 --imgsz 160 --batch 32 --workers 0 --device cpu --project E:\\Projects\\DisasterGuard\\ai-service\\runs\\detect --name job-retrain-843313dd --no-plots",
+      "stdout| Optimizer stripped from E:\\Projects\\DisasterGuard\\ai-service\\runs\\detect\\job-retrain-843313dd\\weights\\best.pt, 6.5MB",
+      "stdout| Validating E:\\Projects\\DisasterGuard\\ai-service\\runs\\detect\\job-retrain-843313dd\\weights\\best.pt...",
+      "stdout| Ultralytics 8.4.202  Python-3.12.7 torch-2.5.1+cpu CPU (13th Gen Intel Core i9-13980HX)",
+      "stdout| Model summary (fused): 73 layers, 3,132,950 parameters, 0 gradients, 8.6 GFLOPs",
+      "stdout| \u001b[K                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 50% ━━━━━━────── 1/2 1.5s/it 0.4s<1.5s",
+      "stdout| \u001b[K                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 2/2 2.5it/s 0.8s",
+      "stdout|                    all        106        272    0.00464      0.121    0.00181   0.000317",
+      "stdout|                  crack         73        102          0          0          0          0",
+      "stdout|              landslide         33        170    0.00928      0.241    0.00362   0.000633",
+      "stdout| Speed: 0.0ms preprocess, 3.8ms inference, 0.0ms loss, 1.0ms postprocess per image",
+      "stdout| [train] 训练结束，用时 0.3 分钟，最佳权重: E:\\Projects\\DisasterGuard\\ai-service\\runs\\detect\\job-retrain-843313dd\\weights\\best.pt",
+      "stdout| TRAIN_RESULT_JSON={\"status\": \"trained\", \"family\": \"yolo\", \"weights\": \"E:\\\\Projects\\\\DisasterGuard\\\\ai-service\\\\runs\\\\detect\\\\job-retrain-843313dd\\\\weights\\\\best.pt\", \"dataset\": \"E:\\\\Projects\\\\DisasterGuard\\\\ai-service\\\\datasets\\\\disaster-v2\", \"dataset_images\": {\"train\": 593, \"val\": 106, \"test\": 71}, \"classes\": [\"crack\", \"landslide\"], \"epochs\": 1, \"imgsz\": 160, \"batch\": 32, \"device\": \"cpu\", \"train_seconds\": 20.37, \"synthetic\": false, \"export_onnx\": false}",
+      "[2026-12-18T00:26:58.409467+00:00] 训练成功"
+    ],
+    "error": null,
+    "returncode": 0,
+    "result": {
+      "status": "trained",
+      "family": "yolo",
+      "weights": "E:\\Projects\\DisasterGuard\\ai-service\\runs\\detect\\job-retrain-843313dd\\weights\\best.pt",
+      "dataset": "E:\\Projects\\DisasterGuard\\ai-service\\datasets\\disaster-v2",
+      "dataset_images": {
+        "train": 593,
+        "val": 106,
+        "test": 71
+      },
+      "classes": [
+        "crack",
+        "landslide"
+      ],
+      "epochs": 1,
+      "imgsz": 160,
+      "batch": 32,
+      "device": "cpu",
+      "train_seconds": 20.37,
+      "synthetic": false,
+      "export_onnx": false
+    }
+  }
+]

@@ -1,1428 +1,577 @@
+<template>
+  <!-- 06 隐患核验（v7 设计稿 + 真实会签队列 / AI 研判 / 设备时序） -->
+  <div class="v7page">
+    <div class="stage" style="gap:14px">
+      <div class="ph">
+        <div>
+          <h1>隐患核验</h1>
+          <p>{{ pendingCount }} 条待核验　·　已核验 {{ verifiedCount }} 条　·　会签转派 {{ transferCount }} 条　·　AI 初筛置信度 ≥ 0.85 自动通过</p>
+        </div>
+        <div class="sp"></div>
+        <div class="seg">
+          <span :class="{ on: tab === 'pending' }" @click="tab = 'pending'">待核验 {{ pendingCount }}</span>
+          <span :class="{ on: tab === 'verified' }" @click="tab = 'verified'">已核验 {{ verifiedCount }}</span>
+          <span :class="{ on: tab === 'transfer' }" @click="tab = 'transfer'">会签转派 {{ transferCount }}</span>
+        </div>
+      </div>
+
+      <div class="v7err" v-if="error"><span>数据加载失败：{{ error }}</span><a class="lnk" @click="reload">重试</a></div>
+
+      <!-- 单一工作面：队列 / 证据 / 结论 -->
+      <div class="panel" style="flex:1;min-height:0;display:grid;grid-template-columns:264px 1fr 292px;gap:0;overflow:hidden">
+        <!-- 左：核验队列 -->
+        <div style="display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)">
+          <div style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--line)">
+            <b style="font-size:13px;font-weight:600">{{ tabLabel }}队列</b><span style="font-size:11.5px;color:var(--ink3)">{{ queue.length }} 条 · 按风险排序</span>
+          </div>
+          <div class="scrolly" style="flex:1;min-height:0">
+            <div v-if="!queue.length" class="v7empty" style="min-height:160px"><b>该状态下暂无记录</b></div>
+            <div
+              v-for="it in queue"
+              :key="it.id"
+              style="padding:12px 16px;border-bottom:1px solid #1B2023;cursor:pointer"
+              :style="selectedId === it.id ? { borderLeft: '3px solid ' + riskColor(it.riskLevel), background: 'linear-gradient(90deg,rgba(242,114,93,.14),rgba(242,114,93,.02) 70%)', paddingLeft: '13px' } : {}"
+              @click="selectedId = it.id"
+            >
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <input
+                  v-if="tab === 'pending'"
+                  type="checkbox"
+                  :checked="checkedIds.includes(it.id)"
+                  style="flex:none;accent-color:#2EC4A6;cursor:pointer"
+                  @click.stop="toggleCheck(it.id)"
+                />
+                <b style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1" :style="{ fontWeight: selectedId === it.id ? 600 : 500 }">{{ it.hazardName || it.title }}</b>
+                <span class="bd" :class="riskTone(it.riskLevel)">{{ it.riskLevel || '关注' }}</span>
+              </div>
+              <div class="mono" style="font-size:11.5px;color:var(--ink3);margin-top:4px">{{ it.eventCode }}</div>
+              <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap">
+                <span class="bd" :class="stateBadge(it.state).tone">{{ stateBadge(it.state).label }}</span>
+                <span class="bd" :class="it.assignee ? 'g' : 'k'">{{ it.assignee ? '已认领' : '待认领' }}</span>
+                <span v-if="it.transferred" class="bd i">已转派 {{ it.transferredTo || '' }}</span>
+              </div>
+            </div>
+          </div>
+          <div style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line)">
+            <span style="font-size:12px;color:var(--ink3)">已勾选 {{ checkedIds.length }} 条</span>
+            <a class="lnk" @click="batchConfirm">批量通过</a>
+          </div>
+        </div>
+
+        <!-- 中：证据链 -->
+        <div style="display:flex;flex-direction:column;min-height:0;min-width:0">
+          <template v-if="!selected">
+            <div class="v7empty"><b>请选择左侧核验项</b><span>查看证据链并提交核验结论</span></div>
+          </template>
+          <template v-else>
+            <div style="flex:none;display:flex;align-items:center;gap:8px;padding:13px 18px;border-bottom:1px solid var(--line)">
+              <span style="width:3px;height:13px;border-radius:2px;background:var(--green2)"></span>
+              <b style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">证据链 · {{ selected.hazardName || selected.title }}</b>
+              <span style="font-size:11.5px;color:var(--ink3);flex:none">4 类 · 已齐 {{ evidenceReady }} 项</span>
+              <a class="lnk" style="margin-left:auto;flex:none" @click="openHazard">查看灾害点 →</a>
+            </div>
+            <div style="flex:1;min-height:0;display:grid;grid-template-columns:1.08fr 1fr">
+              <!-- 现场影像 -->
+              <div style="position:relative;overflow:hidden;border-right:1px solid var(--line)">
+                <div style="position:absolute;inset:0;background:url('/v7-terrain.jpg') 42% 50%/cover no-repeat"></div>
+                <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,12,.25),rgba(6,10,12,.55))"></div>
+                <div style="position:absolute;left:14px;top:14px;display:flex;gap:6px;flex-wrap:wrap">
+                  <span class="bd g" style="background:rgba(9,18,16,.85)">现场照片 · {{ attachmentCount }} 张</span>
+                  <span class="bd k" style="background:rgba(9,12,13,.75)">{{ selected.hazardCode }}</span>
+                  <span class="bd k" style="background:rgba(9,12,13,.75)">{{ hazardTypeName(selected.hazardType) }}</span>
+                </div>
+                <div v-if="!attachmentCount" style="position:absolute;left:0;right:0;top:45%;text-align:center;font-size:12.5px;color:rgba(255,255,255,.72);text-shadow:0 1px 3px #000">该隐患点暂无已上传现场照片</div>
+                <div style="position:absolute;left:0;right:0;bottom:0;padding:12px 14px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:#fff;white-space:nowrap">
+                  <span style="overflow:hidden;text-overflow:ellipsis">{{ hazard?.threatObject || selected.title }}</span>
+                  <span class="mono" style="font-size:11px;opacity:.8">{{ fmtMd(selected.discoveredAt) }} 发现</span>
+                </div>
+              </div>
+              <!-- 证据清单 -->
+              <div class="scrolly" style="display:flex;flex-direction:column;min-height:0">
+                <div style="flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 18px 10px;border-bottom:1px solid #1B2023">
+                  <div style="flex:none;display:flex;justify-content:space-between;align-items:center">
+                    <b style="font-size:13px;font-weight:600">{{ metricLabel }}曲线</b>
+                    <span class="bd" :class="metricSeries.length ? 'g' : 'k'">{{ metricSeries.length ? '已传' : '缺失' }}</span>
+                  </div>
+                  <svg id="chart-ev" style="width:100%;flex:1;min-height:140px;margin-top:6px"></svg>
+                  <div class="mono" style="flex:none;font-size:11.5px;color:var(--ink3);white-space:nowrap">
+                    <template v-if="metricSeries.length">最新 {{ metricSeries[metricSeries.length - 1] }} {{ metricUnit }} · 样本 {{ metricSeries.length }} 期<template v-if="threshold != null"> · 阈值 {{ threshold }}{{ metricUnit }}</template></template>
+                    <template v-else>该点位暂未接入监测设备或无时序读数</template>
+                  </div>
+                  <div style="flex:none;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #1B2023;padding-top:10px;margin-top:10px">
+                    <div><div style="font-size:11.5px;color:var(--ink3)">当前值</div><div class="mono" style="font-size:13px;font-weight:500;margin-top:2px">{{ metricSeries.length ? metricSeries[metricSeries.length - 1] + ' ' + metricUnit : '—' }}</div></div>
+                    <div style="border-left:1px solid #1B2023;padding-left:12px"><div style="font-size:11.5px;color:var(--ink3)">序列均值</div><div class="mono" style="font-size:13px;font-weight:500;margin-top:2px">{{ metricAvg }}</div></div>
+                    <div style="border-left:1px solid #1B2023;padding-left:12px"><div style="font-size:11.5px;color:var(--ink3)">超限状态</div><div class="mono" :class="metricOver ? 'c-r' : ''" style="font-size:13px;font-weight:500;margin-top:2px">{{ threshold == null ? '未设阈值' : metricOver ? '已超限' : '未超限' }}</div></div>
+                  </div>
+                </div>
+                <div style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid #1B2023">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;font-weight:600">监测原始读数</b><span class="bd" :class="metricSeries.length ? 'g' : 'k'">{{ metricSeries.length ? '已传' : '缺失' }}</span></div>
+                    <div style="font-size:11.5px;color:var(--ink3);margin-top:4px">{{ device ? deviceTypeName(device.type) + ' · ' + device.deviceCode : '无关联设备' }}<template v-if="device"> · {{ device.state }}</template></div>
+                  </div>
+                  <div class="mono" style="font-size:20px;font-weight:500;white-space:nowrap">{{ metricSeries.length }}<span style="font-size:11.5px;color:var(--ink3);margin-left:4px;font-weight:400">条</span></div>
+                </div>
+                <div style="flex:none;padding:11px 18px;border-bottom:1px solid #1B2023">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <b style="font-size:13px;font-weight:600">认领与会签</b>
+                    <span class="bd" :class="selected.assignee ? 'g' : 'y'">{{ selected.assignee ? '已认领' : '待认领' }}</span>
+                  </div>
+                  <div style="display:flex;gap:18px;margin-top:8px;font-size:12.5px;flex-wrap:wrap">
+                    <span v-if="selected.assignee" style="display:inline-flex;align-items:center;gap:6px;color:var(--ink2)"><span style="width:20px;height:20px;border-radius:50%;background:var(--tint);color:var(--green2);display:inline-grid;place-items:center;font-size:10.5px">{{ (selected.assignee || '?')[0].toUpperCase() }}</span>{{ selected.assignee }} 已认领 <s class="mono" style="font-size:11px;color:var(--ink3);text-decoration:none">{{ fmtMd(selected.updatedAt) }}</s></span>
+                    <span v-else style="display:inline-flex;align-items:center;gap:6px;color:var(--ink3)">尚无人员认领</span>
+                    <span v-if="selected.transferred" style="color:var(--ink2)">已转派 → {{ selected.transferredTo }}</span>
+                  </div>
+                </div>
+                <div style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:11px 18px" :style="hazard?.lastInspectionAt ? '' : 'background:rgba(242,114,93,.05)'">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;font-weight:600">历史巡检</b><span class="bd" :class="hazard?.lastInspectionAt ? 'g' : 'r'">{{ hazard?.lastInspectionAt ? '已有' : '缺失' }}</span></div>
+                    <div style="font-size:11.5px;color:var(--ink3);margin-top:4px">{{ hazard?.lastInspectionAt ? '最近巡检 ' + fmtMd(hazard.lastInspectionAt) : '同点位历史巡检记录尚未上传' }}</div>
+                  </div>
+                  <a class="lnk" @click="openHazard">查看 →</a>
+                </div>
+              </div>
+            </div>
+            <!-- AI 初筛条 -->
+            <div style="flex:none;display:flex;align-items:center;gap:14px;padding:11px 18px;border-top:1px solid var(--line)">
+              <span style="width:30px;height:30px;border-radius:7px;background:linear-gradient(160deg,#2B3350,#1B2133);border:1px solid #3C4870;display:grid;place-items:center;font-size:11.5px;font-weight:600;color:#B9C6F5;flex:none">AI</span>
+              <span style="font-size:12.5px;color:var(--ink3);flex:none">初筛结论</span>
+              <b style="font-size:13px;font-weight:500;flex:none">建议 <span :class="aiRiskTone">{{ aiRiskText }}</span></b>
+              <div style="flex:1;height:4px;border-radius:2px;background:#1E2326;overflow:hidden;margin-left:6px"><u :style="{ width: Math.round(aiConfidence * 100) + '%' }" style="display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#2BBEA0,#8AA6F0)"></u></div>
+              <span class="mono" style="font-size:17px;font-weight:600;flex:none">{{ aiConfidence.toFixed(2) }}</span>
+              <span class="mono" style="font-size:11px;color:var(--ink3);flex:none">{{ ai?.model || 'AI 未研判' }}<template v-if="ai?.riskScore != null"> · 分 {{ Number(ai.riskScore).toFixed(1) }}</template></span>
+            </div>
+          </template>
+        </div>
+
+        <!-- 右：核验结论 -->
+        <div style="display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)">
+          <div style="flex:none;display:flex;align-items:center;gap:8px;padding:13px 18px;border-bottom:1px solid var(--line)">
+            <span style="width:3px;height:13px;border-radius:2px;background:var(--green2)"></span>
+            <b style="font-size:13px;font-weight:600">核验结论</b>
+            <span style="font-size:11.5px;color:var(--ink3)">{{ selected ? (selected.assignee ? '待提交' : '请先认领') : '—' }}</span>
+          </div>
+          <template v-if="selected">
+            <div style="flex:none;padding:2px 18px 0">
+              <div style="display:flex;justify-content:space-between;align-items:center;height:44px;border-bottom:1px solid #1B2023;font-size:13px;gap:10px"><span style="color:var(--ink3);flex:none">隐患</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ selected.hazardName || selected.title }}</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;height:44px;border-bottom:1px solid #1B2023;font-size:13px"><span style="color:var(--ink3)">上报等级</span><span class="bd" :class="riskTone(selected.riskLevel)">{{ selected.riskLevel || '关注' }}</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;height:44px;border-bottom:1px solid #1B2023;font-size:13px"><span style="color:var(--ink3)">来源</span><span>{{ selected.source === 'AI_AUTO' ? 'AI 自动识别' : '人工上报' }}</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;height:44px;border-bottom:1px solid #1B2023;font-size:13px"><span style="color:var(--ink3)">区县</span><span>{{ regionName(selected.regionCode) }}</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;height:44px;border-bottom:1px solid #1B2023;font-size:13px"><span style="color:var(--ink3)">最近更新</span><span class="mono">{{ fmtMd(selected.updatedAt) }}</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;height:44px;border-bottom:1px solid #1B2023;font-size:13px"><span style="color:var(--ink3)">会签人</span><span>{{ selected.assignee || '未认领' }}</span></div>
+            </div>
+            <div style="flex:1;min-height:0;padding:14px 18px 0;display:flex;flex-direction:column">
+              <div style="font-size:12px;color:var(--ink3);margin-bottom:6px">核验意见</div>
+              <textarea
+                v-model="opinion"
+                class="v7ov-in"
+                rows="4"
+                style="flex:none;resize:none;line-height:1.7"
+                placeholder="填写核验意见（通过核验时一并写入）"
+                :disabled="!isPendingSelected"
+              ></textarea>
+              <div v-if="!isPendingSelected" style="font-size:11.5px;color:var(--ink3);margin-top:8px">该记录已{{ stateBadge(selected.state).label }}，仅可查看。</div>
+            </div>
+            <div style="flex:none;padding:14px 18px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px">
+              <template v-if="isPendingSelected">
+                <!-- 待确认（DETECTED）必须先认领进入确认中，才能通过/退回/转派；不能凭历史残留的 assignee 判断 -->
+                <template v-if="selected.state === 'DETECTED'">
+                  <span class="btn" style="width:100%" @click="claimSelected">认领并核验</span>
+                </template>
+                <template v-else>
+                  <span class="btn" style="width:100%" @click="confirmSelected">通过核验</span>
+                  <div style="display:flex;gap:10px">
+                    <span class="btn gh" style="flex:1" @click="rejectSelected">退回补证</span>
+                    <span class="btn gh" style="flex:1" @click="openTransfer">转派</span>
+                  </div>
+                </template>
+              </template>
+              <span v-else class="bd g" style="height:32px;padding:0 12px;font-size:12.5px;justify-content:center">已核验 · {{ stateBadge(selected.state).label }}</span>
+              <div style="font-size:11.5px;color:var(--ink3);text-align:center;margin-top:2px">提交后写入审计日志并通知上报人</div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- 转派 -->
+    <V7Modal :open="transferOpen" title="转派核验" :width="440" @close="transferOpen = false">
+      <div class="v7ov-row"><span>转派给</span>
+        <select v-model="transferTo">
+          <option value="">请选择核验人</option>
+          <option v-for="u in users" :key="u.id" :value="u.username">{{ u.realName || u.username }}（{{ u.username }} · {{ u.roleCode }}）</option>
+        </select>
+      </div>
+      <div class="v7ov-row"><span>转派说明</span><input v-model="transferReason" class="v7ov-in" placeholder="如：需属地核验员现场复核" /></div>
+      <p v-if="transferError" style="color:#FF9785;font-size:12.5px;margin:4px 0 0">{{ transferError }}</p>
+      <template #footer>
+        <button class="v7ov-btn gh" type="button" @click="transferOpen = false">取消</button>
+        <button class="v7ov-btn" type="button" :disabled="saving" @click="submitTransfer">确认转派</button>
+      </template>
+    </V7Modal>
+  </div>
+</template>
+
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import {
-  AlertTriangle,
-  Bot,
-  Check,
-  ChevronRight,
-  Clock,
-  ClipboardCheck,
-  History,
-  MapPin,
-  RefreshCw,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  ThumbsDown,
-  UserPlus,
-  Wind,
-  X,
-} from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { dashboardApi } from '../../services/dashboardApi'
-import { hasPermission, getAuthUser } from '../../stores/auth'
-import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
-import SkeletonBar from '../../components/common/SkeletonBar.vue'
-import { waitForSkeleton } from '../../utils/uiTiming'
-import { createVisibilityAwareInterval } from '../../utils/visibilityPolling'
-import { normalizeHazardType } from '../../utils/hazardTypes'
-import { warningLevelTone } from '../../utils/warningLevel'
+import { v7Confirm, v7Ask } from '../../composables/useV7Ui'
+import V7Modal from '../../components/v7/V7Modal.vue'
+import { drawSeriesChart, bindChartResize } from '../../utils/v7Charts'
+import { getAuthUser, hasPermission } from '../../stores/auth'
+import { fmtMd, regionName, riskTone, hazardTypeName, deviceTypeName } from '../../utils/v7Format'
 
-const emit = defineEmits(['notify', 'open-task-modal', 'create-task'])
-defineProps({ searchTerm: { type: String, default: '' }, userRole: { type: String, default: 'admin' } })
-
-const route = useRoute()
+const emit = defineEmits(['notify'])
 const router = useRouter()
-const operator = getAuthUser() ?? { name: '李晨曦', role: 'admin' }
-const confirmDialogRef = ref(null)
 
-// 状态：待确认 / 已确认 / 已驳回 / 已转派 / 全部
-const filterStatus = ref('待确认')
-const filterType = ref('')
-const filterLevel = ref('')
-const searchKeyword = ref('')
 const loading = ref(true)
-const queue = ref({ items: [], total: 0, pending: 0 })
-const selected = ref(null)
-// 后端队列接口不一定回传 pending；缺失时按当前列表兜底，避免出现“共 9 条 · 待确认 0 条”。
-const pendingCount = computed(() => {
-  const reported = Number(queue.value.pending)
-  if (Number.isFinite(reported) && reported > 0) return reported
-  return (queue.value.items ?? []).filter((item) => item.status === '待确认').length
+const error = ref('')
+const allItems = ref([])
+const tab = ref('pending')
+const selectedId = ref(null)
+const checkedIds = ref([])
+const hazards = ref([])
+const devices = ref([])
+const users = ref([])
+const settings = ref({})
+const ai = ref(null)
+const hazardDetail = ref(null)
+const evidence = ref(null) // { device, metricCode, series }
+const opinion = ref('')
+const saving = ref(false)
+let stopResize = null
+
+const transferOpen = ref(false)
+const transferTo = ref('')
+const transferReason = ref('')
+const transferError = ref('')
+
+const operatorName = () => getAuthUser()?.realName || getAuthUser()?.username || 'admin'
+
+const METRIC_META = {
+  displacement_rate: { label: '位移速率', unit: 'mm/d' },
+  displacement_total: { label: '累计位移', unit: 'mm' },
+  tilt_angle: { label: '倾角', unit: '°' },
+  crack_width: { label: '裂缝宽度', unit: 'mm' },
+  soil_moisture: { label: '土壤含水率', unit: '%' },
+  pore_pressure: { label: '孔隙水压力', unit: 'kPa' },
+  water_level: { label: '水位', unit: 'm' },
+  flow_rate: { label: '流量', unit: 'm³/s' },
+  rainfall: { label: '雨量', unit: 'mm/h' },
+}
+
+function isPending(it) {
+  return it.state === 'DETECTED' || it.state === 'CONFIRMING'
+}
+const pendingList = computed(() => allItems.value.filter(isPending))
+const verifiedList = computed(() => allItems.value.filter((it) => !isPending(it)))
+const transferList = computed(() => allItems.value.filter((it) => it.transferred))
+const pendingCount = computed(() => pendingList.value.length)
+const verifiedCount = computed(() => verifiedList.value.length)
+const transferCount = computed(() => transferList.value.length)
+const tabLabel = computed(() => ({ pending: '待核验', verified: '已核验', transfer: '会签转派' }[tab.value]))
+
+const RISK_ORDER = { 高风险: 0, 中风险: 1, 低风险: 2, 关注: 3 }
+const queue = computed(() => {
+  const base = tab.value === 'pending' ? pendingList.value : tab.value === 'verified' ? verifiedList.value : transferList.value
+  return [...base].sort((a, b) => {
+    const ra = RISK_ORDER[a.riskLevel] ?? 9
+    const rb = RISK_ORDER[b.riskLevel] ?? 9
+    if (ra !== rb) return ra - rb
+    return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+  })
 })
-const detailLoading = ref(false)
-const detailSlow = ref(false)
-const detailContent = ref(null)
-const detailAnalysis = ref(null)
-const claimAction = reactive({ loading: false })
-const confirmAction = reactive({ loading: false })
-const rejectAction = reactive({ loading: false, reason: '' })
-const transferAction = reactive({ loading: false, toUser: '', reason: '' })
-const transferDialog = ref(false)
-const rejectDialog = ref(false)
-let pollTimer = null
-
-const statusTabs = [
-  { value: '待确认', label: '待确认', color: 'orange' },
-  { value: '已认领', label: '我已认领', color: 'blue' },
-  { value: '已确认', label: '已确认', color: 'green' },
-  { value: '已驳回', label: '已驳回', color: 'gray' },
-  { value: '已转派', label: '已转派', color: 'purple' },
-  { value: '',       label: '全部',   color: 'gray' },
-]
-
-const has = (perm) => hasPermission(operator.role, perm)
-
-const filteredItems = computed(() => {
-  let items = queue.value.items ?? []
-  const tab = filterStatus.value
-  if (tab === '待确认') {
-    // 后端已按「尚未给出结论」筛选过，这里不能再按 status 过滤，
-    // 否则同为「确认中」的已认领/已转派事件会被一并滤掉。
-  } else if (tab === '已认领') {
-    // 页签语义是「我已认领」：后端给出确认中的事件，这里再按当前用户二次筛选
-    items = items.filter((i) => i.status === '已认领' && i.assignee === operator.name)
-  } else if (tab) {
-    items = items.filter((i) => i.status === tab)
-  }
-  // 类型与等级后端不参与过滤，在前端按归一化后的字段筛选。
-  // R11 P1-F2：下拉是中文（滑坡/崩塌…），而队列项的 type 是英文码（landslide…），
-  // 直接 === 比较永远不命中。这里统一归一到英文码再比。
-  if (filterType.value) {
-    const wanted = normalizeHazardType(filterType.value)
-    items = items.filter((i) => normalizeHazardType(i.type) === wanted)
-  }
-  if (filterLevel.value) {
-    const wanted = filterLevel.value
-    // 等级存在两套中文词表（高风险/中风险 vs 高风险/关注/正常），做等价映射。
-    const same = (lv) => {
-      if (!lv) return false
-      if (lv === wanted) return true
-      if (wanted === '关注') return lv === '中风险'
-      if (wanted === '正常') return lv === '低风险'
-      if (wanted === '中风险') return lv === '关注'
-      return false
-    }
-    items = items.filter((i) => same(i.level))
-  }
-  return items
+const selected = computed(() => allItems.value.find((it) => it.id === selectedId.value) || null)
+const isPendingSelected = computed(() => selected.value && isPending(selected.value))
+const hazard = computed(() => {
+  if (!selected.value) return null
+  return hazards.value.find((h) => h.hazardCode === selected.value.hazardCode) || null
+})
+const attachmentCount = computed(() => {
+  const hd = hazardDetail.value
+  if (!hd) return 0
+  return (hd.attachments || []).length
 })
 
-const selectedHazard = computed(() => detailContent.value ?? selected.value)
+function riskColor(level) {
+  const t = riskTone(level)
+  return t === 'r' ? '#F2725D' : t === 'y' ? '#E2AE58' : '#2EC4A6'
+}
+const STATE_BADGE = {
+  DETECTED: { label: '待认领', tone: 'y' },
+  CONFIRMING: { label: '核验中', tone: 'i' },
+  CONFIRMED: { label: '已通过', tone: 'g' },
+  CLOSED: { label: '已关闭', tone: 'g' },
+  REJECTED: { label: '已驳回', tone: 'k' },
+  WARNING_ISSUED: { label: '已发预警', tone: 'y' },
+  EMERGENCY_ACTIVE: { label: '应急中', tone: 'r' },
+}
+function stateBadge(state) {
+  return STATE_BADGE[state] || { label: state || '—', tone: 'k' }
+}
 
-function canShowConfirmBtn(item) {
-  return has('confirmation:confirm') && (!item.assignee || item.assignee === operator.name)
-}
-function canClaim(item) {
-  return has('confirmation:claim') && !item.assignee && item.status === '待确认'
-}
-function canTransfer(item) {
-  return has('confirmation:transfer') && item.status === '待确认'
-}
-function canReject(item) {
-  return has('confirmation:reject') && (!item.assignee || item.assignee === operator.name)
+const metricCode = computed(() => evidence.value?.metricCode || null)
+const metricMeta = computed(() => METRIC_META[metricCode.value] || { label: metricCode.value || '监测', unit: '' })
+const metricLabel = computed(() => metricMeta.value.label)
+const metricUnit = computed(() => metricMeta.value.unit)
+const metricSeries = computed(() => evidence.value?.series || [])
+const metricAvg = computed(() => {
+  const s = metricSeries.value
+  if (!s.length) return '—'
+  const avg = s.reduce((a, b) => a + Number(b), 0) / s.length
+  return avg.toFixed(Math.abs(avg) >= 100 ? 1 : 2) + ' ' + metricUnit.value
+})
+const threshold = computed(() => {
+  if (metricCode.value === 'displacement_rate' && settings.value.displacementThreshold != null) return Number(settings.value.displacementThreshold)
+  if (metricCode.value === 'rainfall' && settings.value.rainfallThreshold != null) return Number(settings.value.rainfallThreshold)
+  return null
+})
+const metricOver = computed(() => threshold.value != null && metricSeries.value.length && Number(metricSeries.value[metricSeries.value.length - 1]) > threshold.value)
+const evidenceReady = computed(() => {
+  let n = 0
+  if (attachmentCount.value > 0) n++
+  if (metricSeries.value.length) n++
+  if (selected.value?.assignee) n++
+  if (hazard.value?.lastInspectionAt) n++
+  return n
+})
+
+const aiConfidence = computed(() => {
+  const v = ai.value?.confidence
+  return typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : 0
+})
+const aiRiskTone = computed(() => {
+  const lv = String(ai.value?.riskLevel || '')
+  if (lv === 'HIGH') return 'c-r'
+  if (lv === 'MEDIUM') return 'c-y'
+  return ''
+})
+const aiRiskText = computed(() => {
+  if (!ai.value) return `建议 ${selected.value?.riskLevel || '关注'} · 待人工核验`
+  const lv = { HIGH: '高风险', MEDIUM: '中风险', LOW: '低风险' }[ai.value.riskLevel] || ai.value.riskLevel || '—'
+  return `${lv} · ${ai.value.disasterType && ai.value.disasterType !== '待定' ? ai.value.disasterType : hazardTypeName(selected.value?.hazardType)}`
+})
+
+function redraw() {
+  const s = metricSeries.value
+  if (!s || s.length < 2) {
+    drawSeriesChart('chart-ev', { series: [], compact: true, emptyText: '暂无时序读数' })
+    return
+  }
+  drawSeriesChart('chart-ev', {
+    series: [{ values: s.map(Number), color: '#55DFC4' }],
+    threshold: threshold.value != null ? { value: threshold.value } : null,
+    compact: true,
+  })
 }
 
-async function loadQueue() {
-  const skeletonStart = performance.now()
-  loading.value = true
+function toggleCheck(id) {
+  const i = checkedIds.value.indexOf(id)
+  if (i >= 0) checkedIds.value.splice(i, 1)
+  else checkedIds.value.push(id)
+}
+
+function openHazard() {
+  if (hazard.value?.id) router.push(`/dashboard/hazards/${hazard.value.id}`)
+  else emit('notify', '未找到对应的灾害点档案')
+}
+
+async function loadSelected(it) {
+  if (!it) return
+  ai.value = null
+  hazardDetail.value = null
+  evidence.value = null
+  opinion.value = ''
   try {
-    const [data, aiList] = await Promise.all([
-      dashboardApi.getConfirmationQueue({
-        status: filterStatus.value || undefined,
-        keyword: searchKeyword.value || undefined,
-      }),
-      // AI 置信度与风险分数不在队列接口里，批量取一次落库的综合分析结果。
-      // 取不到只影响这两项展示，不影响队列本身，因此单独兜底。
-      dashboardApi.getAiComprehensiveAll?.().catch(() => []),
+    const [a, hd] = await Promise.all([
+      dashboardApi.getDisasterAssessment(it.hazardCode, { allowMock: false }).catch(() => null),
+      hazard.value ? dashboardApi.getHazardDetail(hazard.value.id).catch(() => null) : Promise.resolve(null),
     ])
-    const items = dashboardApi.attachAiScores(data?.items ?? [], aiList ?? [])
-    queue.value = { ...(data ?? {}), items, total: data?.total ?? items.length }
-    if (!selected.value && items.length) {
-      selectItem(items[0])
-    } else if (selected.value) {
-      // 同步刷新右侧详情
-      const fresh = items.find((i) => i.id === selected.value?.id)
-      if (fresh) selected.value = fresh
+    if (selectedId.value !== it.id) return
+    if (a) {
+      const ov = a.overall || {}
+      ai.value = {
+        ...a,
+        riskLevel: a.riskLevel ?? ov.riskLevel ?? null,
+        riskScore: a.riskScore ?? ov.riskScore ?? null,
+        confidence: Number(a.confidence ?? ov.confidence ?? 0),
+        model: a.model || ov.model || '',
+        disasterType: typeof a.disasterType === 'string' ? a.disasterType : (a.disasterType?.disasterType || a.disasterType?.label || ''),
+      }
+    } else {
+      ai.value = null
+    }
+    hazardDetail.value = hd || null
+    opinion.value = (Array.isArray(a?.suggestedActions) && a.suggestedActions[0]) || ''
+    // 找该点位关联设备并取真实时序
+    const dev = devices.value.find((d) => d.hazardCode === it.hazardCode) || null
+    if (dev) {
+      const dd = await dashboardApi.getDeviceDetail(dev.id).catch(() => null)
+      if (selectedId.value !== it.id) return
+      const m = dd?.metrics?.[0] || null
+      evidence.value = m ? { device: dev, metricCode: m.metricCode, series: (m.series || []).map(Number) } : { device: dev, metricCode: null, series: [] }
+    }
+    redraw()
+  } catch {
+    /* 证据缺失按空态展示 */
+  }
+}
+
+watch(selectedId, (id) => {
+  const it = allItems.value.find((x) => x.id === id)
+  if (it) loadSelected(it)
+})
+watch(queue, (list) => {
+  if (!list.length) {
+    selectedId.value = null
+    return
+  }
+  if (!list.some((x) => x.id === selectedId.value)) selectedId.value = list[0].id
+})
+
+async function reload() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [q, hz, dv, us, cfg] = await Promise.all([
+      dashboardApi.getConfirmationQueue({ status: '全部', page: 1, size: 100 }),
+      dashboardApi.getHazards({ page: 1, size: 200 }).catch(() => ({})),
+      dashboardApi.getDevices({ page: 1, size: 100 }).catch(() => ({})),
+      hasPermission(getAuthUser()?.role, 'users:view')
+        ? dashboardApi.getUsers({ page: 1, size: 100 }).catch(() => ({}))
+        : Promise.resolve({}),
+      hasPermission(getAuthUser()?.role, 'settings:view')
+        ? dashboardApi.getSystemSettings().catch(() => ({}))
+        : Promise.resolve({}),
+    ])
+    allItems.value = q?.items ?? q?.records ?? []
+    hazards.value = hz?.list ?? hz?.items ?? hz?.records ?? []
+    devices.value = dv?.list ?? dv?.items ?? dv?.records ?? []
+    users.value = us?.list ?? us?.items ?? us?.records ?? []
+    settings.value = cfg || {}
+    checkedIds.value = checkedIds.value.filter((id) => allItems.value.some((it) => it.id === id && isPending(it)))
+    const cur = queue.value
+    if (cur.length) {
+      const focus = cur.find((x) => x.id === selectedId.value) || cur[0]
+      selectedId.value = focus.id
+      await loadSelected(focus)
+    } else {
+      selectedId.value = null
     }
   } catch (e) {
-    emit('notify', e.message ?? '加载待确认队列失败')
+    error.value = e?.message || '未知错误'
   } finally {
-    await waitForSkeleton(skeletonStart)
     loading.value = false
   }
 }
 
-let detailRequestId = 0
-
-/**
- * 按业务编码取灾害详情：GET /api/hazards/{id} 只接受数字主键，而确认队列项只有
- * hazardCode（id 是统一事件主键，不能当灾害 id 用）。这里先按编码反查数字 id 再取详情，
- * 查不到返回 null，由 selectItem 回退到队列项自带字段。
- */
-async function fetchHazardDetailByCode(code) {
-  if (!code) return null
-  const value = String(code).trim()
-  // 后端 keyword 只匹配名称/类型/负责人/状态，不匹配 hazardCode；先按 keyword 查，
-  // 未命中再拉一页列表按编码精确匹配兜底。
-  let list = (await dashboardApi.getHazards({ keyword: value, page: 1, size: 200 }))?.list ?? []
-  if (!list.some((it) => it.hazardCode === value)) {
-    list = (await dashboardApi.getHazards({ page: 1, size: 200 }))?.list ?? []
-  }
-  const hit = list.find((it) => it.hazardCode === value)
-  return hit?.id != null ? dashboardApi.getHazardDetail(hit.id) : null
-}
-
-async function selectItem(item) {
-  const requestId = ++detailRequestId
-  selected.value = item
-  detailContent.value = item
-  detailAnalysis.value = null
-  detailLoading.value = true
-  detailSlow.value = false
-  // AI 评估偶发慢于 8s；3s 先给出可操作提示，8s 释放 loading，避免永久转圈。
-  const slowHintTimer = setTimeout(() => {
-    if (requestId === detailRequestId) detailSlow.value = true
-  }, 3000)
-  const slowTimer = setTimeout(() => {
-    if (requestId === detailRequestId) detailLoading.value = false
-  }, 8000)
+async function claimSelected() {
+  const it = selected.value
+  if (!it || saving.value) return
+  saving.value = true
   try {
-    const [assessment, hazard] = await Promise.allSettled([
-      dashboardApi.getDisasterAssessment(item.hazardCode, { allowMock: false }),
-      fetchHazardDetailByCode(item.hazardCode),
-    ])
-    if (requestId !== detailRequestId || selected.value?.id !== item.id) return
-    detailAnalysis.value = assessment.status === 'fulfilled' ? assessment.value : null
-    detailContent.value = hazard.status === 'fulfilled' ? hazard.value ?? item : item
-  } finally {
-    clearTimeout(slowHintTimer)
-    clearTimeout(slowTimer)
-    if (requestId === detailRequestId) {
-      detailLoading.value = false
-      detailSlow.value = false
-    }
-  }
-}
-
-/**
- * 执行会签类操作并统一处理失败反馈。
- *
- * <p>这四个操作用 `.catch(() => null)` 吞掉后端异常后仍继续改本地状态，
- * 导致后端拒绝（比如"仅允许认领待确认状态的事件"）时界面照样显示"已认领"，
- * 值班员会据此误判任务已闭环而漏做处置。这里改为：只有后端明确返回成功
- * 才更新本地状态，失败时保留原状态并提示后端给出的原因。
- *
- * @param {() => Promise<any>} apiCall 后端接口调用
- * @param {string} actionLabel 操作名称，用于错误提示
- * @returns {Promise<object|null>} 后端返回的业务数据；失败时为 null
- */
-async function runConfirmationAction(apiCall, actionLabel) {
-  try {
-    const res = await apiCall()
-    // 后端四个接口成功时都会带非空 data；拿不到数据说明接口未按约定实现，不能当作成功。
-    if (res === undefined || res === null) {
-      emit('notify', `${actionLabel}失败：接口未返回结果`)
-      return null
-    }
-    return res
+    await dashboardApi.claimConfirmation(it.id, operatorName())
+    emit('notify', `已认领：${it.hazardName || it.title}`)
   } catch (e) {
-    emit('notify', `${actionLabel}失败：${e?.message ?? e}`)
-    return null
-  }
-}
-
-async function claim(item) {
-  if (!item) return
-  claimAction.loading = true
-  try {
-    const res = await runConfirmationAction(
-      () => dashboardApi.claimConfirmation(item.id, operator.name),
-      '认领'
-    )
-    // 失败时保持原状态，等待用户重试
-    if (!res) return
-    item.assignee = res.assignedTo ?? operator.name
-    item.status = '已认领'
-    emit('notify', `已认领 ${item.name}`)
+    emit('notify', `认领失败：${e?.message || e}`)
   } finally {
-    claimAction.loading = false
+    saving.value = false
   }
+  await reload()
 }
 
-async function confirm(item) {
-  if (!item) return
-  const ok = await confirmDialogRef.value?.show({
-    title: '确认灾害',
-    message: `确认将"${item.name}"纳入正式灾害事件？确认后将进入预警创建环节。`,
-    confirmText: '确认',
-    cancelText: '取消',
-    isDanger: true
-  })
+async function confirmSelected() {
+  const it = selected.value
+  if (!it || saving.value) return
+  const ok = await v7Confirm({ title: '通过核验', text: `确认「${it.hazardName || it.title}」核验通过？通过后可据此发布预警。`, ok: '通过核验' })
   if (!ok) return
-  confirmAction.loading = true
+  saving.value = true
   try {
-    const res = await runConfirmationAction(
-      () => dashboardApi.confirmHazard(item.id, { operator: operator.name }),
-      '确认'
-    )
-    // 失败时状态保持"已认领"，用户可稍后重试
-    if (!res) return
-    item.status = '已确认'
-    emit('notify', `已确认 ${item.name}，可创建预警`)
+    await dashboardApi.confirmHazard(it.id, { operator: operatorName(), opinion: opinion.value.trim() })
+    emit('notify', `已通过核验：${it.hazardName || it.title}`)
+  } catch (e) {
+    emit('notify', `提交失败：${e?.message || e}`)
   } finally {
-    confirmAction.loading = false
+    saving.value = false
   }
+  await reload()
 }
 
-function openReject(item) {
-  if (!item) return
-  rejectAction.reason = ''
-  rejectDialog.value = true
-}
-
-async function submitReject() {
-  if (!selected.value) return
-  if (!rejectAction.reason.trim()) return emit('notify', '请填写驳回原因')
-  rejectAction.loading = true
+async function rejectSelected() {
+  const it = selected.value
+  if (!it || saving.value) return
+  const reason = await v7Ask({ title: '退回补证', label: '退回原因', placeholder: '请说明需要补充的证据', value: opinion.value, ok: '退回', multiline: true })
+  if (reason == null) return
+  saving.value = true
   try {
-    const res = await runConfirmationAction(
-      () => dashboardApi.rejectHazard(selected.value.id, { reason: rejectAction.reason, operator: operator.name }),
-      '驳回'
-    )
-    // 失败时保留弹窗，让用户修正原因后重试
-    if (!res) return
-    selected.value.status = '已驳回'
-    emit('notify', '已驳回该 AI 推断')
-    rejectDialog.value = false
+    await dashboardApi.rejectHazard(it.id, { reason, operator: operatorName() })
+    emit('notify', `已退回：${it.hazardName || it.title}`)
+  } catch (e) {
+    emit('notify', `退回失败：${e?.message || e}`)
   } finally {
-    rejectAction.loading = false
+    saving.value = false
   }
+  await reload()
 }
 
-function openTransfer(item) {
-  if (!item) return
-  transferAction.toUser = ''
-  transferAction.reason = ''
-  transferDialog.value = true
+function openTransfer() {
+  transferTo.value = ''
+  transferReason.value = ''
+  transferError.value = ''
+  transferOpen.value = true
 }
 
 async function submitTransfer() {
-  if (!selected.value) return
-  if (!transferAction.toUser.trim()) return emit('notify', '请选择转派对象')
-  transferAction.loading = true
+  const it = selected.value
+  if (!it) return
+  if (!transferTo.value) return (transferError.value = '请选择转派对象')
+  saving.value = true
+  transferError.value = ''
   try {
-    const res = await runConfirmationAction(
-      () => dashboardApi.transferConfirmation(selected.value.id, transferAction.toUser, transferAction.reason),
-      '转派'
-    )
-    // 失败时保留弹窗，让用户重试
-    if (!res) return
-    selected.value.status = '已转派'
-    selected.value.assignee = res.toUser ?? transferAction.toUser
-    emit('notify', `已转派给 ${transferAction.toUser}`)
-    transferDialog.value = false
+    await dashboardApi.transferConfirmation(it.id, transferTo.value, transferReason.value.trim() || '转派核验')
+    emit('notify', `已转派给 ${transferTo.value}`)
+    transferOpen.value = false
+  } catch (e) {
+    transferError.value = e?.message || '转派失败'
   } finally {
-    transferAction.loading = false
+    saving.value = false
   }
+  await reload()
 }
 
-function goCreateWarning(item) {
-  // 跳转至预警创建页，传入 hazardCode 作为预填
-  router.push({ path: '/dashboard/warnings/create', query: { hazardCode: item.hazardCode, name: item.name } })
-}
-
-function viewFullDetail(item) {
-  // 队列项的 id 是统一事件主键，不是灾害主键；优先取 hazardId（后端若补充），
-  // 否则传业务编码 hazardCode，由 HazardDetailPage 反查数字 id，避免 400。
-  const target = item?.hazardId ?? item?.hazardCode
-  if (!target) return emit('notify', '缺少灾害点标识，无法查看完整详情')
-  router.push({ path: `/dashboard/hazards/${target}`, query: { from: 'workbench' } })
-}
-
-function relativeTime(iso) {
-  if (!iso) return '—'
-  const diff = Date.now() - new Date(iso).getTime()
-  if (diff < 60_000) return `${Math.floor(diff / 1000)} 秒前`
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`
-  return `${Math.floor(diff / 86_400_000)} 天前`
-}
-
-function severityColor(level) {
-  if (!level) return 'gray'
-  const text = String(level)
-  // 预警等级（红/橙/黄/蓝预警）与风险/健康等级（极高/高/中/低）是两套词表，
-  // 先按预警等级精确判定，避免「橙色预警」被 '高' 分支误判成 red。
-  if (/[红橙黄蓝]/.test(text)) return warningLevelTone(text)
-  if (text.includes('高')) return 'red'
-  if (text.includes('中')) return 'yellow'
-  if (text.includes('低') || text.includes('关注')) return 'blue'
-  return 'gray'
-}
-
-watch(filterStatus, () => loadQueue())
-watch(() => route.query?.id, (id) => {
-  if (id) {
-    const target = queue.value.items.find((i) => String(i.id) === String(id))
-    if (target) selectItem(target)
+async function batchConfirm() {
+  const ids = [...checkedIds.value]
+  if (!ids.length) return emit('notify', '请先在待核验队列中勾选要批量通过的记录')
+  const ok = await v7Confirm({ title: '批量通过', text: `确认批量通过 ${ids.length} 条核验记录？`, ok: '批量通过' })
+  if (!ok) return
+  let success = 0
+  let fail = 0
+  for (const id of ids) {
+    try {
+      // 待确认记录需先认领进入「确认中」，否则后端会拒绝直接确认
+      const it = allItems.value.find((x) => x.id === id)
+      if (it && it.state === 'DETECTED') {
+        await dashboardApi.claimConfirmation(id, operatorName())
+      }
+      await dashboardApi.confirmHazard(id, { operator: operatorName() })
+      success++
+    } catch {
+      fail++
+    }
   }
-})
+  emit('notify', `批量通过完成：成功 ${success} 条${fail ? '，失败 ' + fail + ' 条' : ''}`)
+  checkedIds.value = []
+  await reload()
+}
 
 onMounted(async () => {
-  await loadQueue()
-  if (route.query?.id) {
-    const target = queue.value.items.find((i) => String(i.id) === String(route.query.id))
-    if (target) selectItem(target)
-  }
-  // 待确认工作台 30s 自动刷新；页面隐藏时暂停，恢复后补一次
-  pollTimer = createVisibilityAwareInterval(loadQueue, 30_000)
+  await reload()
+  stopResize = bindChartResize(redraw)
 })
-
 onBeforeUnmount(() => {
-  pollTimer?.stop()
-  pollTimer = null
+  if (stopResize) {
+    stopResize()
+    stopResize = null
+  }
 })
 </script>
-
-<template>
-  <div class="workbench-shell">
-    <!-- 参考版式摘要条：待确认 / 队列总数 / 一键处理 -->
-    <div class="ref-summary wb-summary">
-      <div class="ref-summary__stat">
-        <span class="ref-summary__label">待确认</span>
-        <span class="ref-summary__value">
-          {{ pendingCount }}<span class="ref-summary__unit">条</span>
-        </span>
-      </div>
-      <div class="ref-summary__divider" aria-hidden="true"></div>
-      <div class="ref-summary__stat">
-        <span class="ref-summary__label">队列总数</span>
-        <span class="ref-summary__value">
-          {{ queue.total ?? queue.items.length }}<span class="ref-summary__unit">条</span>
-        </span>
-      </div>
-      <div class="ref-summary__spacer" aria-hidden="true"></div>
-      <button
-        type="button"
-        class="ref-cta"
-        :disabled="!filteredItems.length"
-        @click="filteredItems[0] && selectItem(filteredItems[0])"
-      >
-        <ClipboardCheck :size="16" aria-hidden="true" />
-        处理首条待确认
-      </button>
-    </div>
-
-    <!-- 待确认队列 -->
-    <section class="panel queue-panel" data-tier="m2">
-      <header class="panel-head">
-        <div>
-          <h2><ClipboardCheck :size="18" />待确认队列</h2>
-        </div>
-        <button class="icon-btn" :title="'刷新'" @click="loadQueue" :disabled="loading">
-          <RefreshCw :size="16" :class="{ spin: loading }" />
-        </button>
-      </header>
-
-      <div class="status-tabs">
-        <button
-          v-for="t in statusTabs"
-          :key="t.label"
-          class="tab-btn"
-          :class="{ active: (filterStatus === t.value) || (t.value === '' && !filterStatus) }"
-          @click="filterStatus = t.value"
-        >{{ t.label }}</button>
-      </div>
-
-      <div class="filter-row">
-        <select v-model="filterType" aria-label="按灾害类型筛选">
-          <option value="">全部类型</option>
-          <option>滑坡</option><option>崩塌</option><option>泥石流</option><option>地裂缝</option><option>地面沉降</option>
-        </select>
-        <select v-model="filterLevel" aria-label="按风险等级筛选">
-          <option value="">全部等级</option>
-          <option>高风险</option><option>关注</option><option>正常</option>
-        </select>
-        <input v-model="searchKeyword" placeholder="搜索灾害名 / 编号" />
-      </div>
-
-      <div v-if="loading && !queue.items.length" class="queue-skeleton" aria-label="待确认队列加载中">
-        <div v-for="i in 6" :key="i" class="queue-skeleton-row">
-          <SkeletonBar width="62%" height="14px" />
-          <SkeletonBar width="42%" height="11px" />
-          <SkeletonBar width="78%" height="11px" />
-        </div>
-      </div>
-      <div v-else-if="!filteredItems.length" class="empty-state">
-        <ShieldCheck :size="22" />
-        <p>队列已清空</p>
-      </div>
-      <ul v-else class="queue-list">
-        <li
-          v-for="item in filteredItems"
-          :key="item.id"
-          :class="{ active: selected?.id === item.id }"
-          @click="selectItem(item)"
-        >
-          <div class="queue-row1">
-            <span class="dot" :style="{ background: item.confidence >= 0.8 ? 'var(--c-warning-strong)' : item.confidence >= 0.6 ? '#c4a86e' : '#6f9e7f' }"></span>
-            <strong>{{ item.name }}</strong>
-            <em class="level-tag" :class="severityColor(item.level)">{{ item.level }}</em>
-          </div>
-          <div class="queue-row2">
-            <span><MapPin :size="11" />{{ item.hazardCode }} · {{ item.type }}</span>
-            <span><Clock :size="11" />{{ relativeTime(item.discoveredAt) }}</span>
-          </div>
-          <div class="queue-row3">
-            <span class="ai-tag"><Bot :size="11" />AI {{ Math.round((item.confidence ?? 0) * 100) }}%</span>
-            <span class="ai-tag">分数 {{ (item.aiScore ?? 0).toFixed(0) }}</span>
-            <span v-if="item.assignee" class="assignee">{{ item.assignee }}</span>
-            <span v-else-if="item.status !== '待确认'" class="status-tag">{{ item.status }}</span>
-            <span v-else class="status-tag pending">待认领</span>
-          </div>
-        </li>
-      </ul>
-
-      <footer class="panel-foot">
-        <span>共 {{ queue.total ?? queue.items.length }} 条 · 待确认 {{ pendingCount }} 条</span>
-        <span>每 30 秒自动刷新</span>
-      </footer>
-    </section>
-
-    <!-- 详情 + 操作栏 -->
-    <section class="panel detail-panel is-group" v-if="selected">
-      <header class="panel-head">
-        <div>
-          <h2><AlertTriangle :size="18" :class="severityColor(selected.level)" />AI 初筛证据链</h2>
-        </div>
-        <button class="text-btn" @click="viewFullDetail(selected)">查看完整灾害页<ChevronRight :size="13" /></button>
-      </header>
-
-      <div class="detail-grid">
-        <!-- 左：基本信息 -->
-        <div class="detail-col">
-          <h4>基本信息</h4>
-          <div class="info-card">
-            <div class="info-row"><span>编号</span><strong>{{ selected.hazardCode }}</strong></div>
-            <div class="info-row"><span>名称</span><strong>{{ selected.name }}</strong></div>
-            <div class="info-row"><span>类型</span><strong>{{ selected.type }}</strong></div>
-            <div class="info-row"><span>等级</span><strong>{{ selected.level }}</strong></div>
-            <div class="info-row"><span>AI 置信度</span>
-              <strong style="color:var(--c-warning-strong)">{{ Math.round((selected.confidence ?? 0) * 100) }}%</strong>
-            </div>
-            <div class="info-row"><span>AI 风险分数</span><strong>{{ (selected.aiScore ?? 0).toFixed(1) }}</strong></div>
-            <div class="info-row"><span>发现时间</span><strong>{{ relativeTime(selected.discoveredAt) }}</strong></div>
-            <div class="info-row"><span>认领人</span>
-              <strong>{{ selected.assignee ?? '尚未认领' }}</strong>
-            </div>
-          </div>
-
-          <h4 class="mt"><ShieldAlert :size="14" />AI 综合推理</h4>
-          <div class="reason-card">
-            <p v-if="detailLoading">
-              {{ detailSlow ? 'AI 评估较慢，可先根据左侧证据判断；结果返回后会自动替换。' : '正在获取该灾害点的最新评估…' }}
-            </p>
-            <ul v-else-if="detailAnalysis?.reasoning?.length" class="reason-list">
-              <li v-for="r in detailAnalysis.reasoning" :key="r"><Bot :size="11" />{{ r }}</li>
-            </ul>
-            <p v-else>当前没有可用的 AI 推理结果。</p>
-          </div>
-
-          <h4 class="mt"><History :size="14" />建议措施</h4>
-          <ul v-if="detailAnalysis?.suggestedActions?.length" class="actions-list">
-            <li v-for="(a, i) in detailAnalysis.suggestedActions" :key="i">{{ i + 1 }}. {{ a }}</li>
-          </ul>
-          <p v-else class="muted">暂无建议措施</p>
-        </div>
-
-        <!-- 中：证据链 -->
-        <div class="detail-col">
-          <h4>证据链</h4>
-          <div class="evidence-grid">
-            <article class="ev-card">
-              <div class="ev-head"><span class="ev-dot orange"></span><strong>InSAR 形变</strong></div>
-              <p>最近 30 天最大形变速率 {{ ((selected.aiScore ?? 0) / 4).toFixed(1) }} mm/年</p>
-              <div class="ev-thumb empty">暂无影像</div>
-            </article>
-            <article class="ev-card">
-              <div class="ev-head"><span class="ev-dot blue"></span><strong>卫星影像</strong></div>
-              <p>Sentinel-2 最近过境 9 月 9 日</p>
-              <div class="ev-thumb empty">暂无影像</div>
-            </article>
-            <article class="ev-card">
-              <div class="ev-head"><span class="ev-dot green"></span><strong>降雨数据</strong></div>
-              <p>过去 24h 累计降雨 {{ ((selected.aiScore ?? 0) / 1.8).toFixed(0) }} mm</p>
-              <div class="ev-thumb chart empty">暂无图表</div>
-            </article>
-            <article class="ev-card">
-              <div class="ev-head"><span class="ev-dot purple"></span><strong>传感器</strong></div>
-              <p>点位位移 + 倾角双指标异常</p>
-              <div class="ev-thumb chart empty">暂无图表</div>
-            </article>
-          </div>
-
-          <h4 class="mt">坐标 / 区域</h4>
-          <div class="coord-card">
-            <div><span>经度</span><strong>{{ detailContent?.longitude ?? '107.21' }}</strong></div>
-            <div><span>纬度</span><strong>{{ detailContent?.latitude ?? '30.61' }}</strong></div>
-            <div><span>所属区域</span><strong>{{ detailContent?.region ?? '龙安镇' }}</strong></div>
-            <div><span>承灾人口</span><strong>{{ detailContent?.exposurePopulation ?? '1,840' }}</strong></div>
-          </div>
-        </div>
-
-        <!-- 右：操作栏 -->
-        <div class="detail-col action-col">
-          <h4>操作栏</h4>
-
-          <div v-if="!selected.assignee && selected.status === '待确认'" class="op-callout">
-            <p><Wind :size="13" />该事件当前未认领，<b style="color:var(--c-warning-strong)">先认领</b>再处理可避免冲突。</p>
-          </div>
-
-          <button
-            v-if="canClaim(selected)"
-            class="op-btn primary"
-            :disabled="claimAction.loading"
-            @click="claim(selected)"
-          >
-            <UserPlus :size="15" />{{ claimAction.loading ? '认领中…' : '认领（锁定任务）' }}
-          </button>
-
-          <button
-            v-if="canShowConfirmBtn(selected) && selected.assignee === operator.name"
-            class="op-btn success"
-            :disabled="confirmAction.loading"
-            @click="confirm(selected)"
-          >
-            <Check :size="15" />{{ confirmAction.loading ? '确认中…' : '确认为正式灾害' }}
-          </button>
-
-          <button
-            v-if="selected.status === '已确认'"
-            class="op-btn primary"
-            @click="goCreateWarning(selected)"
-          >
-            <AlertTriangle :size="15" />创建预警
-          </button>
-
-          <button
-            v-if="canReject(selected) && (!selected.assignee || selected.assignee === operator.name)"
-            class="op-btn danger"
-            @click="openReject(selected)"
-          >
-            <ThumbsDown :size="15" />驳回（误报归档）
-          </button>
-
-          <button
-            v-if="canTransfer(selected)"
-            class="op-btn outline"
-            @click="openTransfer(selected)"
-          >
-            <Send :size="15" />转派给专家
-          </button>
-
-          <div v-if="selected.status === '已驳回'" class="op-callout warn">
-            <p><X :size="13" />已驳回，原因为误报。</p>
-          </div>
-          <div v-if="selected.status === '已转派'" class="op-callout info">
-            <p><Send :size="13" />已转派给 {{ selected.assignee }}。</p>
-          </div>
-
-        </div>
-      </div>
-    </section>
-
-    <section v-else class="panel detail-panel is-group placeholder">
-      <p>未选择事件</p>
-    </section>
-
-    <!-- 转派弹窗 -->
-    <div v-if="transferDialog" class="mask" @click.self="transferDialog = false">
-      <div class="dialog">
-        <h3>转派给专家</h3>
-        <label>接收人
-          <select v-model="transferAction.toUser">
-            <option value="">请选择</option>
-            <option value="陈晓峰">陈晓峰（领域专家 / 地质）</option>
-            <option value="张文博">张文博（领域专家 / 测绘）</option>
-            <option value="李建华">李建华（领域专家 / 应急）</option>
-          </select>
-        </label>
-        <label>转派说明
-          <textarea v-model="transferAction.reason" placeholder="例如：需要地质专家判读岩层结构" rows="3"></textarea>
-        </label>
-        <div class="dialog-actions">
-          <button class="dialog-btn" @click="transferDialog = false">取消</button>
-          <button class="dialog-btn primary" :disabled="transferAction.loading || !transferAction.toUser" @click="submitTransfer">
-            {{ transferAction.loading ? '转派中…' : '确认转派' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 驳回弹窗 -->
-    <div v-if="rejectDialog" class="mask" @click.self="rejectDialog = false">
-      <div class="dialog">
-        <h3>驳回 AI 推断</h3>
-        <label>驳回原因
-          <textarea v-model="rejectAction.reason" placeholder="例如：与现场复核一致、无新增迹象" rows="3"></textarea>
-        </label>
-        <div class="dialog-actions">
-          <button class="dialog-btn" @click="rejectDialog = false">取消</button>
-          <button class="dialog-btn danger" :disabled="rejectAction.loading" @click="submitReject">
-            {{ rejectAction.loading ? '处理中…' : '确认驳回' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <ConfirmDialog ref="confirmDialogRef" />
-  </div>
-</template>
-
-<style scoped>
-.workbench-shell {
-  display: grid;
-  grid-template-columns: minmax(320px, 420px) 1fr;
-  gap: 20px;
-}
-
-/* 摘要条横跨队列 + 详情两栏 */
-.wb-summary {
-  grid-column: 1 / -1;
-}
-
-.wb-summary .ref-cta:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-  box-shadow: none;
-}
-
-.panel {
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
-  padding: 18px 20px 12px;
-  box-shadow: 0 1px 4px rgb(15 43 47 / 4%);
-  border: 1px solid var(--c-brand-soft);
-}
-
-.panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed var(--c-separator);
-  margin-bottom: 12px;
-}
-
-.panel-head h2 {
-  margin: 0 0 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  color: var(--c-ink-1);
-  font-weight: 700;
-}
-
-.icon-btn {
-  border: 0;
-  background: transparent;
-  padding: 7px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  color: var(--c-text-2);
-}
-
-.icon-btn:hover {
-  background: var(--c-brand-mist);
-}
-
-.spin {
-  animation: spin 1.2s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.status-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-
-.tab-btn {
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  font-size: 12px;
-  cursor: pointer;
-  color: var(--c-ink-1);
-}
-
-.tab-btn.active {
-  background: var(--c-scrim);
-  color: var(--c-on-brand);
-  border-color: var(--c-ink-1);
-}
-
-.filter-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.5fr;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.filter-row select,
-.filter-row input {
-  border: 1px solid var(--c-brand-tint);
-  border-radius: var(--r-sm);
-  padding: 6px 9px;
-  font-size: 12px;
-  outline: none;
-}
-
-.filter-row input:focus,
-.filter-row select:focus {
-  border-color: var(--c-brand);
-}
-
-.queue-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  /* 单滚动：不再限制高度/内滚，交由外层 .content-body 统一滚动 */
-}
-
-.queue-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 2px 0;
-}
-
-.queue-skeleton-row {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 11px 12px;
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-}
-
-.queue-list li {
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  min-height: 92px; /* 行高统一 */
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    background 0.2s;
-}
-
-.queue-list li:hover {
-  border-color: var(--c-text-3-ink);
-}
-
-.queue-list li.active {
-  border-color: var(--c-brand);
-  background: var(--c-surface-2);
-}
-
-.queue-row1 {
-  display: grid;
-  grid-template-columns: 8px 1fr 64px; /* 状态列（等级）固定 64px */
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 4px;
-}
-
-.queue-row1 .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.queue-row1 strong {
-  font-size: 13px;
-  color: var(--c-ink-1);
-  flex: 1;
-}
-
-.level-tag {
-  justify-self: end;
-  width: 64px; /* 状态列固定宽 */
-  text-align: center;
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: var(--r-pill);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.level-tag.red {
-  background: rgb(232 125 91 / 15%);
-  color: var(--c-danger-strong);
-}
-
-/* 橙色预警：此前被并进 .red，红橙同色不可辨 */
-.level-tag.orange {
-  background: rgb(212 155 100 / 16%);
-  color: var(--c-warning-ink-deep);
-}
-
-.level-tag.yellow {
-  background: rgb(215 165 70 / 15%);
-  color: var(--c-warning-ink);
-}
-
-.level-tag.blue {
-  background: rgb(47 143 82 / 12%);
-  color: var(--sys-blue-deep);
-}
-
-.level-tag.green {
-  background: rgb(93 180 134 / 15%);
-  color: var(--c-brand-deep);
-}
-
-.queue-row2,
-.queue-row3 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 11px;
-  color: var(--c-text-2);
-  margin-top: 3px;
-}
-
-.queue-row3 .ai-tag {
-  background: var(--c-warning-bg);
-  color: var(--c-warning-ink);
-  padding: 1px 6px;
-  border-radius: var(--r-xs);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 64px; /* 分值列固定宽，不随位数抖动 */
-  gap: 3px;
-  font-weight: 600;
-}
-
-.queue-row3 .assignee {
-  color: var(--c-brand);
-  font-weight: 600;
-}
-
-.queue-row3 .status-tag {
-  color: var(--c-text-4-ink);
-  font-size: 11px;
-}
-
-.queue-row3 .status-tag.pending {
-  color: var(--c-warning-ink);
-  font-weight: 700;
-}
-
-.panel-foot {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 8px;
-  font-size: 11px;
-  color: var(--c-text-4-ink);
-  border-top: 1px dashed var(--c-brand-soft);
-  margin-top: 8px;
-}
-
-.empty-state {
-  text-align: center;
-  padding: 50px 20px;
-  color: var(--c-text-4-ink);
-
-  /* 队列容器去掉 max-height 后，空态用 min-height 兜底，避免高度塌陷 */
-  min-height: 540px;
-}
-
-.empty-state p {
-  margin: 8px 0 0;
-  font-size: 13px;
-}
-
-/* 槽 1 详情：无材质组 + 区头 + 32px 上留白（两态一致） */
-.detail-panel.is-group {
-  padding-top: 32px;
-
-  /* 材质重置由全局 .is-group 负责（styles.css） */
-}
-
-.detail-panel.is-group .panel-header h2,
-.detail-panel.is-group .detail-head h2 {
-  color: var(--c-ink-1);
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr;
-  gap: 22px;
-  padding: 8px 4px;
-}
-
-.detail-col h4 {
-  font-size: 13px;
-  color: var(--c-ink-1);
-  margin: 14px 0 9px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-}
-
-.detail-col h4.mt {
-  margin-top: 18px;
-}
-
-.info-card {
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 4px 12px;
-  background: var(--c-surface-2);
-}
-
-.info-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 7px 0;
-  border-bottom: 1px dashed var(--c-separator);
-  font-size: 12px;
-}
-
-.info-row:last-child {
-  border-bottom: 0;
-}
-
-.info-row span {
-  color: var(--c-text-2);
-}
-
-.info-row strong {
-  color: var(--c-ink-1);
-  font-weight: 600;
-}
-
-.reason-card {
-  background: var(--c-warning-bg);
-  border: 1px solid color-mix(in srgb, var(--c-warning) 40%, transparent);
-  border-radius: var(--r-md);
-  padding: 10px 12px;
-  font-size: 12px;
-  color: var(--c-warning-ink);
-}
-
-.reason-list {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-}
-
-.reason-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: var(--r-xs);
-  background: rgb(154 118 46 / 12%);
-  margin-right: 4px;
-  font-size: 11px;
-}
-
-.actions-list {
-  padding-left: 18px;
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--c-ink-1);
-}
-
-.actions-list li {
-  margin-bottom: 3px;
-}
-
-.evidence-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.ev-card {
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 9px;
-}
-
-.ev-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.ev-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.ev-dot.orange {
-  background: var(--c-warning-strong);
-}
-
-.ev-dot.blue {
-  background: #5d95c1;
-}
-
-.ev-dot.green {
-  background: var(--c-brand);
-}
-
-.ev-dot.purple {
-  background: #a07ec1;
-}
-
-.ev-head strong {
-  font-size: 12px;
-}
-
-.ev-card p {
-  font-size: 11px;
-  color: var(--c-text-2);
-  margin: 0 0 7px;
-}
-
-.ev-thumb {
-  height: 50px;
-  background: linear-gradient(135deg, var(--c-brand-mist), var(--c-text-3));
-  border-radius: var(--r-sm);
-}
-
-.ev-thumb.chart {
-  background: linear-gradient(180deg, #d2e1f6, #adc8ef);
-}
-
-/* 无真实证据时显示明确空态，而不是看起来像加载失败的渐变块。 */
-.ev-thumb.empty {
-  height: 38px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--c-bg);
-  border: 1px dashed var(--c-separator);
-  color: var(--c-text-4-ink);
-  font-size: 10px;
-}
-
-.coord-card {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-md);
-  padding: 10px;
-  background: var(--c-surface-2);
-}
-
-.coord-card div {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  padding: 4px 0;
-}
-
-.coord-card span {
-  color: var(--c-text-2);
-}
-
-.coord-card strong {
-  color: var(--c-ink-1);
-}
-
-.action-col {
-  border-left: 1px dashed var(--c-separator);
-  padding-left: 18px;
-}
-
-.action-col h4 {
-  margin-top: 0;
-}
-
-.op-btn {
-  width: 100%;
-  border: 1px solid var(--c-brand-tint);
-  background: var(--c-surface-2);
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  font-size: 13px;
-  margin-bottom: 8px;
-  color: var(--c-ink-1);
-  transition: all 0.15s;
-}
-
-.op-btn:hover {
-  background: var(--c-brand-mist);
-}
-
-.op-btn.primary {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
-}
-
-.op-btn.primary:hover {
-  background: var(--sys-blue-deep);
-}
-
-.op-btn.success {
-  background: var(--c-brand-deep);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand-deep);
-}
-
-.op-btn.success:hover {
-  background: var(--c-success-strong);
-}
-
-.op-btn.danger {
-  background: var(--c-danger-strong);
-  color: var(--c-on-brand);
-  border-color: var(--c-danger-strong);
-}
-
-.op-btn.danger:hover {
-  background: var(--c-danger-strong);
-}
-
-.op-btn.outline {
-  background: var(--c-surface);
-  color: var(--c-ink-1);
-  border-color: var(--c-border);
-}
-
-.op-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.op-callout {
-  background: var(--c-warning-bg);
-  border: 1px solid color-mix(in srgb, var(--c-warning) 40%, transparent);
-  padding: 9px;
-  border-radius: var(--r-sm);
-  display: flex;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--c-warning-ink);
-}
-
-.op-callout p {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.op-callout.warn {
-  background: var(--c-danger-bg);
-  border-color: #f1c1b3;
-  color: #883925;
-}
-
-.op-callout.info {
-  background: var(--sys-blue-soft);
-  border-color: #b3cce3;
-  color: var(--sys-blue-deep);
-}
-
-
-
-.muted {
-  color: var(--c-text-4-ink);
-  font-size: 12px;
-  margin: 6px 0 0;
-  line-height: 1.55;
-}
-
-.mask {
-  position: fixed;
-  inset: 0;
-  background: var(--c-overlay); /* 原 rgba(0,0,0,.4) 遮罩 */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 99;
-}
-
-.dialog {
-  background: var(--c-surface);
-  padding: 22px 26px;
-  border-radius: var(--r-lg);
-  width: 460px;
-  max-width: 95vw;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 18%);
-}
-
-.dialog h3 {
-  margin: 0 0 12px;
-  color: var(--c-ink-1);
-}
-
-.dialog label {
-  display: block;
-  margin-bottom: 12px;
-  color: var(--c-ink-1);
-  font-size: 13px;
-}
-
-.dialog select,
-.dialog textarea {
-  width: 100%;
-  border: 1px solid var(--c-brand-tint);
-  border-radius: var(--r-sm);
-  padding: 7px 10px;
-  font-size: 13px;
-  outline: none;
-  margin-top: 4px;
-  box-sizing: border-box;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.dialog-btn {
-  border: 1px solid var(--c-brand-tint);
-  background: var(--c-surface);
-  padding: 8px 14px;
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--c-ink-1);
-}
-
-.dialog-btn.primary {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
-}
-
-.dialog-btn.danger {
-  background: var(--c-danger-strong);
-  color: var(--c-on-brand);
-  border-color: var(--c-danger-strong);
-}
-
-.dialog-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.placeholder {
-  min-height: 540px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--c-text-4-ink);
-}
-
-@media (width <= 1300px) {
-  .workbench-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .detail-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-
-  .action-col {
-    border-left: 0;
-    padding-left: 0;
-    border-top: 1px dashed var(--c-separator);
-    padding-top: 14px;
-  }
-}
-
-/* ══════════════════════════════════════════════════════════
-   深色指挥模式：只覆盖深色下会穿帮的项，浅色保持原样
-   ══════════════════════════════════════════════════════════ */
-html[data-theme='dark'] .tab-btn.active,
-html.theme-dark .tab-btn.active {
-  /* --c-scrim 是遮罩色，深色下近黑；活动胶囊改用主色 */
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-html[data-theme='dark'] .level-tag.blue,
-html.theme-dark .level-tag.blue {
-  /* --sys-blue-deep 未随深色主题重映射，深底上仅 1.7:1 */
-  color: var(--color-info);
-}
-
-html[data-theme='dark'] .op-callout.warn,
-html.theme-dark .op-callout.warn {
-  border-color: color-mix(in srgb, var(--color-destructive) 45%, transparent);
-  color: var(--c-danger-ink);
-}
-
-html[data-theme='dark'] .op-callout.info,
-html.theme-dark .op-callout.info {
-  border-color: color-mix(in srgb, var(--color-info) 45%, transparent);
-  color: var(--color-info);
-}
-
-/* 证据缩略图：浅蓝渐变在深色下是整块亮斑，压回低透明度信息色 */
-html[data-theme='dark'] .ev-thumb:not(.empty),
-html.theme-dark .ev-thumb:not(.empty) {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-primary) 20%, transparent),
-    color-mix(in srgb, var(--color-primary) 6%, transparent)
-  );
-}
-
-html[data-theme='dark'] .ev-thumb.chart:not(.empty),
-html.theme-dark .ev-thumb.chart:not(.empty) {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--color-info) 34%, transparent),
-    color-mix(in srgb, var(--color-info) 16%, transparent)
-  );
-}
-
-html[data-theme='dark'] .op-btn.primary:hover,
-html.theme-dark .op-btn.primary:hover {
-  /* --sys-blue-deep 在深色下比按钮文字更暗，hover 反而掉对比度 */
-  background: var(--color-primary-hover);
-}
-</style>
-

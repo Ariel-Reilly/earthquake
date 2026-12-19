@@ -10,7 +10,6 @@ import {
   ClipboardList,
   Download,
   FileSignature,
-  Filter,
   GitBranch,
   Package,
   PlayCircle,
@@ -25,7 +24,6 @@ import { dashboardApi } from "../../services/dashboardApi"
 import { normalizeList } from "../../api/client"
 import { getAuthUser, hasPermission } from "../../stores/auth"
 import ConfirmDialog from "../../components/common/ConfirmDialog.vue"
-import SkeletonTable from "../../components/common/SkeletonTable.vue"
 import { waitForSkeleton } from "../../utils/uiTiming"
 
 const props = defineProps({
@@ -342,948 +340,648 @@ function statusLabel(s) {
   return statusMeta[s]?.label ?? s
 }
 
+/** 任务状态 → 纯文字语义色（参考稿不做胶囊底块） */
+function statusTone(s) {
+  if (s === "failed") return "is-red"
+  if (s === "running" || s === "pending") return "is-yellow"
+  if (s === "success") return "is-green"
+  return "is-muted"
+}
+
 function formatSize(kb) {
+  if (kb == null || Number.isNaN(Number(kb))) return '—'
   if (kb >= 1024) return `${(kb / 1024).toFixed(2)} MB`
   return `${kb} KB`
+}
+
+/** 后端 ISO 时间 → 紧凑可读（2026-10-19 16:31） */
+function fmtTime(t) {
+  return t ? String(t).replace('T', ' ').slice(0, 16) : '—'
 }
 
 onMounted(loadAll)
 </script>
 
 <template>
-  <div class="ota-shell">
-    <header class="page-header">
-      <div>
-      </div>
-      <div class="actions">
-        <button v-if="has('devices:ota')" class="ghost-btn" @click="loadAll">
-          <RefreshCcw :size="14" />刷新
+  <div class="b-page is-locked">
+    <header class="b-head">
+      <h1>OTA 升级</h1>
+      <span class="b-head-meta">
+        固件包 {{ firmwareList.length }} 个 · 升级任务 {{ taskList.length }} 条
+      </span>
+      <div class="b-head-actions">
+        <button v-if="has('devices:ota')" type="button" class="b-btn" :disabled="loading" @click="loadAll">
+          <RefreshCcw :size="14" aria-hidden="true" />刷新
         </button>
-        <button v-if="has('devices:ota')" class="primary-btn" @click="openUpload">
-          <Upload :size="14" />上传固件
+        <button v-if="has('devices:ota')" type="button" class="b-btn" @click="openUpload">
+          <Upload :size="14" aria-hidden="true" />上传固件
         </button>
-        <button v-if="has('devices:ota')" class="primary-btn" @click="openNewTask">
-          <Plus :size="14" />新建批量升级
+        <button v-if="has('devices:ota')" type="button" class="b-btn is-primary" @click="openNewTask">
+          <Plus :size="14" aria-hidden="true" />新建批量升级
         </button>
       </div>
     </header>
 
-    <section class="kpi-grid">
-      <article
-        v-for="kpi in kpis"
-        :key="kpi.label"
-        class="kpi-card"
-        :style="{ borderColor: kpi.color + '55' }"
-      >
-        <component :is="kpi.icon" :size="18" :style="{ color: kpi.color }" />
-        <strong>{{ kpi.value }}</strong>
-        <span>{{ kpi.label }}</span>
-      </article>
-    </section>
-
-    <div class="tab-bar">
-      <button
-        v-for="t in ['firmware', 'task']"
-        :key="t"
-        :class="{ active: activeTab === t }"
-        @click="activeTab = t"
-      >
-        <component :is="t === 'firmware' ? FileSignature : ClipboardList" :size="14" />
-        {{ t === "firmware" ? "固件包库" : "升级任务" }}
-      </button>
+    <div class="b-strip">
+      <div v-for="kpi in kpis" :key="kpi.label" class="b-stat">
+        <div class="b-stat-k">
+          <i :class="kpi.label === '失败回滚' ? 'is-red' : kpi.label === '升级中设备' ? 'is-yellow' : ''"></i>{{ kpi.label }}
+        </div>
+        <div
+          class="b-stat-v"
+          :class="kpi.label === '失败回滚' && kpi.value > 0 ? 'is-red' : kpi.label === '升级中设备' && kpi.value > 0 ? 'is-yellow' : ''"
+        >{{ kpi.value }}</div>
+        <div class="b-stat-f">
+          {{ kpi.label === '固件包数' ? '已入库可下发' : kpi.label === '升级中设备' ? '正在传输 / 写入' : kpi.label === '失败回滚' ? '校验或写入失败' : '最近成功的任务' }}
+        </div>
+      </div>
     </div>
 
-    <section v-if="activeTab === 'firmware'" class="panel-card">
-      <SkeletonTable v-if="loading && firmwareList.length === 0" :rows="5" :columns="7" />
-      <div v-else-if="loadError && firmwareList.length === 0" class="detail-load-error" role="alert">
-        <p>{{ loadError }}</p>
-        <button class="text-btn" @click="loadAll"><RefreshCcw :size="15" />重试加载</button>
-      </div>
-      <div v-else-if="firmwareList.length === 0" class="empty-row">
-        暂无固件包 —— 点击右上角「上传固件」开始
-      </div>
-      <div v-else class="table-wrap">
-        <table class="task-table">
-          <thead>
-            <tr>
-              <th>版本号</th>
-              <th>适配设备类型</th>
-              <th>大小</th>
-              <th>SHA256</th>
-              <th>上传时间</th>
-              <th>备注</th>
-              <th class="ops-col">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="fw in firmwareList" :key="fw.id">
-              <td><strong>{{ fw.version }}</strong></td>
-              <td>
-                <span class="pill" style="background:var(--c-border-2);color:#2c7a3f">
-                  {{ deviceTypeLabel(fw.deviceType) }}
-                </span>
-              </td>
-              <td><code>{{ formatSize(fw.sizeKb) }}</code></td>
-              <td><code class="hash">{{ (fw.sha256 || '').slice(0, 16) || '—' }}…</code></td>
-              <td>{{ fw.uploadedAt }}</td>
-              <td class="muted">{{ fw.remark || "—" }}</td>
-              <td class="ops">
-                <button class="ghost-btn" disabled title="后端暂未提供固件下载接口，暂不可用" aria-label="后端暂未提供固件下载接口，暂不可用">
-                  <Download :size="13" />
-                </button>
-                <button v-if="has('devices:ota')" class="ghost-btn" @click="pushFromFirmware(fw)" title="推升级任务" aria-label="推升级任务">
-                  <PlayCircle :size="13" />
-                </button>
-                <button v-if="has('devices:ota')" class="ghost-btn danger" @click="removeFirmware(fw)" title="删除" aria-label="删除">
-                  <Trash2 :size="13" />
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section v-else class="panel-card">
-      <div class="filter-row">
-        <Filter :size="14" color="#2c7a3f" />
+    <div class="b-bar">
+      <div class="b-tabs ota-tabs" role="tablist" aria-label="OTA 视图">
         <button
-          v-for="tab in statusTabs"
-          :key="tab.value"
-          :class="{ active: filter.status === tab.value }"
-          @click="filter.status = tab.value"
+          v-for="t in ['firmware', 'task']"
+          :key="t"
+          type="button"
+          role="tab"
+          class="b-tab"
+          :class="{ 'is-active': activeTab === t }"
+          :aria-selected="activeTab === t"
+          @click="activeTab = t"
         >
-          {{ tab.label }}
+          <component :is="t === 'firmware' ? FileSignature : ClipboardList" :size="13" aria-hidden="true" />
+          {{ t === 'firmware' ? '固件包库' : '升级任务' }}
         </button>
       </div>
+      <template v-if="activeTab === 'task'">
+        <span class="b-bar-spacer" aria-hidden="true"></span>
+        <div class="b-tabs" role="tablist" aria-label="按状态筛选">
+          <button
+            v-for="tab in statusTabs"
+            :key="tab.value"
+            type="button"
+            role="tab"
+            class="b-tab"
+            :class="{ 'is-active': filter.status === tab.value }"
+            :aria-selected="filter.status === tab.value"
+            @click="filter.status = tab.value"
+          >{{ tab.label }}</button>
+        </div>
+      </template>
+    </div>
 
-      <SkeletonTable v-if="loading && taskList.length === 0" :rows="5" :columns="7" />
-      <div v-else-if="loadError && taskList.length === 0" class="detail-load-error" role="alert">
-        <p>{{ loadError }}</p>
-        <button class="text-btn" @click="loadAll"><RefreshCcw :size="15" />重试加载</button>
+    <!-- 固件包库 -->
+    <div v-if="activeTab === 'firmware'" class="b-table-wrap">
+      <div v-if="loading && firmwareList.length === 0" class="b-empty ota-empty">正在加载固件包…</div>
+      <div v-else-if="loadError && firmwareList.length === 0" class="b-empty ota-empty" role="alert">
+        <span>{{ loadError }}</span>
+        <button type="button" class="b-btn is-sm" @click="loadAll"><RefreshCcw :size="13" aria-hidden="true" />重试</button>
       </div>
-      <div v-else-if="filteredTasks.length === 0" class="empty-row">
-        当前筛选下没有升级任务
+      <div v-else-if="firmwareList.length === 0" class="b-empty ota-empty">暂无固件包，点击右上角「上传固件」开始</div>
+      <table v-else class="b-table ota-table">
+        <thead>
+          <tr>
+            <th style="width: 110px">版本号</th>
+            <th style="width: 150px">适配设备类型</th>
+            <th style="width: 100px">大小</th>
+            <th style="width: 170px">SHA256</th>
+            <th style="width: 200px">上传时间</th>
+            <th>备注</th>
+            <th class="ota-ops">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="fw in firmwareList" :key="fw.id">
+            <td><strong class="ota-ver">{{ fw.version }}</strong></td>
+            <td><span class="ota-type">{{ deviceTypeLabel(fw.deviceType) }}</span></td>
+            <td class="b-muted">{{ formatSize(fw.sizeKb) }}</td>
+            <td class="b-time">{{ (fw.sha256 || '').slice(0, 16) || '—' }}{{ fw.sha256 ? '…' : '' }}</td>
+            <td class="b-time">{{ fmtTime(fw.uploadedAt) }}</td>
+            <td class="b-muted">{{ fw.remark || '—' }}</td>
+            <td class="ota-ops">
+              <button
+                type="button"
+                class="b-btn is-ghost is-icon is-sm"
+                disabled
+                title="后端暂未提供固件下载接口，暂不可用"
+                aria-label="后端暂未提供固件下载接口，暂不可用"
+              ><Download :size="13" aria-hidden="true" /></button>
+              <button
+                v-if="has('devices:ota')"
+                type="button"
+                class="b-btn is-ghost is-icon is-sm"
+                title="推升级任务"
+                aria-label="推升级任务"
+                @click="pushFromFirmware(fw)"
+              ><PlayCircle :size="13" aria-hidden="true" /></button>
+              <button
+                v-if="has('devices:ota')"
+                type="button"
+                class="b-btn is-ghost is-icon is-sm ota-danger"
+                title="删除"
+                aria-label="删除"
+                @click="removeFirmware(fw)"
+              ><Trash2 :size="13" aria-hidden="true" /></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 升级任务 -->
+    <div v-else class="b-table-wrap">
+      <div v-if="loading && taskList.length === 0" class="b-empty ota-empty">正在加载升级任务…</div>
+      <div v-else-if="loadError && taskList.length === 0" class="b-empty ota-empty" role="alert">
+        <span>{{ loadError }}</span>
+        <button type="button" class="b-btn is-sm" @click="loadAll"><RefreshCcw :size="13" aria-hidden="true" />重试</button>
       </div>
-      <div v-else class="table-wrap">
-        <table class="task-table">
-          <thead>
-            <tr>
-              <th>任务 ID</th>
-              <th>目标设备</th>
-              <th>固件版本</th>
-              <th>进度</th>
-              <th>状态</th>
-              <th>更新时间</th>
-              <th class="ops-col">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="t in filteredTasks" :key="t.id" @click="openDetail(t)">
-              <td><code>{{ t.id }}</code></td>
-              <td>
-                <strong>{{ t.deviceName }}</strong>
-                <small>{{ t.deviceId }}</small>
-              </td>
-              <td>{{ t.firmwareVersion }}</td>
-              <td>
-                <div class="progress">
-                  <div class="fill" :style="{ width: t.progress + '%', background: statusColor(t.status) }"></div>
+      <div v-else-if="filteredTasks.length === 0" class="b-empty ota-empty">当前筛选下没有升级任务</div>
+      <table v-else class="b-table ota-table">
+        <thead>
+          <tr>
+            <th style="width: 130px">任务 ID</th>
+            <th>目标设备</th>
+            <th style="width: 110px">固件版本</th>
+            <th style="width: 170px">进度</th>
+            <th style="width: 92px">状态</th>
+            <th style="width: 180px">更新时间</th>
+            <th class="ota-ops">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="t in filteredTasks" :key="t.id" @click="openDetail(t)">
+            <td class="b-time">#{{ t.id }}</td>
+            <td>
+              <span class="b-cell-title">{{ t.deviceName }}</span>
+              <span class="b-cell-sub">{{ t.deviceId }}</span>
+            </td>
+            <td>{{ t.firmwareVersion }}</td>
+            <td>
+              <div class="ota-progress">
+                <div class="b-progress" :class="t.status === 'failed' ? 'is-red' : t.status === 'running' ? 'is-yellow' : ''">
+                  <i :style="{ width: `${t.progress ?? 0}%` }"></i>
                 </div>
-                <small>{{ t.progress }}%</small>
-              </td>
-              <td>
-                <span class="dot" :style="{ background: statusColor(t.status) }"></span>
-                {{ statusLabel(t.status) }}
-              </td>
-              <td>{{ t.updatedAt }}</td>
-              <td class="ops" @click.stop>
-                <button
-                  v-if="t.status === 'running' || t.status === 'pending'"
-                  class="ghost-btn"
-                  @click="cancelTask(t)"
-                  title="取消"
-                  aria-label="取消"
-                >
-                  <X :size="13" />
-                </button>
-                <button v-if="t.status === 'failed'" class="ghost-btn" @click="retryTask(t)" title="重试" aria-label="重试">
-                  <RefreshCcw :size="13" />
-                </button>
-                <button class="ghost-btn" @click="openDetail(t)" title="详情" aria-label="详情">
-                  <GitBranch :size="13" />
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+                <span>{{ t.progress ?? 0 }}%</span>
+              </div>
+            </td>
+            <td>
+              <span class="b-tag" :class="statusTone(t.status)">{{ statusLabel(t.status) }}</span>
+            </td>
+            <td class="b-time">{{ fmtTime(t.updatedAt) }}</td>
+            <td class="ota-ops" @click.stop>
+              <button
+                v-if="t.status === 'running' || t.status === 'pending'"
+                type="button"
+                class="b-btn is-ghost is-icon is-sm"
+                title="取消"
+                aria-label="取消"
+                @click="cancelTask(t)"
+              ><X :size="13" aria-hidden="true" /></button>
+              <button
+                v-if="t.status === 'failed'"
+                type="button"
+                class="b-btn is-ghost is-icon is-sm"
+                title="重试"
+                aria-label="重试"
+                @click="retryTask(t)"
+              ><RefreshCcw :size="13" aria-hidden="true" /></button>
+              <button
+                type="button"
+                class="b-btn is-ghost is-icon is-sm"
+                title="详情"
+                aria-label="详情"
+                @click="openDetail(t)"
+              ><GitBranch :size="13" aria-hidden="true" /></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="b-sec-f">
+      <span v-if="activeTab === 'firmware'">共 {{ firmwareList.length }} 个固件包</span>
+      <span v-else>共 {{ filteredTasks.length }} 条 · 全部 {{ taskList.length }} 条</span>
+      <span>支持断网续传 / 失败回滚</span>
+    </footer>
 
     <!-- 上传固件弹窗 -->
-    <div v-if="uploadDialog" class="modal-mask" @click.self="uploadDialog = false">
-      <div class="modal-card">
-        <h3>上传固件包</h3>
-        <div
-          class="dropzone"
-          :class="{ dragging: uploadForm.dragging }"
-          @dragover.prevent="uploadForm.dragging = true"
-          @dragleave="uploadForm.dragging = false"
-          @drop="handleDrop"
-        >
-          <Upload :size="22" color="#6f9e7f" />
-          <p v-if="!uploadForm.fileName">将固件文件拖拽到此处，或点击下方按钮选择文件</p>
-          <p v-else>
-            已选择：<strong>{{ uploadForm.fileName }}</strong>
-            <small>({{ formatSize(uploadForm.fileSize) }})</small>
-          </p>
-          <input id="fw-file" type="file" accept=".bin,.img,.fw,.zip" hidden @change="handleFilePick" />
-          <label for="fw-file" class="primary-btn mini">选择文件</label>
-        </div>
-        <label>版本号<input v-model="uploadForm.version" placeholder="例如 v2.4.2" /></label>
-        <label>适配设备类型
-          <select v-model="uploadForm.deviceType">
-            <option v-for="o in deviceTypeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-          </select>
-        </label>
-        <label>备注<textarea v-model="uploadForm.remark" rows="2" placeholder="本次升级要点说明（可选）" /></label>
-        <div class="modal-actions">
-          <button class="ghost-btn" @click="uploadDialog = false">取消</button>
-          <button class="primary-btn" @click="submitUpload">上传并入库</button>
+    <Teleport to="body">
+      <div v-if="uploadDialog" class="b-modal-mask" @click.self="uploadDialog = false">
+        <div class="b-modal ota-dialog" role="dialog" aria-modal="true" aria-labelledby="ota-up-title">
+          <div class="b-modal-h" id="ota-up-title">上传固件包</div>
+          <div class="b-modal-b ota-form">
+            <div
+              class="ota-drop"
+              :class="{ 'is-drag': uploadForm.dragging }"
+              @dragover.prevent="uploadForm.dragging = true"
+              @dragleave="uploadForm.dragging = false"
+              @drop="handleDrop"
+            >
+              <Upload :size="20" aria-hidden="true" />
+              <p v-if="!uploadForm.fileName">将固件文件拖拽到此处，或点击下方按钮选择</p>
+              <p v-else>
+                已选择：<strong>{{ uploadForm.fileName }}</strong>
+                <small>({{ formatSize(uploadForm.fileSize) }})</small>
+              </p>
+              <input id="fw-file" type="file" accept=".bin,.img,.fw,.zip" hidden @change="handleFilePick" />
+              <label for="fw-file" class="b-btn is-sm">选择文件</label>
+            </div>
+            <div class="ota-form-row">
+              <label class="b-field">
+                <span class="b-field-k">版本号</span>
+                <input v-model="uploadForm.version" class="b-input" placeholder="例如 v2.4.2" />
+              </label>
+              <label class="b-field">
+                <span class="b-field-k">适配设备类型</span>
+                <select v-model="uploadForm.deviceType" class="b-select">
+                  <option v-for="o in deviceTypeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                </select>
+              </label>
+            </div>
+            <label class="b-field">
+              <span class="b-field-k">备注</span>
+              <textarea v-model="uploadForm.remark" class="b-input" rows="2" placeholder="本次升级要点说明（可选）"></textarea>
+            </label>
+          </div>
+          <div class="b-modal-f">
+            <button type="button" class="b-btn" @click="uploadDialog = false">取消</button>
+            <button type="button" class="b-btn is-primary" @click="submitUpload">上传并入库</button>
+          </div>
         </div>
       </div>
-    </div>
+    </Teleport>
 
     <!-- 新建批量升级弹窗 -->
-    <div v-if="newTaskDialog" class="modal-mask" @click.self="newTaskDialog = false">
-      <div class="modal-card wide">
-        <h3>新建批量升级任务</h3>
-        <label>固件版本
-          <select v-model="newTaskForm.firmwareId">
-            <option value="" disabled>请选择</option>
-            <option v-for="fw in firmwareList" :key="fw.id" :value="fw.id">
-              {{ fw.version }}（{{ deviceTypeLabel(fw.deviceType) }}）
-            </option>
-          </select>
-        </label>
-        <div class="device-picker">
-          <span class="picker-label">目标设备（{{ newTaskForm.deviceIds.length }} / {{ deviceOptions.length }}）</span>
-          <div v-if="!deviceOptions.length" class="picker-empty">暂无可选设备（请确认设备数据是否已加载）</div>
-          <ul v-else>
-            <li v-for="d in deviceOptions" :key="d.id">
-              <label class="check-row">
-                <input type="checkbox" :checked="isDeviceSelected(d.id)" @change="toggleDevice(d.id)" />
-                <strong>{{ d.name }}</strong>
-                <small>{{ d.id }}</small>
-              </label>
-            </li>
-          </ul>
-        </div>
-        <div class="switch-row">
-          <label class="switch">
-            <input type="checkbox" v-model="newTaskForm.resumeOnReconnect" />
-            <span>断网续传（设备离线时缓存包，恢复后自动续传）</span>
-          </label>
-          <label class="switch">
-            <input type="checkbox" v-model="newTaskForm.rollbackOnFailure" />
-            <span>失败回滚（校验/写入失败时自动回滚到原版本）</span>
-          </label>
-        </div>
-        <div class="modal-actions">
-          <button class="ghost-btn" @click="newTaskDialog = false">取消</button>
-          <button class="primary-btn" @click="submitNewTask">下发升级</button>
-        </div>
-      </div>
-    </div>
+    <Teleport to="body">
+      <div v-if="newTaskDialog" class="b-modal-mask" @click.self="newTaskDialog = false">
+        <div class="b-modal ota-dialog ota-dialog--wide" role="dialog" aria-modal="true" aria-labelledby="ota-new-title">
+          <div class="b-modal-h" id="ota-new-title">新建批量升级任务</div>
+          <div class="b-modal-b ota-form">
+            <label class="b-field">
+              <span class="b-field-k">固件版本</span>
+              <select v-model="newTaskForm.firmwareId" class="b-select">
+                <option value="" disabled>请选择</option>
+                <option v-for="fw in firmwareList" :key="fw.id" :value="fw.id">
+                  {{ fw.version }}（{{ deviceTypeLabel(fw.deviceType) }}）
+                </option>
+              </select>
+            </label>
 
-    <!-- 任务详情抽屉 -->
-    <div v-if="detailDrawer" class="drawer-mask" @click.self="detailDrawer = false">
-      <aside class="drawer">
-        <header>
-          <h3>升级任务详情</h3>
-          <button class="ghost-btn icon" title="关闭升级任务详情抽屉" aria-label="关闭升级任务详情抽屉" @click="detailDrawer = false"><X :size="14" /></button>
-        </header>
-        <div v-if="detailTask" class="drawer-body">
-          <div class="detail-meta">
-            <div><span>任务 ID</span><code>{{ detailTask.id }}</code></div>
-            <div><span>目标设备</span><strong>{{ detailTask.deviceName }}（{{ detailTask.deviceId }}）</strong></div>
-            <div><span>固件版本</span><strong>{{ detailTask.firmwareVersion }}</strong></div>
-            <div>
-              <span>状态</span>
-              <span class="dot" :style="{ background: statusColor(detailTask.status) }"></span>
-              {{ statusLabel(detailTask.status) }}
+            <div class="ota-picker">
+              <div class="ota-picker-h">
+                目标设备
+                <span>{{ newTaskForm.deviceIds.length }} / {{ deviceOptions.length }}</span>
+              </div>
+              <div v-if="!deviceOptions.length" class="ota-picker-empty">暂无可选设备（请确认设备数据是否已加载）</div>
+              <ul v-else class="ota-picker-list">
+                <li v-for="d in deviceOptions" :key="d.id">
+                  <label class="ota-check">
+                    <input type="checkbox" :checked="isDeviceSelected(d.id)" @change="toggleDevice(d.id)" />
+                    <span class="ota-check-name">{{ d.name }}</span>
+                    <small>{{ d.id }}</small>
+                  </label>
+                </li>
+              </ul>
+            </div>
+
+            <div class="ota-switches">
+              <label class="ota-check">
+                <input type="checkbox" v-model="newTaskForm.resumeOnReconnect" />
+                <span>断网续传（设备离线时缓存包，恢复后自动续传）</span>
+              </label>
+              <label class="ota-check">
+                <input type="checkbox" v-model="newTaskForm.rollbackOnFailure" />
+                <span>失败回滚（校验/写入失败时自动回滚到原版本）</span>
+              </label>
             </div>
           </div>
+          <div class="b-modal-f">
+            <button type="button" class="b-btn" @click="newTaskDialog = false">取消</button>
+            <button type="button" class="b-btn is-primary" @click="submitNewTask">下发升级</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
-          <section class="step-section">
-            <h4>执行步骤</h4>
-            <ol class="step-list">
-              <li v-for="(s, i) in detailSteps" :key="s.id" :class="{ done: s.done }">
-                <span class="step-index">{{ i + 1 }}</span>
-                <div class="step-body">
+    <!-- 任务详情抽屉 -->
+    <Teleport to="body">
+      <div v-if="detailDrawer" class="ota-drawer-mask" @click.self="detailDrawer = false">
+        <aside class="ota-drawer" role="complementary" aria-label="升级任务详情">
+          <header class="b-sec-h ota-drawer-h">
+            升级任务详情
+            <span class="d">{{ detailTask ? detailTask.firmwareVersion : '' }}</span>
+            <span class="act">
+              <button
+                type="button"
+                class="b-btn is-ghost is-icon is-sm"
+                title="关闭升级任务详情抽屉"
+                aria-label="关闭升级任务详情抽屉"
+                @click="detailDrawer = false"
+              ><X :size="14" aria-hidden="true" /></button>
+            </span>
+          </header>
+          <div v-if="detailTask" class="ota-drawer-body">
+            <dl class="b-kv">
+              <div><dt>任务 ID</dt><dd>#{{ detailTask.id }}</dd></div>
+              <div><dt>固件版本</dt><dd>{{ detailTask.firmwareVersion }}</dd></div>
+              <div class="is-wide"><dt>目标设备</dt><dd>{{ detailTask.deviceName }}（{{ detailTask.deviceId }}）</dd></div>
+              <div>
+                <dt>状态</dt>
+                <dd><span class="b-tag" :class="statusTone(detailTask.status)">{{ statusLabel(detailTask.status) }}</span></dd>
+              </div>
+            </dl>
+
+            <h3 class="ota-h">执行步骤</h3>
+            <ol class="ota-steps">
+              <li v-for="(s, i) in detailSteps" :key="s.id" :class="{ 'is-done': s.done }">
+                <span class="ota-step-i">{{ i + 1 }}</span>
+                <span class="ota-step-main">
                   <strong>{{ s.label }}</strong>
-                  <small>{{ s.at || "等待执行" }}</small>
-                </div>
-                <span v-if="s.done" class="step-tag">已完成</span>
+                  <small>{{ s.at || '等待执行' }}</small>
+                </span>
+                <span v-if="s.done" class="b-tag is-green">已完成</span>
               </li>
             </ol>
-          </section>
 
-          <section v-if="detailTask.errorLog" class="error-section">
-            <h4>错误日志</h4>
-            <pre>{{ detailTask.errorLog }}</pre>
-          </section>
-        </div>
-      </aside>
-    </div>
+            <template v-if="detailTask.errorLog">
+              <h3 class="ota-h">错误日志</h3>
+              <pre class="ota-log">{{ detailTask.errorLog }}</pre>
+            </template>
+          </div>
+        </aside>
+      </div>
+    </Teleport>
+
     <ConfirmDialog ref="confirmDialogRef" />
   </div>
 </template>
 
 <style scoped>
-.ota-shell {
-  padding: 24px 28px;
+.ota-ops {
+  white-space: nowrap;
+  text-align: right;
 }
 
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 18px;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.page-header h2 {
-  margin: 0;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 18px;
-  color: var(--c-text);
-}
-
-.page-header p {
-  margin: 4px 0 0;
-  color: var(--c-text-2);
-  font-size: 12px;
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.primary-btn {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 8px 14px;
-  border: 0;
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.primary-btn.mini {
-  padding: 6px 12px;
-  font-size: 12px;
-}
-
-.ghost-btn {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  padding: 6px 10px;
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  border-radius: var(--r-sm);
-  color: var(--c-text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.ghost-btn:hover {
-  background: var(--c-bg);
-}
-
-.ghost-btn.icon {
-  padding: 6px;
-}
-
-.ghost-btn.danger {
-  color: var(--c-danger-strong);
-  border-color: color-mix(in srgb, var(--c-danger-strong) 30%, transparent);
-}
-
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.kpi-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-left: 4px solid;
-  border-radius: var(--r-md);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kpi-card strong {
-  font-size: 22px;
-  color: var(--c-text);
-}
-
-.kpi-card span {
-  color: var(--c-brand-deep);
-  font-size: 12px;
-}
-
-.tab-bar {
-  display: flex;
-  gap: 4px;
-  background: var(--c-bg);
-  padding: 4px;
-  border-radius: var(--r-sm);
-  margin-bottom: 14px;
-  width: max-content;
-}
-
-.tab-bar button {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 8px 16px;
-  border: 0;
-  background: transparent;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--c-brand-deep);
-}
-
-.tab-bar button.active {
-  background: var(--c-surface);
-  color: var(--c-text);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 6%);
-}
-
-.panel-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  padding: 16px;
-}
-
-.filter-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-
-.filter-row button {
-  padding: 5px 12px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--c-brand-deep);
-}
-
-.filter-row button.active {
-  background: var(--c-border-2);
-  color: var(--c-brand-deep);
-  border-color: var(--c-separator);
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.task-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 720px;
-}
-
-.task-table th,
-.task-table td {
-  padding: 12px 14px;
-  text-align: left;
-  font-size: 13px;
-  border-bottom: 1px solid var(--c-border-2);
-}
-
-.task-table th {
-  background: var(--c-surface-2);
-  color: var(--c-brand-deep);
+.ota-ver {
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 
-.task-table tbody tr {
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.task-table tbody tr:hover {
-  background: var(--c-bg);
-}
-
-.task-table td strong {
-  display: block;
-  color: var(--c-text);
-}
-
-.task-table td small {
-  display: block;
-  color: var(--c-text-2);
-  font-size: 11px;
-  margin-top: 2px;
-}
-
-.task-table code {
-  background: var(--c-bg);
-  padding: 2px 6px;
-  border-radius: var(--r-xs);
+.ota-type {
   font-size: 12px;
+  color: var(--dg-ink-2);
 }
 
-.task-table .hash {
-  color: var(--c-brand);
+.ota-danger:hover {
+  color: var(--dg-red-bright) !important;
+  background: var(--dg-red-soft) !important;
 }
 
-.ops-col {
+.ota-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dg-ink-3);
+}
+
+.ota-dialog {
+  width: min(500px, 100%);
+}
+
+.ota-dialog--wide {
+  width: min(600px, 100%);
+}
+
+.ota-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ota-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.ota-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 12px;
+  border: 1px dashed var(--dg-line-strong);
+  border-radius: 4px;
+  background: var(--dg-surface-2);
+  color: var(--dg-ink-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ota-drop.is-drag,
+.ota-drop:hover {
+  border-color: var(--dg-green-line);
+  background: var(--dg-green-tint);
+}
+
+.ota-drop p {
+  margin: 0;
+}
+
+.ota-drop strong {
+  color: var(--dg-ink-1);
+}
+
+.ota-drop small {
+  margin-left: 4px;
+  color: var(--dg-ink-4);
+}
+
+.ota-picker {
+  border: 1px solid var(--dg-line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.ota-picker-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--dg-line);
+  font-size: 12px;
+  color: var(--dg-ink-2);
+}
+
+.ota-picker-h span {
+  font-variant-numeric: tabular-nums;
+  color: var(--dg-ink-3);
+}
+
+.ota-picker-empty {
+  padding: 16px 10px;
+  font-size: 12px;
+  color: var(--dg-ink-4);
+  text-align: center;
+}
+
+.ota-picker-list {
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+
+.ota-picker-list li + li {
+  border-top: 1px solid var(--dg-line-soft);
+}
+
+.ota-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--dg-ink-1);
+  cursor: pointer;
+}
+
+.ota-check input {
+  accent-color: var(--dg-green-400);
+}
+
+.ota-check-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ops .ghost-btn {
-  margin-right: 4px;
-}
-
-.muted {
-  color: var(--c-text-2);
-}
-
-.pill {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--r-xs);
+.ota-check small {
+  color: var(--dg-ink-4);
   font-size: 11px;
-  font-weight: 600;
 }
 
-.progress {
-  height: 6px;
-  background: var(--c-bg);
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: 4px;
-}
-
-.progress .fill {
-  height: 100%;
-  background: var(--c-brand);
-  border-radius: 3px;
-  transition: width 0.3s;
-}
-
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: middle;
-}
-
-.loading-row,
-.empty-row {
-  padding: 28px;
-  text-align: center;
-  color: var(--c-text-2);
-  font-size: 13px;
-}
-
-.detail-load-error {
+.ota-switches {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--dg-ink-2);
+}
+
+.ota-switches .ota-check {
+  padding: 4px 0;
+}
+
+.ota-drawer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(3 5 4 / 62%);
+}
+
+.ota-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100vw);
+  height: 100%;
+  background: var(--dg-surface);
+  border-left: 1px solid var(--dg-line-strong);
+  box-shadow: -18px 0 48px rgb(0 0 0 / 55%);
+}
+
+.ota-drawer-h {
+  height: 46px;
+}
+
+.ota-drawer-body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 18px 20px;
+  overflow: auto;
+}
+
+.ota-h {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dg-ink-2);
+}
+
+.ota-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ota-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--dg-line-soft);
+  font-size: 12.5px;
+  color: var(--dg-ink-3);
+}
+
+.ota-step-i {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  min-height: 200px;
-  padding: 24px;
-  color: var(--c-text-2);
-  text-align: center;
-}
-
-.detail-load-error p {
-  margin: 0;
-  font-size: 13px;
-}
-
-.modal-mask {
-  position: fixed;
-  inset: 0;
-  background: var(--c-overlay);
-  display: grid;
-  place-items: center;
-  z-index: 100;
-  padding: 20px;
-}
-
-.modal-card {
-  width: min(480px, 100%);
-  max-height: 90vh;
-  overflow-y: auto;
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
-  padding: 24px;
-}
-
-.modal-card.wide {
-  width: min(560px, 100%);
-}
-
-.modal-card h3 {
-  margin: 0 0 16px;
-  color: var(--c-text);
-  font-size: 16px;
-}
-
-.modal-card label {
-  display: block;
-  margin-bottom: 14px;
-  color: var(--c-brand-deep);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.modal-card input,
-.modal-card textarea,
-.modal-card select {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-  font-size: 13px;
-}
-
-.dropzone {
-  padding: 28px 16px;
-  border: 2px dashed var(--c-separator);
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
-  text-align: center;
-  margin-bottom: 14px;
-}
-
-.dropzone.dragging {
-  border-color: var(--c-brand);
-  background: color-mix(in srgb, var(--c-brand) 8%, transparent);
-}
-
-.dropzone p {
-  margin: 8px 0;
-  color: var(--c-brand-deep);
-  font-size: 13px;
-}
-
-.dropzone strong {
-  color: var(--c-text);
-}
-
-.device-picker {
-  margin-bottom: 14px;
-}
-
-.picker-label {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--c-brand-deep);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.picker-empty {
-  padding: 16px;
-  text-align: center;
-  color: var(--c-text-2);
-  font-size: 12px;
-  border: 1px dashed var(--c-separator);
-  border-radius: var(--r-sm);
-}
-
-.device-picker ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.device-picker li {
-  border-bottom: 1px solid var(--c-border-2);
-}
-
-.device-picker li:last-child {
-  border-bottom: 0;
-}
-
-.check-row {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 12px;
-  margin: 0;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.check-row small {
-  color: var(--c-text-2);
-  margin-left: auto;
-}
-
-.switch-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.switch {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-  color: var(--c-text);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.switch input {
-  width: 14px;
-  height: 14px;
-  accent-color: var(--c-brand);
-}
-
-.modal-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 4px;
-}
-
-.drawer-mask {
-  position: fixed;
-  inset: 0;
-  background: var(--c-overlay);
-  display: flex;
-  justify-content: flex-end;
-  z-index: 110;
-}
-
-.drawer {
-  width: min(440px, 92vw);
-  background: var(--c-surface);
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  box-shadow: -8px 0 24px rgb(0 0 0 / 8%);
-}
-
-.drawer > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--c-border-2);
-}
-
-.drawer > header h3 {
-  margin: 0;
-  font-size: 15px;
-  color: var(--c-text);
-}
-
-.drawer-body {
-  padding: 20px;
-  overflow-y: auto;
-}
-
-.detail-meta {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-  margin-bottom: 18px;
-}
-
-.detail-meta div {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--c-brand-deep);
-}
-
-.detail-meta span {
-  width: 80px;
-  color: var(--c-text-2);
-}
-
-.detail-meta strong {
-  color: var(--c-text);
-  font-weight: 600;
-}
-
-.detail-meta code {
-  background: var(--c-surface);
-  padding: 2px 6px;
-  border-radius: var(--r-xs);
-  font-size: 11px;
-}
-
-.step-section h4,
-.error-section h4 {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--c-text);
-}
-
-.step-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.step-list li {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 12px;
-  border-left: 2px solid var(--c-brand-soft);
-  margin-bottom: 6px;
-}
-
-.step-list li.done {
-  border-left-color: var(--c-brand-hover);
-}
-
-.step-list li.done .step-index {
-  background: var(--c-brand-hover);
-  color: var(--c-on-brand);
-}
-
-.step-index {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--dg-line-strong);
   border-radius: 50%;
-  background: var(--c-bg);
-  color: var(--c-brand-deep);
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 
-.step-body {
+.ota-step-main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.step-body strong {
-  display: block;
-  color: var(--c-text);
-  font-size: 13px;
+.ota-step-main strong {
+  font-weight: 500;
+  color: var(--dg-ink-2);
 }
 
-.step-body small {
-  color: var(--c-text-2);
+.ota-step-main small {
   font-size: 11px;
+  color: var(--dg-ink-4);
+  font-variant-numeric: tabular-nums;
 }
 
-.step-tag {
-  font-size: 11px;
-  color: var(--c-brand-deep);
-  background: rgb(109 191 165 / 16%);
-  padding: 2px 8px;
-  border-radius: var(--r-xs);
+.ota-steps li.is-done .ota-step-i {
+  border-color: var(--dg-green-line);
+  color: var(--dg-green-300);
 }
 
-.error-section {
-  margin-top: 18px;
+.ota-steps li.is-done .ota-step-main strong {
+  color: var(--dg-ink-1);
 }
 
-.error-section pre {
-  background: var(--c-danger-bg);
-  color: var(--c-danger-strong);
-  padding: 12px;
-  border-radius: var(--r-sm);
-  font-size: 12px;
-  white-space: pre-wrap;
-  word-break: break-all;
+.ota-log {
   margin: 0;
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (width <= 880px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .page-header h2 {
-    font-size: 16px;
-  }
-}
-
-@media (width <= 540px) {
-  .ota-shell {
-    padding: 16px;
-  }
-
-  .kpi-grid {
-    gap: 10px;
-  }
-
-  .actions {
-    width: 100%;
-  }
-
-  .actions button {
-    flex: 1;
-    justify-content: center;
-  }
+  padding: 10px 12px;
+  border: 1px solid var(--dg-line);
+  border-radius: 4px;
+  background: var(--dg-surface-2);
+  color: #ff8f8f;
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>

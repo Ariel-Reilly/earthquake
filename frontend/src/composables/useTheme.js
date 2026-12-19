@@ -39,7 +39,8 @@ function readStored() {
   } catch (_) {
     /* 忽略隐私模式 */
   }
-  return 'system'
+  // 平台默认深色（与设计稿深色基准一致）；用户可在顶栏或个人中心切换到浅色 / 跟随系统
+  return 'dark'
 }
 
 /**

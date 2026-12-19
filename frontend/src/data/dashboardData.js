@@ -19,14 +19,13 @@
  */
 
 export const NAV_GROUPS = [
-  { id: 'monitor', label: '监测与态势', order: 1, icon: 'Radar', badgeTone: 'info' },
-  { id: 'ai', label: '灾害研判', order: 2, icon: 'Bot', badgeTone: 'warning' },
-  { id: 'action', label: '预警与处置', order: 3, icon: 'Siren', badgeTone: 'danger' },
-  { id: 'data', label: '设备与数据', order: 4, icon: 'Database', badgeTone: 'info' },
-  { id: 'system', label: '系统管理', order: 5, icon: 'Settings', badgeTone: 'neutral' },
+  { id: 'monitor', label: '监测', order: 1, icon: 'Radar', badgeTone: 'info' },
+  { id: 'ai', label: '研判与处置', order: 2, icon: 'Bot', badgeTone: 'warning' },
+  { id: 'data', label: '资产与数据', order: 3, icon: 'Database', badgeTone: 'info' },
+  { id: 'system', label: '系统', order: 4, icon: 'Settings', badgeTone: 'neutral' },
 ]
 
-export const dashboardMenu = [
+const menuBase = [
   // ── 监测与态势 ────────────────────────────────────────────────
   {
     path: '/dashboard',
@@ -43,23 +42,31 @@ export const dashboardMenu = [
     order: 2,
   },
   { path: '/dashboard/zone', label: '区域专项', icon: 'Landmark', group: 'monitor', order: 3 },
-  // B1（2026-11-13）：时相对比已实现独立页面，菜单恢复真实入口；
-  // 可见性由 stores/auth.js 的 ROLE_MENU_MAP + satellite:view 权限码共同控制。
+  // 2026-12-17：时相对比 / 气象分析 / 统计分析 已并入「区域专项」工作区的 Tab，
+  // 不再单独占菜单；旧地址仍可直达对应 Tab。
   {
     path: '/dashboard/satellite-compare',
     label: '时相对比',
     icon: 'Satellite',
     group: 'monitor',
     order: 4,
-    badge: 'NEW',
+    hidden: true,
   },
-  { path: '/dashboard/weather', label: '气象分析', icon: 'CloudRain', group: 'monitor', order: 5 },
+  {
+    path: '/dashboard/weather',
+    label: '气象分析',
+    icon: 'CloudRain',
+    group: 'monitor',
+    order: 5,
+    hidden: true,
+  },
   {
     path: '/dashboard/analytics',
     label: '统计分析',
     icon: 'BarChart3',
     group: 'monitor',
     order: 6,
+    hidden: true,
   },
 
   // ── 灾害研判 ──────────────────────────────────────────────────
@@ -90,6 +97,8 @@ export const dashboardMenu = [
     order: 3,
     badgeTone: 'info',
     secondary: true,
+    // 2026-12-17：已并入「AI 研判」工作区的 Tab，不再单独占菜单项
+    hidden: true,
   },
   {
     path: '/dashboard/ai-results',
@@ -99,6 +108,8 @@ export const dashboardMenu = [
     order: 4,
     badgeTone: 'info',
     secondary: true,
+    // 2026-12-17：已并入「AI 研判」工作区的 Tab
+    hidden: true,
   },
   {
     path: '/dashboard/ai-insight',
@@ -187,6 +198,8 @@ export const dashboardMenu = [
     group: 'action',
     order: 5,
     badgeTone: 'info',
+    // 2026-12-17：已并入「资源调度指挥」工作区 Tab，不再单独占菜单
+    hidden: true,
   },
 
   // ── 设备与数据 ────────────────────────────────────────────────
@@ -198,6 +211,8 @@ export const dashboardMenu = [
     group: 'data',
     order: 3,
     secondary: true,
+    // 2026-12-17：已并入「设备管理」工作区 Tab，不再单独占菜单
+    hidden: true,
   },
   {
     path: '/dashboard/data-manage',
@@ -214,6 +229,8 @@ export const dashboardMenu = [
     group: 'data',
     order: 5,
     secondary: true,
+    // 2026-12-17：已并入「数据管理」工作区 Tab
+    hidden: true,
   },
   {
     path: '/dashboard/data-sources',
@@ -222,6 +239,8 @@ export const dashboardMenu = [
     group: 'data',
     order: 6,
     secondary: true,
+    // 2026-12-17：已并入「数据管理」工作区 Tab
+    hidden: true,
   },
   {
     path: '/dashboard/data-sync',
@@ -230,6 +249,8 @@ export const dashboardMenu = [
     group: 'data',
     order: 7,
     secondary: true,
+    // 2026-12-17：已并入「数据管理」工作区 Tab
+    hidden: true,
   },
   { path: '/dashboard/ai-models', label: 'AI 模型管理', icon: 'Cpu', group: 'data', order: 8 },
 
@@ -249,6 +270,8 @@ export const dashboardMenu = [
     group: 'system',
     order: 5,
     secondary: true,
+    // 2026-12-17：已并入「系统设置」的 Tab，不再单独占菜单项
+    hidden: true,
   },
   {
     path: '/dashboard/notice-templates',
@@ -257,6 +280,8 @@ export const dashboardMenu = [
     group: 'system',
     order: 6,
     secondary: true,
+    // 2026-12-17：已并入「系统设置」的 Tab，不再单独占菜单项
+    hidden: true,
   },
   {
     path: '/dashboard/rule-engine',
@@ -265,6 +290,8 @@ export const dashboardMenu = [
     group: 'system',
     order: 7,
     secondary: true,
+    // 2026-12-17：已并入「系统设置」的 Tab，不再单独占菜单项
+    hidden: true,
   },
   {
     path: '/dashboard/personnel',
@@ -333,6 +360,44 @@ export const dashboardMenu = [
 ]
 
 /**
+ * 2026-12-17 导航定稿：整站侧栏只保留 4 组 10 个入口，
+ * 与设计底稿（监测 / 研判与处置 / 资产与数据 / 系统）一一对应。
+ *
+ * 其余页面继续存在：路由、权限码、深链、页内 Tab 全部不变，
+ * 只是不再平铺在侧栏上——它们要么是上面某个页面的 Tab，
+ * 要么从右上角头像菜单 / 页内入口进入。新增页面请挂在既有入口下，别再单开一条。
+ */
+const NAV_OVERRIDE = {
+  '/dashboard': { label: '综合态势', icon: 'LayoutDashboard', group: 'monitor', order: 1 },
+  '/dashboard/real-time-map': { label: '实时监测', icon: 'Map', group: 'monitor', order: 2 },
+  '/dashboard/zone': { label: '区域专项', icon: 'Landmark', group: 'monitor', order: 3 },
+
+  '/dashboard/warnings': { label: '预警处置', icon: 'Siren', group: 'ai', order: 1 },
+  '/dashboard/emergency': { label: '应急任务', icon: 'Flame', group: 'ai', order: 2 },
+  '/dashboard/confirmation-workbench': {
+    label: '隐患核验',
+    icon: 'ClipboardCheck',
+    group: 'ai',
+    order: 3,
+  },
+
+  '/dashboard/devices': { label: '设备台账', icon: 'Radio', group: 'data', order: 1 },
+  '/dashboard/data-sources': { label: '数据源接入', icon: 'Cloud', group: 'data', order: 2 },
+
+  '/dashboard/user-management': { label: '用户与权限', icon: 'Users', group: 'system', order: 1 },
+  '/dashboard/audit-log': { label: '审计日志', icon: 'ScrollText', group: 'system', order: 2 },
+}
+
+/** 侧栏只认这 10 条；不在表里的一律隐藏（路由与深链不受影响）。 */
+export const dashboardMenu = menuBase.map((item) => {
+  const override = NAV_OVERRIDE[item.path]
+  if (!override) {
+    return { ...item, hidden: true }
+  }
+  return { ...item, ...override, hidden: false, secondary: false }
+})
+
+/**
  * topbar eyebrow：每页的标题。仅保留标题文本，
  * 不再在顶部展示功能描述文案（避免每个界面重复文字说明）。
  */
@@ -399,3 +464,4 @@ export const SIDEBAR_DEFAULTS = {
  * 顶栏动态红点轮询间隔（毫秒）
  */
 export const BADGE_REFRESH_INTERVAL_MS = 60_000
+

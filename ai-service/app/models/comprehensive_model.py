@@ -584,7 +584,9 @@ def get_source_label(source: str) -> str:
         "none": "无影像",
         "unknown": "未知",
     }
-    return labels.get(source.lower(), source)
+    if not isinstance(source, str):
+        source = "unknown" if source is None else str(source)
+    return labels.get(source.strip().lower(), source)
 
 
 # 综合评分

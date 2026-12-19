@@ -5,14 +5,17 @@ import router, { prefetchFirstScreenChunks } from './router'
 import { initBackendMode } from './services/dashboardApi'
 import './styles.css'
 import '../design-system/disasterguard/tokens.css'
-import './styles/visual-refresh.css'
-// 参考版式层必须最后加载：同特异性覆盖旧视觉层，且消费 tokens.css 变量
-import './styles/reference-patterns.css'
-// 高级/科技感层（浅色玻璃 + 深色指挥模式），必须最后加载
-import './styles/premium-tech.css'
-import './styles/ambient-glass.css'
-// 构图层 v1：等高线纹理工具类（纯 SVG data-URI，全局可用）
-import './styles/contour.css'
+// 控制台主题 v2（2026-12 重写）：深绿 + 红 + 黄，旧的 7 层视觉叠加全部退出。
+// dg-theme 只定义色板并重映射旧别名；dg-console 是骨架 + B 端组件库（.b-*）+ 旧类兼容桥。
+import './styles/dg-theme.css'
+import './styles/dg-console.css'
+// 控制台主题 v3（深石墨 · 松石绿，设计稿 1:1）：作用域 .dgv3，仅作用于 MainLayout 外壳与 v3 页面。
+import './styles/dg-v3.css'
+// 控制台主题 v7（设计稿 mockups/v7）：作用域 .v7page，承载 14 个主页面（概览/监测/专项/预警/应急/核验/设备/数据/用户/审计/AI/设置/工作台/事件）。
+import './styles/dg-v7.css'
+import './styles/role-console.css'
+// v8 扁平工作面（对齐 mockups/v7-all）：深浅色板 + 外壳/页面压平，必须最后加载。
+import './styles/dg-v8-flat.css'
 import { reportError } from './utils/errorReporter.js'
 
 /**

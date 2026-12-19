@@ -13,7 +13,7 @@
 """
 from __future__ import annotations
 
-from typing import Dict, Optional
+from typing import Dict, Optional, Union
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/ai", tags=["comprehensive"])
 
 class ComprehensiveRequest(BaseModel):
     hazard_code: str = Field(min_length=1, description="灾害点编码")
-    factors: Dict[str, float] = Field(
+    factors: Dict[str, Union[float, int, str]] = Field(
         default_factory=dict,
         description=(
             "综合分析因子，支持以下键：\n"

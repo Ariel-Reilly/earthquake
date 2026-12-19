@@ -16,7 +16,7 @@ disasterguard:
   file-base-url: ${FILE_BASE_URL:http://minio:9000}
   external-data:
     enabled: ${EXTERNAL_DATA_ENABLED:true}
-    timeout-seconds: ${EXTERNAL_DATA_TIMEOUT:10}
+    timeout-seconds: ${EXTERNAL_DATA_TIMEOUT:3}
     cache-ttl-seconds: ${EXTERNAL_DATA_CACHE_TTL:300}
     open-meteo-url: ${OPEN_METEO_URL:https://api.open-meteo.com/v1/forecast}
     usgs-url: ${USGS_FDSN_URL:https://earthquake.usgs.gov/fdsnws/event/1/query}

@@ -5066,6 +5066,7 @@ textarea {
 
 .toast {
   position: fixed;
+  pointer-events: none;
   z-index: var(--z-toast, 60);
   right: 28px;
   bottom: 25px;

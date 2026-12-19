@@ -1,6 +1,7 @@
 package cn.disasterguard.auth.register.service;
 
 import cn.disasterguard.auth.entity.SysUser;
+import cn.disasterguard.auth.entity.UserProfile;
 import cn.disasterguard.auth.register.dto.ApplicationQuery;
 import cn.disasterguard.auth.register.dto.ApplicationView;
 import cn.disasterguard.auth.register.dto.RegisterRequest;
@@ -8,6 +9,7 @@ import cn.disasterguard.auth.register.dto.RegisterStatusView;
 import cn.disasterguard.auth.register.entity.SysUserApplication;
 import cn.disasterguard.auth.register.repository.SysUserApplicationRepository;
 import cn.disasterguard.auth.repository.SysUserRepository;
+import cn.disasterguard.auth.repository.UserProfileRepository;
 import cn.disasterguard.common.api.PageResponse;
 import cn.disasterguard.common.exception.AppException;
 import jakarta.persistence.criteria.Predicate;
@@ -15,6 +17,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,14 +61,19 @@ public class RegisterService {
 
   private final SysUserApplicationRepository applicationRepository;
   private final SysUserRepository userRepository;
+  private final UserProfileRepository profileRepository;
   private final PasswordEncoder passwordEncoder;
   private final CaptchaService captchaService;
   private final VerificationCodeService verificationCodeService;
   private final InviteCodeService inviteCodeService;
   private final SensitiveDataCipher cipher;
 
+  private static final Pattern PHONE_PATTERN = Pattern.compile("^1[3-9]\\d{9}$");
+  private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+
   public RegisterService(SysUserApplicationRepository applicationRepository,
                          SysUserRepository userRepository,
+                         UserProfileRepository profileRepository,
                          PasswordEncoder passwordEncoder,
                          CaptchaService captchaService,
                          VerificationCodeService verificationCodeService,
@@ -73,6 +81,7 @@ public class RegisterService {
                          SensitiveDataCipher cipher) {
     this.applicationRepository = applicationRepository;
     this.userRepository = userRepository;
+    this.profileRepository = profileRepository;
     this.passwordEncoder = passwordEncoder;
     this.captchaService = captchaService;
     this.verificationCodeService = verificationCodeService;
@@ -98,20 +107,51 @@ public class RegisterService {
     // 若先消费再校验验证码，用户仅因图形验证码打错就会永久损失一个邀请码。
     boolean needsInviteCode = ROLE_ADMIN.equals(req.roleCode());
 
-    if (userRepository.existsByUsername(req.username())) {
+    // 手机号 / 邮箱至少一项：作为注册与登录标识，填哪项就校验哪项验证码
+    String phone = req.phone() == null ? "" : req.phone().trim();
+    String email = req.email() == null ? "" : req.email().trim();
+    if (phone.isEmpty() && email.isEmpty()) {
+      throw new AppException(400, "手机号与邮箱至少填写一项，用于注册和登录");
+    }
+    if (!phone.isEmpty() && !PHONE_PATTERN.matcher(phone).matches()) {
+      throw new AppException(400, "手机号格式不正确");
+    }
+    if (!email.isEmpty() && !EMAIL_PATTERN.matcher(email).matches()) {
+      throw new AppException(400, "邮箱格式不正确");
+    }
+
+    // 用户名可不填，后端按手机号/邮箱自动生成内部登录用户名
+    String username = req.username() == null ? "" : req.username().trim();
+    if (username.isEmpty()) {
+      username = generateUsername(phone, email);
+    }
+
+    if (userRepository.existsByUsername(username)) {
       throw new AppException(40003, "用户名已存在");
     }
-    if (applicationRepository.existsByUsernameAndStatus(req.username(), SysUserApplication.STATUS_PENDING)) {
+    if (!phone.isEmpty() && userRepository.findFirstByPhone(phone).isPresent()) {
+      throw new AppException(40003, "该手机号已注册，请直接登录");
+    }
+    if (!email.isEmpty() && userRepository.findFirstByEmailIgnoreCase(email).isPresent()) {
+      throw new AppException(40003, "该邮箱已注册，请直接登录");
+    }
+    if (applicationRepository.existsByUsernameAndStatus(username, SysUserApplication.STATUS_PENDING)) {
       throw new AppException(40004, "该用户名已有待审核的申请，请等待审核结果");
+    }
+    if (!phone.isEmpty() && applicationRepository.existsByPhoneAndStatus(phone, SysUserApplication.STATUS_PENDING)) {
+      throw new AppException(40004, "该手机号已有待审核的申请，请等待审核结果");
+    }
+    if (!email.isEmpty() && applicationRepository.existsByEmailAndStatus(email, SysUserApplication.STATUS_PENDING)) {
+      throw new AppException(40004, "该邮箱已有待审核的申请，请等待审核结果");
     }
 
     if (!captchaService.verify(req.captchaId(), req.captchaCode())) {
       throw new AppException(40005, "图形验证码错误或已过期");
     }
-    if (!verificationCodeService.verify("phone", req.phone(), req.phoneCode())) {
+    if (!phone.isEmpty() && !verificationCodeService.verify("phone", phone, req.phoneCode())) {
       throw new AppException(40006, "短信验证码错误或已过期");
     }
-    if (!verificationCodeService.verify("email", req.email(), req.emailCode())) {
+    if (!email.isEmpty() && !verificationCodeService.verify("email", email, req.emailCode())) {
       throw new AppException(40007, "邮箱验证码错误或已过期");
     }
 
@@ -120,11 +160,12 @@ public class RegisterService {
     }
 
     SysUserApplication application = new SysUserApplication();
-    application.setUsername(req.username());
+    application.setUsername(username);
     application.setPasswordHash(passwordEncoder.encode(req.password()));
     application.setRealName(req.realName());
-    application.setPhone(req.phone());
-    application.setEmail(req.email());
+    // 表结构 phone/email 为 NOT NULL：未填写的通道存空串
+    application.setPhone(phone);
+    application.setEmail(email);
     application.setIdCardEnc(cipher.encrypt(req.idCard()));
     application.setIdCardMask(SensitiveDataCipher.mask(req.idCard()));
     application.setDepartment(req.department());
@@ -138,8 +179,8 @@ public class RegisterService {
     // 否则整条申请会因约束冲突插入失败，用户看不到任何提示。
     application.setRegisterIp(normalizeIp(ip));
     application.setUserAgent(truncate(userAgent, USER_AGENT_MAX));
-    application.setPhoneVerified(true);
-    application.setEmailVerified(true);
+    application.setPhoneVerified(!phone.isEmpty());
+    application.setEmailVerified(!email.isEmpty());
     application.setCreatedAt(Instant.now());
 
     // 唯一索引 idx_application_pending_username 兜底「同一 username 只允许一条待审核」。
@@ -149,10 +190,40 @@ public class RegisterService {
     try {
       applicationRepository.save(application);
     } catch (DataIntegrityViolationException ex) {
-      log.warn("注册申请写入冲突 username={}: {}", req.username(), ex.getMostSpecificCause().getMessage());
-      throw new AppException(40004, "该用户名已有待审核的申请，请等待审核结果");
+      log.warn("注册申请写入冲突 username={}: {}", username, ex.getMostSpecificCause().getMessage());
+      throw new AppException(40004, "该账号已有待审核的申请，请等待审核结果");
     }
-    log.info("收到注册申请 username={} role={} ip={}", req.username(), req.roleCode(), application.getRegisterIp());
+    log.info("收到注册申请 username={} phone={} email={} role={} ip={}", username,
+        maskContact(phone), maskContact(email), req.roleCode(), application.getRegisterIp());
+  }
+
+  /** 按手机号/邮箱自动生成内部登录用户名（唯一、符合 4-32 位字母数字下划线规则）。 */
+  private String generateUsername(String phone, String email) {
+    String base;
+    if (!phone.isEmpty()) {
+      base = "u" + phone;
+    } else {
+      String local = email.substring(0, email.indexOf('@')).replaceAll("[^a-zA-Z0-9_]", "_");
+      if (local.length() < 4) {
+        local = "user_" + local;
+      }
+      base = local;
+    }
+    if (base.length() > 28) {
+      base = base.substring(0, 28);
+    }
+    String candidate = base;
+    int i = 1;
+    while (userRepository.existsByUsername(candidate)
+        || applicationRepository.existsByUsernameAndStatus(candidate, SysUserApplication.STATUS_PENDING)) {
+      candidate = base + "_" + i++;
+    }
+    return candidate;
+  }
+
+  private static String maskContact(String value) {
+    if (value == null || value.length() <= 4) return value == null ? "" : "****";
+    return value.substring(0, 2) + "****" + value.substring(value.length() - 2);
   }
 
   /**
@@ -187,6 +258,22 @@ public class RegisterService {
       user.setUpdatedAt(now);
       userRepository.save(user);
     }
+
+    // 申请单中的部门写入 user_profile.department，审核通过后个人中心/用户管理立即可见
+    UserProfile profile = profileRepository.findByUsername(application.getUsername()).orElseGet(() -> {
+      UserProfile np = new UserProfile();
+      np.setUsername(application.getUsername());
+      np.setCreatedAt(OffsetDateTime.now());
+      return np;
+    });
+    if (application.getDepartment() != null && !application.getDepartment().isBlank()) {
+      profile.setDepartment(application.getDepartment().trim());
+    }
+    if (profile.getEmail() == null && application.getEmail() != null && !application.getEmail().isBlank()) {
+      profile.setEmail(application.getEmail().trim());
+    }
+    profile.setUpdatedAt(OffsetDateTime.now());
+    profileRepository.save(profile);
 
     application.setStatus(SysUserApplication.STATUS_APPROVED);
     application.setReviewer(reviewer);
@@ -225,11 +312,19 @@ public class RegisterService {
    * @return 最新申请状态，不存在返回 null
    */
   @Transactional(readOnly = true)
-  public RegisterStatusView queryStatus(String username) {
-    if (username == null || username.isBlank()) {
+  public RegisterStatusView queryStatus(String identifier) {
+    if (identifier == null || identifier.isBlank()) {
       return null;
     }
-    return applicationRepository.findFirstByUsernameOrderByCreatedAtDesc(username.trim())
+    String key = identifier.trim();
+    var found = applicationRepository.findFirstByUsernameOrderByCreatedAtDesc(key);
+    if (found.isEmpty() && PHONE_PATTERN.matcher(key).matches()) {
+      found = applicationRepository.findFirstByPhoneOrderByCreatedAtDesc(key);
+    }
+    if (found.isEmpty() && key.contains("@")) {
+      found = applicationRepository.findFirstByEmailOrderByCreatedAtDesc(key);
+    }
+    return found
         .map(app -> new RegisterStatusView(app.getStatus(), app.getRejectReason(), app.getCreatedAt()))
         .orElse(null);
   }

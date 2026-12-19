@@ -1,0 +1,331 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   御灾智巡 · 控制台主题 v2（2026-12-17 重写）
+   ───────────────────────────────────────────────────────────────────────
+   整站唯一配色来源。旧的 7 层视觉叠加（visual-refresh / reference-patterns
+   / premium-tech / ambient-glass / contour / console-dark / console-surface）
+   已全部退出 main.js，只保留 tokens.css + styles.css 作结构底，由本文件接管配色。
+
+   色板（用户 2026-12-17 定稿）：
+   · 深绿（品牌 / 主操作 / 选中 / 链路正常）  原「森林绿」族：#1B412D → #2C7A3F，
+     暗底上可读强调取同色相提亮 #43A65A（对比度 6.4:1），不再使用松石绿。
+   · 红（一级 / 告警 / 危险操作）             #E5484D / 文字 #FF6B6B
+   · 黄（三级 / 提醒 / 待处置）               #F2B233 / 文字 #FFC53D
+   · 底：近黑带绿灰 #080B09 → 工作面 #0D1210 → 抬升 #111814。
+
+   同时把旧令牌别名全部重映射到新色板，未重写的页面/组件跟随变色。
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root,
+:root[data-theme='dark'],
+:root.theme-dark,
+html[data-skin='glass'] {
+  color-scheme: dark;
+
+  /* ── 0. 新色板 ───────────────────────────────────────────────────── */
+  --dg-bg: #080b09;
+  --dg-bg-deep: #050706;
+  --dg-surface: #0d1210;
+  --dg-surface-2: #111814;
+  --dg-surface-3: #16201a;
+  --dg-line: rgb(255 255 255 / 7.5%);
+  --dg-line-strong: rgb(255 255 255 / 13%);
+  --dg-line-soft: rgb(255 255 255 / 4.5%);
+  --dg-ink-1: #e9eeeb;
+  --dg-ink-2: #a9b6b0;
+  --dg-ink-3: #8b9893;
+  --dg-ink-4: #6b7873;
+  --dg-green-950: #07130d;
+  --dg-green-900: #0e2418;
+  --dg-green-800: #143524;
+  --dg-green-700: #1b412d;
+  --dg-green-600: #23603a;
+  --dg-green-500: #2c7a3f;
+  --dg-green-400: #43a65a;
+  --dg-green-300: #6cc283;
+  --dg-green-soft: rgb(44 122 63 / 22%);
+  --dg-green-tint: rgb(44 122 63 / 10%);
+  --dg-green-line: rgb(67 166 90 / 40%);
+  --dg-red: #e5484d;
+  --dg-red-solid: #c63a3e;
+  --dg-red-bright: #ff6b6b;
+  --dg-red-soft: rgb(229 72 77 / 15%);
+  --dg-red-line: rgb(229 72 77 / 44%);
+  --dg-yellow: #f2b233;
+  --dg-yellow-bright: #ffc53d;
+  --dg-yellow-soft: rgb(242 178 51 / 14%);
+  --dg-yellow-line: rgb(242 178 51 / 44%);
+  --dg-yellow-ink: #1c1503;
+
+  /* B 端密度：控件 / 行高 / 圆角 */
+  --dg-ctl: 30px;
+  --dg-ctl-sm: 26px;
+  --dg-row: 40px;
+  --dg-row-head: 34px;
+  --dg-r: 4px;
+  --dg-r-lg: 6px;
+
+  /* ── 1. 表面 ─────────────────────────────────────────────────────── */
+  --color-background: var(--dg-bg);
+  --color-card: var(--dg-surface);
+  --color-surface-1: var(--dg-surface);
+  --color-surface-2: var(--dg-surface-2);
+  --color-surface-3: var(--dg-surface-3);
+  --c-bg: var(--dg-bg);
+  --c-surface: var(--dg-surface);
+  --c-surface-2: var(--dg-surface-2);
+  --c-surface-3: var(--dg-surface-3);
+  --bg-page: var(--dg-bg);
+  --bg-card: var(--dg-surface);
+  --bg-hover: rgb(255 255 255 / 5%);
+  --bg-active: rgb(44 122 63 / 20%);
+  --bg-active-hover: rgb(44 122 63 / 28%);
+  --tech-panel: var(--dg-surface);
+  --tech-panel-2: var(--dg-surface-2);
+  --tech-panel-strong: var(--dg-surface-3);
+  --dashboard-muted-bg: var(--dg-green-tint);
+  --dashboard-border: var(--dg-line);
+  --dashboard-text: var(--dg-ink-1);
+
+  /* ── 2. 文字 ─────────────────────────────────────────────────────── */
+  --color-foreground: var(--dg-ink-1);
+  --color-card-foreground: var(--dg-ink-1);
+  --color-muted-foreground: var(--dg-ink-2);
+  --color-tertiary: var(--dg-ink-3);
+  --text-main: var(--dg-ink-1);
+  --text-muted: var(--dg-ink-2);
+  --text-tertiary: var(--dg-ink-3);
+  --c-text: var(--dg-ink-1);
+  --c-text-1: var(--dg-ink-1);
+  --c-text-2: var(--dg-ink-2);
+  --c-text-3: var(--dg-ink-3);
+  --c-text-4: var(--dg-ink-4);
+  --c-text-3-ink: var(--dg-ink-3);
+  --c-text-4-ink: var(--dg-ink-3);
+  --c-text-inv: #fff;
+  --c-ink-1: var(--dg-ink-1);
+  --c-ink-2: #c3cfc9;
+  --c-ink-3: var(--dg-ink-2);
+  --dashboard-muted: var(--dg-ink-2);
+  --tech-ink: var(--dg-ink-1);
+  --tech-ink-2: var(--dg-ink-2);
+
+  /* ── 3. 深绿品牌 ─────────────────────────────────────────────────── */
+  --color-primary: var(--dg-green-500);
+  --color-primary-hover: var(--dg-green-600);
+  --color-primary-active: var(--dg-green-700);
+  --color-primary-soft: var(--dg-green-soft);
+  --color-primary-mist: var(--dg-green-tint);
+  --color-on-primary: #fff;
+  --color-secondary: var(--dg-surface-2);
+  --color-secondary-hover: var(--dg-surface-3);
+  --color-on-secondary: var(--dg-ink-1);
+  --color-forest: var(--dg-green-700);
+  --color-mist: #1b2a22;
+
+  /* 旧「亮绿 CTA」收编为深绿体系的暗底强调色：不再使用荧光绿/松石绿 */
+  --color-bright: var(--dg-green-500);
+  --color-bright-hover: var(--dg-green-600);
+  --color-on-bright: #fff;
+  --color-accent: var(--dg-green-500);
+  --color-accent-hover: var(--dg-green-600);
+  --color-accent-soft: var(--dg-green-tint);
+  --color-on-accent: #fff;
+  --primary: var(--dg-green-500);
+  --primary-hover: var(--dg-green-600);
+  --primary-deep: var(--dg-green-700);
+  --primary-on: #fff;
+  --alert-on: #fff;
+  --c-brand: var(--dg-green-500);
+  --c-brand-hover: var(--dg-green-600);
+  --c-brand-deep: var(--dg-green-700);
+  --c-brand-deeper: var(--dg-green-800);
+  --c-brand-soft: var(--dg-green-soft);
+  --c-brand-mist: var(--dg-green-tint);
+  --c-brand-light: var(--dg-green-soft);
+  --c-brand-muted: var(--dg-green-soft);
+  --c-brand-on: #fff;
+  --c-on-brand: #fff;
+  --c-brand-press: var(--dg-green-800);
+  --c-brand-tint: #14301f;
+  --c-brand-ink: var(--dg-green-300);
+  --c-bright: var(--dg-green-500);
+  --c-bright-hover: var(--dg-green-600);
+  --c-on-bright: #fff;
+  --c-forest: var(--dg-green-700);
+  --c-mist: #1b2a22;
+
+  /* ── 4. 语义色：红 / 黄 / 绿 / 信息 ──────────────────────────────── */
+  --color-destructive: var(--dg-red);
+  --color-destructive-bg: var(--dg-red-soft);
+  --color-destructive-strong: var(--dg-red-bright);
+  --color-on-destructive: #fff;
+  --color-warning: var(--dg-yellow);
+  --color-warning-bg: var(--dg-yellow-soft);
+  --color-warning-strong: var(--dg-yellow-bright);
+  --color-warning-ink: var(--dg-yellow-bright);
+  --color-success: var(--dg-green-400);
+  --color-success-bg: var(--dg-green-tint);
+  --color-success-strong: var(--dg-green-300);
+  --color-info: #5b9bd5;
+  --color-info-bg: rgb(91 155 213 / 14%);
+  --c-danger: var(--dg-red);
+  --c-danger-bg: var(--dg-red-soft);
+  --c-danger-soft: var(--dg-red-soft);
+  --c-danger-strong: var(--dg-red-bright);
+  --c-danger-ink: var(--dg-red-bright);
+  --c-alert-ink: var(--dg-red-bright);
+  --c-warning: var(--dg-yellow);
+  --c-warning-bg: var(--dg-yellow-soft);
+  --c-warning-strong: var(--dg-yellow-bright);
+  --c-warning-ink: var(--dg-yellow-bright);
+  --c-warning-ink-deep: var(--dg-yellow-bright);
+  --c-success: var(--dg-green-400);
+  --c-success-bg: var(--dg-green-tint);
+  --c-success-strong: var(--dg-green-300);
+  --c-success-ink: var(--dg-green-300);
+  --c-info: var(--color-info);
+  --c-info-bg: var(--color-info-bg);
+  --c-warning-light: var(--dg-yellow-soft);
+  --c-success-light: var(--dg-green-tint);
+  --c-danger-light: var(--dg-red-soft);
+  --c-success-mist: rgb(44 122 63 / 8%);
+  --alert-high: var(--dg-red);
+  --alert-high-bg: var(--dg-red-soft);
+  --alert-medium: var(--dg-yellow);
+  --alert-medium-bg: var(--dg-yellow-soft);
+  --alert-info: var(--color-info);
+  --alert-info-bg: var(--color-info-bg);
+  --ios-red: var(--dg-red-bright);
+
+  /* ── 5. 线 / 焦点 ────────────────────────────────────────────────── */
+  --color-border: var(--dg-line);
+  --color-border-hover: var(--dg-line-strong);
+  --border-color: var(--dg-line);
+  --border-hover: var(--dg-line-strong);
+  --c-border: var(--dg-line);
+  --c-border-2: var(--dg-line);
+  --c-separator: var(--dg-line);
+  --ios-hairline: var(--dg-line);
+  --grid-line: rgb(255 255 255 / 3.5%);
+  --tech-hairline: var(--dg-line);
+  --focus-ring: 0 0 0 3px rgb(67 166 90 / 34%);
+  --shadow-focus: 0 0 0 3px rgb(67 166 90 / 34%);
+  --color-ring: var(--dg-green-400);
+
+  /* ── 6. 阴影 / 玻璃：控制台只保留极浅的层次，不做浮夸投影 ────────── */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 44%);
+  --shadow-md: 0 4px 14px rgb(0 0 0 / 46%);
+  --shadow-lg: 0 10px 30px rgb(0 0 0 / 56%);
+  --shadow-xl: 0 18px 44px rgb(0 0 0 / 62%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 36%);
+  --shadow-hover: 0 4px 18px rgb(0 0 0 / 48%);
+  --shadow-glass: var(--shadow-lg);
+  --shadow-soft-glass: inset 0 1px 0 rgb(255 255 255 / 5%);
+  --tech-panel-shadow-sm: 0 6px 20px rgb(0 0 0 / 45%);
+  --glass-thin: rgb(13 18 16 / 70%);
+  --glass-regular: rgb(13 18 16 / 86%);
+  --glass-thick: rgb(13 18 16 / 96%);
+  --glass-blur-regular: blur(18px) saturate(140%);
+
+  /* ── 7. 外壳（顶栏 / 侧栏）─────────────────────────────────────── */
+  --shell-bg: #0a0e0c;
+  --shell-bg-grad: linear-gradient(180deg, #0c110e 0%, #090c0a 100%);
+  --shell-text: var(--dg-ink-1);
+  --shell-text-2: rgb(233 238 235 / 64%);
+  --shell-text-3: rgb(233 238 235 / 42%);
+  --shell-border: var(--dg-line);
+  --shell-hover: rgb(255 255 255 / 5%);
+  --shell-active: rgb(44 122 63 / 22%);
+  --shell-glass: rgb(10 14 12 / 90%);
+  --tech-topbar: linear-gradient(180deg, #0c110e 0%, #0a0e0c 100%);
+  --tech-sidebar: linear-gradient(180deg, #0b100d 0%, #070a08 100%);
+  --tech-shadow-rail: 1px 0 0 var(--dg-line) inset;
+  --nav-bg: var(--shell-bg-grad);
+  --nav-bg-flat: var(--shell-bg);
+  --nav-text: var(--dg-ink-1);
+  --nav-text-2: var(--shell-text-2);
+  --nav-text-3: var(--shell-text-3);
+  --nav-separator: var(--dg-line);
+  --nav-hover: var(--shell-hover);
+  --nav-active: var(--shell-active);
+  --nav-glass: var(--shell-glass);
+
+  /* ── 8. 玻璃材质变量（旧皮肤作用域的兜底，避免残留浅色豆腐块）──── */
+  --amb-base: var(--dg-bg);
+  --amb-base-mid: var(--dg-surface);
+  --amb-base-deep: var(--dg-bg-deep);
+  --amb-mist: var(--dg-surface-2);
+  --amb-lagoon: var(--dg-green-900);
+  --amb-moss: var(--dg-green-950);
+  --amb-sand: #14110c;
+  --amb-glow: rgb(67 166 90 / 7%);
+  --amb-shade: rgb(0 0 0 / 46%);
+  --amb-grain-opacity: 0%;
+  --mat-1-fill: rgb(255 255 255 / 3.5%);
+  --mat-2-fill: rgb(255 255 255 / 5%);
+  --mat-3-fill: rgb(255 255 255 / 8%);
+  --mat-4-fill: linear-gradient(180deg, #111814, #0b100d);
+  --mat-5-fill: rgb(255 255 255 / 4%);
+  --mat-1-border: var(--dg-line);
+  --mat-2-border: var(--dg-line);
+  --mat-3-border: var(--dg-line-strong);
+  --mat-4-border: var(--dg-line);
+  --mat-5-border: var(--dg-line-soft);
+  --mat-hairline-dark: rgb(0 0 0 / 40%);
+  --mat-1-inset: inset 0 1px 0 rgb(255 255 255 / 4%);
+  --mat-2-inset: inset 0 1px 0 rgb(255 255 255 / 5%);
+  --mat-3-inset: inset 0 1px 0 rgb(255 255 255 / 7%);
+  --mat-4-inset: inset 0 1px 0 rgb(255 255 255 / 8%);
+  --mat-5-inset: inset 0 1px 0 rgb(255 255 255 / 3%);
+  --mat-1-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  --mat-2-shadow: 0 1px 2px rgb(0 0 0 / 34%), 0 10px 28px -8px rgb(0 0 0 / 46%);
+  --mat-3-shadow: 0 2px 6px rgb(0 0 0 / 40%), 0 20px 48px -12px rgb(0 0 0 / 56%);
+  --mat-4-shadow: 0 16px 36px -14px rgb(0 0 0 / 60%);
+  --mat-scrim: rgb(3 5 4 / 66%);
+  --mat-hud-ink: var(--dg-ink-1);
+  --mat-hud-ink-2: rgb(233 238 235 / 76%);
+
+  /* ── 9. 滚动条 ─────────────────────────────────────────────────── */
+  --scroll-thumb: rgb(233 238 235 / 16%);
+  --scroll-thumb-hover: rgb(233 238 235 / 30%);
+  --scroll-track: transparent;
+
+  /* ── 10. 圆角：B 端收紧（参考稿按钮 4、容器 6–8）────────────────── */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-container: 8px;
+  --radius-inner: 4px;
+  --r-xs: 3px;
+  --r-sm: 4px;
+  --r-md: 5px;
+  --r-lg: 8px;
+  --r-xl: 10px;
+  --r-2xl: 12px;
+  --r-pill: 9999px;
+  --r-full: 9999px;
+
+  /* ── 11. 图表序列（深底可读，绿→黄→红递进）─────────────────────── */
+  --chart-1: #43a65a;
+  --chart-2: #f2b233;
+  --chart-3: #e5484d;
+  --chart-4: #5b9bd5;
+  --chart-5: #6cc283;
+  --chart-6: #c9853a;
+  --chart-7: #a86bd1;
+  --chart-8: #8b9893;
+  --chart-grid: rgb(255 255 255 / 6%);
+  --chart-axis: #6b7873;
+  --chart-label: #a9b6b0;
+}
+
+/* 子元素继承圆角口径，避免老页面里残留 16/20/28 的大圆角 */
+:root {
+  --control-h-md: 32px;
+  --control-h-sm: 26px;
+  --control-h-lg: 40px;
+}

@@ -72,7 +72,9 @@ public class AuthController {
   @PostMapping("/login")
   public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest,
                                           HttpServletRequest httpRequest) {
+    // 支持用户名 / 手机号 / 邮箱登录：DbUserDetailsService 解析后返回规范用户名
     var userDetails = userDetailsService.loadUserByUsername(loginRequest.username());
+    String canonicalUsername = userDetails.getUsername();
 
     // 无论 DB 用户还是内存 fallback，都必须校验 BCrypt 密码。
     // 旧逻辑对 fallback 用户接受任意非空密码，构成"任意账号任意密码可登录"的后门；
@@ -86,14 +88,14 @@ public class AuthController {
     boolean dbUser = userDetails.getPassword().startsWith("$2b$") || userDetails.getPassword().startsWith("$2a$");
     SysUser sysUser = null;
     if (dbUser) {
-      var found = userRepository.findByUsername(loginRequest.username());
+      var found = userRepository.findByUsername(canonicalUsername);
       if (found.isPresent()) {
         sysUser = found.get();
         sysUser.setLastLoginAt(OffsetDateTime.now());
         userRepository.save(sysUser);
       }
     } else {
-      log.info("登录成功（dev fallback 用户）user={}", loginRequest.username());
+      log.info("登录成功（dev fallback 用户）user={}", canonicalUsername);
     }
 
     // 从 authorities 提取角色
@@ -105,17 +107,17 @@ public class AuthController {
       }
     }
 
-    String token = jwtService.generateToken(userDetails.getUsername(), role);
+    String token = jwtService.generateToken(canonicalUsername, role);
     // 真实登录留痕：历史 + 会话（失败不影响登录本身）
     String sessionId = CurrentUser.sessionIdOf(token);
-    recordLoginHistory(loginRequest.username(), sysUser, "SUCCESS", httpRequest, sessionId);
-    recordSession(loginRequest.username(), sysUser, sessionId, httpRequest);
+    recordLoginHistory(canonicalUsername, sysUser, "SUCCESS", httpRequest, sessionId);
+    recordSession(canonicalUsername, sysUser, sessionId, httpRequest);
 
     LoginResponse response = new LoginResponse(
         token,
-        new LoginResponse.UserProfile(loginRequest.username(), role, userDetails.getUsername())
+        new LoginResponse.UserProfile(canonicalUsername, role, canonicalUsername)
     );
-    log.info("登录成功 user={}, role={}, dbUser={}", loginRequest.username(), role, dbUser);
+    log.info("登录成功 user={}, role={}, dbUser={}", canonicalUsername, role, dbUser);
     return ApiResponse.success("登录成功", response);
   }
 

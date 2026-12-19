@@ -237,7 +237,11 @@ backend() {
   export DEV_USERS_ENABLED=true
   export DEVICE_AUTH_STRICT=false
   export TDENGINE_ENABLED=false
-  export EMQX_ENABLED=false
+  export EMQX_ENABLED="${EMQX_ENABLED:-true}"
+  export EMQX_URL="${EMQX_URL:-tcp://127.0.0.1:11883}"
+  export EMQX_MQTT_URL="${EMQX_MQTT_URL:-tcp://127.0.0.1:11883}"
+  export EMQX_USERNAME="${EMQX_USERNAME:-disasterguard_backend}"
+  export EMQX_PASSWORD="${EMQX_PASSWORD:-CHANGE_ME_emqx_secure_password_2024}"
   export AI_ENABLED=true
 
   info "后端: http://localhost:8080/api"
@@ -272,8 +276,8 @@ frontend() {
     npm install >/dev/null 2>&1
   fi
 
-  info "前端: http://localhost:5173/"
-  exec npm run dev
+  info "前端: http://localhost:5173/（局域网设备请访问 http://本机局域网IP:5173/）"
+  exec npm run dev -- --host 0.0.0.0
 }
 
 # ─────────────────────────────────────────────
@@ -360,7 +364,10 @@ all_stack() {
     export DEV_USERS_ENABLED=true
     export DEVICE_AUTH_STRICT=false
     export TDENGINE_ENABLED=false
-    export EMQX_ENABLED=false
+    export EMQX_ENABLED="${EMQX_ENABLED:-true}"
+    export EMQX_MQTT_URL="${EMQX_MQTT_URL:-tcp://127.0.0.1:11883}"
+    export EMQX_USERNAME="${EMQX_USERNAME:-disasterguard_backend}"
+    export EMQX_PASSWORD="${EMQX_PASSWORD:-CHANGE_ME_emqx_secure_password_2024}"
     export AI_ENABLED=true
     cd "$PROJECT_ROOT/backend"
     mvn spring-boot:run -DskipTests > "$(service_log backend)" 2>&1
@@ -393,7 +400,7 @@ all_stack() {
     # 同源代理：浏览器请求 /api → vite(5173) → 后端(8080)，避免 CORS 预检问题
   export VITE_API_BASE_URL=/api
     export VITE_AI_SERVICE_BASE=http://localhost:8001/api/ai
-    npm run dev > "$(service_log frontend)" 2>&1
+    npm run dev -- --host 0.0.0.0 > "$(service_log frontend)" 2>&1
   ) &
 
   echo ""

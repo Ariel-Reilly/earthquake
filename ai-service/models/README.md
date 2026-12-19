@@ -13,7 +13,8 @@
 | `yolo_crack.onnx` | 图像目标检测（crack / landslide） | `scripts/training/train_crack_yolo.py` | `onnxruntime`、`opencv-python` |
 | `lstm_displacement.pt` | 时序预测（位移趋势） | `scripts/training/train_lstm_displacement.py` | `torch` |
 | `isolation_forest.joblib` | 异常检测 | `scripts/training/train_isolation_forest.py` | `scikit-learn`、`joblib` |
-| `xgboost_fusion.json` | 融合预警（风险评分） | `scripts/training/train_fusion_v3.py` | `xgboost` |
+| `xgboost_fusion.json` | 综合研判（风险评分） | `app/training/train_xgboost.py`（训练任务）/ `scripts/training/train_fusion_v3.py` | `xgboost` |
+| `pretrained/yolov8n.pt` | YOLO 预训练微调起点（COCO 权重，非业务模型） | `train_crack_yolo.py --model` | `ultralytics` |
 
 模型缺失时，ai-service 自动降级为启发式/mock 实现，不阻塞后端主流程。
 
@@ -101,18 +102,31 @@ python -c "from ultralytics import YOLO; YOLO('runs/detect/runs/detect/v2-clean-
 **要继续提精度，按性价比排序**：① 再补 CAS 的 Lombok / 九寨沟 / Tiburon 子集（数据量翻倍）→
 ② 换 YOLOv8s（mAP 通常 +3~5 个点，CPU 训练时间翻倍）→ ③ 加到 100 epoch 并开 mosaic 收尾退火。
 
-其余三个模型的训练（**注意：当前这些模型的训练样本仍是合成数据**，见 `DATASET_CARD.md` 与整改报告）：
+其余模型的训练（**LSTM 与 XGBoost 已有本机真实数据链路，见下**）：
 
 ```bash
-pip install torch numpy
-python scripts/training/train_lstm_displacement.py --data ./any.csv
+# LSTM：真实位移速率时序（1215 条，来自 PostgreSQL device_metric 导出）
+.venv/Scripts/python.exe scripts/dataset/export_lstm_dataset.py            # 重新从数据库导出 CSV
+.venv/Scripts/python.exe scripts/training/train_lstm_displacement.py \
+    --data datasets/lstm-displacement/device_metric.csv --metric displacement_rate \
+    --input-size 30 --horizon 7 --hidden-size 64 --epochs 40 --lr 0.001
+# 产物：models/lstm_displacement.pt + .norm.json + .meta.json（推理端动态读 norm.json）
+# 实测：train=1003 / val=176 / 40 epoch 约 41.5s（CPU），val_mae≈0.29
 
+# XGBoost 综合研判：真实带特征反馈优先，不足 50 条才需 --allow-synthetic（meta 标注合成比例）
+.venv/Scripts/python.exe app/training/train_xgboost.py --samples 1500          # 默认禁止合成
+.venv/Scripts/python.exe app/training/train_xgboost.py --samples 1500 --allow-synthetic
+
+# 旧脚本（仍为合成样本，仅作历史/对照）
 pip install scikit-learn joblib
 python scripts/training/train_isolation_forest.py --data ./any.csv
-
-pip install xgboost
 python scripts/training/train_fusion_v3.py --data ./any.csv
 ```
+
+YOLO 训练脚本默认已改为读取 `models/pretrained/yolov8n.pt` 并输出到绝对路径
+`ai-service/runs/detect/<name>/`；`--export-onnx` 覆盖 `models/yolo_crack.onnx` 前会自动把旧 ONNX 与 meta
+备份到 `models/history/yolo_crack.backup.<stamp>.onnx`。本机训练任务面板（`/api/ai/models/training-jobs`）
+已支持 XGBoost / LSTM / YOLO 三个模型族的真实建单、启停、日志与参数校验。
 
 ---
 

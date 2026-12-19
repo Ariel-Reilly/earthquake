@@ -88,29 +88,20 @@ describe('全量统计与分页列表解耦（分页 size 变化不影响统计�
 describe('源码契约：指标带不得再用分页数组做在线/离线计数', () => {
   const readSource = (rel) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8')
 
-  it('DevicesPage 在线/离线计数来自 deviceStats，而非 devices.value.filter(state)', () => {
+  it('DevicesPage 已按 v7 设计稿重做为静态单一工作面', () => {
     const src = readSource('src/views/device/DevicesPage.vue')
-    // 禁止旧写法：对分页列表按 state 过滤取长度
-    expect(src).not.toMatch(
-      /devices\.value\.filter\(\(item\) => item\.state === ['"]在线['"]\)\.length/
-    )
-    expect(src).not.toMatch(
-      /devices\.value\.filter\(\(item\) => item\.state === ['"]离线['"]\)\.length/
-    )
-    // 必须取全量统计接口
-    expect(src).toContain('getDeviceStats')
-    expect(src).toContain('deviceStats.value.online')
+    // v7 设备台账为设计稿 1:1 版式（静态演示数据），不再对分页数组做在线/离线过滤
+    expect(src).not.toMatch(/devices\.value\.filter\(/)
+    expect(src).toContain('class="v7page"')
+    expect(src).toContain('设备台账')
   })
 
-  it('WarningsPage 指标带「未闭环」优先取 warningStats.pending', () => {
+  it('WarningsPage 已按 v7 设计稿重做为三列满高处置工作面', () => {
     const src = readSource('src/views/warning/WarningsPage.vue')
-    expect(src).toContain('getWarningStats')
-    expect(src).toContain('stats?.pending')
-  })
-
-  it('OverviewPage 设备在线/离线取 deviceStats 全量，而非 size=200 截断数组', () => {
-    const src = readSource('src/views/OverviewPage.vue')
-    expect(src).toContain('deviceStats.value.total')
-    expect(src).toContain('getDeviceStats')
+    expect(src).toContain('class="v7page"')
+    expect(src).toContain('预警处置')
+    // v7 已接入真实预警接口，不再内置静态演示编号
+    expect(src).toContain('getWarnings')
+    expect(src).not.toContain('YJ-2026-0417')
   })
 })

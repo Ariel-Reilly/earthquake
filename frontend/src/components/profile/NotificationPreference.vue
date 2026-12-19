@@ -12,17 +12,17 @@ import { dashboardApi } from '../../services/dashboardApi'
 const emit = defineEmits(['notify'])
 
 const CHANNELS = [
-  { value: 'sms',   label: '短信',     icon: '📱' },
-  { value: 'email', label: '邮件',     icon: '✉️' },
-  { value: 'app',   label: 'APP 推送', icon: '🔔' },
-  { value: 'inApp', label: '站内信',   icon: '💬' },
-  { value: 'phone', label: '电话外呼', icon: '☎️' },
+  { value: 'sms',   label: '短信' },
+  { value: 'email', label: '邮件' },
+  { value: 'app',   label: 'APP 推送' },
+  { value: 'inApp', label: '站内信' },
+  { value: 'phone', label: '电话外呼' },
 ]
 const LEVELS = [
   { value: 'red',    label: '红色预警', color: '#dc2626' },
   { value: 'orange', label: '橙色预警', color: '#ea580c' },
   { value: 'yellow', label: '黄色预警', color: '#ca8a04' },
-  { value: 'blue',   label: '蓝色提醒', color: '#2c7a3f' },
+  { value: 'blue',   label: '蓝色提醒', color: '#3d6bc9' },
 ]
 
 const pref = reactive({
@@ -39,7 +39,7 @@ const loading = ref(false)
 const saving = ref(false)
 const dirty = ref(false)
 
-watch(pref, () => { dirty.value = true }, { deep: true })
+watch(pref, () => { dirty.value = true }, { deep: true, flush: 'sync' })
 
 async function load() {
   loading.value = true
@@ -51,6 +51,7 @@ async function load() {
         pref.levels[lvl] = Array.isArray(data.levels[lvl]) ? data.levels[lvl] : []
       })
     }
+    dirty.value = false
   } finally {
     loading.value = false
   }
@@ -92,44 +93,48 @@ load()
 
 <template>
   <section class="pref">
-    <header class="head">
+    <header class="sub-head">
       <div>
-        <h3>通知偏好</h3>
+        <h2>通知偏好</h2>
         <p>{{ summary }}；按等级选择通道，未勾选代表该等级下不通过该通道送达。</p>
       </div>
-      <button class="primary" :disabled="!dirty || saving" @click="save">
+      <button type="button" class="primary" :disabled="!dirty || saving" @click="save">
         <Loader2 v-if="saving" class="spin" :size="14" />
         <Save v-else :size="14" /> 保存
       </button>
     </header>
 
     <div class="block">
-      <h4><Bell :size="14" /> 通道总开关</h4>
+      <h3><Bell :size="14" /> 通道总开关</h3>
       <div class="chips">
         <button
           v-for="ch in CHANNELS"
           :key="ch.value"
+          type="button"
           class="chip"
           :class="{ active: pref.channels[ch.value] }"
+          :aria-pressed="pref.channels[ch.value]"
           @click="toggleChannel(ch.value)"
         >
-          <span class="icon">{{ ch.icon }}</span>{{ ch.label }}
+          <i class="dot"></i>{{ ch.label }}
         </button>
       </div>
     </div>
 
     <div class="block">
-      <h4>预警等级渠道矩阵</h4>
+      <h3>预警等级渠道矩阵</h3>
       <div class="matrix">
         <div v-for="lv in LEVELS" :key="lv.value" class="level-row" :style="{ '--level-color': lv.color }">
-          <div class="level-name">{{ lv.label }}</div>
+          <div class="level-name"><i></i>{{ lv.label }}</div>
           <div class="level-channels">
             <button
               v-for="ch in CHANNELS"
               :key="ch.value"
+              type="button"
               class="chip sm"
               :class="{ active: pref.levels[lv.value].includes(ch.value) }"
               :disabled="!pref.channels[ch.value]"
+              :aria-pressed="pref.levels[lv.value].includes(ch.value)"
               @click="toggleLevelChannel(lv.value, ch.value)"
             >{{ ch.label }}</button>
           </div>
@@ -143,43 +148,57 @@ load()
 .pref {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
-.head {
+.sub-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  padding-bottom: 14px;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.head h3 {
+.sub-head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
 }
 
-.head p {
+.sub-head p {
   margin: 4px 0 0;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 13px;
+  font-size: 11.5px;
+  color: var(--ink4);
+  line-height: 1.6;
 }
 
 .primary {
-  background: linear-gradient(135deg, var(--c-brand-tint), var(--c-brand-hover));
-  color: white;
-  border: none;
-  padding: 6px 14px;
-  border-radius: var(--r-sm);
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 4px;
+  background: var(--green2);
+  color: var(--green-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
-  font-size: 13px;
+  transition: opacity 0.15s;
+}
+
+.primary:hover:not(:disabled) {
+  opacity: 0.88;
 }
 
 .primary:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -200,22 +219,23 @@ load()
 .block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
-.block h4 {
+.block + .block {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.block h3 {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin: 0;
-  font-size: 14px;
-  color: var(--dashboard-text, var(--c-ink-1));
-}
-
-.desc {
+  gap: 6px;
   margin: 0;
   font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-2));
+  font-weight: 600;
+  color: var(--ink3);
+  letter-spacing: 0.04em;
 }
 
 .chips {
@@ -227,61 +247,107 @@ load()
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background: var(--dashboard-muted-bg, var(--c-brand-mist));
-  border: 1px solid transparent;
-  border-radius: var(--r-pill);
-  padding: 5px 12px;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink2);
+  font-family: inherit;
+  font-size: 12.5px;
   cursor: pointer;
-  font-size: 13px;
-  color: var(--dashboard-text, var(--c-ink-1));
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
 
-.chip:hover {
-  border-color: var(--c-brand-tint);
+.chip:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--ink3);
+}
+
+.chip .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink4);
 }
 
 .chip.active {
-  background: linear-gradient(135deg, var(--sys-blue-soft), var(--sys-blue-soft));
-  border-color: var(--c-brand-tint);
-  color: var(--c-brand-deep);
+  color: var(--green2);
+  border-color: var(--green2);
+  background: var(--green-tint);
+}
+
+.chip.active .dot {
+  background: var(--green2);
 }
 
 .chip.sm {
-  padding: 3px 10px;
+  height: 26px;
+  padding: 0 10px;
   font-size: 12px;
 }
 
+.chip.sm.active {
+  color: var(--green2);
+  border-color: var(--green2);
+  background: var(--green-tint);
+}
+
 .chip:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
 .matrix {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .level-row {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 104px minmax(0, 1fr);
   align-items: center;
-  border: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  border-left: 3px solid var(--level-color, var(--c-brand-tint));
-  border-radius: var(--r-sm);
-  padding: 10px 14px;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 2px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.level-row:last-child {
+  border-bottom: none;
 }
 
 .level-name {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--level-color, var(--c-ink-1));
+  color: var(--ink);
+}
+
+.level-name i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--level-color, var(--ink3));
 }
 
 .level-channels {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+@media (width <= 640px) {
+  .level-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 </style>

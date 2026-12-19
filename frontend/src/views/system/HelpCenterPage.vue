@@ -2,20 +2,21 @@
  * 帮助中心 — /dashboard/help
  *
  * 功能概述:
- *   - 操作手册（按角色展示对应内容）
+ *   - 操作手册（按角色切换查看对应内容）
  *   - 常见问题 FAQ
- *   - API 文档（Swagger UI 嵌入 / 链接）
- *   - 联系管理员 / 提交反馈
+ *   - API 文档（Swagger UI 链接）
+ *   - 提交反馈 / 视频教程 / 联系我们
  *   - 事件状态机图（状态与可执行操作表）
+ *
+ * 版式：v8 扁平连续工作面（.v7page），细线分隔，不使用卡片嵌套。
  *
  * @author Cursor
  */
 
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import {
   BookOpen,
-  ChevronRight,
   ExternalLink,
   HelpCircle,
   MessageSquare,
@@ -159,275 +160,246 @@ const faqs = [
 
 // ── 视频教程 ──
 const videos = [
-  { title: "系统快速入门（5分钟）", duration: "5:32", thumb: "👋" },
-  { title: "预警发布完整流程", duration: "8:15", thumb: "🔔" },
-  { title: "应急事件处置实战", duration: "12:40", thumb: "🚨" },
-  { title: "AI 研判与人工确认", duration: "7:20", thumb: "🤖" },
-  { title: "资源调度指挥操作", duration: "6:50", thumb: "🚛" },
-  { title: "数据源接入配置", duration: "9:10", thumb: "🔌" },
+  { title: "系统快速入门（5分钟）", duration: "5:32" },
+  { title: "预警发布完整流程", duration: "8:15" },
+  { title: "应急事件处置实战", duration: "12:40" },
+  { title: "AI 研判与人工确认", duration: "7:20" },
+  { title: "资源调度指挥操作", duration: "6:50" },
+  { title: "数据源接入配置", duration: "9:10" },
 ];
 
-// 当前手册角色
-const currentManual = manuals.find((m) => m.role === operator.role) ?? manuals[0];
+// ── API 示例 ──
+const apis = [
+  { method: "GET", path: "/api/v1/hazards", desc: "查询灾害事件列表" },
+  { method: "POST", path: "/api/v1/warnings", desc: "创建预警" },
+  { method: "GET", path: "/api/v1/ai/results", desc: "获取 AI 推理结果" },
+  { method: "POST", path: "/api/v1/events/transition", desc: "推进事件状态" },
+];
+
+// 当前手册：默认定位到当前登录角色，可手动切换查看其他角色手册
+const activeManualRole = ref(
+  manuals.some((m) => m.role === operator.role) ? operator.role : manuals[0].role
+);
+const currentManual = computed(
+  () => manuals.find((m) => m.role === activeManualRole.value) ?? manuals[0]
+);
+
+function selectManual(manual) {
+  activeManualRole.value = manual.role;
+}
 </script>
 
 <template>
-  <div class="help-page">
-    <!-- 快速入口 -->
-    <div class="quick-links">
-      <a href="#manuals" class="quick-link">
-        <BookOpen :size="20" />
-        <span>操作手册</span>
-      </a>
-      <a href="#faq" class="quick-link">
-        <HelpCircle :size="20" />
-        <span>常见问题</span>
-      </a>
-      <a href="#api" class="quick-link">
-        <Terminal :size="20" />
-        <span>API 文档</span>
-      </a>
-      <a href="#state-machine" class="quick-link">
-        <ScrollText :size="20" />
-        <span>状态机图</span>
-      </a>
-      <a href="#feedback" class="quick-link">
-        <MessageSquare :size="20" />
-        <span>提交反馈</span>
-      </a>
-    </div>
-
-    <div class="help-body">
-      <div class="help-main">
-        <!-- 操作手册 -->
-        <section id="manuals" class="help-section">
-          <h2 class="section-title">
-            <BookOpen :size="18" />
-            操作手册
-            <span class="role-badge">{{ currentManual.label }}</span>
-          </h2>
-          <div class="manuals-grid">
-            <div
-              v-for="manual in manuals"
-              :key="manual.role"
-              class="manual-card"
-              :class="{ active: manual.role === currentManual.role }"
-            >
-              <component :is="manual.icon" :size="20" class="manual-icon" />
-              <div class="manual-info">
-                <div class="manual-title">{{ manual.label }}</div>
-                <div class="manual-meta">{{ manual.sections.length }} 个章节</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 当前手册详情 -->
-          <div class="manual-detail">
-            <div
-              v-for="section in currentManual.sections"
-              :key="section.title"
-              class="manual-section"
-            >
-              <h3 class="section-heading">{{ section.title }}</h3>
-              <ul class="section-list">
-                <li v-for="item in section.items" :key="item">
-                  <ChevronRight :size="13" />
-                  {{ item }}
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <!-- FAQ -->
-        <section id="faq" class="help-section">
-          <h2 class="section-title">
-            <HelpCircle :size="18" />
-            常见问题
-          </h2>
-          <div class="faq-list">
-            <div
-              v-for="(faq, i) in faqs"
-              :key="i"
-              class="faq-item"
-              :class="{ open: expandedFaq.has(i) }"
-            >
-              <button class="faq-question" @click="toggleFaq(i)">
-                <span>{{ faq.q }}</span>
-                <component :is="expandedFaq.has(i) ? Minus : Plus" :size="16" />
-              </button>
-              <div v-if="expandedFaq.has(i)" class="faq-answer">
-                {{ faq.a }}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 事件状态机 -->
-        <section id="state-machine" class="help-section">
-          <h2 class="section-title">
-            <ScrollText :size="18" />
-            事件状态机图
-          </h2>
-          <!-- 状态说明表 -->
-          <div class="state-table" role="table" aria-label="统一事件状态与可执行操作">
-            <div class="state-row header" role="row">
-              <span role="columnheader">状态</span>
-              <span role="columnheader">说明</span>
-              <span role="columnheader">可执行操作</span>
-            </div>
-            <div v-for="s in stateRows" :key="s.state" class="state-row" role="row">
-              <span class="state-name" role="cell" :style="{ color: s.color }">{{ s.state }}</span>
-              <span class="state-desc" role="cell">{{ s.desc }}</span>
-              <span class="state-ops" role="cell">{{ s.ops }}</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- API 文档 -->
-        <section id="api" class="help-section">
-          <h2 class="section-title">
-            <Terminal :size="18" />
-            API 文档
-          </h2>
-          <div class="api-links">
-            <div class="api-card">
-              <div class="api-endpoint">
-                <span class="method get">GET</span>
-                <code>/api/v1/hazards</code>
-              </div>
-              <div class="api-desc">查询灾害事件列表</div>
-            </div>
-            <div class="api-card">
-              <div class="api-endpoint">
-                <span class="method post">POST</span>
-                <code>/api/v1/warnings</code>
-              </div>
-              <div class="api-desc">创建预警</div>
-            </div>
-            <div class="api-card">
-              <div class="api-endpoint">
-                <span class="method get">GET</span>
-                <code>/api/v1/ai/results</code>
-              </div>
-              <div class="api-desc">获取 AI 推理结果</div>
-            </div>
-            <div class="api-card">
-              <div class="api-endpoint">
-                <span class="method post">POST</span>
-                <code>/api/v1/events/transition</code>
-              </div>
-              <div class="api-desc">推进事件状态</div>
-            </div>
-          </div>
-          <a
-            href="/swagger-ui.html"
-            target="_blank"
-            class="swagger-link"
-          >
-            <ExternalLink :size="14" />
-            打开 Swagger UI
-          </a>
-        </section>
+  <div class="v7page help-page">
+    <div class="stage" style="gap:12px">
+      <!-- 页头 -->
+      <div class="ph">
+        <div>
+          <h1>帮助中心</h1>
+          <p>操作手册、常见问题、API 文档与事件状态说明　·　当前手册：{{ currentManual.label }}</p>
+        </div>
+        <div class="sp"></div>
+        <span class="bd i">{{ currentManual.label }}</span>
       </div>
 
-      <div class="help-side">
-        <!-- 视频教程 -->
-        <div class="side-card">
-          <h3 class="side-title">
-            <Video :size="15" />
-            视频教程
-          </h3>
-          <div class="video-list">
-            <div v-for="v in videos" :key="v.title" class="video-item">
-              <div class="video-thumb">{{ v.thumb }}</div>
-              <div class="video-info">
-                <div class="video-title">{{ v.title }}</div>
-                <div class="video-duration">{{ v.duration }}</div>
+      <!-- 页内导航：纯文字页签 -->
+      <nav class="hc-nav" aria-label="帮助中心导航">
+        <a href="#manuals" class="hc-nav-item"><BookOpen :size="14" />操作手册</a>
+        <a href="#faq" class="hc-nav-item"><HelpCircle :size="14" />常见问题</a>
+        <a href="#state-machine" class="hc-nav-item"><ScrollText :size="14" />状态机</a>
+        <a href="#api" class="hc-nav-item"><Terminal :size="14" />API 文档</a>
+        <a href="#feedback" class="hc-nav-item"><MessageSquare :size="14" />提交反馈</a>
+      </nav>
+
+      <div class="hc-scroll">
+        <div class="hc-body">
+          <main class="hc-main">
+            <!-- 操作手册 -->
+            <section id="manuals" class="hc-section">
+              <div class="hc-sec-head">
+                <h2><BookOpen :size="15" />操作手册</h2>
+                <span class="hc-sec-meta">按角色切换　·　{{ currentManual.sections.length }} 个章节</span>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <!-- 反馈表单 -->
-        <div id="feedback" class="side-card">
-          <h3 class="side-title">
-            <MessageSquare :size="15" />
-            提交反馈
-          </h3>
-          <div v-if="feedbackSuccess" class="feedback-success">
-            ✓ 反馈已受理<span v-if="feedbackTicket">，受理号 <code>{{ feedbackTicket }}</code></span>
-            <small>管理员可在「日志审计」中按支持模块查询</small>
-          </div>
-          <form v-else class="feedback-form" @submit.prevent="submitFeedback">
-            <div class="form-field">
-              <label>类型</label>
-              <select v-model="feedback.type" class="form-select">
-                <option value="question">问题咨询</option>
-                <option value="bug">Bug 反馈</option>
-                <option value="suggestion">功能建议</option>
-                <option value="other">其他</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label>主题</label>
-              <input
-                v-model="feedback.subject"
-                class="form-input"
-                placeholder="简要描述问题"
-                maxlength="60"
-              />
-            </div>
-            <div class="form-field">
-              <label>详细描述 <span class="required">*</span></label>
-              <textarea
-                v-model="feedback.content"
-                class="form-textarea"
-                placeholder="请详细描述您遇到的问题或建议…"
-                rows="4"
-                required
-              />
-            </div>
-            <div class="form-field">
-              <label>联系方式（可选）</label>
-              <input
-                v-model="feedback.contact"
-                class="form-input"
-                placeholder="手机号或邮箱"
-              />
-            </div>
-            <p v-if="feedbackError" class="feedback-error">提交失败：{{ feedbackError }}</p>
-            <button
-              type="submit"
-              class="submit-btn"
-              :disabled="feedbackSending || !feedback.content.trim()"
-            >
-              <Send :size="14" />
-              {{ feedbackSending ? "提交中…" : "提交反馈" }}
-            </button>
-          </form>
-        </div>
+              <div class="hc-mtabs" role="tablist" aria-label="角色手册">
+                <button
+                  v-for="manual in manuals"
+                  :key="manual.role"
+                  type="button"
+                  role="tab"
+                  class="hc-mtab"
+                  :class="{ on: manual.role === currentManual.role }"
+                  :aria-selected="manual.role === currentManual.role"
+                  @click="selectManual(manual)"
+                >
+                  <component :is="manual.icon" :size="14" />
+                  {{ manual.label }}
+                  <s>{{ manual.sections.length }}</s>
+                </button>
+              </div>
 
-        <!-- 联系信息 -->
-        <div class="side-card contact-card">
-          <h3 class="side-title">
-            <Users :size="15" />
-            联系我们
-          </h3>
-          <div class="contact-list">
-            <div class="contact-item">
-              <span class="contact-label">技术支持</span>
-              <span class="contact-value">support@disasterguard.cn</span>
-            </div>
-            <div class="contact-item">
-              <span class="contact-label">应急热线</span>
-              <span class="contact-value">400-888-0000</span>
-            </div>
-            <div class="contact-item">
-              <span class="contact-label">工作时间</span>
-              <span class="contact-value">7×24 小时</span>
-            </div>
-          </div>
+              <div class="hc-mrows">
+                <div v-for="section in currentManual.sections" :key="section.title" class="hc-mrow">
+                  <div class="hc-mrow-title">{{ section.title }}</div>
+                  <ul class="hc-mrow-items">
+                    <li v-for="item in section.items" :key="item">{{ item }}</li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <!-- 常见问题 -->
+            <section id="faq" class="hc-section">
+              <div class="hc-sec-head">
+                <h2><HelpCircle :size="15" />常见问题</h2>
+                <span class="hc-sec-meta">{{ faqs.length }} 条</span>
+              </div>
+              <div class="hc-faq">
+                <div
+                  v-for="(faq, i) in faqs"
+                  :key="i"
+                  class="hc-faq-item"
+                  :class="{ open: expandedFaq.has(i) }"
+                >
+                  <button
+                    type="button"
+                    class="hc-faq-q"
+                    :aria-expanded="expandedFaq.has(i)"
+                    @click="toggleFaq(i)"
+                  >
+                    <span class="hc-faq-idx">{{ String(i + 1).padStart(2, "0") }}</span>
+                    <span class="hc-faq-text">{{ faq.q }}</span>
+                    <component :is="expandedFaq.has(i) ? Minus : Plus" :size="15" />
+                  </button>
+                  <p v-if="expandedFaq.has(i)" class="hc-faq-a">{{ faq.a }}</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- 事件状态机 -->
+            <section id="state-machine" class="hc-section">
+              <div class="hc-sec-head">
+                <h2><ScrollText :size="15" />事件状态机</h2>
+                <span class="hc-sec-meta">7 个统一状态　·　与后端 EventState 一致</span>
+              </div>
+              <div class="hc-state" role="table" aria-label="统一事件状态与可执行操作">
+                <div class="hc-state-row head" role="row">
+                  <span role="columnheader">状态</span>
+                  <span role="columnheader">说明</span>
+                  <span role="columnheader">可执行操作</span>
+                </div>
+                <div v-for="s in stateRows" :key="s.state" class="hc-state-row" role="row">
+                  <span class="hc-state-name" role="cell">
+                    <i :style="{ background: s.color }"></i>{{ s.state }}
+                  </span>
+                  <span class="hc-state-desc" role="cell">{{ s.desc }}</span>
+                  <span class="hc-state-ops" role="cell">{{ s.ops }}</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- API 文档 -->
+            <section id="api" class="hc-section">
+              <div class="hc-sec-head">
+                <h2><Terminal :size="15" />API 文档</h2>
+                <a href="/swagger-ui.html" target="_blank" rel="noopener" class="hc-swagger">
+                  <ExternalLink :size="13" />
+                  打开 Swagger UI
+                </a>
+              </div>
+              <div class="hc-api">
+                <div v-for="api in apis" :key="api.path" class="hc-api-row">
+                  <span class="hc-method" :class="api.method.toLowerCase()">{{ api.method }}</span>
+                  <code>{{ api.path }}</code>
+                  <span class="hc-api-desc">{{ api.desc }}</span>
+                </div>
+              </div>
+            </section>
+          </main>
+
+          <aside class="hc-rail">
+            <!-- 视频教程 -->
+            <section class="hc-block">
+              <h3 class="hc-block-title"><Video :size="14" />视频教程</h3>
+              <div class="hc-videos">
+                <div v-for="(v, i) in videos" :key="v.title" class="hc-video">
+                  <span class="hc-video-idx">{{ String(i + 1).padStart(2, "0") }}</span>
+                  <span class="hc-video-title">{{ v.title }}</span>
+                  <span class="hc-video-dur">{{ v.duration }}</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- 提交反馈 -->
+            <section id="feedback" class="hc-block">
+              <h3 class="hc-block-title"><MessageSquare :size="14" />提交反馈</h3>
+              <div v-if="feedbackSuccess" class="hc-feedback-ok">
+                <b>反馈已受理</b>
+                <span v-if="feedbackTicket">受理号 <code>{{ feedbackTicket }}</code></span>
+                <small>管理员可在「日志审计」中按支持模块查询</small>
+              </div>
+              <form v-else class="hc-form" @submit.prevent="submitFeedback">
+                <div class="hc-field">
+                  <label for="hc-fb-type">类型</label>
+                  <select id="hc-fb-type" v-model="feedback.type" class="hc-input">
+                    <option value="question">问题咨询</option>
+                    <option value="bug">Bug 反馈</option>
+                    <option value="suggestion">功能建议</option>
+                    <option value="other">其他</option>
+                  </select>
+                </div>
+                <div class="hc-field">
+                  <label for="hc-fb-subject">主题</label>
+                  <input
+                    id="hc-fb-subject"
+                    v-model="feedback.subject"
+                    class="hc-input"
+                    placeholder="简要描述问题"
+                    maxlength="60"
+                  />
+                </div>
+                <div class="hc-field">
+                  <label for="hc-fb-content">详细描述 <span class="hc-req">*</span></label>
+                  <textarea
+                    id="hc-fb-content"
+                    v-model="feedback.content"
+                    class="hc-input hc-textarea"
+                    placeholder="请详细描述您遇到的问题或建议…"
+                    rows="4"
+                    required
+                  />
+                </div>
+                <div class="hc-field">
+                  <label for="hc-fb-contact">联系方式（可选）</label>
+                  <input id="hc-fb-contact" v-model="feedback.contact" class="hc-input" placeholder="手机号或邮箱" />
+                </div>
+                <p v-if="feedbackError" class="hc-form-err">提交失败：{{ feedbackError }}</p>
+                <button type="submit" class="hc-submit" :disabled="feedbackSending || !feedback.content.trim()">
+                  <Send :size="14" />
+                  {{ feedbackSending ? "提交中…" : "提交反馈" }}
+                </button>
+              </form>
+            </section>
+
+            <!-- 联系我们 -->
+            <section class="hc-block">
+              <h3 class="hc-block-title"><Users :size="14" />联系我们</h3>
+              <div class="hc-contact">
+                <div class="hc-contact-row">
+                  <span>技术支持</span>
+                  <span>support@disasterguard.cn</span>
+                </div>
+                <div class="hc-contact-row">
+                  <span>应急热线</span>
+                  <span>400-888-0000</span>
+                </div>
+                <div class="hc-contact-row">
+                  <span>工作时间</span>
+                  <span>7×24 小时</span>
+                </div>
+              </div>
+            </section>
+          </aside>
         </div>
       </div>
     </div>
@@ -449,538 +421,659 @@ const stateRows = [
 </script>
 
 <style scoped>
-.help-page {
-  height: 100%;
-  overflow-y: auto;
-  background: var(--c-brand-mist);
+/* ── 页内导航：细线页签，不使用胶囊按钮 ── */
+.hc-nav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-/* ── 快速入口 ── */
-.quick-links {
-  display: flex;
-  gap: 8px;
-  padding: 12px 24px;
-  background: var(--c-surface);
-  border-bottom: 1px solid var(--c-brand-soft);
-  flex-wrap: wrap;
+.hc-nav::-webkit-scrollbar {
+  display: none;
 }
 
-.quick-link {
-  display: flex;
+.hc-nav-item {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  background: var(--c-brand-mist);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-xl);
-  font-size: 13px;
-  color: var(--c-ink-1);
+  padding: 7px 11px 9px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: 12.5px;
+  color: var(--ink3);
   text-decoration: none;
-  transition: all 0.15s;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
 }
 
-.quick-link:hover {
-  background: var(--c-brand-deeper);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand-deeper);
+.hc-nav-item:first-child {
+  padding-left: 2px;
 }
 
-/* ── 主体布局 ── */
-.help-body {
+.hc-nav-item:hover {
+  color: var(--ink);
+  border-bottom-color: var(--line2);
+}
+
+/* ── 滚动区与两栏布局 ── */
+.hc-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  scrollbar-color: var(--line2) transparent;
+  padding-right: 4px;
+}
+
+.hc-body {
   display: grid;
-  grid-template-columns: 1fr 300px;
-  gap: 20px;
-  padding: 20px 24px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
 }
 
-@media (width <= 900px) {
-  .help-body {
-    grid-template-columns: 1fr;
-  }
+.hc-main {
+  min-width: 0;
+  padding-right: 24px;
 }
 
-/* ── 章节 ── */
-.help-section {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-lg);
-  padding: 20px;
-  margin-bottom: 16px;
+.hc-rail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
 }
 
-.section-title {
+/* ── 章节：只用细线分隔，不做外层卡片 ── */
+.hc-section {
+  padding: 16px 0 20px;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 8px;
+}
+
+.hc-section:first-child {
+  padding-top: 2px;
+}
+
+.hc-section:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+.hc-sec-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--c-ink-1);
-  margin: 0 0 16px;
-}
-
-.role-badge {
-  margin-left: auto;
-  background: var(--sys-blue-soft);
-  color: var(--c-brand-deeper);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 10px;
-  border-radius: var(--r-md);
-}
-
-/* ── 手册 ── */
-.manuals-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.manual-card {
-  display: flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  transition: all 0.15s;
+  min-height: 26px;
+  margin-bottom: 8px;
 }
 
-.manual-card:hover,
-.manual-card.active {
-  border-color: var(--c-brand-hover);
-  background: var(--sys-blue-soft);
-}
-
-.manual-icon {
-  color: var(--c-brand-hover);
-  flex-shrink: 0;
-}
-
-.manual-title {
-  font-size: 13px;
+.hc-sec-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--c-ink-1);
-  margin-bottom: 2px;
+  color: var(--ink);
+  letter-spacing: 0.02em;
 }
 
-.manual-meta {
+.hc-sec-head h2 svg {
+  color: var(--ink3);
+}
+
+.hc-sec-meta {
+  font-size: 11.5px;
+  color: var(--ink4);
+  white-space: nowrap;
+}
+
+/* ── 操作手册：角色页签 + 细线目录行 ── */
+.hc-mtabs {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hc-mtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.hc-mtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--ink3);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.hc-mtab:first-child {
+  padding-left: 2px;
+}
+
+.hc-mtab:hover {
+  color: var(--ink);
+}
+
+.hc-mtab s {
   font-size: 11px;
-  color: var(--c-text-3-ink);
+  color: var(--ink4);
+  text-decoration: none;
 }
 
-.manual-detail {
-  background: var(--c-brand-mist);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  padding: 16px;
+.hc-mtab.on {
+  color: var(--green2);
+  border-bottom-color: var(--green2);
 }
 
-.manual-section {
-  margin-bottom: 16px;
+.hc-mrows {
+  display: flex;
+  flex-direction: column;
 }
 
-.manual-section:last-child {
-  margin-bottom: 0;
+.hc-mrow {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.section-heading {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--c-ink-1);
-  margin: 0 0 8px;
+.hc-mrow:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
-.section-list {
+.hc-mrow-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.hc-mrow-items {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  row-gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink2);
+  line-height: 1.6;
 }
 
-.section-list li {
-  display: flex;
+.hc-mrow-items li {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--c-text-3-ink);
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  padding: 3px 8px;
-  border-radius: var(--r-xs);
 }
 
-/* ── FAQ ── */
-.faq-list {
+.hc-mrow-items li + li::before {
+  content: "·";
+  margin: 0 9px;
+  color: var(--ink4);
+}
+
+/* ── FAQ：手风琴行，无独立盒框 ── */
+.hc-faq {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
-.faq-item {
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  overflow: hidden;
-  transition: border-color 0.15s;
+.hc-faq-item {
+  border-bottom: 1px solid var(--line);
 }
 
-.faq-item.open {
-  border-color: var(--c-brand-hover);
-}
-
-.faq-question {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  background: none;
-  border: none;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--c-ink-1);
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s;
-}
-
-.faq-question:hover {
-  background: var(--c-brand-mist);
-}
-
-.faq-answer {
-  padding: 12px 14px;
-  font-size: 13px;
-  color: var(--c-ink-1);
-  line-height: 1.7;
-  border-top: 1px solid var(--c-brand-mist);
-  background: var(--c-surface-2);
-}
-
-/* ── 状态说明表 ── */
-.state-table {
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  overflow: hidden;
-  font-size: 12px;
-}
-
-.state-row {
-  display: grid;
-  grid-template-columns: 80px 1fr 120px;
-  gap: 12px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--c-brand-mist);
-}
-
-.state-row:last-child {
+.hc-faq-item:last-child {
   border-bottom: none;
 }
 
-.state-row.header {
-  background: var(--c-brand-mist);
-  font-weight: 700;
-  color: var(--c-text-3-ink);
-}
-
-.state-name {
-  font-weight: 700;
-}
-
-.state-desc {
-  color: var(--c-text-3-ink);
-}
-
-.state-ops {
-  color: var(--c-brand-hover);
-  font-size: 11px;
-}
-
-/* ── API ── */
-.api-links {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.api-card {
-  background: var(--c-brand-mist);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  padding: 12px;
-}
-
-.api-endpoint {
+.hc-faq-q {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
+  gap: 10px;
+  padding: 11px 2px;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 12.8px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
 }
 
-.method {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: var(--r-xs);
-  color: var(--c-on-brand);
+.hc-faq-idx {
+  flex: none;
+  width: 20px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink4);
 }
 
-.method.get {
-  background: var(--c-success);
+.hc-faq-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  transition: color 0.15s;
 }
 
-.method.post {
-  background: var(--c-brand-hover);
+.hc-faq-q:hover .hc-faq-text {
+  color: var(--green2);
 }
 
-.method.put {
-  background: var(--c-warning);
+.hc-faq-q svg {
+  flex: none;
+  color: var(--ink3);
 }
 
-.method.delete {
-  background: var(--c-danger);
+.hc-faq-item.open .hc-faq-q svg {
+  color: var(--green2);
 }
 
-.api-endpoint code {
-  font-size: 12px;
-  color: var(--c-ink-1);
-  background: var(--c-surface);
-  padding: 1px 4px;
-  border-radius: 3px;
+.hc-faq-a {
+  margin: 0;
+  padding: 0 24px 14px 30px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--ink2);
 }
 
-.api-desc {
-  font-size: 12px;
-  color: var(--c-text-3-ink);
+/* ── 事件状态机：扁平表格 ── */
+.hc-state {
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
 }
 
-.swagger-link {
+.hc-state-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hc-state-row:last-child {
+  border-bottom: none;
+}
+
+.hc-state-row.head {
+  padding-top: 4px;
+  padding-bottom: 7px;
+  font-size: 11px;
+  color: var(--ink4);
+  letter-spacing: 0.04em;
+  border-bottom-color: var(--line2);
+}
+
+.hc-state-name {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  background: var(--c-scrim);
-  color: var(--sys-cyan);
-  border-radius: var(--r-sm);
-  font-size: 13px;
+  gap: 7px;
   font-weight: 600;
-  text-decoration: none;
-  transition: background 0.15s;
+  color: var(--ink);
 }
 
-.swagger-link:hover {
-  background: var(--c-ink-1);
+.hc-state-name i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }
 
-/* ── 侧栏 ── */
-.help-side {
+.hc-state-desc {
+  color: var(--ink2);
+  line-height: 1.6;
+}
+
+.hc-state-ops {
+  color: var(--ink2);
+  line-height: 1.6;
+}
+
+/* ── API 文档：细线行 ── */
+.hc-api {
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
-.side-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-lg);
-  padding: 16px;
-}
-
-.side-title {
-  display: flex;
+.hc-api-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 150px;
+  gap: 12px;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--c-ink-1);
-  margin: 0 0 12px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
 }
 
-/* ── 视频 ── */
-.video-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.hc-api-row:last-child {
+  border-bottom: none;
 }
 
-.video-item {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  cursor: pointer;
-  padding: 6px;
-  border-radius: var(--r-sm);
-  transition: background 0.15s;
-}
-
-.video-item:hover {
-  background: var(--c-brand-mist);
-}
-
-.video-thumb {
-  width: 36px;
-  height: 36px;
-  background: var(--sys-blue-soft);
-  border-radius: var(--r-sm);
-  display: flex;
-  align-items: center;
+.hc-method {
+  display: inline-flex;
   justify-content: center;
-  font-size: 18px;
-  flex-shrink: 0;
-}
-
-.video-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--c-ink-1);
-  margin-bottom: 2px;
-}
-
-.video-duration {
-  font-size: 11px;
-  color: var(--c-text-3-ink);
-}
-
-/* ── 反馈表单 ── */
-.feedback-success {
-  padding: 14px;
-  background: var(--c-success-bg);
-  border: 1px solid var(--c-success-bg);
-  border-radius: var(--r-sm);
-  color: var(--c-success-strong);
-  font-size: 13px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.feedback-success code {
-  background: var(--c-success-bg);
-  padding: 1px 5px;
+  padding: 2px 0;
   border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.hc-method.get {
+  color: var(--v8-accent);
+  background: var(--v8-tint);
+}
+
+.hc-method.post {
+  color: var(--v8-blue-ink);
+  background: var(--v8-blue-soft);
+}
+
+.hc-api-row code {
+  font-family: var(--mono);
   font-size: 12px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
-.feedback-success small {
-  color: var(--c-brand-deep);
-  font-size: 11px;
-}
-
-.feedback-error {
-  margin: 0;
-  padding: 8px 10px;
-  background: var(--c-danger-bg);
-  border: 1px solid var(--c-danger-bg);
-  border-radius: var(--r-sm);
-  color: var(--c-danger-strong);
+.hc-api-desc {
   font-size: 12px;
+  color: var(--ink3);
+  text-align: right;
 }
 
-.feedback-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.form-field label {
+.hc-swagger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--raised);
   font-size: 12px;
-  font-weight: 600;
-  color: var(--c-text-3-ink);
+  color: var(--ink2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
 }
 
-.required {
-  /* 原 --c-danger(#C48B8B) 白底仅 2.8:1，星号虽小但属可见文字，改用 ink 版 6.9:1 */
-  color: var(--c-danger-ink);
+.hc-swagger:hover {
+  color: var(--ink);
+  border-color: var(--green2);
 }
 
-.form-input,
-.form-select,
-.form-textarea {
-  padding: 7px 10px;
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  color: var(--c-ink-1);
-  background: var(--c-surface);
-  outline: none;
-  transition: border-color 0.15s;
-  font-family: inherit;
+/* ── 右侧栏：细线分块，不做卡片 ── */
+.hc-block {
+  min-width: 0;
 }
 
-.form-input:focus,
-.form-select:focus,
-.form-textarea:focus {
-  border-color: var(--c-brand-hover);
-}
-
-.form-textarea {
-  resize: vertical;
-}
-
-.submit-btn {
+.hc-block-title {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
-  padding: 9px;
-  background: var(--c-brand-deeper);
-  color: var(--c-on-brand);
-  border: none;
-  border-radius: var(--r-sm);
-  font-size: 13px;
+  margin: 0 0 9px;
+  font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s;
+  color: var(--ink3);
+  letter-spacing: 0.04em;
 }
 
-.submit-btn:hover:not(:disabled) {
-  background: var(--sys-blue-deep);
+.hc-block-title svg {
+  color: var(--ink4);
 }
 
-.submit-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* ── 联系 ── */
-.contact-list {
+/* 视频教程 */
+.hc-videos {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
-.contact-item {
+.hc-video {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-size: 13px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--c-brand-mist);
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
 }
 
-.contact-item:last-child {
+.hc-video:last-child {
   border-bottom: none;
   padding-bottom: 0;
 }
 
-.contact-label {
-  color: var(--c-text-3-ink);
+.hc-video-idx {
+  flex: none;
+  width: 18px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink4);
 }
 
-.contact-value {
+.hc-video-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hc-video-dur {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink4);
+}
+
+/* 提交反馈 */
+.hc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hc-field label {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
+.hc-req {
+  color: var(--red-ink);
+}
+
+.hc-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.hc-textarea {
+  height: auto;
+  padding: 7px 9px;
+  min-height: 78px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.hc-input::placeholder {
+  color: var(--ink4);
+}
+
+.hc-input:focus {
+  border-color: var(--green2);
+}
+
+.hc-form-err {
+  margin: 0;
+  font-size: 12px;
+  color: var(--red-ink);
+}
+
+.hc-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  border: none;
+  border-radius: 4px;
+  background: var(--green2);
+  color: var(--green-ink);
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--c-ink-1);
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.hc-submit:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.hc-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hc-feedback-ok {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--green2);
+  background: var(--green-tint);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.hc-feedback-ok b {
+  font-weight: 600;
+  color: var(--green2);
+}
+
+.hc-feedback-ok code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.hc-feedback-ok small {
+  font-size: 11.5px;
+  color: var(--ink3);
+}
+
+/* 联系我们 */
+.hc-contact {
+  display: flex;
+  flex-direction: column;
+}
+
+.hc-contact-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.hc-contact-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.hc-contact-row span:first-child {
+  color: var(--ink3);
+  flex: none;
+}
+
+.hc-contact-row span:last-child {
+  color: var(--ink);
+  text-align: right;
+  word-break: break-all;
+}
+
+/* ── 响应式 ── */
+@media (width <= 980px) {
+  .hc-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hc-main {
+    padding-right: 0;
+  }
+
+  .hc-rail {
+    margin-top: 6px;
+    padding: 20px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (width <= 640px) {
+  .hc-mrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .hc-state-row {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
+
+  .hc-state-row > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .hc-api-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .hc-api-desc {
+    grid-column: 2;
+    text-align: left;
+  }
 }
 </style>

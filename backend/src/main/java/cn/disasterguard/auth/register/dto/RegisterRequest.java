@@ -9,7 +9,12 @@ import jakarta.validation.constraints.Size;
 /**
  * 注册申请请求体。
  *
- * <p>该 DTO 只用于入参，字段中的密码/身份证属于敏感信息：
+ * <p>全平台采用手机号 / 邮箱作为注册与登录标识：
+ * <ul>
+ *   <li>{@code username} 可不填，后端按手机号或邮箱自动生成内部登录用户名；</li>
+ *   <li>{@code phone} 与 {@code email} 至少填写一项，填写哪一项就校验对应验证码。</li>
+ * </ul>
+ * 该 DTO 只用于入参，字段中的密码/身份证属于敏感信息：
  * {@code OperationLogAspect} 会对 password 字段做脱敏，身份证在落库前会加密。
  *
  * @param username        登录用户名
@@ -32,9 +37,8 @@ import jakarta.validation.constraints.Size;
  * @param agreed          是否已同意用户协议
  */
 public record RegisterRequest(
-    @NotBlank(message = "用户名不能为空")
-    @Size(min = 4, max = 32, message = "用户名长度需在 4-32 之间")
-    @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "用户名只能包含字母、数字和下划线")
+    // 可选：不填时由后端按手机号/邮箱自动生成
+    @Pattern(regexp = "^$|^[a-zA-Z0-9_]{4,32}$", message = "用户名需为 4-32 位字母、数字或下划线")
     String username,
 
     @NotBlank(message = "密码不能为空")
@@ -48,12 +52,9 @@ public record RegisterRequest(
     @Size(min = 2, max = 32, message = "姓名长度需在 2-32 之间")
     String realName,
 
-    @NotBlank(message = "手机号不能为空")
-    @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
+    // 手机号与邮箱至少填写一项（具体校验在 RegisterService 中按填写项执行）
     String phone,
 
-    @NotBlank(message = "邮箱不能为空")
-    @Email(message = "邮箱格式不正确")
     String email,
 
     @NotBlank(message = "身份证号不能为空")
@@ -86,10 +87,9 @@ public record RegisterRequest(
     @NotBlank(message = "图形验证码不能为空")
     String captchaCode,
 
-    @NotBlank(message = "短信验证码不能为空")
+    // 与 phone / email 成对使用：填写了手机号则需 phoneCode，填写了邮箱则需 emailCode
     String phoneCode,
 
-    @NotBlank(message = "邮箱验证码不能为空")
     String emailCode,
 
     @AssertTrue(message = "必须同意用户协议")

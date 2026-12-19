@@ -14,6 +14,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -90,6 +94,17 @@ public class AiComprehensiveAnalysisSupport {
   private final GeoContextResolver geoContextResolver;
   private final ExternalDataService externalDataService;
 
+  /** 外部增强数据并发拉取线程池：任一外部源超时不会拖慢整体评估。 */
+  private static final ExecutorService EXTERNAL_POOL = Executors.newFixedThreadPool(8, r -> {
+    Thread t = new Thread(r, "ai-external-enrich");
+    t.setDaemon(true);
+    return t;
+  });
+
+  private record MeteoBundle(ExternalDataService.MeteorologyResult meteo,
+                             ExternalDataService.GpmResult gpm,
+                             ExternalDataService.SmapResult smap) {}
+
   public AiComprehensiveAnalysisSupport(HazardPointRepository hazardRepository,
                                         MonitoringDeviceRepository deviceRepository,
                                         DeviceMetricRepository metricRepository,
@@ -119,7 +134,8 @@ public class AiComprehensiveAnalysisSupport {
   public DisasterAssessmentRequestDto buildDisasterAssessmentRequest(String hazardCode) {
     HazardPoint hazard = hazardRepository.findByHazardCode(hazardCode);
     Map<String, Object> factors = aggregateFactors(hazardCode);
-    String hazardType = hazard != null && SUPPORTED_TYPES.contains(hazard.getHazardType())
+    String rawType = hazard != null ? hazard.getHazardType() : null;
+    String hazardType = rawType != null && SUPPORTED_TYPES.contains(rawType)
         ? hazard.getHazardType()
         : null;
     DisasterAssessmentRequestDto.HazardMeta meta = new DisasterAssessmentRequestDto.HazardMeta(
@@ -139,6 +155,14 @@ public class AiComprehensiveAnalysisSupport {
     // 提前取出经纬度，供多个数据源复用
     Double lat = hazard != null ? hazard.getLatitude() : null;
     Double lon = hazard != null ? hazard.getLongitude() : null;
+    final boolean hasGeo = lat != null && lon != null;
+    // 独立外部增强源并行拉取，避免串行等待多个超时源（冷启动从 ~15s 降到 ~3s）
+    var elevF = hasGeo ? CompletableFuture.supplyAsync(() -> externalDataService.getElevation(lat, lon), EXTERNAL_POOL) : null;
+    var quakeF = hasGeo ? CompletableFuture.supplyAsync(() -> externalDataService.getEarthquake(lat, lon, 500.0, 2.0), EXTERNAL_POOL) : null;
+    var copF = hasGeo ? CompletableFuture.supplyAsync(() -> externalDataService.getCopernicusImage(lat, lon), EXTERNAL_POOL) : null;
+    var osmF = hasGeo ? CompletableFuture.supplyAsync(() -> externalDataService.getOsmData(lat, lon, 500.0), EXTERNAL_POOL) : null;
+    var gdacsF = hasGeo ? CompletableFuture.supplyAsync(() -> externalDataService.getGdacsEvents(lat, lon, 500.0), EXTERNAL_POOL) : null;
+    var meteoF = hasGeo ? CompletableFuture.supplyAsync(() -> fetchMeteoBundle(lat, lon), EXTERNAL_POOL) : null;
 
     // [3] 地形地质 —— 易发性判断
     //     数据来源：
@@ -149,8 +173,8 @@ public class AiComprehensiveAnalysisSupport {
     //     用于评估灾害易发性，如坡度>30°易滑坡、断层附近地震风险高等
     // 先用 Open-Elevation（SRTM DEM）获取真实海拔
     Double elevationM = null;
-    if (lat != null && lon != null) {
-      var elevResult = externalDataService.getElevation(lat, lon);
+    if (hasGeo) {
+      var elevResult = await(elevF);
       if (elevResult != null && elevResult.elevationM() > 0) {
         elevationM = elevResult.elevationM();
         log.debug("[AiComprehensive] Open-Elevation SRTM 海拔 lat={} lon={} h={}m", lat, lon, elevationM);
@@ -226,8 +250,9 @@ public class AiComprehensiveAnalysisSupport {
     //     ② Open-Meteo API（ERA5 再分析 + ERA5-Land 土壤湿度，0.25°/h，免费无 key）
     //     ③ NASA GPM IMERG（0.1°/30min，卫星降雨，需 EarthData 账号）
     //     包含：温度/湿度/降雨/气压/土壤含水率（ERA5-Land 真实数据）/风速
-    if (!factors.containsKey("rainfall_24h") && lat != null && lon != null) {
-      var meteo = externalDataService.getMeteorology(lat, lon);
+    if (!factors.containsKey("rainfall_24h") && hasGeo) {
+      var bundle = await(meteoF);
+      var meteo = bundle != null ? bundle.meteo() : null;
       if (meteo != null) {
         factors.put("temperature", meteo.temperature());
         factors.put("humidity", meteo.humidity());
@@ -238,15 +263,13 @@ public class AiComprehensiveAnalysisSupport {
         factors.put("rainfall_30d", meteo.rainfall30dSum());
         // ERA5-Land 土壤湿度（0-1cm + 3-9cm 真实观测，不是湿度推算）
         factors.put("soil_moisture", meteo.soilMoisture());
-        if (meteo.rainfall7dSum() <= 0) {
-          var gpm = externalDataService.getGpmRainfall(lat, lon);
-          if (gpm != null && gpm.precipitationMm() > 0) {
-            factors.put("rainfall_7d", gpm.precipitationMm());
-          }
+        var gpm = bundle.gpm();
+        if (gpm != null && gpm.precipitationMm() > 0) {
+          factors.put("rainfall_7d", gpm.precipitationMm());
         }
-        if (!factors.containsKey("soil_moisture_smap") && lat != null && lon != null) {
+        if (!factors.containsKey("soil_moisture_smap") && hasGeo) {
           // 接入真实 NASA SMAP 土壤湿度作为对比维度
-          var smap = externalDataService.getSmapSoilMoisture(lat, lon);
+          var smap = bundle.smap();
           if (smap != null) {
             factors.put("soil_moisture_smap", smap.soilMoisture3to9cm());
           }
@@ -263,8 +286,8 @@ public class AiComprehensiveAnalysisSupport {
     // [4] 实时传感器/IoT —— 近实时动态（续）
     //     USGS FDSN 地震目录（最近 500km 内 M2+ 地震，用于地震触发报警）
     //     若无关联设备且无 DB 数据，降级到 USGS 实时地震目录
-    if (!factors.containsKey("earthquake_mag") && lat != null && lon != null) {
-      var quake = externalDataService.getEarthquake(lat, lon, 500.0, 2.0);
+    if (!factors.containsKey("earthquake_mag") && hasGeo) {
+      var quake = await(quakeF);
       if (quake != null && quake.hasEvent()) {
         factors.put("earthquake_mag", quake.magnitude());
         log.debug("[AiComprehensive] USGS 地震 lat={} lon={} M{} 距{}km 深度{}km",
@@ -294,8 +317,8 @@ public class AiComprehensiveAnalysisSupport {
       }
 
       // ② Copernicus Data Space（无本地巡检时）：查 Sentinel-2 最近影像
-      if (lat != null && lon != null && imageSource.equals("unknown")) {
-        var copInfo = externalDataService.getCopernicusImage(lat, lon);
+      if (hasGeo && imageSource.equals("unknown")) {
+        var copInfo = await(copF);
         if (copInfo != null && copInfo.date() != null) {
           try {
             OffsetDateTime satTime = OffsetDateTime.parse(copInfo.date().replace(" ", "T"));
@@ -340,8 +363,8 @@ public class AiComprehensiveAnalysisSupport {
     String landUseType = "unknown";
     double infrastructureScore = 0.5;  // 路网密度 0-1
     double roadAccessScore = 0.5;
-    if (lat != null && lon != null) {
-      var osm = externalDataService.getOsmData(lat, lon, 500.0);
+    if (hasGeo) {
+      var osm = await(osmF);
       if (osm != null) {
         landUseType = osm.landUseType();
         // 路网密度（km/km²）→ 0-1 归一化（城市 > 5 km/km²，农村 > 2，山区 < 1）
@@ -370,8 +393,8 @@ public class AiComprehensiveAnalysisSupport {
     // GDACS 真实灾害事件（无 GDACS 账号时用 0）
     double socialAlertLevel = 0.0;
     double socialEmergencyLevel = 0.0;
-    if (lat != null && lon != null) {
-      var gdacsEvents = externalDataService.getGdacsEvents(lat, lon, 500.0);
+    if (hasGeo) {
+      var gdacsEvents = await(gdacsF);
       if (gdacsEvents != null && !gdacsEvents.isEmpty()) {
         // 取最近灾害的 alertScore（1-5）
         for (var ev : gdacsEvents) {
@@ -445,9 +468,10 @@ public class AiComprehensiveAnalysisSupport {
 
   /** 按标准码聚合时间窗雨量，标准码无数据时兜底旧码 rain_1h。 */
   private Double sumByHazard(String hazardCode, String standardCode, int hours) {
-    Double sum = metricRepository.sumByHazardRecentHours(hazardCode, standardCode, hours);
+    // 雨量是「小时累计值」且网关每 2s 重报同一读数：按小时取 MAX 再求和，避免同小时被累加数百次
+    Double sum = metricRepository.sumHourlyMaxByHazard(hazardCode, standardCode, hours);
     if (sum == null) {
-      sum = metricRepository.sumByHazardRecentHours(hazardCode, "rain_1h", hours);
+      sum = metricRepository.sumHourlyMaxByHazard(hazardCode, "rain_1h", hours);
     }
     return sum;
   }
@@ -592,5 +616,26 @@ public class AiComprehensiveAnalysisSupport {
     factors.put("power_status", 1.0);
 
     return factors;
+  }
+
+  /** 获取气象 + 可选 GPM/SMAP 增强包；卫星源并行请求，失败不阻塞主流程。 */
+  private MeteoBundle fetchMeteoBundle(double lat, double lon) {
+    var meteo = externalDataService.getMeteorology(lat, lon);
+    if (meteo == null) return null;
+    CompletableFuture<ExternalDataService.GpmResult> gpmF = meteo.rainfall7dSum() <= 0
+        ? CompletableFuture.supplyAsync(() -> externalDataService.getGpmRainfall(lat, lon), EXTERNAL_POOL)
+        : null;
+    var smapF = CompletableFuture.supplyAsync(() -> externalDataService.getSmapSoilMoisture(lat, lon), EXTERNAL_POOL);
+    return new MeteoBundle(meteo, await(gpmF), await(smapF));
+  }
+
+  private static <T> T await(CompletableFuture<T> future) {
+    if (future == null) return null;
+    try {
+      return future.get(8, TimeUnit.SECONDS);
+    } catch (Exception e) {
+      future.cancel(true);
+      return null;
+    }
   }
 }

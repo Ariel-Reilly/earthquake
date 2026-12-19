@@ -1,705 +1,476 @@
+<template>
+  <!-- 12 系统设置（v7 设计稿 + 真实 /settings 读写 / 服务监控） -->
+  <div class="v7page">
+    <div class="stage" style="gap:12px">
+      <div class="ph">
+        <div>
+          <h1>系统设置</h1>
+          <p>配置项 {{ itemCount }} 项　·　配置指纹 {{ fingerprint }}　·　待保存 {{ dirtyCount }} 项　·　服务在线 {{ upCount }}/{{ services.length }}</p>
+        </div>
+        <div class="sp"></div>
+        <span class="bd" :class="draft.mfaEnabled ? 'g' : 'k'">{{ draft.mfaEnabled ? '已开启 MFA 保护' : 'MFA 未开启' }}</span>
+        <span class="btn gh" :class="{ disabled: !dirtyCount || saving }" @click="discard">撤销修改</span>
+        <span class="btn" :class="{ disabled: !dirtyCount || saving }" @click="save">{{ saving ? '保存中…' : '保存更改' }}</span>
+      </div>
+
+      <div class="v7err" v-if="error"><span>数据加载失败：{{ error }}</span><a class="lnk" @click="reload">重试</a></div>
+
+      <!-- 单一工作面：自上而下一条线 —— 系统概览 → 配置分组 → 配置下发 → 服务状态 -->
+      <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden">
+        <!-- ① 系统概览 -->
+        <div style="flex:none;border-bottom:1px solid var(--line)">
+          <div style="display:flex;align-items:center;gap:9px;height:40px;padding:0 26px">
+            <i style="width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,var(--green2),var(--green));display:block"></i>
+            <b style="font-size:13.5px;font-weight:600;letter-spacing:.02em">系统概览</b>
+            <span style="font-size:12px;color:var(--ink3);margin-left:4px">配置指纹、待保存变更与备份状态</span>
+            <span class="mono" style="margin-left:auto;font-size:11.5px;color:var(--ink4)">{{ lastSavedText }}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1.25fr .8fr .8fr 1fr 1.1fr;height:78px">
+            <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 26px">
+              <span style="font-size:12px;color:var(--ink3);letter-spacing:.04em">配置指纹</span>
+              <span style="display:inline-flex;align-items:center;gap:10px"><b class="mono" style="font-size:18px;font-weight:600;letter-spacing:.02em">{{ fingerprint }}</b><span class="bd i" style="height:19px;font-size:11px">当前生效</span></span>
+            </div>
+            <div style="display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 24px;border-left:1px solid var(--line)">
+              <span style="font-size:12px;color:var(--ink3);letter-spacing:.04em">配置项</span>
+              <span style="display:inline-flex;align-items:baseline;gap:6px"><b class="mono" style="font-size:24px;font-weight:600;line-height:1">{{ itemCount }}</b><span style="font-size:12.5px;color:var(--ink2)">项</span></span>
+            </div>
+            <div style="display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 24px;border-left:1px solid var(--line)">
+              <span style="font-size:12px;color:var(--ink3);letter-spacing:.04em">待保存修改</span>
+              <span style="display:inline-flex;align-items:baseline;gap:6px"><b class="mono" :class="dirtyCount ? 'c-y' : ''" style="font-size:24px;font-weight:600;line-height:1">{{ dirtyCount }}</b><span style="font-size:12.5px;color:var(--ink2)">项</span></span>
+            </div>
+            <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 24px;border-left:1px solid var(--line)">
+              <span style="font-size:12px;color:var(--ink3);letter-spacing:.04em">管理员 MFA</span>
+              <span style="display:inline-flex;align-items:center;gap:8px"><span class="st" :class="draft.mfaEnabled ? 'g' : 'y'"><i></i></span><b style="font-size:14.5px;font-weight:600">{{ draft.mfaEnabled ? '已开启' : '未开启' }}</b></span>
+            </div>
+            <div style="display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 24px;border-left:1px solid var(--line)">
+              <span style="font-size:12px;color:var(--ink3);letter-spacing:.04em">自动备份</span>
+              <b style="font-size:15px;font-weight:600;line-height:1.35;white-space:nowrap">{{ draft.backupEnabled ? '每日 02:00' : '未启用' }}</b>
+              <span style="font-size:11.5px;color:var(--ink3);white-space:nowrap">{{ backupSubText }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ② 配置分组（两列四组） -->
+        <div style="flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)">
+          <!-- 左 -->
+          <div style="display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)">
+            <div style="flex:none;display:flex;align-items:center;gap:9px;height:40px;padding:0 26px;border-bottom:1px solid #1B2023;background:#0F1315">
+              <b style="font-size:13px;font-weight:600;color:var(--ink)">基础信息</b>
+              <span style="font-size:12px;color:var(--ink3)">平台标识、时间基准、刷新与底图</span>
+              <span class="mono" style="margin-left:auto;font-size:11px;color:var(--ink4)">4 项</span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('platformName')"></i>平台名称</span>
+              <input v-model.trim="draft.platformName" class="setin" style="width:190px;text-align:right" placeholder="平台显示名称" />
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('timezone')"></i>默认时区</span>
+              <select v-model="draft.timezone" class="setin" style="width:190px">
+                <option value="Asia/Shanghai">Asia/Shanghai (UTC+8)</option>
+                <option value="Asia/Hong_Kong">Asia/Hong_Kong (UTC+8)</option>
+                <option value="UTC">UTC (UTC+0)</option>
+                <option value="Asia/Tokyo">Asia/Tokyo (UTC+9)</option>
+              </select>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('refreshInterval')"></i>数据刷新间隔</span>
+              <span style="display:inline-flex;align-items:center;gap:16px;font-size:13px">
+                <b :class="draft.refreshInterval === 10 ? 'c-g' : 'c-k'" style="font-weight:600;cursor:pointer" @click="draft.refreshInterval = 10">10 秒</b>
+                <b :class="draft.refreshInterval === 30 ? 'c-g' : 'c-k'" style="font-weight:600;cursor:pointer" @click="draft.refreshInterval = 30">30 秒</b>
+                <b :class="draft.refreshInterval === 60 ? 'c-g' : 'c-k'" style="font-weight:600;cursor:pointer" @click="draft.refreshInterval = 60">1 分钟</b>
+              </span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1B2023">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('mapProvider')"></i>默认地图底图</span>
+              <select v-model="draft.mapProvider" class="setin" style="width:190px">
+                <option value="auto">自动（跟随系统）</option>
+                <option value="satellite">卫星影像 · 原图</option>
+                <option value="terrain">地形晕渲</option>
+                <option value="standard">标准矢量底图</option>
+              </select>
+            </div>
+            <div style="flex:none;display:flex;align-items:center;gap:9px;height:40px;padding:0 26px;border-bottom:1px solid #1B2023;background:#0F1315">
+              <b style="font-size:13px;font-weight:600;color:var(--ink)">通知与阈值</b>
+              <span style="font-size:12px;color:var(--ink3)">预警阈值、短信通知与免打扰</span>
+              <span class="mono" style="margin-left:auto;font-size:11px;color:var(--ink4)">3 项</span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('displacementThreshold') || isDirty('rainfallThreshold')"></i>预警阈值（位移 / 降雨）</span>
+              <span style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink3)">
+                位移 <input v-model.number="draft.displacementThreshold" class="setin" type="number" min="0.1" step="0.5" style="width:62px;text-align:right" /> mm/d
+                降雨 <input v-model.number="draft.rainfallThreshold" class="setin" type="number" min="1" step="1" style="width:62px;text-align:right" /> mm
+              </span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('warningChannels.sms')"></i>短信通知</span>
+              <span style="display:inline-flex;align-items:center;gap:10px">
+                <span style="font-size:12.5px;color:var(--ink2)">{{ draft.warningChannels.sms ? '已开启' : '已关闭' }}</span>
+                <span class="sw" :class="{ on: draft.warningChannels.sms }" @click="draft.warningChannels.sms = !draft.warningChannels.sms"></span>
+              </span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('quietHoursEnabled') || isDirty('quietStart') || isDirty('quietEnd')"></i>免打扰时段</span>
+              <span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)">
+                <input v-model="draft.quietStart" class="setin mono" type="time" :disabled="!draft.quietHoursEnabled" style="width:86px" />
+                <span style="color:var(--ink3)">–</span>
+                <input v-model="draft.quietEnd" class="setin mono" type="time" :disabled="!draft.quietHoursEnabled" style="width:86px" />
+                <span class="sw" :class="{ on: draft.quietHoursEnabled }" @click="draft.quietHoursEnabled = !draft.quietHoursEnabled"></span>
+              </span>
+            </div>
+          </div>
+
+          <!-- 右 -->
+          <div style="display:flex;flex-direction:column;min-width:0">
+            <div style="flex:none;display:flex;align-items:center;gap:9px;height:40px;padding:0 26px;border-bottom:1px solid #1B2023;background:#0F1315">
+              <b style="font-size:13px;font-weight:600;color:var(--ink)">数据与备份</b>
+              <span style="font-size:12px;color:var(--ink3)">备份开关、保留周期与自动退出</span>
+              <span class="mono" style="margin-left:auto;font-size:11px;color:var(--ink4)">3 项</span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2)">自动备份</span>
+              <span style="display:inline-flex;align-items:center;gap:10px">
+                <span style="font-size:12.5px;color:var(--ink2)">{{ draft.backupEnabled ? '已开启' : '已关闭' }}</span>
+                <span class="sw" :class="{ on: draft.backupEnabled }" @click="draft.backupEnabled = !draft.backupEnabled"></span>
+              </span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('dataRetention')"></i>日志与数据保留</span>
+              <select v-model.number="draft.dataRetention" class="setin" style="width:150px">
+                <option :value="90">90 天</option><option :value="180">180 天</option><option :value="365">365 天</option>
+              </select>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1B2023">
+              <span style="font-size:13.5px;color:var(--ink2)">空闲自动退出</span>
+              <span style="display:inline-flex;align-items:center;gap:10px">
+                <span style="font-size:12.5px;color:var(--ink2)">{{ draft.autoSignOut ? '已开启' : '已关闭' }}</span>
+                <span class="sw" :class="{ on: draft.autoSignOut }" @click="draft.autoSignOut = !draft.autoSignOut"></span>
+              </span>
+            </div>
+            <div style="flex:none;display:flex;align-items:center;gap:9px;height:40px;padding:0 26px;border-bottom:1px solid #1B2023;background:#0F1315">
+              <b style="font-size:13px;font-weight:600;color:var(--ink)">接口与安全</b>
+              <span style="font-size:12px;color:var(--ink3)">通知渠道、界面语言与登录保护</span>
+              <span class="mono" style="margin-left:auto;font-size:11px;color:var(--ink4)">4 项</span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('warningChannels.email') || isDirty('warningChannels.station') || isDirty('warningChannels.phone')"></i>预警通知渠道</span>
+              <span style="display:inline-flex;align-items:center;gap:6px">
+                <span v-for="c in CHANNELS" :key="c.key" class="bd" :class="draft.warningChannels[c.key] ? 'g' : 'k'" style="cursor:pointer" @click="draft.warningChannels[c.key] = !draft.warningChannels[c.key]">{{ c.label }}</span>
+              </span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('theme') || isDirty('language')"></i>主题与语言</span>
+              <span style="display:inline-flex;align-items:center;gap:8px">
+                <select v-model="draft.theme" class="setin" style="width:96px"><option value="auto">跟随系统</option><option value="dark">深色</option><option value="light">浅色</option></select>
+                <select v-model="draft.language" class="setin" style="width:96px"><option value="zh-CN">简体中文</option><option value="en-US">English</option></select>
+              </span>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px;border-bottom:1px solid #1A2024">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('landingPage')"></i>默认登录首页</span>
+              <select v-model="draft.landingPage" class="setin" style="width:190px">
+                <option value="/dashboard">综合概览</option>
+                <option value="/dashboard/map">实时监测</option>
+                <option value="/dashboard/warnings">预警处置</option>
+                <option value="/dashboard/workbench">我的工作台</option>
+              </select>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 26px">
+              <span style="font-size:13.5px;color:var(--ink2);display:inline-flex;align-items:center"><i class="mk-y" v-if="isDirty('mfaEnabled')"></i>管理员 MFA</span>
+              <span style="display:inline-flex;align-items:center;gap:10px">
+                <span style="font-size:12.5px;color:var(--ink2)">{{ draft.mfaEnabled ? '已开启' : '未开启' }}</span>
+                <span class="sw" :class="{ on: draft.mfaEnabled }" @click="draft.mfaEnabled = !draft.mfaEnabled"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ③ 配置下发（保存后生效的后端服务节点） -->
+        <div style="flex:none;display:flex;align-items:center;gap:24px;height:74px;padding:0 26px;border-bottom:1px solid var(--line)">
+          <div style="flex:none;width:150px">
+            <div style="display:flex;align-items:center;gap:9px"><i style="width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,var(--green2),var(--green));display:block"></i><b style="font-size:13.5px;font-weight:600;letter-spacing:.02em">配置下发</b></div>
+            <div style="font-size:12px;color:var(--ink3);margin-top:5px;padding-left:12px">{{ nodes.length }} 个节点 · 保存后即时生效</div>
+          </div>
+          <div style="flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center">
+            <div v-for="n in nodes" :key="n.name" style="padding-left:24px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
+              <span style="display:inline-flex;align-items:center;gap:8px">
+                <span class="st" :class="nodeTone(n.state)"><i></i></span>
+                <span style="font-size:13px;color:var(--ink)">{{ n.name }}</span>
+                <span class="mono" style="font-size:11px;color:var(--ink3)">{{ n.code }}</span>
+              </span>
+              <span style="font-size:12px;padding-left:15px" :class="n.state === 'UP' ? 'c-k' : n.state === 'DOWN' ? 'c-r' : 'c-y'">{{ nodeStateText(n) }}</span>
+            </div>
+          </div>
+          <span class="mono" style="flex:none;font-size:11.5px;color:var(--ink4)">哈希 {{ fingerprint }}</span>
+        </div>
+
+        <!-- ④ 服务状态 -->
+        <div style="flex:none;display:flex;align-items:center;gap:20px;height:58px;padding:0 26px;background:#0E1214;font-size:12.5px">
+          <div style="flex:none;width:150px;display:flex;align-items:center;gap:9px">
+            <i style="width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,var(--green2),var(--green));display:block"></i>
+            <b style="font-size:13.5px;font-weight:600;letter-spacing:.02em">服务状态</b>
+            <span style="font-size:12px;color:var(--ink3)">{{ services.length }} 项</span>
+          </div>
+          <div style="flex:1;display:grid;grid-template-columns:repeat(3, 1fr);row-gap:6px;align-items:center">
+            <span v-for="(s, i) in services" :key="s.name" style="padding-left:24px;display:inline-flex;align-items:center;gap:7px" :style="i >= 3 ? 'border-left:1px solid transparent' : 'border-left:1px solid var(--line)'">
+              <span class="st" :class="s.state === 'UP' ? 'g' : s.state === 'DOWN' ? 'r' : 'y'"><i style="width:6px;height:6px"></i></span>
+              <span :class="s.state === 'UP' ? '' : s.state === 'DOWN' ? 'c-r' : 'c-y'" :style="{ color: s.state === 'UP' ? 'var(--ink2)' : '' }">{{ s.name }}</span>
+              <span class="mono" style="font-size:11.5px;color:var(--ink3)">{{ s.state === 'UP' ? (s.latency > 0 ? s.latency + 'ms' : 'UP') : (s.state === 'DISABLED' ? '未启用' : s.state) }}</span>
+            </span>
+          </div>
+          <span class="mono" style="flex:none;font-size:11px;color:var(--ink4)">最近心跳 {{ monitorAt ? fmtHms(monitorAt) : '—' }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import {
-  Bell,
-  Building2,
-  Database,
-  Globe,
-  KeyRound,
-  Laptop,
-  Moon,
-  RefreshCcw,
-  Save,
-  Server,
-  ShieldCheck,
-  Smartphone,
-  Trash2,
-  UserCircle,
-} from 'lucide-vue-next'
-import { getAuthUser, getRoleLabel } from '../../stores/auth'
-import { useTheme } from '../../composables/useTheme'
+import { computed, reactive, ref, onMounted } from 'vue'
 import { dashboardApi } from '../../services/dashboardApi'
-import { normalizeList } from '../../api/client'
+import { v7Confirm } from '../../composables/useV7Ui'
+import { fmtMd, fmtHms } from '../../utils/v7Format'
 
 const emit = defineEmits(['notify'])
-const { setTheme, theme } = useTheme()
 
-const tabs = [
-  { id: 'general', label: '基本设置', icon: Building2 },
-  { id: 'preferences', label: '个人偏好', icon: UserCircle },
-  { id: 'warning', label: '预警与通知', icon: Bell },
-  { id: 'security', label: '账号与安全', icon: ShieldCheck },
-  { id: 'integration', label: '数据与接口', icon: Server },
+const CHANNELS = [
+  { key: 'email', label: '邮件' },
+  { key: 'station', label: '站内' },
+  { key: 'phone', label: '电话' },
 ]
-const activeTab = ref('general')
+const CHANNEL_LABEL = { email: '邮件', sms: '短信', station: '站内', phone: '电话' }
 
-const user = computed(() => getAuthUser() ?? { name: '李晨曦', role: 'admin' })
+const error = ref('')
+const saving = ref(false)
+const savedJson = ref('')
+const savedAt = ref(null)
+const monitor = ref({})
+const backupLastAt = ref('')
+const loading = ref(false)
 
-const STORAGE_KEY = 'disasterguard_settings'
-
-const defaults = {
-  platformName: '地脉智巡',
+const draft = reactive({
+  platformName: '',
   timezone: 'Asia/Shanghai',
   refreshInterval: 30,
   mapProvider: 'auto',
-  warningChannels: { sms: true, email: true, station: true, phone: false },
+  warningChannels: { email: false, sms: false, station: false, phone: false },
   displacementThreshold: 10,
   rainfallThreshold: 50,
   mfaEnabled: false,
   autoSignOut: true,
   dataRetention: 180,
   backupEnabled: true,
-  // 个人偏好 P2-2
-  theme: 'auto',           // 'light' | 'dark' | 'auto'
-  language: 'zh-CN',       // 'zh-CN' | 'en-US'
+  theme: 'auto',
+  language: 'zh-CN',
   landingPage: '/dashboard',
   compactMode: false,
   quietHoursEnabled: false,
   quietStart: '22:00',
   quietEnd: '08:00',
-  notificationLevels: {
-    red:    { sms: true,  email: true,  station: true,  phone: true  },
-    orange: { sms: true,  email: true,  station: true,  phone: false },
-    yellow: { sms: false, email: true,  station: true,  phone: false },
-    blue:   { sms: false, email: false, station: true,  phone: false },
-  },
+})
+
+const TRACK_KEYS = [
+  'platformName', 'timezone', 'refreshInterval', 'mapProvider', 'warningChannels', 'displacementThreshold', 'rainfallThreshold',
+  'mfaEnabled', 'autoSignOut', 'dataRetention', 'backupEnabled', 'theme', 'language', 'landingPage', 'quietHoursEnabled', 'quietStart', 'quietEnd',
+]
+
+function snapshot() {
+  const o = {}
+  for (const k of TRACK_KEYS) o[k] = JSON.parse(JSON.stringify(draft[k]))
+  return o
+}
+function applyFrom(s) {
+  const src = s || {}
+  draft.platformName = src.platformName ?? '御灾智脑 · DisasterGuard'
+  draft.timezone = src.timezone || 'Asia/Shanghai'
+  draft.refreshInterval = Number(src.refreshInterval ?? 30)
+  draft.mapProvider = src.mapProvider || 'auto'
+  const wc = src.warningChannels || {}
+  draft.warningChannels = { email: !!wc.email, sms: wc.sms !== false, station: wc.station !== false, phone: !!wc.phone }
+  draft.displacementThreshold = Number(src.displacementThreshold ?? 10)
+  draft.rainfallThreshold = Number(src.rainfallThreshold ?? 50)
+  draft.mfaEnabled = !!src.mfaEnabled
+  draft.autoSignOut = src.autoSignOut !== false
+  draft.dataRetention = Number(src.dataRetention ?? 180)
+  draft.backupEnabled = src.backupEnabled !== false
+  draft.theme = src.theme || 'auto'
+  draft.language = src.language || 'zh-CN'
+  draft.landingPage = src.landingPage || '/dashboard'
+  draft.compactMode = !!src.compactMode
+  draft.quietHoursEnabled = !!src.quietHoursEnabled
+  draft.quietStart = src.quietStart || '22:00'
+  draft.quietEnd = src.quietEnd || '08:00'
 }
 
-const settings = reactive({ ...defaults })
+// 配置项计数：基础 4 + 通知与阈值 3 + 数据与备份 3 + 接口与安全 4
+const itemCount = 14
 
-function loadSettings() {
+const savedObj = computed(() => {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      Object.assign(settings, defaults, parsed)
-    }
+    return JSON.parse(savedJson.value || '{}')
   } catch {
-    // 忽略损坏的本地设置
+    return {}
   }
-  /* 主题以 useTheme 的键为准（顶栏也有主题切换）：
-     localStorage_settings 里的旧值不再覆盖当前全局主题，否则从顶栏切到深色后再进设置页会被重置。 */
-  const current = theme.value
-  settings.theme = current === 'system' ? 'auto' : current
+})
+
+function isDirty(key) {
+  return JSON.stringify(draft[key]) !== JSON.stringify(savedObj.value[key])
+}
+const dirtyKeys = computed(() => TRACK_KEYS.filter((k) => isDirty(k)))
+const dirtyCount = computed(() => {
+  let n = 0
+  if (isDirty('platformName')) n++
+  if (isDirty('timezone')) n++
+  if (isDirty('refreshInterval')) n++
+  if (isDirty('mapProvider')) n++
+  if (isDirty('displacementThreshold') || isDirty('rainfallThreshold')) n++
+  if (isDirty('warningChannels') && draft.warningChannels.sms !== savedObj.value.warningChannels?.sms) n++
+  if (isDirty('quietHoursEnabled') || isDirty('quietStart') || isDirty('quietEnd')) n++
+  if (isDirty('backupEnabled')) n++
+  if (isDirty('dataRetention')) n++
+  if (isDirty('autoSignOut')) n++
+  if (isDirty('warningChannels') && ['email', 'station', 'phone'].some((c) => draft.warningChannels[c] !== savedObj.value.warningChannels?.[c])) n++
+  if (isDirty('theme') || isDirty('language')) n++
+  if (isDirty('landingPage')) n++
+  if (isDirty('mfaEnabled')) n++
+  return n
+})
+
+function hashOf(str) {
+  let h = 5381
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0
+  return h.toString(16).padStart(8, '0')
+}
+const fingerprint = computed(() => (savedJson.value ? 'cfg-' + hashOf(savedJson.value).slice(0, 6) : 'cfg-—'))
+
+const lastSavedText = computed(() => {
+  if (savedAt.value) return `最近保存 ${fmtHms(savedAt.value)}`
+  return '已从服务端加载'
+})
+
+const services = computed(() => (Array.isArray(monitor.value.services) ? monitor.value.services : []))
+const upCount = computed(() => services.value.filter((s) => s.state === 'UP').length)
+const monitorAt = computed(() => monitor.value.timestamp || null)
+const backupSubText = computed(() => {
+  if (!draft.backupEnabled) return '自动备份已关闭'
+  return backupLastAt.value ? `最近成功 ${fmtMd(backupLastAt.value)}` : '由后端备份调度执行'
+})
+
+const NODE_CODES = { 'Backend API': 'api-gateway', 'PostgreSQL': 'db-primary', 'AI Service': 'ai-inference' }
+const nodes = computed(() => {
+  const all = services.value
+  const pick = ['Backend API', 'AI Service', 'PostgreSQL'].map((n) => all.find((s) => s.name === n)).filter(Boolean)
+  const src = pick.length ? pick : all.slice(0, 3)
+  return src.map((s) => ({ name: s.name, code: NODE_CODES[s.name] || s.name.toLowerCase().replace(/\s+/g, '-'), state: s.state, latency: s.latency }))
+})
+function nodeTone(state) {
+  return state === 'UP' ? 'g' : state === 'DOWN' ? 'r' : 'y'
+}
+function nodeStateText(n) {
+  if (n.state === 'UP') return `已同步 · ${monitorAt.value ? fmtHms(monitorAt.value) : '实时'}`
+  if (n.state === 'DISABLED') return '未启用 · 暂不下发'
+  return '连接异常 · 等待恢复'
 }
 
-function saveSettings() {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...settings }))
+function validate() {
+  if (!draft.platformName) return '平台名称不能为空'
+  if (!(Number(draft.displacementThreshold) > 0)) return '位移阈值需为大于 0 的数值'
+  if (!(Number(draft.rainfallThreshold) > 0)) return '降雨阈值需为大于 0 的数值'
+  if (draft.quietHoursEnabled && (!draft.quietStart || !draft.quietEnd)) return '免打扰时段需填写起止时间'
+  return ''
 }
 
-/**
- * 从后端加载平台设置（settings:view）。
- * 后端只保存白名单字段，这里与本地 defaults 合并；失败时保留本地设置并提示，
- * 保证离线 / 服务异常时设置页仍可用。
- */
-async function loadRemoteSettings() {
-  try {
-    const remote = await dashboardApi.getSystemSettings()
-    if (!remote || typeof remote !== 'object') return
-    suppressDirty = true
-    for (const key of Object.keys(defaults)) {
-      if (remote[key] !== undefined) {
-        settings[key] = remote[key]
-      }
-    }
-    remoteLoaded.value = true
-    await nextTick()
-    isDirty.value = false
-    suppressDirty = false
-  } catch (e) {
-    emit('notify', `服务器设置加载失败，当前使用本地设置：${e?.message ?? '未知错误'}`)
-  }
-}
-
-const isDirty = ref(false)
-/** 从服务器回填期间抑制 dirty 标记，避免"刚打开设置页就显示未保存" */
-let suppressDirty = false
-/** 保存中状态（防重复提交） */
-const saving = ref(false)
-/** 是否成功从服务器加载过设置 */
-const remoteLoaded = ref(false)
-watch(settings, () => {
-  if (suppressDirty) return
-  isDirty.value = true
-}, { deep: true })
-
-/**
- * 保存设置：后端优先落库（settings:edit），同时写 localStorage 作为离线兜底；
- * 后端失败时明确提示"仅本地保存"，不再让用户误以为配置已持久化。
- *
- * @param {string} message 成功提示文案
- */
-async function persist(message = '设置已保存') {
-  if (saving.value) return
+async function save() {
+  if (saving.value || !dirtyCount.value) return
+  const msg = validate()
+  if (msg) return emit('notify', msg)
   saving.value = true
-  saveSettings()
-  let serverSaved = false
   try {
-    await dashboardApi.saveSystemSettings({ ...settings })
-    serverSaved = true
-    remoteLoaded.value = true
+    const payload = {
+      platformName: draft.platformName,
+      timezone: draft.timezone,
+      refreshInterval: Number(draft.refreshInterval),
+      mapProvider: draft.mapProvider,
+      warningChannels: { ...draft.warningChannels },
+      displacementThreshold: Number(draft.displacementThreshold),
+      rainfallThreshold: Number(draft.rainfallThreshold),
+      mfaEnabled: draft.mfaEnabled,
+      autoSignOut: draft.autoSignOut,
+      dataRetention: Number(draft.dataRetention),
+      backupEnabled: draft.backupEnabled,
+      theme: draft.theme,
+      language: draft.language,
+      landingPage: draft.landingPage,
+      compactMode: draft.compactMode,
+      quietHoursEnabled: draft.quietHoursEnabled,
+      quietStart: draft.quietStart,
+      quietEnd: draft.quietEnd,
+    }
+    await dashboardApi.saveSystemSettings(payload)
+    savedAt.value = Date.now()
+    emit('notify', `系统设置已保存 · 共变更 ${dirtyCount.value} 项`)
+    await reload(true)
   } catch (e) {
-    emit('notify', `服务器保存失败，已暂存到本地：${e?.message ?? '未知错误'}`)
+    emit('notify', `保存失败：${e?.message || e}`)
   } finally {
     saving.value = false
   }
-  applyPreferences()
-  isDirty.value = false
-  if (serverSaved) {
-    emit('notify', message)
-  }
 }
 
-/**
- * P2-2：应用个人偏好到运行时。
- * - 主题：交给 useTheme() 统一写入 —— 此前直接写 html.dataset.theme，
- *   而全局 CSS 只认 .theme-dark，导致「深色主题」点了毫无反应；
- *   现在由 useTheme 同时写 class 与 data-theme，并持久化到统一键。
- * - 语言：写入 localStorage，由后续 i18n 模块读取（当前仅占位）
- * - 默认首页：写入 localStorage；登录跳转时由 auth.js 读取
- * - 紧凑模式：写入 <html data-density>，全局字号 / 间距 -1
- * - 免打扰时段：写入 localStorage，由通知服务读取做静默判断
- */
-function applyPreferences() {
-  const html = document.documentElement
-  setTheme(settings.theme)
-  // 紧凑模式
-  if (settings.compactMode) html.dataset.density = 'compact'
-  else html.removeAttribute('data-density')
-  window.localStorage.setItem('disasterguard_language', settings.language)
-  // 默认首页
-  window.localStorage.setItem('disasterguard_landing_page', settings.landingPage)
-  // 免打扰
-  window.localStorage.setItem(
-    'disasterguard_quiet_hours',
-    JSON.stringify({
-      enabled: settings.quietHoursEnabled,
-      start: settings.quietStart,
-      end: settings.quietEnd,
-    }),
-  )
+async function discard() {
+  if (!dirtyCount.value || saving.value) return
+  const ok = await v7Confirm({ title: '撤销修改', text: `将放弃 ${dirtyCount.value} 项未保存的修改，恢复为服务端当前配置。`, ok: '撤销修改' })
+  if (!ok) return
+  applyFrom(savedObj.value)
+  emit('notify', '已撤销未保存的修改')
 }
 
-/**
- * 启动时回放一次偏好，使刷新后保留上次选择。
- * 但不要触发 isDirty（与 watch(settings) 解耦）。
- */
-function bootstrapPreferences() {
-  applyPreferences()
-}
-
-async function resetToDefaults() {
-  suppressDirty = true
-  Object.assign(settings, defaults)
-  await nextTick()
-  suppressDirty = false
-  isDirty.value = true
-  await persist('已恢复默认设置')
-}
-
-const timezoneOptions = [
-  { value: 'Asia/Shanghai', label: '中国标准时间（UTC+8）' },
-  { value: 'Asia/Urumqi', label: '乌鲁木齐时间（UTC+6）' },
-  { value: 'Asia/Harbin', label: '哈尔滨时间（UTC+8）' },
-]
-const intervalOptions = [
-  { value: 5, label: '5 秒' },
-  { value: 15, label: '15 秒' },
-  { value: 30, label: '30 秒' },
-  { value: 60, label: '60 秒' },
-]
-const retentionOptions = [
-  { value: 90, label: '90 天' },
-  { value: 180, label: '180 天' },
-  { value: 365, label: '365 天' },
-  { value: 0, label: '永久保留' },
-]
-const channelOptions = [
-  { id: 'sms', label: '短信通知', desc: '高风险预警实时短信提醒' },
-  { id: 'email', label: '邮件通知', desc: '每日汇总与重要事件邮件' },
-  { id: 'station', label: '站内通知', desc: '平台内弹窗与消息中心' },
-  { id: 'phone', label: '电话外呼', desc: '红色预警自动电话提醒' },
-]
-
-/* ===X= 个人偏好 选项 P2-2 ===X= */
-const themeOptions = [
-  { value: 'light', label: '浅色主题', desc: '适合白天办公，文字与图标对比度高' },
-  { value: 'dark', label: '深色主题', desc: '适合夜间值守与指挥大屏场景' },
-  { value: 'auto', label: '跟随系统', desc: '根据操作系统暗色模式自动切换' },
-]
-const languageOptions = [
-  { value: 'zh-CN', label: '简体中文', desc: '默认中文界面' },
-  { value: 'en-US', label: 'English', desc: '英文界面（实验性，部分文案未翻译）' },
-]
-const landingOptions = [
-  { value: '/dashboard', label: '综合态势大屏', desc: '总览所有灾害态势与关键指标' },
-  { value: '/dashboard/todo', label: '待办中心', desc: '进入平台直接处理个人待办' },
-  { value: '/dashboard/warnings', label: '预警中心', desc: '快速进入预警处置工作流' },
-  { value: '/dashboard/confirmation-workbench', label: '人工确认工作台', desc: 'AI 巡检待确认事件集中处理' },
-]
-const LEVEL_TITLES = {
-  red: '红色预警',
-  orange: '橙色预警',
-  yellow: '黄色预警',
-  blue: '蓝色提醒',
-}
-const LEVEL_DESCS = {
-  red: '最高级别，自动外呼 + 短信 + 站内',
-  orange: '高级别，短信 + 邮件 + 站内',
-  yellow: '中等级别，邮件 + 站内',
-  blue: '关注级，仅站内通知',
-}
-function inQuietHours() {
-  if (!settings.quietHoursEnabled) return false
-  const now = new Date()
-  const cur = now.getHours() * 60 + now.getMinutes()
-  const [sh, sm] = String(settings.quietStart || '00:00').split(':').map(Number)
-  const [eh, em] = String(settings.quietEnd || '00:00').split(':').map(Number)
-  const startMin = sh * 60 + sm
-  const endMin = eh * 60 + em
-  if (startMin === endMin) return false
-  if (startMin < endMin) return cur >= startMin && cur < endMin
-  // 跨夜：22:00 → 08:00
-  return cur >= startMin || cur < endMin
-}
-const quietHint = computed(() => {
-  if (!settings.quietHoursEnabled) return '免打扰未开启'
-  const now = new Date()
-  const cur = now.getHours() * 60 + now.getMinutes()
-  const [sh, sm] = String(settings.quietStart || '00:00').split(':').map(Number)
-  const [eh, em] = String(settings.quietEnd || '00:00').split(':').map(Number)
-  const startMin = sh * 60 + sm
-  const endMin = eh * 60 + em
-  const inQuiet = (startMin < endMin)
-    ? cur >= startMin && cur < endMin
-    : cur >= startMin || cur < endMin
-  return inQuiet
-    ? `当前处于免打扰时段（${settings.quietStart} - ${settings.quietEnd}），非紧急预警也会静音`
-    : `免打扰 ${settings.quietStart} - ${settings.quietEnd}，当前不在该时段`
-})
-
-const passwordForm = reactive({ current: '', next: '', confirm: '' })
-const passwordHint = ref('')
-const passwordOk = ref(false)
-const passwordError = ref('')
-
-async function changePassword() {
-  passwordError.value = ''
-  passwordHint.value = ''
-  passwordOk.value = false
-  if (!passwordForm.current || !passwordForm.next || !passwordForm.confirm) {
-    passwordError.value = '请完整填写旧密码与新密码'
-    return
-  }
-  if (passwordForm.next.length < 6) {
-    passwordError.value = '新密码长度至少 6 位'
-    return
-  }
-  if (passwordForm.next !== passwordForm.confirm) {
-    passwordError.value = '两次输入的新密码不一致'
-    return
-  }
-  if (passwordForm.next === passwordForm.current) {
-    passwordError.value = '新密码不能与旧密码相同'
-    return
-  }
+async function reload(keepSavedAt = false) {
+  loading.value = true
+  error.value = ''
   try {
-    await dashboardApi.changeMyPassword({ current: passwordForm.current, next: passwordForm.next })
-    passwordOk.value = true
-    passwordHint.value = '密码已更新，下次登录请使用新密码'
-    passwordForm.current = ''
-    passwordForm.next = ''
-    passwordForm.confirm = ''
+    const [s, m] = await Promise.all([dashboardApi.getSystemSettings(), dashboardApi.getSystemMonitor().catch(() => ({}))])
+    applyFrom(s)
+    const snap = snapshot()
+    savedJson.value = JSON.stringify(snap)
+    if (!keepSavedAt) savedAt.value = null
+    monitor.value = m || {}
+    // 最近备份（只读，失败不影响页面）
+    try {
+      const b = await dashboardApi.listBackups({ page: 1, size: 5 })
+      const rows = b?.records ?? b?.items ?? (Array.isArray(b) ? b : [])
+      const ok = rows.filter((r) => String(r.status || '').toUpperCase() === 'SUCCESS' || r.status === '成功')
+      const src = ok.length ? ok : rows
+      const times = src.map((r) => r.createdAt || r.finishedAt || r.startedAt).filter(Boolean).sort()
+      if (times.length) backupLastAt.value = times[times.length - 1]
+    } catch {
+      /* 备份记录接口不可用时保持默认文案 */
+    }
   } catch (e) {
-    passwordError.value = `修改密码失败：${e?.message ?? e}`
-  }
-}
-
-function normalizeSession(raw) {
-  const device = raw?.device ?? '未知设备'
-  return {
-    id: raw?.id ?? raw?.sessionId,
-    device,
-    location: raw?.location ?? raw?.ip ?? '—',
-    current: Boolean(raw?.current),
-    last: raw?.last ?? raw?.lastActiveAt ?? raw?.lastActive ?? raw?.loggedInAt ?? '—',
-    icon: /iphone|android|mobile|ipad/i.test(device) ? Smartphone : Laptop,
-  }
-}
-
-const sessions = ref([])
-const sessionsError = ref('')
-
-async function loadSessions() {
-  sessionsError.value = ''
-  try {
-    const data = await dashboardApi.listActiveSessions()
-    const sessionsRaw = normalizeList(data)
-    sessions.value = sessionsRaw.map(normalizeSession)
-  } catch (e) {
-    sessions.value = []
-    sessionsError.value = e?.message ?? '活跃会话加载失败'
-    emit('notify', sessionsError.value)
-  }
-}
-
-async function revokeSession(id) {
-  try {
-    await dashboardApi.revokeSession(id)
-    emit('notify', '已下线该设备会话')
-    await loadSessions()
-  } catch (e) {
-    emit('notify', `下线失败：${e?.message ?? e}`)
-  }
-}
-
-const serviceStatus = ref([])
-const serviceError = ref('')
-const serviceLoading = ref(false)
-
-async function runServiceCheck() {
-  serviceLoading.value = true
-  serviceError.value = ''
-  try {
-    const data = await dashboardApi.getSystemMonitor()
-    const services = Array.isArray(data?.services) ? data.services : []
-    serviceStatus.value = services.map((s) => ({
-      name: s?.name ?? '未知服务',
-      detail: [s?.version ? `版本 ${s.version}` : '', s?.latency != null ? `${s.latency} ms` : '']
-        .filter(Boolean).join(' · ') || '—',
-      state: s?.state === 'UP' ? '正常' : (s?.state ?? '未知'),
-      color: s?.state === 'UP' ? 'teal' : 'amber',
-    }))
-  } catch (e) {
-    serviceStatus.value = []
-    serviceError.value = e?.message ?? '服务状态暂不可用'
-    emit('notify', `服务状态暂不可用：${serviceError.value}`)
+    error.value = e?.message || '未知错误'
   } finally {
-    serviceLoading.value = false
+    loading.value = false
   }
 }
 
-const passwordStrength = computed(() => {
-  const value = passwordForm.next
-  if (!value) return { level: 0, label: '' }
-  let score = 0
-  if (value.length >= 8) score += 1
-  if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1
-  if (/\d/.test(value) && /[^A-Za-z0-9]/.test(value)) score += 1
-  return { level: score + 1, label: ['弱', '一般', '较强', '强'][score] ?? '强' }
-})
-
-loadSettings()
-bootstrapPreferences()
-
-onMounted(() => {
-  loadRemoteSettings()
-  loadSessions()
-  runServiceCheck()
-})
+onMounted(() => reload())
 </script>
 
-<template>
-  <div class="settings-page">
-    <div class="settings-tabs">
-      <button
-        v-for="tab in tabs"
-        :key="tab.id"
-        class="settings-tab"
-        :class="{ active: activeTab === tab.id }"
-        @click="activeTab = tab.id"
-      >
-        <component :is="tab.icon" :size="16" />
-        {{ tab.label }}
-      </button>
-    </div>
-
-    <!-- 基本设置 -->
-    <Transition name="tab" mode="out-in" :duration="220">
-      <section v-if="activeTab === 'general'" class="panel settings-panel">
-      <div class="panel-header">
-        <span class="health-label"><i></i>{{ settings.platformName }}</span>
-      </div>
-
-      <div class="settings-body">
-        <div class="settings-subhead"><strong>基础信息</strong></div>
-
-        <label class="settings-row">
-          <span class="settings-label">
-            <strong>平台名称</strong>
-            <small>显示在顶栏与浏览器标签，不超过 20 个字符</small>
-          </span>
-          <input v-model="settings.platformName" class="settings-input" maxlength="20" />
-        </label>
-
-        <label class="settings-row">
-          <span class="settings-label">
-            <strong>系统时区</strong>
-            <small>预警时间与巡检记录统一使用该时区</small>
-          </span>
-          <select v-model="settings.timezone" class="settings-input" title="预警时间与巡检记录统一使用该时区">
-            <option v-for="item in timezoneOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-        </label>
-
-        <div class="settings-subhead"><strong>运行参数</strong></div>
-
-        <label class="settings-row">
-          <span class="settings-label">
-            <strong>数据刷新间隔</strong>
-            <small>态势总览与设备状态的自动刷新频率</small>
-          </span>
-          <select v-model="settings.refreshInterval" class="settings-input" title="态势总览与设备状态自动刷新的频率">
-            <option v-for="item in intervalOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-        </label>
-
-        <label class="settings-row">
-          <span class="settings-label">
-            <strong>地图底图</strong>
-            <small>自动模式会按当前主题选择浅色或深色地形</small>
-          </span>
-          <select v-model="settings.mapProvider" class="settings-input" title="地图默认底图样式">
-            <option value="auto">自动（推荐）</option>
-            <option value="dark">深色地形</option>
-            <option value="light">浅色地形</option>
-            <option value="satellite">卫星影像</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="settings-foot">
-        <button class="secondary-btn" @click="resetToDefaults"><RefreshCcw :size="14" />恢复默认</button>
-        <button class="primary-btn" :disabled="!isDirty || saving" @click="persist"><Save :size="14" />保存设置</button>
-      </div>
-    </section>
-
-    <!-- 个人偏好 -->
-    <section v-else-if="activeTab === 'preferences'" class="panel settings-panel">
-      <div class="panel-header">
-        <span class="health-label"><i></i>{{ themeOptions.find((t) => t.value === settings.theme)?.label ?? '自动' }}</span>
-      </div>
-
-      <div class="settings-body">
-        <div class="settings-subhead"><strong>外观</strong></div>
-
-        <div class="theme-grid">
-          <button
-            v-for="item in themeOptions"
-            :key="item.value"
-            type="button"
-            class="theme-card"
-            :class="{ active: settings.theme === item.value }"
-            @click="settings.theme = item.value; applyPreferences()"
-          >
-            <component
-              :is="item.value === 'dark' ? Moon : (item.value === 'auto' ? Laptop : Globe)"
-              :size="22"
-            />
-            <strong>{{ item.label }}</strong>
-            <small>{{ item.desc }}</small>
-          </button>
-        </div>
-
-        <label class="settings-row switch-row">
-          <span class="settings-label"><strong>紧凑模式</strong></span>
-          <span class="settings-toggle" :class="{ on: settings.compactMode }">
-            <input v-model="settings.compactMode" type="checkbox" @change="applyPreferences()" />
-            <i></i>
-          </span>
-        </label>
-
-        <div class="settings-subhead"><strong>语言与首页</strong></div>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>界面语言</strong></span>
-          <select v-model="settings.language" class="settings-input" @change="applyPreferences()">
-            <option v-for="item in languageOptions" :key="item.value" :value="item.value">{{ item.label }} · {{ item.desc }}</option>
-          </select>
-        </label>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>默认登录首页</strong></span>
-          <select v-model="settings.landingPage" class="settings-input" @change="applyPreferences()">
-            <option v-for="item in landingOptions" :key="item.value" :value="item.value">{{ item.label }} · {{ item.desc }}</option>
-          </select>
-        </label>
-
-        <div class="settings-subhead"><strong>免打扰</strong></div>
-
-        <label class="settings-row switch-row">
-          <span class="settings-label"><strong>开启免打扰</strong><small>{{ quietHint }}</small></span>
-          <span class="settings-toggle" :class="{ on: settings.quietHoursEnabled }">
-            <input v-model="settings.quietHoursEnabled" type="checkbox" @change="applyPreferences()" />
-            <i></i>
-          </span>
-        </label>
-
-        <div class="quiet-range" role="group" aria-label="免打扰时段（可跨夜，如 22:00 → 08:00）">
-          <label class="settings-row">
-            <span class="settings-label"><strong>起始时间</strong></span>
-            <input v-model="settings.quietStart" type="time" class="settings-input narrow" :disabled="!settings.quietHoursEnabled" @change="applyPreferences()" />
-          </label>
-          <span class="quiet-arrow">→</span>
-          <label class="settings-row">
-            <span class="settings-label"><strong>结束时间</strong></span>
-            <input v-model="settings.quietEnd" type="time" class="settings-input narrow" :disabled="!settings.quietHoursEnabled" @change="applyPreferences()" />
-          </label>
-        </div>
-
-        <div class="settings-subhead"><strong>分级通知</strong></div>
-
-        <div v-for="(channels, level) in settings.notificationLevels" :key="level" class="level-row" :class="`level-${level}`">
-          <div class="level-meta">
-            <strong>{{ LEVEL_TITLES[level] }}</strong>
-            <small>{{ LEVEL_DESCS[level] }}</small>
-          </div>
-          <div class="level-channels">
-            <label v-for="ch in channelOptions" :key="ch.id" class="channel-chip" :class="{ on: channels[ch.id] }">
-              <input v-model="channels[ch.id]" type="checkbox" />
-              <span>{{ ch.label.replace('通知', '').replace('外呼', '') }}</span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div class="settings-foot">
-        <button class="secondary-btn" @click="resetToDefaults"><RefreshCcw :size="14" />恢复默认</button>
-        <button class="primary-btn" :disabled="!isDirty || saving" @click="persist"><Save :size="14" />保存设置</button>
-      </div>
-    </section>
-
-    <!-- 预警与通知 -->
-    <section v-else-if="activeTab === 'warning'" class="panel settings-panel">
-      <div class="panel-header">
-        <span class="health-label"><i></i>通知渠道 {{ Object.values(settings.warningChannels).filter(Boolean).length }}/4</span>
-      </div>
-
-      <div class="settings-body">
-        <div class="settings-subhead"><strong>预警阈值</strong></div>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>位移速率阈值（mm/日）</strong></span>
-          <input v-model.number="settings.displacementThreshold" type="number" min="1" max="100" class="settings-input narrow" title="单点位移速率超过该值触发黄色预警" />
-        </label>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>小时雨量阈值（mm）</strong></span>
-          <input v-model.number="settings.rainfallThreshold" type="number" min="5" max="200" class="settings-input narrow" title="1 小时降雨量超过该值触发蓝色提醒" />
-        </label>
-
-        <div class="settings-subhead"><strong>通知渠道</strong></div>
-
-        <label v-for="item in channelOptions" :key="item.id" class="settings-row switch-row">
-          <span class="settings-label"><strong>{{ item.label }}</strong><small>{{ item.desc }}</small></span>
-          <span class="settings-toggle" :class="{ on: settings.warningChannels[item.id] }">
-            <input v-model="settings.warningChannels[item.id]" type="checkbox" />
-            <i></i>
-          </span>
-        </label>
-      </div>
-
-      <div class="settings-foot">
-        <button class="secondary-btn" @click="resetToDefaults"><RefreshCcw :size="14" />恢复默认</button>
-        <button class="primary-btn" :disabled="!isDirty || saving" @click="persist"><Save :size="14" />保存设置</button>
-      </div>
-    </section>
-
-    <!-- 账号与安全 -->
-    <section v-else-if="activeTab === 'security'" class="panel settings-panel">
-      <div class="panel-header">
-        <span class="health-label"><i></i>{{ getRoleLabel(user.role) }}</span>
-      </div>
-
-      <div class="settings-body">
-        <div class="settings-subhead"><strong>修改密码</strong></div>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>当前密码</strong></span>
-          <input v-model="passwordForm.current" type="password" autocomplete="current-password" class="settings-input" placeholder="输入当前密码" />
-        </label>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>新密码（至少 6 位）</strong></span>
-          <span class="settings-password-wrap">
-            <input v-model="passwordForm.next" type="password" autocomplete="new-password" class="settings-input" placeholder="输入新密码" title="至少 6 位，建议包含字母与数字" />
-            <em v-if="passwordStrength.level" class="strength" :class="`s${passwordStrength.level}`">{{ passwordStrength.label }}</em>
-          </span>
-        </label>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>确认新密码</strong></span>
-          <input v-model="passwordForm.confirm" type="password" autocomplete="new-password" class="settings-input" placeholder="再次输入新密码" />
-        </label>
-
-        <p v-if="passwordError" class="settings-error">{{ passwordError }}</p>
-        <p v-if="passwordOk" class="settings-success">{{ passwordHint }}</p>
-
-        <div class="settings-foot inline">
-          <button class="primary-btn" @click="changePassword"><KeyRound :size="14" />更新密码</button>
-        </div>
-
-        <div class="settings-subhead"><strong>登录设备</strong></div>
-
-        <div v-if="sessionsError" class="settings-error">{{ sessionsError }}</div>
-        <div v-else-if="!sessions.length" style="padding:8px 0;font-size:12px;color:var(--c-text-3);">暂无活跃会话</div>
-        <div v-for="item in sessions" :key="item.id" class="settings-row device-row">
-          <span class="settings-label device-label">
-            <component :is="item.icon" :size="18" />
-            <span><strong>{{ item.device }}</strong><small>{{ item.location }} · {{ item.last }}</small></span>
-          </span>
-          <span class="device-actions">
-            <em v-if="item.current" class="device-current">当前设备</em>
-            <button v-else class="text-btn danger-text" @click="revokeSession(item.id)"><Trash2 :size="13" />下线</button>
-          </span>
-        </div>
-      </div>
-    </section>
-
-    <!-- 数据与接口 -->
-    <section v-else-if="activeTab === 'integration'" class="panel settings-panel">
-      <div class="panel-header">
-        <div class="heading-actions">
-          <button class="secondary-btn" :disabled="serviceLoading" @click="runServiceCheck"><RefreshCcw :size="14" />{{ serviceLoading ? '检测中…' : '检测服务' }}</button>
-        </div>
-      </div>
-
-      <div class="settings-body">
-        <div class="settings-subhead"><strong>服务状态</strong></div>
-
-        <div v-if="serviceError" class="settings-error">服务状态暂不可用：{{ serviceError }}</div>
-        <div v-else-if="!serviceStatus.length" style="padding:8px 0;font-size:12px;color:var(--c-text-3);">暂无服务状态数据</div>
-        <div v-for="item in serviceStatus" :key="item.name" class="settings-row device-row">
-          <span class="settings-label device-label">
-            <Database :size="18" />
-            <span><strong>{{ item.name }}</strong><small>{{ item.detail }}</small></span>
-          </span>
-          <em class="service-state" :class="item.color === 'teal' ? 'ok' : 'checking'">{{ item.state }}</em>
-        </div>
-
-        <div class="settings-subhead"><strong>数据保留策略</strong></div>
-
-        <label class="settings-row">
-          <span class="settings-label"><strong>数据保留周期</strong></span>
-          <select v-model="settings.dataRetention" class="settings-input" title="到期数据将自动归档到冷存储">
-            <option v-for="item in retentionOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-        </label>
-
-        <label class="settings-row switch-row">
-          <span class="settings-label"><strong>自动备份</strong></span>
-          <span class="settings-toggle" :class="{ on: settings.backupEnabled }">
-            <input v-model="settings.backupEnabled" type="checkbox" title="每日凌晨自动备份核心数据库" />
-            <i></i>
-          </span>
-        </label>
-      </div>
-
-      <div class="settings-foot">
-        <button class="secondary-btn" @click="resetToDefaults"><RefreshCcw :size="14" />恢复默认</button>
-        <button class="primary-btn" :disabled="!isDirty || saving" @click="persist"><Save :size="14" />保存设置</button>
-      </div>
-    </section>
-    </Transition>
-  </div>
-</template>
+<style scoped>
+.setin {
+  background: #0E1214;
+  border: 1px solid #2A3237;
+  border-radius: 6px;
+  color: #F2F4F5;
+  font: inherit;
+  font-size: 12.5px;
+  height: 28px;
+  padding: 0 8px;
+  outline: none;
+  color-scheme: dark;
+}
+.setin:focus {
+  border-color: #2EC4A6;
+}
+.setin:disabled {
+  opacity: 0.4;
+}
+</style>

@@ -252,6 +252,7 @@ public class AiController {
 
   /** 将 hazard_point.riskLevel（橙色预警等）映射为 1-4 的 site_grade。 */
   public static double riskLevelToGrade(String riskLevel) {
+    if (riskLevel == null) return 2.0;
     if (riskLevel.contains("红")) return 4.0;
     if (riskLevel.contains("橙")) return 3.0;
     if (riskLevel.contains("黄")) return 2.0;
@@ -804,21 +805,256 @@ public class AiController {
   }
 
   /**
-   * 列出训练任务。
+   * 列出训练任务（真实代理 ai-service 的进程内训练任务表）。
    * GET /api/ai/models/training-jobs
-   *
-   * <p>诚实说明：库里没有训练任务表（{@code retrain_record} 为空且语义为"重训记录"），
-   * 因此如实返回空列表，不再编造"2026-09-01 训练完成，准确率 0.923"这类记录。
    */
   @GetMapping("/models/training-jobs")
   @PreAuthorize("hasAuthority('ai:insight:view')")
   public ApiResponse<Map<String, Object>> listTrainingJobs() {
     Map<String, Object> result = new java.util.LinkedHashMap<>();
-    result.put("items", List.of());
-    result.put("total", 0);
-    result.put("available", false);
-    result.put("message", "训练任务记录暂未落库（缺训练任务表），因此无历史任务可展示");
+    try {
+      Map<String, Object> remote = client.listRetrainJobs(50);
+      List<Map<String, Object>> items = new ArrayList<>();
+      Object raw = remote == null ? null : remote.get("items");
+      if (raw instanceof List<?> list) {
+        for (Object o : list) {
+          if (o instanceof Map<?, ?> m) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> job = (Map<String, Object>) m;
+            items.add(toTrainingJobDto(job));
+          }
+        }
+      }
+      result.put("items", items);
+      result.put("total", items.size());
+      result.put("available", true);
+      result.put("message", "ok");
+      return ApiResponse.success(result);
+    } catch (Exception e) {
+      result.put("items", List.of());
+      result.put("total", 0);
+      result.put("available", false);
+      result.put("message", "AI 训练服务不可用：" + e.getMessage());
+      return ApiResponse.success(result);
+    }
+  }
+
+  /**
+   * 创建训练任务：在 AI 服务注册表中创建一条真实排队任务（默认不立即启动）。
+   * POST /api/ai/models/training-jobs
+   */
+  @PostMapping("/models/training-jobs")
+  @PreAuthorize("hasAuthority('ai:model:manage')")
+  public ApiResponse<Map<String, Object>> createTrainingJob(@RequestBody Map<String, Object> request) {
+    Map<String, Object> body = request == null ? Map.of() : request;
+    String rawFamily = String.valueOf(body.getOrDefault("family", "XGBoost 综合研判"));
+    String family;
+    String modelId;
+    String defaultDataset;
+    java.util.Set<String> allowedDatasets;
+    if (rawFamily.contains("XGBoost") || rawFamily.contains("综合研判")) {
+      family = "XGBoost 综合研判";
+      modelId = "xgboost_fusion";
+      defaultDataset = "feedback_real";
+      allowedDatasets = java.util.Set.of("feedback_real", "feedback_augmented");
+    } else if (rawFamily.toUpperCase().contains("LSTM")) {
+      family = "LSTM 位移预测";
+      modelId = "lstm_displacement";
+      defaultDataset = "lstm_displacement_rate";
+      allowedDatasets = java.util.Set.of("lstm_displacement_rate");
+    } else if (rawFamily.toUpperCase().contains("YOLO")) {
+      family = "YOLO 图像检测";
+      modelId = "yolov8n-business";
+      defaultDataset = "disaster_v2";
+      allowedDatasets = java.util.Set.of("disaster_v2");
+    } else {
+      return ApiResponse.fail(400,
+          "模型族「" + rawFamily + "」暂未接入训练脚本；当前支持：XGBoost 综合研判、LSTM 位移预测、YOLO 图像检测");
+    }
+    String dataset = firstNonBlank(body.get("dataset"), defaultDataset);
+    if (!allowedDatasets.contains(dataset)) {
+      return ApiResponse.fail(400,
+          "数据集「" + dataset + "」不在 " + family + " 白名单中；支持：" + String.join(", ", allowedDatasets));
+    }
+    try {
+      Map<String, Object> params = new LinkedHashMap<>();
+      for (String key : new String[]{"epochs", "lr", "batchSize", "samples", "force",
+          "imgsz", "workers", "device", "noPlots", "exportOnnx",
+          "hiddenSize", "inputSize", "horizon", "metric", "allowSynthetic"}) {
+        if (body.get(key) != null) {
+          params.put(key, body.get(key));
+        }
+      }
+      boolean allowSynthetic = Boolean.TRUE.equals(body.get("allowSynthetic"))
+          || "feedback_augmented".equals(dataset);
+      if (allowSynthetic) {
+        params.put("allowSynthetic", true);
+      }
+      params.putIfAbsent("epochs", body.getOrDefault("epochs",
+          family.equals("XGBoost 综合研判") ? 50 : (family.equals("LSTM 位移预测") ? 40 : 30)));
+      Map<String, Object> payload = new LinkedHashMap<>();
+      payload.put("modelId", modelId);
+      payload.put("family", family);
+      payload.put("reason", str(body.get("remark")) == null || str(body.get("remark")).isBlank()
+          ? "模型仓库手动发起训练" : str(body.get("remark")));
+      payload.put("dataset", dataset);
+      payload.put("epochs", params.get("epochs"));
+      payload.put("lr", body.get("lr"));
+      payload.put("batchSize", body.get("batchSize"));
+      payload.put("allowSynthetic", allowSynthetic);
+      payload.put("params", params);
+      payload.put("autoStart", false);
+      Map<String, Object> created = client.createRetrainJob(payload);
+      Map<String, Object> job = client.getRetrainJob(str(created.get("jobId")));
+      if (job != null) {
+        created.putAll(job);
+      }
+      return ApiResponse.success("训练任务已创建", toTrainingJobDto(created));
+    } catch (Exception e) {
+      return ApiResponse.fail(503, "创建训练任务失败：" + e.getMessage());
+    }
+  }
+
+  /**
+   * 开始训练任务（真实启动后台训练子进程）。
+   * POST /api/ai/models/training-jobs/{id}/start
+   */
+  @PostMapping("/models/training-jobs/{id}/start")
+  @PreAuthorize("hasAuthority('ai:model:manage')")
+  public ApiResponse<Map<String, Object>> startTrainingJob(@PathVariable String id) {
+    try {
+      Map<String, Object> job = client.startRetrainJob(id);
+      return ApiResponse.success("训练已启动", toTrainingJobDto(job));
+    } catch (Exception e) {
+      return ApiResponse.fail(503, "启动训练任务失败：" + e.getMessage());
+    }
+  }
+
+  /**
+   * 停止训练任务（真实终止训练子进程，状态置为 PAUSED，可再次启动）。
+   * POST /api/ai/models/training-jobs/{id}/stop
+   */
+  @PostMapping("/models/training-jobs/{id}/stop")
+  @PreAuthorize("hasAuthority('ai:model:manage')")
+  public ApiResponse<Map<String, Object>> stopTrainingJob(@PathVariable String id) {
+    try {
+      Map<String, Object> job = client.pauseRetrainJob(id);
+      return ApiResponse.success("训练已停止", toTrainingJobDto(job));
+    } catch (Exception e) {
+      return ApiResponse.fail(503, "停止训练任务失败：" + e.getMessage());
+    }
+  }
+
+  /** 删除训练任务。DELETE /api/ai/models/training-jobs/{id} */
+  @DeleteMapping("/models/training-jobs/{id}")
+  @PreAuthorize("hasAuthority('ai:model:manage')")
+  public ApiResponse<Void> deleteTrainingJob(@PathVariable String id) {
+    boolean ok = client.deleteRetrainJob(id);
+    if (!ok) {
+      return ApiResponse.fail(404, "训练任务不存在或删除失败: " + id);
+    }
+    return ApiResponse.success("训练任务已删除", null);
+  }
+
+  /**
+   * 训练任务日志：来自真实训练进程日志行（无日志时如实返回空）。
+   * GET /api/ai/models/training-jobs/{id}/log
+   */
+  @GetMapping("/models/training-jobs/{id}/log")
+  @PreAuthorize("hasAuthority('ai:insight:view')")
+  public ApiResponse<Map<String, Object>> trainingJobLog(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "50") int size) {
+    Map<String, Object> result = new java.util.LinkedHashMap<>();
+    Map<String, Object> job = client.getRetrainJob(id);
+    if (job == null) {
+      return ApiResponse.fail(404, "训练任务不存在: " + id);
+    }
+    List<Map<String, Object>> entries = new ArrayList<>();
+    Object rawLogs = job.get("logs");
+    if (rawLogs instanceof List<?> list) {
+      for (Object line : list) {
+        String text = String.valueOf(line);
+        String ts = "";
+        String message = text;
+        if (text.startsWith("[") && text.contains("]")) {
+          int end = text.indexOf(']');
+          ts = text.substring(1, end);
+          message = text.substring(end + 1).trim();
+        }
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("ts", ts);
+        entry.put("level", message.contains("失败") || message.contains("异常") ? "ERROR" : "INFO");
+        entry.put("message", message);
+        entries.add(entry);
+      }
+    }
+    result.put("items", entries);
+    result.put("entries", entries);
+    result.put("total", entries.size());
+    result.put("page", page);
+    result.put("size", size);
+    result.put("available", true);
+    result.put("progressNote", job.get("progressNote"));
+    result.put("status", mapTrainingStatus(str(job.get("status"))));
     return ApiResponse.success(result);
+  }
+
+  /** Python 训练任务快照 → 前端训练任务行 DTO。 */
+  private Map<String, Object> toTrainingJobDto(Map<String, Object> job) {
+    Map<String, Object> dto = new LinkedHashMap<>();
+    String jobId = str(job.get("jobId"));
+    dto.put("id", jobId);
+    dto.put("modelId", job.get("modelId"));
+    dto.put("family", job.get("family") == null ? "XGBoost 综合研判" : job.get("family"));
+    dto.put("dataset", job.get("dataset"));
+    dto.put("datasetLabel", trainingDatasetLabel(str(job.get("dataset"))));
+    dto.put("params", job.get("params"));
+    dto.put("epochs", job.get("epochs"));
+    dto.put("lr", job.get("lr"));
+    dto.put("batchSize", job.get("batchSize"));
+    dto.put("progress", job.get("progress"));
+    dto.put("status", mapTrainingStatus(str(job.get("status"))));
+    dto.put("remoteStatus", job.get("status"));
+    dto.put("progressNote", job.get("progressNote"));
+    dto.put("createdAt", job.get("createdAt"));
+    dto.put("startedAt", job.get("startedAt"));
+    dto.put("finishedAt", job.get("finishedAt"));
+    dto.put("error", job.get("error"));
+    dto.put("result", job.get("result"));
+    return dto;
+  }
+
+  private static String trainingDatasetLabel(String dataset) {
+    if (dataset == null) return "";
+    return switch (dataset) {
+      case "feedback_real" -> "真实反馈样本";
+      case "feedback_augmented" -> "反馈+物理规则合成补足";
+      case "lstm_displacement_rate" -> "真实位移速率时序 CSV";
+      case "disaster_v2" -> "disaster-v2 真实标注集";
+      default -> dataset;
+    };
+  }
+
+  private static String mapTrainingStatus(String remote) {
+    if (remote == null) return "pending";
+    return switch (remote.toUpperCase()) {
+      case "RUNNING" -> "running";
+      case "SUCCEEDED" -> "completed";
+      case "SKIPPED" -> "skipped";
+      case "FAILED" -> "failed";
+      case "PAUSED", "CANCELLED" -> "paused";
+      default -> "pending";
+    };
+  }
+
+  private String firstNonBlank(Object... values) {
+    for (Object v : values) {
+      String s = str(v);
+      if (s != null && !s.isBlank()) return s;
+    }
+    return null;
   }
 
   /** 查模型：先按 model_code，再按 id。 */
@@ -865,67 +1101,6 @@ public class AiController {
     // 表里指标名是 f1，前端契约用 f1Score 时做一次映射
     e.put("f1Score", metrics.get("f1"));
     return e;
-  }
-
-  /**
-   * 创建训练任务。
-   * POST /api/ai/models/training-jobs
-   *
-   * <p>诚实说明：无训练任务表，且未接入训练调度器，因此不落库、不返回假的 job id，
-   * 明确返回 {@code available:false} 说明当前不支持下发起训练。
-   */
-  @PostMapping("/models/training-jobs")
-  @PreAuthorize("hasAuthority('ai:model:manage')")
-  public ApiResponse<Map<String, Object>> createTrainingJob(@RequestBody Map<String, Object> request) {
-    return ApiResponse.fail(501,
-        "训练任务下发尚未实现：无训练任务表与训练调度器，暂不支持创建训练任务");
-  }
-
-  /**
-   * 开始训练任务。
-   * POST /api/ai/models/training-jobs/{id}/start
-   *
-   * <p>诚实说明：无训练任务表与训练调度器，返回 501，不再假装"启动成功"。
-   */
-  @PostMapping("/models/training-jobs/{id}/start")
-  @PreAuthorize("hasAuthority('ai:model:manage')")
-  public ApiResponse<Map<String, Object>> startTrainingJob(@PathVariable Long id) {
-    return ApiResponse.fail(501, "训练任务调度尚未实现（任务 " + id + "）");
-  }
-
-  /**
-   * 停止训练任务。
-   * POST /api/ai/models/training-jobs/{id}/stop
-   *
-   * <p>诚实说明：无训练任务表与训练调度器，返回 501，不再假装"停止成功"。
-   */
-  @PostMapping("/models/training-jobs/{id}/stop")
-  @PreAuthorize("hasAuthority('ai:model:manage')")
-  public ApiResponse<Map<String, Object>> stopTrainingJob(@PathVariable Long id) {
-    return ApiResponse.fail(501, "训练任务调度尚未实现（任务 " + id + "）");
-  }
-
-  /**
-   * 训练任务日志。
-   * GET /api/ai/models/training-jobs/{id}/log
-   *
-   * <p>诚实说明：无训练日志来源，如实返回空列表 + {@code available:false}，
-   * 不再编造 6 条形如"第 100 轮训练完成 loss: 0.1823"的假日志。
-   */
-  @GetMapping("/models/training-jobs/{id}/log")
-  @PreAuthorize("hasAuthority('ai:insight:view')")
-  public ApiResponse<Map<String, Object>> trainingJobLog(
-      @PathVariable Long id,
-      @RequestParam(defaultValue = "1") int page,
-      @RequestParam(defaultValue = "50") int size) {
-    Map<String, Object> result = new java.util.LinkedHashMap<>();
-    result.put("items", List.of());
-    result.put("total", 0);
-    result.put("page", page);
-    result.put("size", size);
-    result.put("available", false);
-    result.put("message", "训练日志暂不可得（未接入训练调度器，无日志来源）");
-    return ApiResponse.success(result);
   }
 
   /**

@@ -55,12 +55,12 @@ export const ROLE_OPTIONS = [
 
 export const ROLE_HOME_MAP = {
   admin: '/dashboard',
-  'system-admin': '/dashboard/audit-log',
-  'emergency-commander': '/dashboard/emergency',
+  'system-admin': '/dashboard',
+  'emergency-commander': '/dashboard',
   attendant: '/dashboard',
-  expert: '/dashboard/confirmation-workbench',
-  'ai-engineer': '/dashboard/ai-tasks',
-  maintenance: '/dashboard/devices',
+  expert: '/dashboard',
+  'ai-engineer': '/dashboard',
+  maintenance: '/dashboard',
 }
 
 /**
@@ -182,6 +182,7 @@ export const ROLE_MENU_MAP = {
     '/dashboard/notice-templates',
     '/dashboard/weather',
     '/dashboard/analytics',
+    '/dashboard/zone',
     '/dashboard/approvals',
     '/dashboard/account-security',
     '/dashboard/message-center',
@@ -210,10 +211,10 @@ export const ROLE_MENU_MAP = {
     '/dashboard/warnings',
     '/dashboard/emergency',
     '/dashboard/route-planning',
-    '/dashboard/data-catalog',
     '/dashboard/approvals',
     '/dashboard/rule-engine',
     '/dashboard/analytics',
+    '/dashboard/zone',
     '/dashboard/account-security',
     '/dashboard/message-center',
     '/dashboard/todo',
@@ -229,8 +230,11 @@ export const ROLE_MENU_MAP = {
     '/dashboard/devices',
     '/dashboard/devices/ota',
     '/dashboard/data-sources',
+    '/dashboard/data-manage',
     '/dashboard/weather',
     '/dashboard/analytics',
+    '/dashboard/zone',
+    '/dashboard/field-inspection',
     '/dashboard/emergency',
     '/dashboard/resource-dispatch',
     '/dashboard/route-planning',
@@ -245,11 +249,11 @@ export const ROLE_MENU_MAP = {
   ],
   'system-admin': [
     '/dashboard',
-    '/dashboard/analytics',
     '/dashboard/user-management',
     '/dashboard/audit-log',
     '/dashboard/system-monitor',
     '/dashboard/data-sync',
+    '/dashboard/data-manage',
     '/dashboard/account-security',
     '/dashboard/settings',
     '/dashboard/profile',
@@ -264,6 +268,7 @@ export const ROLE_MENU_MAP = {
     '/dashboard/satellite-compare',
     '/dashboard/ai-tasks',
     '/dashboard/ai-results',
+    '/dashboard/ai-insight',
     '/dashboard/disaster-forecast',
     '/dashboard/damage-assessment',
     '/dashboard/hazards',
@@ -279,14 +284,12 @@ export const ROLE_MENU_MAP = {
     '/dashboard/resource-dispatch',
     '/dashboard/route-planning',
     '/dashboard/devices',
-    '/dashboard/notice-templates',
     '/dashboard/approvals',
     '/dashboard/analytics',
+    '/dashboard/zone',
     '/dashboard/account-security',
     '/dashboard/profile',
-    '/dashboard/workbench',
     '/dashboard/help',
-    '/dashboard/notification-channels',
   ],
   'ai-engineer': [
     '/dashboard',
@@ -300,8 +303,6 @@ export const ROLE_MENU_MAP = {
     '/dashboard/data-sources',
     '/dashboard/data-sync',
     '/dashboard/data-catalog',
-    '/dashboard/analytics',
-    '/dashboard/reports',
     '/dashboard/system-monitor',
     '/dashboard/account-security',
     '/dashboard/message-center',
@@ -630,6 +631,7 @@ export const ROLE_PERMISSION_MAP = {
     'map:edit',
     'zone:view',
     'ai:task:view',
+    'ai:insight:view',
     'ai:result:view',
     'ai:forecast:view',
     'hazards:view',
@@ -865,7 +867,10 @@ export function getAllowedMenuPaths(_role) {
   return useAuthStore().allowedPaths
 }
 export function getRoleLabel(role) {
-  return ROLE_OPTIONS.find((item) => item.value === role)?.label ?? '管理员'
+  // 后端 role_code 是下划线（ai_engineer / system_admin / emergency_commander），
+  // 先 normalizeRole 再匹配，否则这些角色会 miss 后被兜底成「管理员」。
+  const normalized = normalizeRole(role)
+  return ROLE_OPTIONS.find((item) => item.value === normalized)?.label ?? '未知角色'
 }
 export function hasPermission(role, permission) {
   // 注: 旧 API 把 role 作为参数传入, store 用 this.role。

@@ -42,6 +42,15 @@ class RetrainRequest(BaseModel):
     modelId: str
     reason: str
     dataset: Optional[str] = None
+    family: Optional[str] = None
+    epochs: Optional[int] = None
+    lr: Optional[float] = None
+    batchSize: Optional[int] = None
+    allowSynthetic: bool = False
+    #: 模型族专属参数（imgsz / inputSize / horizon / hiddenSize / device / exportOnnx 等）
+    params: Optional[Dict[str, Any]] = None
+    #: False = 仅创建排队任务，等待调用 /retrain/{job_id}/start 才真正训练
+    autoStart: bool = True
 
 
 class RetrainResponse(BaseModel):
@@ -220,22 +229,70 @@ async def update_baseline(request: BaselineRequest) -> Dict[str, Any]:
 @router.post("/retrain", response_model=RetrainResponse)
 async def trigger_retrain(request: RetrainRequest) -> RetrainResponse:
     """
-    触发模型重训（v1.8.0：真实执行，不再返回模拟结果）。
+    触发模型重训（真实执行，不再返回模拟结果）。
 
-    任务在后台线程里跑 `app/training/train_xgboost.py`，立即返回 jobId；
-    进度与结果用 GET /api/ai/drift/retrain/{job_id} 查询。
+    按 family 在后台线程里本机运行对应训练脚本：
+      - XGBoost 综合研判 → app/training/train_xgboost.py
+      - LSTM 位移预测    → scripts/training/train_lstm_displacement.py
+      - YOLO 图像检测    → scripts/training/train_crack_yolo.py
+    立即返回 jobId；进度/结果用 GET /api/ai/drift/retrain/{job_id} 查询。
     """
-    job = get_retrain_registry().submit(
-        model_id=request.modelId,
-        reason=request.reason,
-        dataset=request.dataset,
-    )
+    try:
+        job = get_retrain_registry().submit(
+            model_id=request.modelId,
+            reason=request.reason,
+            dataset=request.dataset,
+            auto_start=request.autoStart,
+            family=request.family,
+            epochs=request.epochs,
+            lr=request.lr,
+            batch_size=request.batchSize,
+            allow_synthetic=request.allowSynthetic,
+            params=request.params,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return RetrainResponse(
         jobId=job["jobId"],
         status=job["status"],
-        message=f"重训任务已提交，模型: {request.modelId}，原因: {request.reason}",
+        message=f"训练任务已提交（{job.get('family') or request.family}），模型: {request.modelId}，原因: {request.reason}",
     )
+
+
+@router.get("/retrain")
+async def list_retrain_jobs(limit: int = 20) -> Dict[str, Any]:
+    """列出最近的真实训练任务。"""
+    return {"items": get_retrain_registry().list_recent(limit=limit)}
+
+
+@router.post("/retrain/{job_id}/start")
+async def start_retrain_job(job_id: str) -> Dict[str, Any]:
+    """启动排队中 / 已停止 / 失败的重训任务。"""
+    job = get_retrain_registry().start(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"重训任务不存在: {job_id}")
+    if job["status"] in ("SUCCEEDED", "SKIPPED"):
+        raise HTTPException(status_code=409, detail=f"任务已结束（{job['status']}），不能重复启动")
+    return job
+
+
+@router.post("/retrain/{job_id}/pause")
+async def pause_retrain_job(job_id: str) -> Dict[str, Any]:
+    """停止正在运行/排队的重训任务，状态置为 PAUSED（可再次启动）。"""
+    job = get_retrain_registry().pause(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"重训任务不存在: {job_id}")
+    return job
+
+
+@router.delete("/retrain/{job_id}")
+async def delete_retrain_job(job_id: str) -> Dict[str, Any]:
+    """删除任务记录；运行中的任务会先终止训练子进程。"""
+    ok = get_retrain_registry().delete(job_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail=f"重训任务不存在: {job_id}")
+    return {"success": True, "jobId": job_id}
 
 
 @router.get("/retrain/{job_id}")

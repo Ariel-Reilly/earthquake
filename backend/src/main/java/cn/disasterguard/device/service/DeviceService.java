@@ -221,12 +221,17 @@ public class DeviceService {
   private void apply(MonitoringDevice device, DeviceUpsertRequest request) {
     device.setDeviceName(request.name());
     device.setDeviceType(request.type());
-    device.setHazardCode(request.hazardCode());
-    device.setRegionCode(request.regionCode());
+    // 空串会被 PG 当作真实外键值去匹配 region / unified_event，必须归一成 null
+    device.setHazardCode(blankToNull(request.hazardCode()));
+    device.setRegionCode(blankToNull(request.regionCode()));
     device.setOnlineStatus(request.state());
     device.setBatteryLevel(request.battery());
     device.setSignalLevel(request.signal());
     device.setInstallLocation(request.point());
+  }
+
+  private static String blankToNull(String s) {
+    return s == null || s.isBlank() ? null : s.trim();
   }
 
   /** 单条转换：设备无自身坐标时才按 hazardCode 单次查库补坐标。 */

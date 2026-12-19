@@ -128,7 +128,7 @@ describe('角色判断', () => {
     expect(resolveRoleHome('')).toBe('')
     // 后端下划线角色码要能规范化后命中，不能因写法差异被判成未知角色
     expect(isKnownRole('system_admin')).toBe(true)
-    expect(resolveRoleHome('system_admin')).toBe('/dashboard/audit-log')
+    expect(resolveRoleHome('system_admin')).toBe('/dashboard')
   })
 
   it('每个角色的首页都在自己的菜单内且可访问（登录落点不会撞墙）', () => {

@@ -1,14 +1,16 @@
 <script setup>
 /**
- * 个人中心-个人信息卡片。
- * 与 /api/profile 实时联动：读取/更新用户名不可改、姓名、手机号、邮箱、部门、头像。
+ * 个人中心-基本资料。
+ * 全平台实名认证：用户名（登录账号）、姓名（实名信息）、部门与角色均不可自助修改，
+ * 仅可修改手机号、邮箱与头像；部门与角色由超级管理员在用户管理中分配。
+ * 与 /api/profile 实时联动。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { Save, Upload, UserCircle, Loader2 } from 'lucide-vue-next'
+import { Save, Upload, Loader2 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
-import { getAuthUser } from '../../stores/auth'
+import { getAuthUser, getRoleLabel } from '../../stores/auth'
 
-const emit = defineEmits(['notify'])
+const emit = defineEmits(['notify', 'saved'])
 
 const profile = reactive({
   id: '',
@@ -23,6 +25,8 @@ const profile = reactive({
 const loading = ref(false)
 const saving = ref(false)
 const dirty = ref(false)
+
+const avatarLetter = computed(() => (profile.name || profile.username || '?').charAt(0).toUpperCase())
 
 function fillFromCache() {
   const u = getAuthUser() ?? {}
@@ -42,7 +46,10 @@ async function loadFromApi() {
   loading.value = true
   try {
     const data = await dashboardApi.getProfile()
-    if (data) Object.assign(profile, data)
+    if (data) {
+      Object.assign(profile, data)
+      dirty.value = false
+    }
   } catch (_e) {
     // 离线：使用本地缓存
     fillFromCache()
@@ -51,10 +58,11 @@ async function loadFromApi() {
   }
 }
 
-watch(profile, () => { dirty.value = true }, { deep: true })
+watch(profile, () => { dirty.value = true }, { deep: true, flush: 'sync' })
 
 const phoneValid = computed(() => !profile.phone || /^1[3-9]\d{9}$/.test(profile.phone))
 const emailValid = computed(() => !profile.email || /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(profile.email))
+const roleLabel = computed(() => getRoleLabel(profile.role))
 const canSave = computed(() => dirty.value && phoneValid.value && emailValid.value && !!profile.name)
 
 async function save() {
@@ -64,15 +72,17 @@ async function save() {
   }
   saving.value = true
   try {
+    // 仅提交允许自助修改的字段；用户名/姓名（实名）/部门/角色不由个人中心提交
     const payload = {
-      name: profile.name,
       phone: profile.phone,
       email: profile.email,
-      department: profile.department,
       avatar: profile.avatar,
     }
-    await dashboardApi.updateProfile(payload)
+    const res = await dashboardApi.updateProfile(payload)
+    const updated = res?.profile ?? res ?? {}
+    Object.assign(profile, updated)
     dirty.value = false
+    emit('saved', { ...updated })
     emit('notify', '个人信息已保存')
   } catch (e) {
     emit('notify', e?.message ?? '保存失败')
@@ -101,9 +111,10 @@ loadFromApi()
 
 <template>
   <section class="profile-info">
-    <header class="card-head">
+    <header class="sub-head">
       <div>
-        <h3>个人信息</h3>
+        <h2>基本资料</h2>
+        <p>手机号、邮箱与头像可自行修改；用户名、姓名（实名认证）、部门与角色由平台统一管理</p>
       </div>
       <span v-if="loading" class="status"><Loader2 class="spin" :size="14" /> 同步中</span>
     </header>
@@ -111,23 +122,27 @@ loadFromApi()
     <div class="avatar-row">
       <div class="avatar-preview">
         <img v-if="profile.avatar" :src="profile.avatar" alt="头像" />
-        <UserCircle v-else :size="56" />
+        <span v-else>{{ avatarLetter }}</span>
       </div>
-      <label class="upload-btn">
-        <Upload :size="14" /> 上传新头像
-        <input type="file" accept="image/*" @change="pickAvatar" hidden />
-      </label>
-      <p class="hint">JPG / PNG · ≤200KB · 1:1</p>
+      <div class="avatar-meta">
+        <label class="upload-btn">
+          <Upload :size="14" /> 上传新头像
+          <input type="file" accept="image/*" @change="pickAvatar" hidden />
+        </label>
+        <p class="hint">JPG / PNG · ≤200KB · 1:1</p>
+      </div>
     </div>
 
     <div class="form-grid">
       <label class="field">
         <span>用户名</span>
-        <input :value="profile.username" disabled />
+        <input :value="profile.username" disabled autocomplete="username" />
+        <small class="field-hint">登录账号，实名认证后不可修改</small>
       </label>
       <label class="field">
-        <span>姓名 *</span>
-        <input v-model="profile.name" placeholder="请填写真实姓名" />
+        <span>姓名 <em class="real-badge">已实名</em></span>
+        <input :value="profile.name" disabled />
+        <small class="field-hint">实名认证信息，不可修改</small>
       </label>
       <label class="field">
         <span>手机号</span>
@@ -141,16 +156,19 @@ loadFromApi()
       </label>
       <label class="field">
         <span>部门</span>
-        <input v-model="profile.department" placeholder="如 应急管理中心" />
+        <input :value="profile.department || '未分配'" disabled />
+        <small class="field-hint">由超级管理员统一分配</small>
       </label>
       <label class="field">
         <span>角色</span>
-        <input :value="profile.role" disabled />
+        <input :value="roleLabel" disabled />
+        <small class="field-hint">由超级管理员统一分配</small>
       </label>
     </div>
 
     <div class="actions">
-      <button class="primary" :disabled="!canSave || saving" @click="save">
+      <span class="dirty-hint">{{ dirty ? '有未保存的修改' : '' }}</span>
+      <button type="button" class="primary" :disabled="!canSave || saving" @click="save">
         <Loader2 v-if="saving" :size="14" class="spin" />
         <Save v-else :size="14" />
         保存修改
@@ -163,34 +181,40 @@ loadFromApi()
 .profile-info {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
-.card-head {
+.sub-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  padding-bottom: 14px;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.card-head h3 {
+.sub-head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
 }
 
-.card-head p {
+.sub-head p {
   margin: 4px 0 0;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 13px;
+  font-size: 11.5px;
+  color: var(--ink4);
 }
 
 .status {
-  font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-2));
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding-top: 2px;
+  font-size: 11.5px;
+  color: var(--ink3);
 }
 
 .spin {
@@ -210,18 +234,21 @@ loadFromApi()
 .avatar-row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .avatar-preview {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--c-brand-tint), var(--sys-cyan));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  border: 1px solid var(--line2);
+  background: var(--raised);
+  color: var(--green2);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 600;
   overflow: hidden;
 }
 
@@ -231,33 +258,43 @@ loadFromApi()
   object-fit: cover;
 }
 
+.avatar-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .upload-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px dashed var(--dashboard-border, var(--c-brand-tint));
-  padding: 6px 14px;
-  border-radius: var(--r-sm);
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--raised);
+  font-size: 12.5px;
+  color: var(--ink);
   cursor: pointer;
-  font-size: 13px;
-  color: var(--dashboard-text, var(--c-ink-1));
+  transition: border-color 0.15s;
 }
 
 .upload-btn:hover {
-  border-color: var(--c-brand-tint);
-  color: var(--c-brand-tint);
+  border-color: var(--green2);
 }
 
 .hint {
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 12px;
   margin: 0;
+  font-size: 11.5px;
+  color: var(--ink4);
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px 18px;
+  gap: 12px 18px;
+  max-width: 780px;
 }
 
 @media (width <= 720px) {
@@ -269,60 +306,109 @@ loadFromApi()
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  gap: 5px;
+  font-size: 12px;
 }
 
 .field span {
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-weight: 500;
+  color: var(--ink3);
+}
+
+.field em {
+  font-style: normal;
+  color: var(--red-ink);
+}
+
+.field em.real-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--green-tint);
+  color: var(--green2);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.field-hint {
+  color: var(--ink4);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .field input {
-  padding: 8px 12px;
-  border: 1px solid var(--dashboard-border, var(--c-brand-soft));
-  border-radius: var(--r-sm);
-  font-size: 14px;
-  background: var(--dashboard-input-bg, var(--c-surface));
-  color: var(--dashboard-text, var(--c-ink-1));
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
 }
 
-.field input:disabled {
-  background: var(--dashboard-muted-bg, var(--c-brand-mist));
-  color: var(--c-text-3-ink);
+.field input::placeholder {
+  color: var(--ink4);
 }
 
 .field input:focus {
-  outline: none;
-  border-color: var(--c-brand-tint);
-  box-shadow: 0 0 0 3px rgb(99 199 127 / 15%);
+  border-color: var(--green2);
+}
+
+.field input:disabled {
+  border-color: var(--line);
+  background: var(--raised);
+  color: var(--ink3);
+  cursor: not-allowed;
 }
 
 .err {
-  color: var(--c-danger);
-  font-size: 12px;
+  color: var(--red-ink);
+  font-size: 11.5px;
 }
 
 .actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.dirty-hint {
+  font-size: 11.5px;
+  color: var(--ink4);
 }
 
 .primary {
-  background: linear-gradient(135deg, var(--c-brand-tint), var(--c-brand-hover));
-  color: white;
-  border: none;
-  padding: 8px 18px;
-  border-radius: var(--r-sm);
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 4px;
+  background: var(--green2);
+  color: var(--green-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
-  font-size: 14px;
+  transition: opacity 0.15s;
+}
+
+.primary:hover:not(:disabled) {
+  opacity: 0.88;
 }
 
 .primary:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 </style>

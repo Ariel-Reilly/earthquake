@@ -20,9 +20,41 @@
 import { nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRealtimeStore } from '../stores/realtime'
+import { useAuthStore } from '../stores/auth'
 import { startRealtimeSync, stopRealtimeSync } from '../services/realtimeService'
 import { extractWarnings, pickNewAlarmWarnings } from '../utils/alarmWarning'
 import { isPageHidden } from '../utils/visibilityPolling'
+
+/** 本页刚创建/已主动处理的预警 ID：全局警报流直接视为已见，不再弹窗跳转 */
+const suppressedAlarmIds = new Set()
+/** 创建中的预警匹配规则（服务端推送可能早于创建接口响应到达，先按标题/隐患编码抑制） */
+const suppressedMatchers = []
+
+export function suppressWarningAlarmMatch(matcher, ttlMs = 10_000) {
+  if (!matcher || typeof matcher !== 'object') return
+  suppressedMatchers.push({ ...matcher, expiresAt: Date.now() + ttlMs })
+  while (suppressedMatchers.length > 20) suppressedMatchers.shift()
+}
+
+function matchesPendingAlarm(warning) {
+  const now = Date.now()
+  while (suppressedMatchers.length && suppressedMatchers[0].expiresAt < now) suppressedMatchers.shift()
+  if (!suppressedMatchers.length) return false
+  const title = String(warning?.title || warning?.warningTitle || '').trim()
+  const hazardCode = String(warning?.hazardCode || warning?.hazard_code || '').trim()
+  return suppressedMatchers.some((m) =>
+    (m.title && title && String(m.title).trim() === title) ||
+    (m.hazardCode && hazardCode && String(m.hazardCode).trim() === hazardCode)
+  )
+}
+
+export function suppressWarningAlarm(warningId) {
+  if (warningId === undefined || warningId === null || warningId === '') return
+  suppressedAlarmIds.add(String(warningId))
+  if (suppressedAlarmIds.size > KNOWN_ID_LIMIT) {
+    suppressedAlarmIds.delete(suppressedAlarmIds.values().next().value)
+  }
+}
 
 /** 已见 ID 的保留上限，避免长时间挂机内存无限增长。 */
 const KNOWN_ID_LIMIT = 1000
@@ -39,6 +71,15 @@ const ENSURE_SYNC_INTERVAL_MS = 15_000
 export function useWarningAlarm({ onAlarm } = {}) {
   const router = useRouter()
   const realtimeStore = useRealtimeStore()
+  const auth = useAuthStore()
+
+  /** 全局实时流会同时拉预警/设备/隐患/人员，角色缺少任一权限时不应触发跨权限请求 */
+  function canRunRealtime() {
+    const allowed = auth.allowedPaths || []
+    return ['/dashboard/warnings', '/dashboard/devices', '/dashboard/hazards', '/dashboard/personnel'].every((p) =>
+      allowed.includes(p)
+    )
+  }
 
   /** 已经见过的预警 ID（含未触发弹窗的蓝/黄与已确认项） */
   const knownIds = new Set()
@@ -66,6 +107,9 @@ export function useWarningAlarm({ onAlarm } = {}) {
 
   /** 实时流处于 idle 时补启一次，保证换页后仍能收到预警推送。 */
   function ensureRealtimeRunning() {
+    if (!canRunRealtime()) {
+      return
+    }
     if (disposed || isPageHidden() || realtimeStore.status !== 'idle') {
       return
     }
@@ -96,7 +140,17 @@ export function useWarningAlarm({ onAlarm } = {}) {
     if (warnings.length === 0) {
       return
     }
-    const fresh = pickNewAlarmWarnings(knownIds, warnings)
+    const incoming = warnings.filter((w) => {
+      if (matchesPendingAlarm(w)) {
+        if (w?.id !== undefined && w?.id !== null) suppressedAlarmIds.add(String(w.id))
+        knownIds.add(String(w.id))
+        return false
+      }
+      return true
+    })
+    const fresh = pickNewAlarmWarnings(knownIds, incoming).filter(
+      (w) => !suppressedAlarmIds.has(String(w.id))
+    )
     trimKnownIds()
     if (Array.isArray(payload.warnings)) {
       initialized = true

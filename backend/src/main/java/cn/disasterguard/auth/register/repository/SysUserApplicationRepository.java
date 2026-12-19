@@ -33,4 +33,14 @@ public interface SysUserApplicationRepository
    * @return 最新申请，不存在返回空
    */
   Optional<SysUserApplication> findFirstByUsernameOrderByCreatedAtDesc(String username);
+
+  /** 该手机号是否已有指定状态的申请单（手机号注册登录）。 */
+  boolean existsByPhoneAndStatus(String phone, String status);
+
+  /** 该邮箱是否已有指定状态的申请单（邮箱注册登录）。 */
+  boolean existsByEmailAndStatus(String email, String status);
+
+  Optional<SysUserApplication> findFirstByPhoneOrderByCreatedAtDesc(String phone);
+
+  Optional<SysUserApplication> findFirstByEmailOrderByCreatedAtDesc(String email);
 }

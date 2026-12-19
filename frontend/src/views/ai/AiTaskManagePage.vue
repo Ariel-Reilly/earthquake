@@ -11,17 +11,18 @@ import SkeletonList from '../../components/common/SkeletonList.vue'
 import { useRouter } from "vue-router"
 import {
   CalendarDays,
-  Clock,
+  Cpu,
   Edit,
   Loader2,
   Pause,
   Play,
   Plus,
   Radio,
-  Cpu,
+  RefreshCw,
+  Search,
   Trash2,
   Zap,
-} from "lucide-vue-next"
+} from 'lucide-vue-next'
 import { dashboardApi } from "../../services/dashboardApi"
 import { getAuthUser, hasPermission } from "../../stores/auth"
 import AiHealthBadge from "../../components/AiHealthBadge.vue"
@@ -192,6 +193,34 @@ function triggerInk(t) {
   return item ? item.ink : "var(--c-brand-ink)"
 }
 
+/** 触发方式 / 状态 → .b-tag 语义色（参考稿纯文字，不做底块） */
+function triggerTone(id) {
+  if (id === 'event-earthquake') return 'is-red'
+  if (id === 'event-rain' || id === 'event-device') return 'is-yellow'
+  return 'is-green'
+}
+
+function triggerDot(id) {
+  const t = triggerTone(id)
+  return t === 'is-red' ? 'is-red' : t === 'is-yellow' ? 'is-yellow' : ''
+}
+
+function statusTone(status) {
+  const t = String(status ?? '')
+  if (t.includes('失败')) return 'is-red'
+  if (t.includes('运行') || t.includes('完成')) return 'is-green'
+  if (t.includes('待') || t.includes('执行中')) return 'is-yellow'
+  return 'is-muted'
+}
+
+function statusBar(status) {
+  const t = statusTone(status)
+  if (t === 'is-red') return 'is-red'
+  if (t === 'is-yellow') return 'is-yellow'
+  if (t === 'is-muted') return ''
+  return 'is-green'
+}
+
 function statusColor(s) {
   return ({
     "运行中": "#6f9e7f",
@@ -207,470 +236,259 @@ onMounted(() => loadTasks())
 </script>
 
 <template>
-  <div class="ai-tasks-page-root">
-    <div class="ai-tasks-shell">
-    <header class="page-header">
-      <div>
-      </div>
-      <div class="actions">
+  <div class="b-page is-locked">
+    <header class="b-head">
+      <h1>AI 巡检任务</h1>
+      <span class="b-head-meta">
+        共 {{ tasks.total ?? filteredTasks.length }} 个任务 · 当前筛选 {{ filteredTasks.length }} 个
+      </span>
+      <div class="b-head-actions">
         <AiHealthBadge />
-        <button v-if="has('ai:task:create')" class="primary-btn" @click="openCreate">
-          <Plus :size="14" />新建任务
+        <button v-if="has('ai:task:create')" type="button" class="b-btn is-primary" @click="openCreate">
+          <Plus :size="14" aria-hidden="true" />新建任务
         </button>
       </div>
     </header>
 
-    <section class="trigger-cards">
-      <article
+    <div class="b-strip at-triggers" role="group" aria-label="按触发方式新建任务">
+      <button
         v-for="opt in triggerOptions"
         :key="opt.id"
-        class="trigger-card"
-        :style="{ borderColor: opt.color }"
+        type="button"
+        class="b-stat at-trigger"
         @click="newTask.trigger = opt.id; openCreate()"
       >
-        <component :is="opt.icon" :size="20" :style="{ color: opt.color }" />
-        <strong>{{ opt.label }}</strong>
-        <p>{{ opt.desc }}</p>
-      </article>
-    </section>
-
-    <section class="filter-bar">
-      <div class="filter-row">
-        <input v-model="filter.keyword" placeholder="搜索任务名 / 范围" class="filter-input" />
-        <select v-model="filter.trigger" aria-label="按触发方式筛选">
-          <option value="">全部触发方式</option>
-          <option v-for="opt in triggerOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
-        </select>
-        <select v-model="filter.status" aria-label="按任务状态筛选">
-          <option value="">全部状态</option>
-          <option value="运行中">运行中</option>
-          <option value="已暂停">已暂停</option>
-          <option value="执行失败">执行失败</option>
-        </select>
-      </div>
-    </section>
-
-    <template v-if="loading">
-      <SkeletonList :count="6" />
-    </template>
-    <div v-else-if="filteredTasks.length === 0" class="empty-row">
-      暂无任务
+        <div class="b-stat-k">
+          <i :class="triggerDot(opt.id)" aria-hidden="true"></i>
+          <component :is="opt.icon" :size="12" aria-hidden="true" />{{ opt.label }}
+        </div>
+        <div class="b-stat-f at-trigger-desc">{{ opt.desc }}</div>
+      </button>
     </div>
-    <table v-else class="task-table">
-      <thead>
-        <tr>
-          <th>任务名</th>
-          <th>触发方式</th>
-          <th>执行周期</th>
-          <th>状态</th>
-          <th>最近执行</th>
-          <th>负责人</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="t in filteredTasks" :key="t.id" @click="openDetail(t)">
-          <td>
-            <strong>{{ t.name }}</strong>
-            <small v-if="t.description">{{ t.description }}</small>
-          </td>
-          <td>
-            <span class="tag" :style="{ background: triggerColor(t) + '22', color: triggerInk(t) }">
-              {{ triggerLabel(t) }}
-            </span>
-          </td>
-          <td><code>{{ t.cron ?? "—" }}</code></td>
-          <td>
-            <span class="dot" :style="{ background: statusColor(t.status) }"></span>
-            {{ t.status }}
-          </td>
-          <td>
-            <span v-if="t.lastRunAt">{{ t.lastRunAt }}</span>
-            <span v-else class="empty-dash">—</span>
-          </td>
-          <td>{{ t.owner ?? "—" }}</td>
-          <td class="ops" @click.stop>
-            <button v-if="has('ai:task:edit')" class="ghost-btn" @click="runNow(t)" title="立即执行">
-              <Play :size="13" />
-            </button>
-            <button v-if="has('ai:task:edit')" class="ghost-btn" @click="toggleStatus(t)" :title="t.status === '运行中' ? '暂停' : '启动'">
-              <Pause v-if="t.status === '运行中'" :size="13" />
-              <Play v-else :size="13" />
-            </button>
-            <button v-if="has('ai:task:edit')" class="ghost-btn" @click="openDetail(t)" title="查看详情">
-              <Edit :size="13" />
-            </button>
-            <button v-if="has('ai:task:delete')" class="ghost-btn danger" @click="remove(t)" title="删除">
-              <Trash2 :size="13" />
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
 
-    <div v-if="createDialog" class="modal-mask" @click.self="createDialog = false">
-      <div class="modal-card">
-        <h3>新建 AI 巡检任务</h3>
-        <label>任务名称<input v-model="newTask.name" placeholder="如：雨后重点灾害点巡查" /></label>
-        <label>巡查范围<input v-model="newTask.scope" placeholder="如：龙安镇高风险灾害点" /></label>
-        <label>触发方式
-          <select v-model="newTask.trigger">
-            <option v-for="opt in triggerOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
-          </select>
-        </label>
-        <div v-if="newTask.trigger === 'cron'" class="cron-row">
-          <label>执行周期（Cron）<input v-model="newTask.cron" /></label>
-          <div class="cron-presets">
-            <button v-for="p in cronPresets" :key="p.id" class="preset-btn" @click="newTask.cron = p.id">
-              {{ p.label }}
+    <div class="b-bar">
+      <label class="b-search at-search">
+        <Search :size="14" aria-hidden="true" />
+        <input v-model="filter.keyword" class="b-input" placeholder="搜索任务名 / 范围" />
+      </label>
+      <select v-model="filter.trigger" class="b-select" aria-label="按触发方式筛选">
+        <option value="">全部触发方式</option>
+        <option v-for="opt in triggerOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+      </select>
+      <select v-model="filter.status" class="b-select" aria-label="按任务状态筛选">
+        <option value="">全部状态</option>
+        <option value="运行中">运行中</option>
+        <option value="已暂停">已暂停</option>
+        <option value="执行失败">执行失败</option>
+      </select>
+      <span class="b-bar-spacer" aria-hidden="true"></span>
+      <button type="button" class="b-btn is-sm" :disabled="loading" @click="loadTasks">
+        <RefreshCw :size="13" :class="{ spin: loading }" aria-hidden="true" />刷新
+      </button>
+    </div>
+
+    <div class="b-table-wrap">
+      <div v-if="loading" class="b-empty">正在加载任务…</div>
+      <div v-else-if="filteredTasks.length === 0" class="b-empty">暂无任务</div>
+      <table v-else class="b-table">
+        <thead>
+          <tr>
+            <th>任务名</th>
+            <th style="width: 112px">触发方式</th>
+            <th style="width: 120px">执行周期</th>
+            <th style="width: 88px">状态</th>
+            <th style="width: 150px">最近执行</th>
+            <th style="width: 96px">负责人</th>
+            <th class="at-ops">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="t in filteredTasks" :key="t.id" @click="openDetail(t)">
+            <td>
+              <span class="b-cell-main">
+                <i class="b-bar-mark" :class="statusBar(t.status)" aria-hidden="true"></i>
+                <span>
+                  <span class="b-cell-title">{{ t.name }}</span>
+                  <span v-if="t.description" class="b-cell-sub">{{ t.description }}</span>
+                </span>
+              </span>
+            </td>
+            <td><span class="b-tag" :class="triggerTone(t.trigger)">{{ triggerLabel(t) }}</span></td>
+            <td class="b-time">{{ t.cron ?? '—' }}</td>
+            <td><span class="b-tag" :class="statusTone(t.status)">{{ t.status }}</span></td>
+            <td class="b-time">{{ t.lastRunAt || '—' }}</td>
+            <td class="b-muted">{{ t.owner ?? '—' }}</td>
+            <td class="at-ops" @click.stop>
+              <button v-if="has('ai:task:edit')" type="button" class="b-btn is-ghost is-icon is-sm" title="立即执行" aria-label="立即执行" @click="runNow(t)">
+                <Play :size="13" aria-hidden="true" />
+              </button>
+              <button v-if="has('ai:task:edit')" type="button" class="b-btn is-ghost is-icon is-sm" :title="t.status === '运行中' ? '暂停' : '启动'" :aria-label="t.status === '运行中' ? '暂停' : '启动'" @click="toggleStatus(t)">
+                <Pause v-if="t.status === '运行中'" :size="13" aria-hidden="true" />
+                <Play v-else :size="13" aria-hidden="true" />
+              </button>
+              <button v-if="has('ai:task:edit')" type="button" class="b-btn is-ghost is-icon is-sm" title="查看详情" aria-label="查看详情" @click="openDetail(t)">
+                <Edit :size="13" aria-hidden="true" />
+              </button>
+              <button v-if="has('ai:task:delete')" type="button" class="b-btn is-ghost is-icon is-sm at-danger" title="删除" aria-label="删除" @click="remove(t)">
+                <Trash2 :size="13" aria-hidden="true" />
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <Teleport to="body">
+      <div v-if="createDialog" class="b-modal-mask" @click.self="createDialog = false">
+        <div class="b-modal at-dialog" role="dialog" aria-modal="true" aria-labelledby="at-new-title">
+          <div class="b-modal-h" id="at-new-title">新建 AI 巡检任务</div>
+          <div class="b-modal-b at-form">
+            <label class="b-field">
+              <span class="b-field-k">任务名称</span>
+              <input v-model="newTask.name" class="b-input" placeholder="如：雨后重点灾害点巡查" />
+            </label>
+            <label class="b-field">
+              <span class="b-field-k">巡查范围</span>
+              <input v-model="newTask.scope" class="b-input" placeholder="如：龙安镇高风险灾害点" />
+            </label>
+            <label class="b-field">
+              <span class="b-field-k">触发方式</span>
+              <select v-model="newTask.trigger" class="b-select">
+                <option v-for="opt in triggerOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+              </select>
+            </label>
+            <div v-if="newTask.trigger === 'cron'" class="at-cron">
+              <label class="b-field">
+                <span class="b-field-k">执行周期（Cron）</span>
+                <input v-model="newTask.cron" class="b-input" />
+              </label>
+              <div class="at-presets">
+                <button v-for="p in cronPresets" :key="p.id" type="button" class="b-tab" :class="{ 'is-active': newTask.cron === p.id }" @click="newTask.cron = p.id">
+                  {{ p.label }}
+                </button>
+              </div>
+            </div>
+            <label class="b-field">
+              <span class="b-field-k">使用模型</span>
+              <select v-model="newTask.modelId" class="b-select">
+                <option value="yolov8">YOLOv8（目标检测）</option>
+                <option value="lstm">LSTM（形变预测）</option>
+                <option value="xgboost">XGBoost（风险评分）</option>
+                <option value="ensemble">模型融合（综合研判）</option>
+              </select>
+            </label>
+            <label class="b-field">
+              <span class="b-field-k">备注</span>
+              <textarea v-model="newTask.description" class="b-input" rows="2" placeholder="可选"></textarea>
+            </label>
+            <label class="at-check">
+              <input type="checkbox" v-model="newTask.enabled" />创建后立即启用
+            </label>
+          </div>
+          <div class="b-modal-f">
+            <button type="button" class="b-btn" @click="createDialog = false">取消</button>
+            <button type="button" class="b-btn is-primary" :disabled="saving" @click="save">
+              <Loader2 v-if="saving" :size="14" class="spin" aria-hidden="true" />创建
             </button>
           </div>
         </div>
-        <label>使用模型
-          <select v-model="newTask.modelId">
-            <option value="yolov8">YOLOv8（目标检测）</option>
-            <option value="lstm">LSTM（形变预测）</option>
-            <option value="xgboost">XGBoost（风险评分）</option>
-            <option value="ensemble">模型融合（综合研判）</option>
-          </select>
-        </label>
-        <label>备注<textarea v-model="newTask.description" rows="2" placeholder="可选"/></label>
-        <label class="checkbox">
-          <input type="checkbox" v-model="newTask.enabled" />创建后立即启用
-        </label>
-        <div class="modal-actions">
-          <button class="ghost-btn" @click="createDialog = false">取消</button>
-          <button class="primary-btn" :disabled="saving" @click="save">
-            <Loader2 v-if="saving" :size="14" class="spin" />创建
-          </button>
-        </div>
       </div>
-    </div>
+    </Teleport>
     <ConfirmDialog ref="confirmDialogRef" />
-    </div>
   </div>
 </template>
 
 <style scoped>
-.ai-tasks-page-root {
-  width: 100%;
-  height: 100%;
+.at-triggers {
+  grid-auto-columns: minmax(0, 1fr);
 }
 
-.skeleton-row {
-  padding: 24px;
-  min-height: 240px;
+.at-trigger {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.at-trigger:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+.at-trigger .b-stat-k {
+  color: var(--dg-ink-1);
+}
+
+.at-trigger-desc {
+  white-space: normal;
+  line-height: 1.5;
+}
+
+.at-search {
+  flex: 1;
+  max-width: 280px;
+}
+
+.at-ops {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.at-danger:hover {
+  color: var(--dg-red-bright) !important;
+  background: var(--dg-red-soft) !important;
+}
+
+.at-dialog {
+  width: min(520px, 100%);
+}
+
+.at-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.ai-tasks-shell {
-  padding: 24px 28px;
-}
-
-.page-header {
+.at-cron {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 18px;
-}
-
-.page-header h2 {
-  margin: 0;
-  display: flex;
+  flex-direction: column;
   gap: 8px;
-  align-items: center;
-  font-size: 18px;
-  color: var(--c-text);
 }
 
-.page-header p {
-  margin: 4px 0 0;
-  color: var(--c-text-2);
-  font-size: 12px;
-}
-
-.primary-btn {
+.at-presets {
   display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 8px 14px;
-  border: 0;
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.primary-btn:disabled {
-  opacity: 0.5;
-}
-
-.ghost-btn {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  padding: 6px 10px;
-  border: 1px solid var(--c-separator);
-  background: var(--c-surface);
-  border-radius: var(--r-sm);
-  color: var(--c-text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.ghost-btn:hover {
-  background: var(--c-bg);
-}
-
-.ghost-btn.danger {
-  color: var(--c-danger-strong);
-  border-color: var(--c-danger-bg);
-}
-
-/* 空值占位（原为模板内联 style） */
-.empty-dash {
-  color: var(--c-text-4-ink);
-}
-
-.trigger-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 22px;
-}
-
-.trigger-card {
-  padding: 18px;
-  border-left: 4px solid;
-  border-top: 1px solid var(--c-brand-soft);
-  border-right: 1px solid var(--c-brand-soft);
-  border-bottom: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  cursor: pointer;
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s;
-}
-
-.trigger-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 6%);
-}
-
-.trigger-card strong {
-  display: block;
-  margin: 8px 0 4px;
-  color: var(--c-text);
-  font-size: 14px;
-}
-
-.trigger-card p {
-  margin: 0;
-  color: var(--c-text-2);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.filter-bar {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  padding: 14px;
-  margin-bottom: 16px;
-}
-
-.filter-row {
-  display: flex;
-  gap: 12px;
-}
-
-.filter-input {
-  flex: 1;
-  padding: 8px 12px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-}
-
-.filter-bar select {
-  padding: 8px 12px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
-}
-
-.loading-row,
-.empty-row {
-  padding: 32px;
-  text-align: center;
-  color: var(--c-text-2);
-  font-size: 13px;
-}
-
-.task-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md);
-  overflow: hidden;
-}
-
-.task-table th,
-.task-table td {
-  padding: 12px 14px;
-  text-align: left;
-  font-size: 13px;
-  border-bottom: 1px solid var(--c-border-2);
-}
-
-.task-table th {
-  background: var(--c-surface-2);
-  color: var(--c-brand-deep);
-  font-weight: 600;
-}
-
-.task-table tbody tr {
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.task-table tbody tr:hover {
-  background: var(--c-bg);
-}
-
-.task-table td strong {
-  display: block;
-  color: var(--c-text);
-}
-
-.task-table td small {
-  display: block;
-  color: var(--c-text-2);
-  font-size: 11px;
-  margin-top: 2px;
-}
-
-.task-table code {
-  background: var(--c-bg);
-  padding: 2px 6px;
-  border-radius: var(--r-xs);
-  font-size: 12px;
-}
-
-.tag {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--r-xs);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 4px;
-  vertical-align: middle;
-}
-
-.ops {
-  white-space: nowrap;
-}
-
-.ops .ghost-btn {
-  margin-right: 4px;
-}
-
-.modal-mask {
-  position: fixed;
-  inset: 0;
-  background: var(--c-overlay);
-  display: grid;
-  place-items: center;
-  z-index: 100;
-}
-
-.modal-card {
-  width: min(480px, 92vw);
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
-  padding: 24px;
-}
-
-.modal-card h3 {
-  margin: 0 0 16px;
-  color: var(--c-text);
-}
-
-.modal-card label {
-  display: block;
-  margin-bottom: 14px;
-  color: var(--c-brand-deep);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.modal-card label.checkbox {
-  font-weight: 500;
-}
-
-.modal-card input,
-.modal-card textarea,
-.modal-card select {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--c-separator);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-}
-
-.cron-row label {
-  width: 100%;
-}
-
-.cron-presets {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
   flex-wrap: wrap;
+  gap: 4px;
 }
 
-.preset-btn {
-  padding: 4px 10px;
-  border: 1px dashed var(--c-separator);
-  background: var(--c-surface-2);
-  border-radius: var(--r-sm);
-  font-size: 11px;
+.at-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--dg-ink-2);
   cursor: pointer;
-  color: var(--c-brand-deep);
 }
 
-.modal-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 18px;
+.at-check input {
+  accent-color: var(--dg-green-400);
 }
 
 .spin {
-  animation: spin 1s linear infinite;
+  animation: at-rotate 1s linear infinite;
 }
 
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-
+@keyframes at-rotate {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
   }
 }
 </style>

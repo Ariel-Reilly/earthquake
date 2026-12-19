@@ -195,8 +195,41 @@ public class AiInsightService {
     String text = message == null ? "" : message.toLowerCase().trim();
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("intent", "fallback");
-    out.put("reply", "AI 助手正在学习中，可试试 '分析 GS-001' 或 '哪些灾害点最危险'。");
     out.put("attachment", null);
+
+    // 0. 整体态势 / 概况：直接聚合真实库中的 AI 综合评分与灾害点台账
+    if (containsAny(text, "整体", "态势", "概况", "总结", "汇总", "全局")) {
+      List<AiComprehensiveScore> all = listAll();
+      long totalHazards = hazardRepository.count();
+      Map<String, Object> attachment = new LinkedHashMap<>();
+      attachment.put("totalHazards", totalHazards);
+      attachment.put("scoredHazards", all.size());
+      attachment.put("action", "/dashboard/ai-insight");
+      out.put("intent", "overview");
+      if (all.isEmpty()) {
+        out.put("reply", String.format(
+            "当前台账共 %d 个灾害点，但还没有 AI 综合评分缓存；可先到 AI 综合分析页执行一次全量分析。",
+            totalHazards));
+        out.put("attachment", attachment);
+        return out;
+      }
+      long high = all.stream()
+          .filter(s -> "HIGH".equalsIgnoreCase(s.getRiskLevel()) || "CRITICAL".equalsIgnoreCase(s.getRiskLevel()))
+          .count();
+      long medium = all.stream().filter(s -> "MEDIUM".equalsIgnoreCase(s.getRiskLevel())).count();
+      AiComprehensiveScore top = all.get(0);
+      attachment.put("highRiskCount", high);
+      attachment.put("mediumRiskCount", medium);
+      attachment.put("topHazardCode", top.getHazardCode());
+      attachment.put("topRiskLevel", top.getRiskLevel());
+      attachment.put("topRiskScore", top.getRiskScore());
+      out.put("reply", String.format(
+          "当前整体态势：台账灾害点 %d 个，已完成 AI 评估 %d 个；高风险 %d 个、中风险 %d 个。\n当前最高风险：%s（%s，%.1f 分，%s）。\n可继续提问「哪些灾害点最危险」「哪些设备异常」或「分析 <灾害点编号>」。",
+          totalHazards, all.size(), high, medium,
+          top.getHazardCode(), translateLevel(top.getRiskLevel()), top.getRiskScore(), top.getModel()));
+      out.put("attachment", attachment);
+      return out;
+    }
 
     // 1. 顶级救援类（CRITICAL 优先打印）
     if (containsAny(text, "紧急", "突发", "怎么办", "应急")) {
@@ -317,13 +350,27 @@ public class AiInsightService {
     // 4. 帮助
     if (containsAny(text, "帮助", "你能做什么", "help")) {
       out.put("intent", "help");
-      out.put("reply", "我是地脉智巡助手——你的 AI 风险研判官。当前可以回答：\n"
+      out.put("reply", "我是御灾智巡 AI 助手——基于平台真实数据与模型回答：\n"
+          + "• 「整体态势」：当前灾害点数量、风险分布与最高风险点\n"
           + "• 「分析 GS-001」：单灾害点 AI 综合风险（含三维明细 + 建议）\n"
           + "• 「哪些灾害点最危险」：AI 风险排行 TOP 5\n"
-          + "• 「哪些设备异常」：AI 设备健康 TOP 异常\n"
-          + "• 「应急 / 紧急情况怎么办」：应急流程一键派单入口\n"
-          + "• 更多话题键入「帮助」");
+          + "• 「哪些设备异常」：AI 设备健康异常清单\n"
+          + "• 「应急 / 紧急情况怎么办」：应急流程一键派单入口");
       return out;
+    }
+
+    // 6. 未命中明确意图：不再返回“正在学习中”，用真实评分摘要兜底并给出可用指令
+    List<AiComprehensiveScore> allScores = listAll();
+    if (allScores.isEmpty()) {
+      out.put("reply", "我可以基于平台真实数据回答整体态势、灾害点风险排行、单点分析、设备健康和应急流程；"
+          + "当前还没有 AI 综合评分缓存，可先执行全量分析。试试输入「帮助」查看全部指令。");
+    } else {
+      AiComprehensiveScore top = allScores.get(0);
+      out.put("reply", String.format(
+          "我可以基于平台真实数据回答整体态势、灾害点风险排行、单点分析、设备健康和应急流程。\n"
+              + "当前已评估 %d 个灾害点，最高风险 %s（%s，%.1f 分）。\n"
+              + "试试输入「整体态势」「哪些灾害点最危险」「哪些设备异常」或「帮助」。",
+          allScores.size(), top.getHazardCode(), translateLevel(top.getRiskLevel()), top.getRiskScore()));
     }
     return out;
   }

@@ -1,9 +1,9 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   Radar, AlertTriangle, Box, Bot, Cpu, Database, Gauge, GitBranch,
-  Layers3, LineChart, PlayCircle, PauseCircle, RefreshCcw, RefreshCw, Save,
-  Settings, Square, Terminal, Trash2, TrendingUp,
+  Layers3, LineChart, PlayCircle, PauseCircle, Plus, RefreshCcw, RefreshCw, Save,
+  Settings, Terminal, Trash2, TrendingUp, X,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import { normalizeList } from '../../api/client'
@@ -23,18 +23,17 @@ const emit = defineEmits(['notify'])
 // 顶部 KPI
 const kpiLoading = ref(true)
 const kpiUnavailable = ref(false)
-const kpiData = ref({ onlineCount: 0, todayInferences: 0, avgLatency: 0,综合F1: 0 })
-// 接口正常但统计表全为 0 时，明确说明这是「真实统计为零」而不是未接入/接口故障。
-const kpiAllZero = computed(() =>
-  !kpiLoading.value && !kpiUnavailable.value &&
-  Object.values(kpiData.value).every((v) => Number(v) === 0))
+const kpiData = ref({ onlineCount: 0, familyCount: 0, avgF1: null, avgAccuracy: null })
 
 // Tab 状态
 const activeTab = ref('versions')
 
 // Tab1: 模型版本库
 const VERSIONS_COLS = ['versionId', 'family', 'trainSize', 'valF1', 'latencyMs', 'status', 'onlineAt', 'actions']
-const FAMILY_OPTIONS = ['全部', 'XGBoost fusion', 'YOLO', 'LSTM', '综合研判', 'Device Health']
+const FAMILY_OPTIONS = [
+  '全部', 'XGBoost 融合', 'LSTM 时序预测', 'YOLO 视觉检测',
+  '综合研判', '设备健康', '灾损评估', '漂移检测',
+]
 const STATUS_OPTIONS = ['全部', '在线', '灰度', '已下线']
 
 const filterFamily = ref('全部')
@@ -48,21 +47,95 @@ const versionDrawerData = ref(null)
 const drawerLoading = ref(false)
 
 const FAMILY_LABEL = {
-  'XGBoost fusion': 'XGBoost Fusion',
-  'YOLO': 'YOLO',
-  'LSTM': 'LSTM',
-  '综合研判': '综合研判',
-  'Device Health': 'Device Health',
+  xgboost: 'XGBoost 融合',
+  xgboost_fusion: 'XGBoost 融合',
+  lstm: 'LSTM 时序预测',
+  lstm_precip: 'LSTM 时序预测',
+  yolo: 'YOLO 视觉检测',
+  yolo_landslide: 'YOLO 视觉检测',
+  comprehensive: '综合研判',
+  device_health: '设备健康',
+  disaster_assessment: '灾损评估',
+  isolation_forest: '漂移检测',
 }
-const STATUS_LABEL = { '在线': '在线', '灰度': '灰度', '已下线': '已下线' }
-const STATUS_CLASS = { '在线': 'status-success', '灰度': 'status-pending', '已下线': 'status-failed' }
+const FAMILY_META = {
+  xgboost: { label: 'XGBoost 融合', color: '#87b096' },
+  xgboost_fusion: { label: 'XGBoost 融合', color: '#87b096' },
+  lstm: { label: 'LSTM 时序预测', color: '#d9c040' },
+  lstm_precip: { label: 'LSTM 时序预测', color: '#d9c040' },
+  yolo: { label: 'YOLO 视觉检测', color: '#6f9e7f' },
+  yolo_landslide: { label: 'YOLO 视觉检测', color: '#6f9e7f' },
+  comprehensive: { label: '综合研判', color: '#cbaa76' },
+  device_health: { label: '设备健康', color: '#76847a' },
+  disaster_assessment: { label: '灾损评估', color: '#8aa0b8' },
+  isolation_forest: { label: '漂移检测', color: '#b08a9a' },
+}
+
+function pickNumber(...values) {
+  for (const v of values) {
+    if (v === null || v === undefined || v === '') continue
+    const n = Number(v)
+    if (Number.isFinite(n)) return n
+  }
+  return null
+}
+
+function normalizeModelStatus(raw) {
+  const s = String(raw || '').trim().toUpperCase()
+  if (['ONLINE', '在线', 'ACTIVE', 'DEPLOYED', '已上线'].includes(s)) {
+    return { key: '在线', cls: 'status-success' }
+  }
+  if (['GRAY', '灰度', 'CANARY', 'STAGING'].includes(s)) {
+    return { key: '灰度', cls: 'status-pending' }
+  }
+  return { key: '已下线', cls: 'status-failed' }
+}
+
+// 把后端真实 ai_model 记录（modelType / metrics.f1 / deployedAt / version / name）
+// 与旧版透传结构统一成表格可读的数据，避免页面上直接裸出下划线编码和空列。
+function normalizeVersionItem(m) {
+  const rawFamily = String(m.modelType || m.family || '').trim()
+  const meta = FAMILY_META[rawFamily] || FAMILY_META[m.family] || null
+  const st = normalizeModelStatus(m.status)
+  return {
+    raw: m,
+    versionId: m.versionId ?? m.id ?? m.version ?? '',
+    version: m.version || m.versionId || m.id || '—',
+    name: m.name || '',
+    family: meta?.label || FAMILY_LABEL[rawFamily] || rawFamily || '—',
+    familyColor: meta?.color || '#87b096',
+    status: st.key,
+    statusClass: st.cls,
+    accuracy: pickNumber(m.accuracy, m.metrics?.accuracy),
+    f1: pickNumber(m.f1Score, m.valF1, m.metrics?.f1),
+    recall: pickNumber(m.recall, m.metrics?.recall),
+    deployedAt: m.deployedAt || m.onlineAt || null,
+  }
+}
+
+const normalizedVersions = computed(() => versionsList.value.map(normalizeVersionItem))
 
 const filteredVersions = computed(() => {
-  return versionsList.value.filter((m) => {
+  return normalizedVersions.value.filter((m) => {
     const famOk = filterFamily.value === '全部' || m.family === filterFamily.value
     const staOk = filterStatus.value === '全部' || m.status === filterStatus.value
     return famOk && staOk
   })
+})
+
+// KPI 从真实模型列表聚合；列表为空时才回退到统计接口返回值。
+const kpiView = computed(() => {
+  const rows = normalizedVersions.value
+  if (!rows.length) return kpiData.value
+  const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null)
+  const f1s = rows.map((r) => r.f1).filter((v) => v !== null)
+  const accs = rows.map((r) => r.accuracy).filter((v) => v !== null)
+  return {
+    onlineCount: rows.filter((r) => r.status === '在线').length,
+    familyCount: new Set(rows.map((r) => r.family)).size,
+    avgF1: avg(f1s),
+    avgAccuracy: avg(accs),
+  }
 })
 
 async function loadKpi() {
@@ -70,15 +143,17 @@ async function loadKpi() {
   kpiUnavailable.value = false
   try {
     const data = await dashboardApi.getModelFamilyStats()
+    const families = Array.isArray(data?.families) ? data.families : []
+    const accs = families.map((f) => Number(f.latestAccuracy)).filter((v) => Number.isFinite(v))
     kpiData.value = {
-      onlineCount: data.onlineCount ?? 0,
-      todayInferences: data.todayInferences ?? 0,
-      avgLatency: data.avgLatency ?? 0,
-      综合F1: data.综合F1 ?? 0,
+      onlineCount: pickNumber(data?.onlineCount, data?.totalModels, families.length) ?? 0,
+      familyCount: families.length || pickNumber(data?.familyCount) || 0,
+      avgF1: pickNumber(data?.综合F1, data?.avgF1),
+      avgAccuracy: accs.length ? accs.reduce((a, b) => a + b, 0) / accs.length : pickNumber(data?.avgAccuracy),
     }
   } catch {
     // 接口不可用时不把 0 当成真实统计展示：页面统一显示「未接入」。
-    kpiData.value = { onlineCount: 0, todayInferences: 0, avgLatency: 0, 综合F1: 0 }
+    kpiData.value = { onlineCount: 0, familyCount: 0, avgF1: null, avgAccuracy: null }
     kpiUnavailable.value = true
   } finally {
     kpiLoading.value = false
@@ -143,24 +218,87 @@ const JOB_STATUS_OPTIONS = [
   { value: '全部', label: '全部' },
   { value: 'pending', label: '排队' },
   { value: 'running', label: '运行中' },
+  { value: 'paused', label: '已停止' },
   { value: 'completed', label: '已完成' },
+  { value: 'skipped', label: '样本不足跳过' },
   { value: 'failed', label: '失败' },
 ]
-const JOB_FAMILY_OPTIONS = ['全部', 'XGBoost fusion', 'YOLO', 'LSTM', '综合研判', 'Device Health']
+// 三个模型族均已接入本机真实训练脚本：XGBoost（train_xgboost.py）、LSTM（train_lstm_displacement.py）、YOLO（train_crack_yolo.py）
+const JOB_FAMILY_OPTIONS = ['全部', 'XGBoost 综合研判', 'LSTM 位移预测', 'YOLO 图像检测']
+const FAMILY_DATASETS = {
+  'XGBoost 综合研判': [
+    { value: 'feedback_real', label: '真实反馈样本（带设备特征，不足 50 条则跳过训练）' },
+    { value: 'feedback_augmented', label: '反馈样本 + 物理规则合成补足（标注合成比例）' },
+  ],
+  'LSTM 位移预测': [
+    { value: 'lstm_displacement_rate', label: '真实位移速率时序（device_metric 导出，1215 条）' },
+  ],
+  'YOLO 图像检测': [
+    { value: 'disaster_v2', label: 'disaster-v2 真实标注数据集（770 图 / 2632 框）' },
+  ],
+}
+const DATASET_LABELS = {
+  feedback_real: '真实反馈样本',
+  feedback_augmented: '反馈 + 合成补足',
+  lstm_displacement_rate: '真实位移时序 CSV',
+  disaster_v2: 'disaster-v2 真实标注集',
+}
 
 const trainingJobs = ref([])
 const jobsLoading = ref(false)
 
 const showCreateDialog = ref(false)
 const createLoading = ref(false)
-const createForm = ref({
-  family: 'XGBoost fusion',
-  dataset: '',
-  epochs: 50,
-  lr: 0.001,
-  batchSize: 32,
-  remark: '',
-})
+const createDatasetOptions = computed(() => FAMILY_DATASETS[createForm.value.family] || [])
+
+function defaultCreateForm(family) {
+  if (family === 'LSTM 位移预测') {
+    return {
+      family,
+      dataset: 'lstm_displacement_rate',
+      epochs: 40,
+      lr: 0.001,
+      batchSize: 32,
+      hiddenSize: 64,
+      inputSize: 30,
+      horizon: 7,
+      remark: '',
+    }
+  }
+  if (family === 'YOLO 图像检测') {
+    return {
+      family,
+      dataset: 'disaster_v2',
+      epochs: 30,
+      lr: 0.001,
+      batchSize: 16,
+      imgsz: 640,
+      workers: 0,
+      device: 'cpu',
+      noPlots: true,
+      exportOnnx: false,
+      remark: '',
+    }
+  }
+  return {
+    family: 'XGBoost 综合研判',
+    dataset: 'feedback_augmented',
+    epochs: 50,
+    lr: 0.001,
+    batchSize: 32,
+    remark: '',
+  }
+}
+
+const createForm = ref(defaultCreateForm('XGBoost 综合研判'))
+
+function onFamilyChange(event) {
+  const picked = event && event.target ? event.target.value : createForm.value.family
+  const next = defaultCreateForm(picked)
+  // 保留已填写的备注
+  next.remark = createForm.value.remark
+  createForm.value = next
+}
 
 const expandedJobId = ref(null)
 const jobLogs = ref({})
@@ -182,14 +320,39 @@ async function loadTrainingJobs() {
 
 async function openCreateDialog() {
   showCreateDialog.value = true
-  createForm.value = { family: 'XGBoost fusion', dataset: '', epochs: 50, lr: 0.001, batchSize: 32, remark: '' }
+  createForm.value = defaultCreateForm('XGBoost 综合研判')
 }
 
 async function submitCreateJob() {
+  const f = createForm.value
+  const payload = {
+    family: f.family,
+    dataset: f.dataset,
+    epochs: f.epochs,
+    lr: f.lr,
+    batchSize: f.batchSize,
+    remark: f.remark,
+    allowSynthetic: f.family === 'XGBoost 综合研判' && f.dataset === 'feedback_augmented',
+  }
+  if (f.family === 'LSTM 位移预测') {
+    Object.assign(payload, {
+      hiddenSize: f.hiddenSize,
+      inputSize: f.inputSize,
+      horizon: f.horizon,
+    })
+  } else if (f.family === 'YOLO 图像检测') {
+    Object.assign(payload, {
+      imgsz: f.imgsz,
+      workers: f.workers,
+      device: f.device,
+      noPlots: f.noPlots,
+      exportOnnx: f.exportOnnx,
+    })
+  }
   createLoading.value = true
   try {
-    await dashboardApi.createModelTrainingJob({ ...createForm.value })
-    emit('notify', '训练任务已创建')
+    await dashboardApi.createModelTrainingJob(payload)
+    emit('notify', '训练任务已创建（排队中，点击启动开始训练）')
     showCreateDialog.value = false
     await loadTrainingJobs()
   } catch (err) {
@@ -220,9 +383,14 @@ async function stopJob(id) {
 }
 
 async function removeJob(id) {
-  trainingJobs.value = trainingJobs.value.filter((j) => j.id !== id)
-  delete jobLogs.value[id]
-  emit('notify', '任务已删除')
+  try {
+    await dashboardApi.deleteTrainingJob(id)
+    trainingJobs.value = trainingJobs.value.filter((j) => j.id !== id)
+    delete jobLogs.value[id]
+    emit('notify', '任务已删除')
+  } catch (err) {
+    emit('notify', err instanceof Error ? err.message : '删除失败')
+  }
 }
 
 async function toggleJobLog(id) {
@@ -241,8 +409,8 @@ async function fetchJobLog(id) {
   try {
     const data = await dashboardApi.getTrainingJobLog(id, {})
     const entries = Array.isArray(data?.entries) ? data.entries : []
-    const existing = jobLogs.value[id] ?? []
-    jobLogs.value = { ...jobLogs.value, [id]: [...existing, ...entries].slice(-JOB_LOG_MAX) }
+    // 刷新日志时整体替换而不是重复追加，避免同一行反复出现
+    jobLogs.value = { ...jobLogs.value, [id]: entries.slice(-JOB_LOG_MAX) }
   } catch {
     // 静默失败
   } finally {
@@ -326,6 +494,9 @@ function fmtNum(n) {
 
 const FAMILY_COLOR = {
   'XGBoost fusion': '#87b096',
+  'XGBoost 综合研判': '#87b096',
+  'LSTM 位移预测': '#d9c040',
+  'YOLO 图像检测': '#6f9e7f',
   'YOLO': '#6f9e7f',
   'LSTM': '#d9c040',
   '综合研判': '#cbaa76',
@@ -336,12 +507,16 @@ const JOB_COLOR = {
   running: '#6f9e7f',
   completed: '#87b096',
   failed: '#e06060',
+  paused: '#cbaa76',
+  skipped: '#cbaa76',
 }
 const JOB_LABEL = {
   pending: '排队',
   running: '运行中',
   completed: '已完成',
   failed: '失败',
+  paused: '已停止',
+  skipped: '样本不足跳过',
 }
 
 const driftModels = ref([
@@ -400,18 +575,10 @@ async function handleRetrain() {
       progress: 0,
       startedAt: new Date().toISOString(),
     })
-    emit('notify', '重训任务已创建')
-  } catch (_e) {
-    // 模拟添加
-    retrainJobs.value.unshift({
-      id: `retrain-${Date.now()}`,
-      modelId: selectedDriftModel.value.id,
-      modelName: selectedDriftModel.value.name,
-      status: 'RUNNING',
-      progress: 0,
-      startedAt: new Date().toISOString(),
-    })
-    emit('notify', '重训任务已创建（模拟）')
+    emit('notify', '重训任务已创建并启动')
+  } catch (err) {
+    // 接口失败时不再伪造训练任务，直接提示真实错误
+    emit('notify', err instanceof Error ? err.message : '重训任务创建失败，请检查 AI 训练服务')
   } finally {
     retrainLoading.value = false
   }
@@ -454,101 +621,82 @@ if (driftModels.value.length > 0) {
   selectedDriftModel.value = driftModels.value[0]
 }
 
+let trainingPollTimer = null
 onMounted(async () => {
   await Promise.all([loadKpi(), loadVersions(), loadTrainingJobs()])
+  // 训练任务由 Python 后台线程真实执行，轮询刷新进度/状态；不阻塞其他操作
+  trainingPollTimer = setInterval(() => {
+    if (trainingJobs.value.some((j) => j.status === 'running' || j.status === 'pending')) {
+      loadTrainingJobs()
+      if (expandedJobId.value) fetchJobLog(expandedJobId.value)
+    }
+  }, 4000)
+})
+onUnmounted(() => {
+  if (trainingPollTimer) clearInterval(trainingPollTimer)
 })
 </script>
 
 <template>
   <div class="model-manage-page">
-    <!-- KPI 区域 -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon stat-icon--mint"><Box :size="20" /></div>
-        <div class="stat-body">
-          <strong>{{ kpiLoading ? '—' : (kpiUnavailable ? '未接入' : kpiData.onlineCount) }}</strong>
-          <span>在线模型数</span>
-        </div>
+    <div class="mm-page-head">
+      <div>
+        <h1>AI 模型</h1>
+        <p class="mm-page-meta">
+          <span>模型仓库与训练任务</span>
+          <template v-if="!kpiLoading && !versionsLoading && !(kpiUnavailable && !versionsList.length)">
+            <i>·</i><span>在线 {{ kpiView.onlineCount }}</span>
+            <i>·</i><span>覆盖 {{ kpiView.familyCount }} 个模型族</span>
+            <i>·</i><span>平均 F1 {{ kpiView.avgF1 != null ? Number(kpiView.avgF1).toFixed(2) : '—' }}</span>
+            <i>·</i><span>平均准确率 {{ kpiView.avgAccuracy != null ? (Number(kpiView.avgAccuracy) * 100).toFixed(1) + '%' : '—' }}</span>
+          </template>
+          <template v-else-if="kpiUnavailable && !versionsList.length">
+            <i>·</i><span>统计接口暂不可用</span>
+          </template>
+        </p>
       </div>
-      <div class="stat-card">
-        <div class="stat-icon stat-icon--violet"><Radar :size="20" /></div>
-        <div class="stat-body">
-          <strong>{{ kpiLoading ? '—' : (kpiUnavailable ? '未接入' : kpiData.todayInferences.toLocaleString()) }}</strong>
-          <span>总推理次数（今日）</span>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon stat-icon--amber"><Gauge :size="20" /></div>
-        <div class="stat-body">
-          <strong>{{ kpiLoading ? '—' : (kpiUnavailable ? '未接入' : kpiData.avgLatency + ' ms') }}</strong>
-          <span>平均推理时延</span>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon stat-icon--lime"><Cpu :size="20" /></div>
-        <div class="stat-body">
-          <strong>{{ kpiLoading ? '—' : (kpiUnavailable ? '未接入' : kpiData.综合F1) }}</strong>
-          <span>综合 F1 评分</span>
-        </div>
+      <div class="mm-page-actions">
+        <button class="ghost-btn" :disabled="versionsLoading" @click="loadKpi(); loadVersions(); if (activeTab === 'training') loadTrainingJobs()">
+          <RefreshCcw :size="14" />刷新
+        </button>
       </div>
     </div>
-    <p v-if="kpiUnavailable" class="kpi-unavailable-note">
-      统计接口不可用，指标显示「未接入」
-    </p>
-    <p v-else-if="kpiAllZero" class="kpi-unavailable-note">
-      以上 0 为真实统计值
-    </p>
 
-    <!-- Tab 切换 -->
-    <div class="tab-bar">
-      <button :class="{ active: activeTab === 'versions' }" @click="activeTab = 'versions'">
-        <Layers3 :size="15" />模型版本库
+    <!-- 页签：与 v7 工作区一致，扁平下划线，不使用胶囊卡片容器 -->
+    <div class="mm-tabs" role="tablist" aria-label="AI 模型工作区">
+      <button role="tab" :aria-selected="activeTab === 'versions'" :class="{ active: activeTab === 'versions' }" @click="activeTab = 'versions'">
+        模型版本<span>{{ versionsList.length }}</span>
       </button>
-      <button :class="{ active: activeTab === 'training' }" @click="activeTab = 'training'">
-        <Bot :size="15" />训练任务
+      <button role="tab" :aria-selected="activeTab === 'training'" :class="{ active: activeTab === 'training' }" @click="activeTab = 'training'">
+        训练任务<span>{{ trainingJobs.length }}</span>
       </button>
-      <button :class="{ active: activeTab === 'drift' }" @click="activeTab = 'drift'; ensureDriftLoad()">
-        <TrendingUp :size="15" />漂移监控
+      <button role="tab" :aria-selected="activeTab === 'drift'" :class="{ active: activeTab === 'drift' }" @click="activeTab = 'drift'; ensureDriftLoad()">
+        漂移监控
       </button>
     </div>
 
     <!-- Tab1: 模型版本库 -->
     <div v-if="activeTab === 'versions'" class="tab-content">
-      <div class="filter-bar">
-        <div class="filter-group">
-          <label>模型族</label>
-          <select v-model="filterFamily">
-            <option v-for="f in FAMILY_OPTIONS" :key="f" :value="f">{{ f }}</option>
-          </select>
-        </div>
-        <div class="filter-group">
-          <label>状态</label>
-          <select v-model="filterStatus">
-            <option v-for="s in STATUS_OPTIONS" :key="s" :value="s">{{ s }}</option>
-          </select>
-        </div>
-        <div class="filter-spacer"></div>
-        <button class="text-btn" :disabled="versionsLoading" @click="loadVersions">
-          <RefreshCcw :size="14" />刷新
-        </button>
+      <div class="filter-bar mm-toolbar">
+        <select v-model="filterFamily" class="mm-filter-select" aria-label="按模型族筛选">
+          <option v-for="f in FAMILY_OPTIONS" :key="f" :value="f">{{ f === '全部' ? '全部模型族' : f }}</option>
+        </select>
+        <select v-model="filterStatus" class="mm-filter-select" aria-label="按状态筛选">
+          <option v-for="s in STATUS_OPTIONS" :key="s" :value="s">{{ s === '全部' ? '全部状态' : s }}</option>
+        </select>
+        <span class="mm-toolbar-info">共 {{ filteredVersions.length }} 个版本<span>·</span> 来自 ai_model 真实库</span>
       </div>
 
       <div class="panel system-panel">
-        <div class="panel-header compact">
-          <div>
-            <h2>模型版本列表</h2>
-            <p>共 {{ filteredVersions.length }} 个版本</p>
-          </div>
-        </div>
         <div class="table-scroll">
           <table class="data-table">
             <thead>
               <tr>
-                <th>版本号</th>
+                <th>模型版本</th>
                 <th>模型族</th>
-                <th>训练集</th>
+                <th>准确率</th>
                 <th>验证集 F1</th>
-                <th>推理时延 (ms)</th>
+                <th>召回率</th>
                 <th>部署状态</th>
                 <th>上线时间</th>
                 <th>操作</th>
@@ -564,27 +712,32 @@ onMounted(async () => {
                 </td>
               </tr>
               <tr v-for="m in filteredVersions" :key="m.versionId" class="table-row-hover" @click="openVersionDrawer(m.versionId)">
-                <td><code>{{ m.versionId }}</code></td>
                 <td>
-                  <span class="family-badge" :style="{ color: FAMILY_COLOR[m.family] || 'var(--c-brand)' }">
-                    {{ FAMILY_LABEL[m.family] || m.family }}
+                  <div class="model-version-cell">
+                    <strong>{{ m.name || m.version }}</strong>
+                    <span v-if="m.name">{{ m.version }}</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="family-badge" :style="{ color: m.familyColor }">
+                    {{ m.family }}
                   </span>
                 </td>
-                <td>{{ m.trainSize != null ? m.trainSize.toLocaleString() : '—' }}</td>
+                <td>{{ m.accuracy != null ? (Number(m.accuracy) * 100).toFixed(1) + '%' : '—' }}</td>
                 <td>
-                  <span v-if="m.valF1 != null" class="f1-chip">{{ Number(m.valF1).toFixed(4) }}</span>
+                  <span v-if="m.f1 != null" class="f1-chip">{{ Number(m.f1).toFixed(3) }}</span>
                   <span v-else>—</span>
                 </td>
-                <td>{{ m.latencyMs != null ? m.latencyMs + ' ms' : '—' }}</td>
+                <td>{{ m.recall != null ? (Number(m.recall) * 100).toFixed(1) + '%' : '—' }}</td>
                 <td>
-                  <span class="status-badge" :class="STATUS_CLASS[m.status] || ''">
-                    {{ STATUS_LABEL[m.status] || m.status || '—' }}
+                  <span class="status-badge" :class="m.statusClass">
+                    {{ m.status }}
                   </span>
                 </td>
-                <td>{{ formatDate(m.onlineAt) }}</td>
+                <td>{{ m.deployedAt ? formatDate(m.deployedAt) : '—' }}</td>
                 <td @click.stop>
                   <div class="row-actions">
-                    <button class="icon-btn" title="查看" aria-label="查看" @click="openVersionDrawer(m.versionId)">
+                    <button class="icon-btn" title="查看模型详情" aria-label="查看模型详情" @click="openVersionDrawer(m.versionId)">
                       <Settings :size="14" />
                     </button>
                     <PermissionButton permission="ai:model:edit" variant="secondary" @click="async ({ allowed, reason }) => {
@@ -605,24 +758,23 @@ onMounted(async () => {
             </tbody>
           </table>
         </div>
+        <div class="mm-table-foot">
+          <span>第 1–{{ filteredVersions.length }} 条，共 {{ filteredVersions.length }} 条</span>
+          <span>在线状态来自模型仓库 · 指标取自模型自报</span>
+        </div>
       </div>
     </div>
 
     <!-- Tab2: 训练任务 -->
     <div v-if="activeTab === 'training'" class="tab-content">
+      <div class="filter-bar mm-toolbar">
+        <span class="mm-toolbar-info">共 {{ trainingJobs.length }} 个训练任务<span>·</span> 本机执行 · 运行中每 4 秒刷新</span>
+        <div class="filter-spacer"></div>
+        <button class="primary-btn" @click="openCreateDialog">
+          <Plus :size="15" />新建训练
+        </button>
+      </div>
       <div class="panel system-panel">
-        <div class="panel-header compact">
-          <div>
-            <h2>训练任务</h2>
-            <p>共 {{ trainingJobs.length }} 个训练任务</p>
-          </div>
-          <div class="heading-actions">
-            <button class="primary-btn" @click="openCreateDialog">
-              <Cpu :size="14" />新建训练
-            </button>
-          </div>
-        </div>
-
         <!-- 任务表格 -->
         <div class="table-scroll">
           <table class="data-table">
@@ -653,7 +805,7 @@ onMounted(async () => {
                         {{ FAMILY_LABEL[job.family] || job.family }}
                       </span>
                     </td>
-                    <td>{{ job.dataset || '—' }}</td>
+                    <td :title="job.dataset || ''">{{ job.datasetLabel || DATASET_LABELS[job.dataset] || job.dataset || '—' }}</td>
                     <td>{{ job.epochs ?? '—' }}</td>
                     <td>
                       <div class="progress-cell">
@@ -735,6 +887,10 @@ onMounted(async () => {
             </tbody>
           </table>
         </div>
+        <div class="mm-table-foot">
+          <span>共 {{ trainingJobs.length }} 个训练任务</span>
+          <span>任务历史持久化于本机 data/retrain_jobs.json</span>
+        </div>
       </div>
     </div>
 
@@ -747,7 +903,7 @@ onMounted(async () => {
               <h3>模型详情</h3>
               <p v-if="versionDrawerData">{{ versionDrawerData.versionId }}</p>
             </div>
-            <button class="icon-btn close-btn" title="关闭模型详情抽屉" aria-label="关闭模型详情抽屉" @click="closeDrawer"><Square :size="16" /></button>
+            <button class="icon-btn close-btn" title="关闭模型详情抽屉" aria-label="关闭模型详情抽屉" @click="closeDrawer"><X :size="16" /></button>
           </div>
 
           <div v-if="drawerLoading" class="drawer-body">
@@ -1017,55 +1173,130 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- ===== 新建训练弹窗 ===== -->
+    <!-- ===== 新建训练抽屉（与模型详情保持同一抽屉交互） ===== -->
     <Teleport to="body">
-      <div v-if="showCreateDialog" class="modal-mask" @click.self="showCreateDialog = false">
-        <div class="modal">
-          <div class="modal-head">
+      <div v-if="showCreateDialog" class="drawer-overlay training-drawer-overlay" @click.self="showCreateDialog = false">
+        <div class="drawer-panel training-drawer">
+          <div class="drawer-header">
             <div>
-              <strong>新建训练任务</strong>
-              <p>配置模型族、数据集与超参数</p>
+              <h3>新建训练任务</h3>
+              <p>配置模型族、数据集与超参数；训练在本机 Python 子进程执行</p>
             </div>
-            <button class="icon-btn close-btn" title="关闭新建训练任务弹窗" aria-label="关闭新建训练任务弹窗" @click="showCreateDialog = false"><Square :size="15" /></button>
+            <button class="icon-btn close-btn" title="关闭新建训练任务抽屉" aria-label="关闭新建训练任务抽屉" @click="showCreateDialog = false"><X :size="16" /></button>
           </div>
-          <div class="modal-body">
+          <div class="drawer-body training-drawer-body">
             <div class="modal-row">
               <label>模型族</label>
-              <select v-model="createForm.family">
+              <select v-model="createForm.family" data-testid="job-family-select" @change="onFamilyChange($event)">
                 <option v-for="f in JOB_FAMILY_OPTIONS.filter(f => f !== '全部')" :key="f" :value="f">{{ f }}</option>
               </select>
             </div>
             <div class="modal-row">
               <label>数据集</label>
               <select v-model="createForm.dataset">
-                <option value="">请选择数据集</option>
-                <option value="seismic_standard">地震标准数据集</option>
-                <option value="seismic_extended">地震扩展数据集</option>
-                <option value="seismic_sentinel">遥感影像数据集</option>
-                <option value="device_normal">设备正常数据</option>
-                <option value="device_anomaly">设备异常数据</option>
+                <option v-for="d in createDatasetOptions" :key="d.value" :value="d.value">{{ d.label }}</option>
               </select>
             </div>
-            <div class="modal-row three-col">
-              <div>
-                <label>Epochs</label>
-                <input v-model.number="createForm.epochs" type="number" min="1" max="1000" />
+
+            <template v-if="createForm.family === 'XGBoost 综合研判'">
+              <div class="modal-row three-col">
+                <div>
+                  <label>Epochs</label>
+                  <input v-model.number="createForm.epochs" type="number" min="1" max="500" />
+                </div>
+                <div>
+                  <label>学习率</label>
+                  <input v-model.number="createForm.lr" type="number" min="0.00001" max="0.1" step="0.0001" />
+                </div>
+                <div>
+                  <label>Batch Size</label>
+                  <input v-model.number="createForm.batchSize" type="number" min="1" max="256" />
+                </div>
               </div>
-              <div>
-                <label>学习率</label>
-                <input v-model.number="createForm.lr" type="number" min="0" max="1" step="0.0001" />
+              <p class="job-form-hint">XGBoost 训练脚本使用内置树参数与 0.1 学习率，上列数值仅记录为本次任务配置。</p>
+            </template>
+
+            <template v-else-if="createForm.family === 'LSTM 位移预测'">
+              <div class="modal-row three-col">
+                <div>
+                  <label>Epochs</label>
+                  <input v-model.number="createForm.epochs" type="number" min="1" max="300" />
+                </div>
+                <div>
+                  <label>学习率</label>
+                  <input v-model.number="createForm.lr" type="number" min="0.00001" max="0.1" step="0.0001" />
+                </div>
+                <div>
+                  <label>Batch Size</label>
+                  <input v-model.number="createForm.batchSize" type="number" min="1" max="256" />
+                </div>
               </div>
-              <div>
-                <label>Batch Size</label>
-                <input v-model.number="createForm.batchSize" type="number" min="1" max="512" />
+              <div class="modal-row three-col">
+                <div>
+                  <label>隐藏层维度 Hidden</label>
+                  <input v-model.number="createForm.hiddenSize" type="number" min="8" max="512" />
+                </div>
+                <div>
+                  <label>输入窗口 Input</label>
+                  <input v-model.number="createForm.inputSize" type="number" min="10" max="240" />
+                </div>
+                <div>
+                  <label>预测步长 Horizon</label>
+                  <input v-model.number="createForm.horizon" type="number" min="1" max="60" />
+                </div>
               </div>
-            </div>
+              <p class="job-form-hint">训练使用 device_metric 真实位移速率时序，本机 CPU 约 40 秒完成 40 epoch；新权重写入 models/lstm_displacement.pt，重启 AI 服务后生效。</p>
+            </template>
+
+            <template v-else-if="createForm.family === 'YOLO 图像检测'">
+              <div class="modal-row three-col">
+                <div>
+                  <label>Epochs</label>
+                  <input v-model.number="createForm.epochs" type="number" min="1" max="200" />
+                </div>
+                <div>
+                  <label>图像尺寸 imgsz</label>
+                  <input v-model.number="createForm.imgsz" type="number" min="160" max="1280" step="32" />
+                </div>
+                <div>
+                  <label>Batch Size</label>
+                  <input v-model.number="createForm.batchSize" type="number" min="1" max="128" />
+                </div>
+              </div>
+              <div class="modal-row two-col">
+                <div>
+                  <label>DataLoader workers</label>
+                  <input v-model.number="createForm.workers" type="number" min="0" max="16" />
+                </div>
+                <div>
+                  <label>训练设备</label>
+                  <select v-model="createForm.device">
+                    <option value="cpu">cpu（本机 CPU）</option>
+                  </select>
+                </div>
+              </div>
+              <div class="modal-row">
+                <label>结果导出</label>
+                <div class="job-export-options">
+                  <label class="job-check">
+                    <input v-model="createForm.noPlots" type="checkbox" />
+                    <span>跳过训练图表</span>
+                  </label>
+                  <label class="job-check">
+                    <input v-model="createForm.exportOnnx" type="checkbox" />
+                    <span>导出 ONNX 并替换线上模型（自动备份旧模型）</span>
+                  </label>
+                </div>
+              </div>
+              <p class="job-form-hint">基于预训练权重 yolov8n.pt 微调 disaster-v2；本机 CPU 约 1 分钟/epoch，建议先用 1 epoch、imgsz 160 验证流程。</p>
+            </template>
+
             <div class="modal-row">
               <label>备注</label>
               <input v-model="createForm.remark" placeholder="可选，描述本次训练的用途" />
             </div>
           </div>
-          <div class="modal-foot">
+          <div class="drawer-footer training-drawer-footer">
             <button class="secondary-btn" @click="showCreateDialog = false">取消</button>
             <button class="primary-btn" :disabled="createLoading" @click="submitCreateJob">
               <Cpu v-if="!createLoading" :size="13" />
@@ -1096,6 +1327,188 @@ onMounted(async () => {
 
   padding: 0 30px 40px;
   min-height: 100%;
+}
+
+/* ---- v7 页面头 / 扁平页签 / 工具栏 ---- */
+.mm-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0 16px;
+}
+
+.mm-page-head h1 {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.mm-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.mm-page-meta i {
+  font-style: normal;
+  color: var(--c-text-3-ink);
+  opacity: 0.55;
+}
+
+.mm-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.mm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--c-separator);
+}
+
+.mm-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--c-text-3-ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.mm-tabs button:hover {
+  color: var(--c-text);
+}
+
+.mm-tabs button.active {
+  color: var(--c-text);
+  font-weight: 600;
+  border-bottom-color: var(--c-brand);
+}
+
+.mm-tabs button span {
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--c-border-2);
+  color: var(--c-text-3-ink);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-tabs button.active span {
+  background: var(--c-brand-mist);
+  color: var(--c-brand-hover);
+}
+
+.filter-bar.mm-toolbar {
+  gap: 10px;
+  padding: 0;
+  margin-bottom: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.filter-bar.mm-toolbar .mm-filter-select {
+  min-width: 148px;
+  padding: 7px 28px 7px 11px;
+  border: 1px solid var(--c-separator);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.filter-bar.mm-toolbar .mm-filter-select:focus {
+  border-color: var(--c-brand);
+}
+
+.mm-toolbar-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.mm-toolbar-info span {
+  opacity: 0.45;
+}
+
+.mm-table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--c-border-2);
+  color: var(--c-text-3-ink);
+  font-size: 12px;
+}
+
+/* 新建训练抽屉：沿用详情抽屉语法，右侧单工作面，不做居中弹窗 */
+.drawer-panel.training-drawer {
+  width: min(520px, 100vw);
+}
+
+.training-drawer .drawer-header {
+  align-items: flex-start;
+  padding: 18px 22px 15px;
+}
+
+.training-drawer .drawer-header h3 {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.training-drawer .drawer-header p {
+  max-width: 360px;
+  margin-top: 5px;
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.drawer-body.training-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 22px 14px;
+}
+
+.drawer-footer.training-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--c-border-2);
+}
+
+.training-drawer-overlay.drawer-overlay {
+  background: rgb(3 7 8 / 72%);
+  backdrop-filter: none;
 }
 
 .stat-icon {
@@ -1133,9 +1546,9 @@ onMounted(async () => {
   margin: -4px 0 4px;
   padding: 8px 12px;
   border-radius: var(--r-md);
-  border: 1px solid var(--c-warning);
-  background: var(--c-warning-bg);
-  color: var(--c-warning-ink);
+  border: 1px solid var(--c-border-2);
+  background: var(--c-border-2);
+  color: var(--c-text-2);
   font-size: 12px;
 }
 
@@ -1249,13 +1662,14 @@ onMounted(async () => {
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .data-table th {
-  padding: 10px 14px;
-  color: var(--c-text-3-ink);
-  font-size: 10px;
+  padding: 11px 14px;
+  color: var(--c-text-2);
+  font-size: 12px;
   font-weight: 600;
   text-align: left;
   background: var(--c-border-2);
@@ -1264,14 +1678,36 @@ onMounted(async () => {
 }
 
 .data-table td {
-  padding: 11px 14px;
+  padding: 13px 14px;
   color: var(--c-ink-1);
+  font-size: 13px;
   border-bottom: 1px solid var(--c-border-2);
   vertical-align: middle;
 }
 
 .data-table td:first-child {
-  color: var(--c-brand);
+  color: var(--c-text);
+}
+
+.model-version-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-version-cell strong {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.model-version-cell span {
+  color: var(--c-text-3-ink);
+  font-size: 11.5px;
+}
+
+.table-row-hover:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--c-brand);
 }
 
 .table-row-hover {
@@ -1302,25 +1738,36 @@ code {
 .family-badge {
   display: inline-block;
   font-weight: 600;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .f1-chip {
   display: inline-block;
-  padding: 2px 8px;
+  padding: 3px 8px;
   background: var(--c-brand-mist);
   border-radius: var(--r-sm);
   color: var(--c-brand-hover);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .status-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 3px 10px;
   border-radius: var(--r-pill);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
+}
+
+.status-badge::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
 }
 
 .status-success {
@@ -1742,42 +2189,49 @@ code {
   z-index: 50;
   display: grid;
   place-items: center;
-  background: var(--c-overlay);
-  backdrop-filter: blur(3px);
+  background: rgb(3 7 8 / 74%);
 }
 
 .modal {
-  width: min(500px, 92vw);
+  width: min(560px, 92vw);
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--c-separator);
   border-radius: var(--r-lg);
   background: var(--c-surface);
-  box-shadow: 0 24px 60px rgb(20 60 56 / 20%);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
 }
 
 .modal-head {
+  flex: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 16px 20px;
+  padding: 15px 22px 12px;
   border-bottom: 1px solid var(--c-border-2);
 }
 
 .modal-head strong {
   color: var(--c-text);
-  font-size: 14px;
+  font-size: 16px;
+  letter-spacing: 0.02em;
 }
 
 .modal-head p {
-  margin: 3px 0 0;
-  color: var(--c-text-3-ink);
-  font-size: 10px;
+  margin: 4px 0 0;
+  color: var(--c-text-2);
+  font-size: 12px;
 }
 
 .modal-body {
-  padding: 16px 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 13px 22px 6px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 
 .modal-row {
@@ -1787,21 +2241,22 @@ code {
 }
 
 .modal-row label {
-  color: var(--c-ink-2);
-  font-size: 10px;
+  color: var(--c-text-2);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .modal-row input,
 .modal-row select {
   width: 100%;
-  padding: 9px 12px;
-  color: var(--c-ink-1);
+  padding: 8px 11px;
+  color: var(--c-text);
   border: 1px solid var(--c-separator);
   border-radius: var(--r-sm);
   outline: none;
   background: var(--c-border-2);
-  font-size: 12px;
+  font-size: 13px;
   transition: border-color 0.2s;
 }
 
@@ -1816,11 +2271,87 @@ code {
   gap: 10px;
 }
 
+.modal-row.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.job-export-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border-2);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 1.5%);
+}
+
+.modal-row .job-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.modal-row .job-check input[type='checkbox'] {
+  appearance: none;
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 1px solid #3b4848;
+  border-radius: 3px;
+  background: #12191a;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.modal-row .job-check input[type='checkbox']:hover {
+  border-color: var(--c-brand);
+}
+
+.modal-row .job-check input[type='checkbox']:checked {
+  background: var(--c-brand);
+  border-color: var(--c-brand);
+}
+
+.modal-row .job-check input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid #06110f;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.job-form-hint {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--c-border-2);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--c-text-3-ink);
+}
+
 .modal-foot {
+  flex: none;
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  padding: 14px 20px;
+  padding: 10px 22px 12px;
   border-top: 1px solid var(--c-border-2);
 }
 

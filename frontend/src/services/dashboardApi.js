@@ -306,28 +306,70 @@ const dashboardApi = {
     })
   },
   getTasks: async (params = {}) => {
-    requireBackend('巡检任务')
-    const data = await request(`/tasks${withQuery(params)}`)
-    const normalized = normalizePaged(data, fallback('tasks'))
-    return {
-      list: normalized.records,
-      total: normalized.total,
-      page: normalized.page,
-      size: normalized.size,
-      pages: normalized.pages,
+    if (USE_BACKEND) {
+      const data = await request(`/tasks${withQuery(params)}`)
+      const normalized = normalizePaged(data, fallback('tasks'))
+      return {
+        list: normalized.records,
+        total: normalized.total,
+        page: normalized.page,
+        size: normalized.size,
+        pages: normalized.pages,
+      }
     }
+    // mock 兜底：与后端 TaskDto 关键字段对齐（taskCode/code、状态、执行人等）
+    const all = (mock.seed.SEED_BASE.tasks ?? []).map((t, idx) => {
+      const code = t.taskCode ?? t.code ?? `TK-${String(t.id ?? idx + 1).padStart(3, '0')}`
+      return { ...t, taskCode: code, code, title: t.title ?? t.name, status: t.status ?? '待处理' }
+    })
+    const keyword = String(params.keyword ?? '').trim().toLowerCase()
+    const status = String(params.status ?? '').trim()
+    const filtered = all.filter((t) => {
+      if (status && t.status !== status) return false
+      if (!keyword) return true
+      return [t.taskCode, t.name, t.title, t.owner, t.hazardCode]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(keyword))
+    })
+    const page = Math.max(1, Number(params.page ?? 1) || 1)
+    const size = Math.min(200, Math.max(1, Number(params.size ?? params.pageSize ?? 20) || 20))
+    const start = (page - 1) * size
+    const list = filtered.slice(start, start + size)
+    return response({
+      list,
+      records: list,
+      total: filtered.length,
+      page,
+      size,
+      pages: Math.max(1, Math.ceil(filtered.length / size) || 1),
+    })
   },
   /** 巡检任务状态分布（全量口径，指标带专用；分页数组统计会在任务变多时显示错数）。 */
   getTaskStats: async () => {
-    requireBackend('巡检任务统计')
-    const data = await request('/tasks/stats')
-    return {
-      total: Number(data?.total ?? 0),
-      pending: Number(data?.pending ?? 0),
-      inProgress: Number(data?.inProgress ?? 0),
-      done: Number(data?.done ?? 0),
-      byStatus: data?.byStatus ?? {},
+    if (USE_BACKEND) {
+      const data = await request('/tasks/stats')
+      return {
+        total: Number(data?.total ?? 0),
+        pending: Number(data?.pending ?? 0),
+        inProgress: Number(data?.inProgress ?? 0),
+        done: Number(data?.done ?? 0),
+        byStatus: data?.byStatus ?? {},
+      }
     }
+    // mock 兜底：统计口径与后端 TaskService.statusStats() 保持一致
+    const tasks = mock.seed.SEED_BASE.tasks ?? []
+    const byStatus = {}
+    let pending = 0
+    let inProgress = 0
+    let done = 0
+    for (const task of tasks) {
+      const status = String(task.status ?? '未知')
+      byStatus[status] = (byStatus[status] ?? 0) + 1
+      if (status.includes('待') || status === 'PENDING') pending += 1
+      else if (status.includes('执行') || status.includes('进行') || status === 'IN_PROGRESS') inProgress += 1
+      else if (status.includes('完成') || status === 'DONE') done += 1
+    }
+    return response({ total: tasks.length, pending, inProgress, done, byStatus })
   },
   getTaskDetail: async (id) => {
     requireBackend('任务详情')
@@ -527,6 +569,12 @@ const dashboardApi = {
       hazardCode: e.hazardCode,
       time: e.startedAt ? formatDateTimeText(e.startedAt, undefined, '') : '',
       resultSummary: e.resultSummary,
+      eventCode: e.eventCode,
+      status: e.status,
+      stepName: e.stepName,
+      commander: e.commander,
+      startedAt: e.startedAt,
+      closedAt: e.closedAt,
     }))
     return { incidents }
   },
@@ -1457,6 +1505,20 @@ const dashboardApi = {
     return normalizePaged(await response(mock.system.modelsListMock))
   },
 
+  /** 规则引擎：规则列表（需 rules:view）。 */
+  listRules: async (params = {}) => {
+    if (USE_BACKEND) {
+      return normalizePaged(await request(`/rules${withQuery(params)}`))
+    }
+    return response({ records: [], items: [], list: [], total: 0, page: 1, size: 20, pages: 1 })
+  },
+
+  /** 规则引擎：启停规则（需 rules:edit）。 */
+  toggleRule: async (id) => {
+    requireBackend('切换规则状态')
+    return request(`/rules/${id}/toggle`, { method: 'PUT' })
+  },
+
   /**
    * @param {string|number} versionId
    */
@@ -1513,6 +1575,19 @@ const dashboardApi = {
     if (USE_BACKEND) {
       return request(`/ai/models/training-jobs/${id}/stop`, {
         method: 'POST',
+      })
+    }
+    return response(mock.empty.ok)
+  },
+
+  /**
+   * 删除训练任务（后端会终止运行中的训练子进程并移除任务记录）
+   * @param {string|number} id
+   */
+  deleteTrainingJob: async (id) => {
+    if (USE_BACKEND) {
+      return request(`/ai/models/training-jobs/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
       })
     }
     return response(mock.empty.ok)
@@ -2306,7 +2381,7 @@ const dashboardApi = {
     if (USE_BACKEND) {
       return request('/profile', { method: 'PUT', body: JSON.stringify(payload) })
     }
-    return response({ ok: true, data: payload, updatedAt: new Date().toISOString() })
+    return response({ profile: { ...payload }, username: payload?.username, updatedAt: new Date().toISOString() })
   },
   changeMyPassword: async (payload) => {
     if (USE_BACKEND) {
@@ -2654,9 +2729,17 @@ function withMockLayer(fn) {
 }
 
 // 对外 API 出口：保持原有导出名/形态，调用方（144 个 USE_BACKEND 分支、各页面）零改动。
+// 纯同步工具方法：mock 模式下不能包成 Promise，否则页面同步调用（如 .map / 数组处理）会报错
+const SYNC_MEMBERS = new Set([
+  'computeAvailableTriggers',
+  'getStateMachineGraph',
+  'attachAiScores',
+  'attachAiDeviceHealth',
+])
 const dashboardApiWithMock = {}
 for (const [name, member] of Object.entries(dashboardApi)) {
-  dashboardApiWithMock[name] = typeof member === 'function' ? withMockLayer(member) : member
+  dashboardApiWithMock[name] =
+    typeof member === 'function' && !SYNC_MEMBERS.has(name) ? withMockLayer(member) : member
 }
 
 export { dashboardApiWithMock as dashboardApi }

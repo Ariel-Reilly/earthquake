@@ -17,9 +17,11 @@ public class RuleExecutionLog {
   @Column
   private Boolean triggered;
 
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
   @Column(name = "input_data", columnDefinition = "JSON")
   private String inputData;
 
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
   @Column(columnDefinition = "JSON")
   private String result;
 

@@ -416,6 +416,96 @@ public class AiServiceClient {
   }
 
   // ============================================================ //
+  // 真实重训任务（代理 Python /api/ai/drift/retrain 生命周期）
+  // ============================================================ //
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> listRetrainJobs(int limit) {
+    requireEnabled();
+    try {
+      return restClient.get()
+          .uri("/drift/retrain?limit={limit}", limit)
+          .retrieve()
+          .body(Map.class);
+    } catch (Exception e) {
+      log.warn("AI /drift/retrain 列表调用失败: {}", e.getMessage());
+      throw new AiUnavailableException("训练任务列表不可用: " + e.getMessage());
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> createRetrainJob(Map<String, Object> payload) {
+    requireEnabled();
+    try {
+      return restClient.post()
+          .uri("/drift/retrain")
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(payload)
+          .retrieve()
+          .body(Map.class);
+    } catch (Exception e) {
+      log.warn("AI /drift/retrain 创建失败: {}", e.getMessage());
+      throw new AiUnavailableException("训练任务服务不可用: " + e.getMessage());
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> getRetrainJob(String jobId) {
+    requireEnabled();
+    try {
+      return restClient.get()
+          .uri("/drift/retrain/{jobId}", jobId)
+          .retrieve()
+          .body(Map.class);
+    } catch (Exception e) {
+      log.warn("AI /drift/retrain/{} 查询失败: {}", jobId, e.getMessage());
+      return null;
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> startRetrainJob(String jobId) {
+    requireEnabled();
+    try {
+      return restClient.post()
+          .uri("/drift/retrain/{jobId}/start", jobId)
+          .retrieve()
+          .body(Map.class);
+    } catch (Exception e) {
+      log.warn("AI /drift/retrain/{}/start 失败: {}", jobId, e.getMessage());
+      throw new AiUnavailableException("启动训练任务失败: " + e.getMessage());
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> pauseRetrainJob(String jobId) {
+    requireEnabled();
+    try {
+      return restClient.post()
+          .uri("/drift/retrain/{jobId}/pause", jobId)
+          .retrieve()
+          .body(Map.class);
+    } catch (Exception e) {
+      log.warn("AI /drift/retrain/{}/pause 失败: {}", jobId, e.getMessage());
+      throw new AiUnavailableException("停止训练任务失败: " + e.getMessage());
+    }
+  }
+
+  public boolean deleteRetrainJob(String jobId) {
+    requireEnabled();
+    try {
+      restClient.delete()
+          .uri("/drift/retrain/{jobId}", jobId)
+          .retrieve()
+          .toBodilessEntity();
+      return true;
+    } catch (Exception e) {
+      log.warn("AI /drift/retrain/{} 删除失败: {}", jobId, e.getMessage());
+      return false;
+    }
+  }
+
+  // ============================================================ //
   // ============================================================ //
 
   /**

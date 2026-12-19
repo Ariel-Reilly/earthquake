@@ -42,12 +42,16 @@ public class UserProfileController {
         return ApiResponse.success(userProfileService.getProfile(auth.getName()));
     }
 
-    /** 更新资料。 */
+    /**
+     * 更新资料。全平台采用实名认证：用户名（登录账号）、姓名（实名信息）、
+     * 部门与角色均不可在个人中心修改，仅允许修改手机号、邮箱、头像。
+     * 服务层会忽略 payload 中的 username / name / department / role / avatar 以外字段。
+     */
     @PutMapping
     @PreAuthorize("hasAuthority('profile:edit')")
     public ApiResponse<UserProfileDto> update(Authentication auth,
                                               @RequestBody Map<String, Object> payload) {
-        return ApiResponse.success(userProfileService.updateProfile(auth.getName(), payload));
+        return ApiResponse.success("资料已保存", userProfileService.updateProfile(auth.getName(), payload));
     }
 
     /** 修改密码。 */

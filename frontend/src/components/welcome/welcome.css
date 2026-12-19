@@ -1,0 +1,1455 @@
+.dg-welcome {
+  --bg: #05080a;
+  --ink: #f4faf7;
+  --acc: #6cc283;
+  --ink3: #8b9e97;
+  --mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  --sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --imgf: brightness(1) saturate(0.9) contrast(1.04);
+}
+.dg-welcome,
+.dg-welcome * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+.dg-welcome {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  height: 100vh;
+}
+.dg-welcome #stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+/* ---------- 全屏影像 ---------- */
+.dg-welcome #zoom {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  transition: transform 0.95s cubic-bezier(0.16, 0.86, 0.2, 1);
+}
+.dg-welcome #photo {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  transform: scale(1.16);
+}
+.dg-welcome #photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: var(--imgf);
+}
+/* 近景层：高速俯冲中途切进来，自己继续飞 2.9s 才落定，像一段航拍镜头而不是换图 */
+.dg-welcome #near {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.34s cubic-bezier(0.4, 0, 0.4, 1);
+  will-change: opacity;
+}
+.dg-welcome #near img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: var(--imgf);
+  will-change: transform;
+  transform: scale(1.03) translate(0.5%, 0.7%);
+  transform-origin: 50% 50%;
+  transition: transform 2.5s cubic-bezier(0.16, 0.7, 0.2, 1);
+}
+.dg-welcome #stage.fo #near img {
+  transform: scale(1.16) translate(0, 0);
+  animation: dgw-drift 14s ease-in-out 2.5s infinite alternate;
+}
+.dg-welcome #near video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+  filter: var(--imgf);
+  transform: scale(1.03) translate(0.5%, 0.7%);
+  transform-origin: 50% 50%;
+  transition: transform 2.5s cubic-bezier(0.16, 0.7, 0.2, 1);
+}
+.dg-welcome #near.vid img {
+  display: none;
+}
+.dg-welcome #near.vid video {
+  display: block;
+}
+.dg-welcome #stage.fo #near video {
+  transform: scale(1.16) translate(0, 0);
+}
+@keyframes dgw-drift {
+  from {
+    transform: scale(1.16) translate(0, 0);
+  }
+  to {
+    transform: scale(1.26) translate(-1.4%, -1.6%);
+  }
+}
+.dg-welcome #grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      100deg,
+      rgba(4, 9, 13, 0.94) 0%,
+      rgba(4, 9, 13, 0.7) 26%,
+      rgba(4, 9, 13, 0.22) 46%,
+      rgba(4, 9, 13, 0) 62%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(4, 9, 13, 0.96) 0%,
+      rgba(4, 9, 13, 0.6) 17%,
+      rgba(4, 9, 13, 0.1) 32%,
+      rgba(4, 9, 13, 0) 44%
+    ),
+    linear-gradient(180deg, rgba(4, 9, 13, 0.6) 0%, rgba(4, 9, 13, 0.12) 13%, rgba(4, 9, 13, 0) 25%);
+}
+/* 光色：冷蓝晨霭 → 青绿 → 暖金，只换色相不改明度，避免越叠越黑 */
+.dg-welcome #tone {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: color;
+  opacity: 0.3;
+  transition: background-color 2.6s ease-in-out;
+  background-color: #1c4c80;
+}
+.dg-welcome #sun {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: radial-gradient(
+    46% 46% at 80% 18%,
+    rgba(242, 178, 51, 0.62),
+    rgba(242, 178, 51, 0.2) 46%,
+    rgba(242, 178, 51, 0) 72%
+  );
+}
+.dg-welcome #grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.055;
+  background:
+    linear-gradient(90deg, rgba(108, 194, 131, 0.42) 1px, transparent 1px) 0 0/120px 120px,
+    linear-gradient(0deg, rgba(108, 194, 131, 0.42) 1px, transparent 1px) 0 0/120px 120px;
+}
+.dg-welcome #sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  top: -4%;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(108, 194, 131, 0.9), transparent);
+  box-shadow: 0 0 24px 3px rgba(108, 194, 131, 0.35);
+}
+.dg-welcome #corners i {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(108, 194, 131, 0.22);
+}
+.dg-welcome #corners i:nth-child(1) {
+  left: 16px;
+  top: 84px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.dg-welcome #corners i:nth-child(2) {
+  right: 16px;
+  top: 84px;
+  border-left: 0;
+  border-bottom: 0;
+}
+.dg-welcome #corners i:nth-child(3) {
+  left: 16px;
+  bottom: 58px;
+  border-right: 0;
+  border-top: 0;
+}
+.dg-welcome #corners i:nth-child(4) {
+  right: 16px;
+  bottom: 58px;
+  border-left: 0;
+  border-top: 0;
+}
+/* ---------- 顶栏 ---------- */
+.dg-welcome #bar {
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  top: 0;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  border-bottom: 1px solid rgba(244, 250, 247, 0.12);
+  z-index: 60;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 10, 0.86),
+    rgba(5, 8, 10, 0.34) 58%,
+    rgba(5, 8, 10, 0)
+  );
+}
+.dg-welcome .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dg-welcome .brand svg {
+  width: 19px;
+  height: 19px;
+  color: var(--acc);
+}
+.dg-welcome .brand b {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-shadow:
+    1px 1px 0 #0e2418,
+    2px 2px 0 #07130d,
+    0 0 18px rgba(108, 194, 131, 0.3);
+}
+.dg-welcome .brand .subname {
+  font: 500 10.5px/1.2 inherit;
+  letter-spacing: 0.09em;
+  color: #a3b6ae;
+  padding-left: 11px;
+  border-left: 1px solid rgba(244, 250, 247, 0.14);
+  max-width: max-content;
+}
+.dg-welcome .brand .clock {
+  display: none;
+}
+.dg-welcome #readout {
+  display: none;
+}
+/* 顶栏导航：右上只留当前栏目与系统入口，不再重复品牌 */
+.dg-welcome #nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font: 400 13px/1 var(--sans);
+  letter-spacing: 0.01em;
+  color: #9db3aa;
+}
+.dg-welcome #nav .cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #f2faf6;
+  font-weight: 500;
+  text-shadow: 0 1px 10px rgba(2, 8, 6, 0.75);
+}
+.dg-welcome #nav .cur:before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow: 0 0 10px rgba(108, 194, 131, 0.95);
+}
+.dg-welcome #readout .idx {
+  font: 700 11.5px/1 var(--mono);
+  color: var(--acc);
+  letter-spacing: 0.18em;
+  text-shadow: 0 0 12px rgba(108, 194, 131, 0.7);
+}
+.dg-welcome #readout .ttl {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e8f3ee;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-welcome #portal {
+  font: 700 12.5px/1 var(--sans);
+  letter-spacing: 0.02em;
+  color: #fff;
+  white-space: nowrap;
+  padding: 10px 17px;
+  border-radius: 8px;
+  border: 1px solid rgba(108, 194, 131, 0.9);
+  background: var(--dg-green-500, #2c7a3f);
+  box-shadow:
+    0 8px 20px rgba(108, 194, 131, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition:
+    background 0.25s,
+    box-shadow 0.25s,
+    transform 0.2s;
+}
+.dg-welcome #portal:hover {
+  background: var(--dg-green-600, #23603a);
+  transform: translateY(-1px);
+  box-shadow:
+    0 12px 26px rgba(108, 194, 131, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+/* ---------- 底部流程轴 ---------- */
+.dg-welcome #flow {
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  bottom: 34px;
+  z-index: 47;
+  opacity: 0;
+  transform: translateY(10px);
+}
+.dg-welcome #flow .fl-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 9.5px/1 var(--mono);
+  letter-spacing: 0.26em;
+  color: #8ba49b;
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(244, 250, 247, 0.09);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.dg-welcome #flow ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 12px;
+}
+.dg-welcome #flow li {
+  padding-right: clamp(16px, 2.4vw, 34px);
+}
+.dg-welcome #flow .hd {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.dg-welcome #flow .hd i {
+  font: 700 10px/1 var(--mono);
+  font-style: normal;
+  letter-spacing: 0.22em;
+  color: #6cc283;
+  text-shadow: 0 0 12px rgba(108, 194, 131, 0.5);
+}
+.dg-welcome #flow .hd em {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(108, 194, 131, 0.42), rgba(108, 194, 131, 0.08));
+}
+.dg-welcome #flow .hd .ch {
+  font: 400 12px/1 var(--mono);
+  color: rgba(108, 194, 131, 0.6);
+  margin-left: -3px;
+}
+.dg-welcome #flow h4 {
+  margin-top: 9px;
+  font-size: clamp(15px, 1.12vw, 18px);
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+.dg-welcome #flow p {
+  margin-top: 5px;
+  font: 500 clamp(10px, 0.76vw, 11.5px)/1.4 var(--sans);
+  color: #a6bab2;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+/* 与左侧标题区同时入场，四段按同一节奏依次亮起、连线自左向右抽出 */
+.dg-welcome #flow .fl-h,
+.dg-welcome #flow li {
+  opacity: 0;
+  transform: translateY(9px);
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 0.8, 0.28, 1),
+    transform 0.9s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+.dg-welcome #flow .fl-h {
+  transition-delay: 0.05s;
+}
+.dg-welcome #flow li:nth-child(1) {
+  transition-delay: 0.18s;
+}
+.dg-welcome #flow li:nth-child(2) {
+  transition-delay: 0.3s;
+}
+.dg-welcome #flow li:nth-child(3) {
+  transition-delay: 0.42s;
+}
+.dg-welcome #flow li:nth-child(4) {
+  transition-delay: 0.54s;
+}
+.dg-welcome #flow.on .fl-h,
+.dg-welcome #flow.on li {
+  opacity: 1;
+  transform: none;
+}
+.dg-welcome #flow .hd em {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.85s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+.dg-welcome #flow.on li:nth-child(1) em {
+  transform: scaleX(1);
+  transition-delay: 0.32s;
+}
+.dg-welcome #flow.on li:nth-child(2) em {
+  transform: scaleX(1);
+  transition-delay: 0.44s;
+}
+.dg-welcome #flow.on li:nth-child(3) em {
+  transform: scaleX(1);
+  transition-delay: 0.56s;
+}
+.dg-welcome #flow.on li:nth-child(4) em {
+  transform: scaleX(1);
+  transition-delay: 0.68s;
+}
+.dg-welcome #stage.fo #flow {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+/* ---------- 经度标尺 ---------- */
+.dg-welcome #rnote {
+  position: absolute;
+  right: 44px;
+  top: 96px;
+  z-index: 50;
+  font: 500 9px/1 var(--mono);
+  letter-spacing: 0.16em;
+  color: #8fa39b;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.dg-welcome #ruler {
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  top: 66px;
+  height: 26px;
+  z-index: 50;
+  overflow: hidden;
+}
+.dg-welcome #ruler .major,
+.dg-welcome #ruler .minor {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  background: rgba(244, 250, 247, 0.15);
+}
+.dg-welcome #ruler .major {
+  height: 9px;
+  background: rgba(244, 250, 247, 0.26);
+}
+.dg-welcome #ruler .minor {
+  height: 4px;
+}
+.dg-welcome #ruler .lab {
+  position: absolute;
+  top: 1px;
+  font: 400 9px/1 var(--mono);
+  color: #7d8f88;
+  letter-spacing: 0.1em;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+/* ---------- 简介（文字直接落在影像上，不做黑色面板） ---------- */
+.dg-welcome #intro {
+  position: absolute;
+  left: 4.5%;
+  top: 15.5%;
+  width: clamp(300px, 30vw, 520px);
+  z-index: 40;
+  opacity: 0;
+  transform: translateY(14px);
+}
+/* 极软的暗场托底，没有矩形容器边界，只为压住影像亮部让文字落得住 */
+.dg-welcome #intro:before {
+  content: '';
+  position: absolute;
+  left: -14%;
+  top: -22%;
+  width: 142%;
+  height: 148%;
+  z-index: -1;
+  background: radial-gradient(
+    52% 50% at 40% 48%,
+    rgba(4, 10, 9, 0.66),
+    rgba(4, 10, 9, 0.34) 48%,
+    rgba(4, 10, 9, 0) 78%
+  );
+}
+.dg-welcome #intro .no {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.3em;
+  color: #a7c4b8;
+}
+.dg-welcome #intro .no b {
+  font: 700 10px/1 var(--mono);
+  color: var(--acc);
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 12px rgba(108, 194, 131, 0.6);
+}
+.dg-welcome #intro .no span {
+  color: #9db0a8;
+}
+.dg-welcome #intro h2,
+.dg-welcome #intro h1 {
+  margin-top: 16px;
+  font-size: clamp(34px, 3.35vw, 52px);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow:
+    0 2px 2px rgba(0, 0, 0, 0.55),
+    0 14px 40px rgba(0, 0, 0, 0.72),
+    0 0 60px rgba(108, 194, 131, 0.16);
+}
+.dg-welcome #intro p {
+  margin-top: 16px;
+  font-size: clamp(13px, 1vw, 14.6px);
+  line-height: 1.76;
+  color: #cdddd6;
+  font-weight: 500;
+  max-width: min(100%, 472px);
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.95),
+    0 0 22px rgba(0, 0, 0, 0.8);
+}
+.dg-welcome #intro .met {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(18px, 2.4vw, 36px);
+  margin-top: 26px;
+}
+.dg-welcome #intro .met div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.dg-welcome #intro .met b {
+  font: 700 clamp(23px, 2vw, 29px)/1 var(--mono);
+  color: #fff;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.9),
+    0 0 24px rgba(108, 194, 131, 0.28);
+}
+.dg-welcome #intro .met b.t {
+  font: 700 14px/1.72 var(--mono);
+  letter-spacing: 0.1em;
+  color: #eef8f3;
+}
+.dg-welcome #intro .met span {
+  font: 500 9.5px/1 var(--mono);
+  letter-spacing: 0.18em;
+  color: #9db4ab;
+}
+/* ---------- 浮动注释 ---------- */
+.dg-welcome .co {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 45;
+  opacity: 0;
+}
+.dg-welcome .co .dot {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow:
+    0 0 0 3px rgba(108, 194, 131, 0.16),
+    0 0 16px rgba(108, 194, 131, 0.9);
+}
+.dg-welcome .co .dot:after {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(108, 194, 131, 0.45);
+  border-radius: 50%;
+  animation: dgw-ping 2.8s ease-out infinite;
+}
+@keyframes dgw-ping {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.dg-welcome .co .plate {
+  position: absolute;
+  top: 22px;
+  left: 16px;
+  width: clamp(238px, 19vw, 296px);
+  padding: 14px 16px 15px;
+  border: 1px solid rgba(244, 250, 247, 0.13);
+  border-left: 1px solid rgba(108, 194, 131, 0.6);
+  background: rgba(4, 9, 8, 0.58);
+  backdrop-filter: blur(8px) saturate(1.05);
+  -webkit-backdrop-filter: blur(8px) saturate(1.05);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+/* 运镜期间卸掉毛玻璃：四块 backdrop-filter 会让每帧重算模糊，切换时掉帧 */
+.dg-welcome #stage.fo .co .plate {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(4, 9, 8, 0.62);
+}
+.dg-welcome .co .plate:before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: -23px;
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(180deg, rgba(108, 194, 131, 0.7), rgba(108, 194, 131, 0.25));
+}
+.dg-welcome .co.flip .plate {
+  left: auto;
+  right: 16px;
+  border-left: 0;
+  border-right: 1px solid var(--acc);
+  text-align: right;
+}
+.dg-welcome .co.flip .plate:before {
+  left: auto;
+  right: 0;
+}
+.dg-welcome .co .no {
+  font: 600 9.5px/1 var(--mono);
+  color: #6cc283;
+  letter-spacing: 0.24em;
+  opacity: 0.9;
+}
+.dg-welcome .co .no b {
+  font-weight: 700;
+  margin-right: 7px;
+}
+.dg-welcome .co h3 {
+  margin-top: 10px;
+  font-size: clamp(19px, 1.42vw, 21px);
+  font-weight: 700;
+  line-height: 1.22;
+  color: #fff;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+.dg-welcome .co p {
+  margin-top: 9px;
+  font-size: clamp(12.5px, 0.92vw, 13.6px);
+  line-height: 1.66;
+  color: #c8d9d2;
+  font-weight: 500;
+}
+.dg-welcome .co .cta {
+  display: inline-block;
+  margin-top: 9px;
+  font: 600 9.5px/1 var(--mono);
+  letter-spacing: 0.16em;
+  color: #6cc283;
+  text-shadow: 0 0 12px rgba(108, 194, 131, 0.6);
+  border-bottom: 1px solid rgba(108, 194, 131, 0.35);
+  padding-bottom: 3px;
+  transition:
+    color 0.3s,
+    border-color 0.3s;
+}
+.dg-welcome .co:hover .cta {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.7);
+}
+.dg-welcome .co {
+  cursor: pointer;
+  pointer-events: none;
+  transition:
+    left 1.05s cubic-bezier(0.42, 0.01, 0.24, 1),
+    top 1.05s cubic-bezier(0.42, 0.01, 0.24, 1);
+}
+.dg-welcome .co.on {
+  pointer-events: auto;
+}
+.dg-welcome .co .dot {
+  transition:
+    transform 0.5s cubic-bezier(0.16, 0.86, 0.2, 1),
+    box-shadow 0.4s;
+}
+.dg-welcome .co:hover .dot {
+  transform: scale(1.55);
+  box-shadow:
+    0 0 0 4px rgba(108, 194, 131, 0.2),
+    0 0 26px rgba(108, 194, 131, 1);
+}
+/* ---------- 聚焦：无人机式快推 ---------- */
+.dg-welcome #veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 42;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  background: radial-gradient(74% 66% at 50% 50%, rgba(4, 9, 13, 0) 38%, rgba(4, 9, 13, 0.62) 100%);
+}
+.dg-welcome #stage.fo #veil {
+  opacity: 1;
+}
+.dg-welcome #stage.fo .co:not(.fo) {
+  opacity: 0 !important;
+}
+.dg-welcome #stage.fo .co.fo .plate {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.dg-welcome #stage.fo .co.fo .dot {
+  transform: scale(2.1);
+  box-shadow:
+    0 0 0 5px rgba(108, 194, 131, 0.18),
+    0 0 30px rgba(108, 194, 131, 1);
+}
+.dg-welcome #stage.fo .co.fo:after {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: -21px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(108, 194, 131, 0.5);
+  box-shadow:
+    0 0 22px rgba(108, 194, 131, 0.28),
+    inset 0 0 18px rgba(108, 194, 131, 0.22);
+}
+.dg-welcome #stage.fo #intro {
+  opacity: 0 !important;
+}
+.dg-welcome #stage.fo #end {
+  opacity: 0 !important;
+}
+.dg-welcome #stage.fo #tele {
+  opacity: 0.92;
+}
+.dg-welcome #stage.fo #bar {
+  opacity: 0.9;
+}
+.dg-welcome #focus {
+  position: absolute;
+  left: 4.5%;
+  top: 14%;
+  width: clamp(272px, 23vw, 364px);
+  z-index: 72;
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition:
+    opacity 0.7s ease 0.34s,
+    transform 0.8s cubic-bezier(0.22, 0.8, 0.28, 1) 0.34s;
+}
+.dg-welcome #focus:before {
+  content: '';
+  position: absolute;
+  left: -30px;
+  top: -24px;
+  right: -46px;
+  bottom: -20px;
+  z-index: -1;
+  background: radial-gradient(
+    104% 120% at 0% 46%,
+    rgba(4, 8, 10, 0.93),
+    rgba(4, 8, 10, 0.62) 46%,
+    rgba(4, 8, 10, 0) 74%
+  );
+}
+.dg-welcome #stage.fo #focus {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.dg-welcome #focus .fh {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(244, 250, 247, 0.32);
+}
+.dg-welcome #focus .fh b {
+  font: 700 24px/1 var(--mono);
+  color: var(--acc);
+  text-shadow:
+    0 0 3px rgba(108, 194, 131, 0.9),
+    0 0 18px rgba(108, 194, 131, 0.6);
+}
+.dg-welcome #focus .fh span {
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.32em;
+  color: #b3c4bd;
+}
+.dg-welcome #focus h3 {
+  margin-top: 12px;
+  font-size: clamp(18px, 1.6vw, 25px);
+  line-height: 1.3;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.01em;
+  text-shadow:
+    1px 1px 0 #1b2a26,
+    2px 2px 0 #131f1c,
+    3px 3px 0 #0c1513,
+    0 8px 22px rgba(0, 0, 0, 0.9),
+    0 0 34px rgba(108, 194, 131, 0.2);
+}
+.dg-welcome #focus p {
+  margin-top: 10px;
+  font-size: clamp(12px, 0.95vw, 13.8px);
+  line-height: 1.78;
+  color: #dce8e2;
+  font-weight: 500;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.98),
+    0 0 20px rgba(0, 0, 0, 0.7);
+}
+.dg-welcome #focus ul {
+  margin-top: 13px;
+  list-style: none;
+  border-top: 1px solid rgba(244, 250, 247, 0.14);
+}
+.dg-welcome #focus li {
+  padding: 8px 0 8px 0;
+  border-bottom: 1px solid rgba(244, 250, 247, 0.09);
+  font-size: clamp(11px, 0.86vw, 12.4px);
+  line-height: 1.62;
+  color: #b9cbc4;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+.dg-welcome #focus li b {
+  display: block;
+  color: #fff;
+  font-weight: 700;
+  font-size: clamp(11.5px, 0.9vw, 13px);
+  letter-spacing: 0.02em;
+  margin-bottom: 2px;
+}
+.dg-welcome #focus li b:before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 8px;
+  background: var(--acc);
+  box-shadow: 0 0 8px rgba(108, 194, 131, 0.9);
+  vertical-align: middle;
+  transform: translateY(-1px);
+}
+.dg-welcome #focus .fmono {
+  margin-top: 10px;
+  font: 600 9.5px/1.5 var(--mono);
+  letter-spacing: 0.16em;
+  color: #9fb4ac;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+.dg-welcome #focus .fm {
+  margin-top: 13px;
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(244, 250, 247, 0.16);
+  font: 500 9px/1 var(--mono);
+  color: #93a69f;
+  letter-spacing: 0.24em;
+}
+.dg-welcome #focus .fm b {
+  font: 700 11px/1 var(--mono);
+  color: #fff;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  margin-right: 12px;
+}
+.dg-welcome #fclose {
+  margin-top: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 15px;
+  border: 1px solid rgba(108, 194, 131, 0.42);
+  background: rgba(6, 14, 12, 0.6);
+  color: var(--acc);
+  cursor: pointer;
+  appearance: none;
+  border-radius: 0;
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.24em;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.dg-welcome #fclose:hover {
+  background: rgba(18, 42, 36, 0.9);
+  border-color: var(--acc);
+}
+.dg-welcome #fclose svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+/* ---------- 聚焦态：细目打散贴到影像上（乱中有序） ---------- */
+.dg-welcome .anl {
+  position: absolute;
+  inset: 0;
+  z-index: 71;
+  pointer-events: none;
+}
+.dg-welcome .anl .an {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.55s ease,
+    transform 0.75s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.dg-welcome #stage.fo .anl .an {
+  opacity: 1;
+  transform: none;
+}
+.dg-welcome .anl .an .dt {
+  position: absolute;
+  left: -3.5px;
+  top: -3.5px;
+  width: 7px;
+  height: 7px;
+  background: var(--acc);
+  box-shadow:
+    0 0 0 4px rgba(108, 194, 131, 0.13),
+    0 0 16px rgba(108, 194, 131, 0.95);
+}
+.dg-welcome .anl .an .dt:after {
+  content: '';
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 33px;
+  height: 33px;
+  border: 1px solid rgba(108, 194, 131, 0.35);
+  border-radius: 50%;
+  animation: dgw-ping 3.4s ease-out infinite;
+}
+.dg-welcome .anl .an .card {
+  position: absolute;
+  left: 15px;
+  top: 17px;
+  width: clamp(186px, 16.5vw, 248px);
+  padding: 9px 11px 10px;
+  border-left: 1px solid var(--acc);
+  background: rgba(3, 7, 6, 0.6);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+.dg-welcome .anl .an .card:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -17px;
+  width: 1px;
+  height: 17px;
+  background: linear-gradient(180deg, rgba(108, 194, 131, 0.9), rgba(108, 194, 131, 0.3));
+}
+.dg-welcome .anl .an.flip .card {
+  left: auto;
+  right: 15px;
+  border-left: 0;
+  border-right: 1px solid var(--acc);
+  text-align: right;
+}
+.dg-welcome .anl .an.flip .card:before {
+  left: auto;
+  right: 0;
+}
+.dg-welcome .anl .an.up .card {
+  top: auto;
+  bottom: 17px;
+}
+.dg-welcome .anl .an.up .card:before {
+  top: auto;
+  bottom: -17px;
+}
+.dg-welcome .anl .an .k {
+  display: block;
+  font: 600 9px/1 var(--mono);
+  letter-spacing: 0.2em;
+  color: var(--acc);
+}
+.dg-welcome .anl .an .v {
+  margin-top: 7px;
+  font-size: clamp(10.5px, 0.82vw, 12.2px);
+  line-height: 1.62;
+  color: #cfded8;
+  font-weight: 500;
+}
+.dg-welcome .anl .an .vmono {
+  font: 600 10px/1.6 var(--mono);
+  letter-spacing: 0.06em;
+  color: #dff0e8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dg-welcome #amon .card {
+  width: auto;
+}
+@media (min-width: 761px) {
+  .dg-welcome #focus ul,
+  .dg-welcome #focus .fmono {
+    display: none;
+  }
+}
+/* ---------- 尾屏标题（首页只保留主标题，不再重复大字品牌） ---------- */
+.dg-welcome #end {
+  display: none;
+}
+.dg-welcome #end.warm {
+  --glowc: rgba(255, 214, 158, 0.42);
+}
+.dg-welcome #end .t {
+  font-size: clamp(26px, 3.2vw, 46px);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fff;
+  text-shadow:
+    1px 1px 0 #25342f,
+    2px 2px 0 #202e2a,
+    3px 3px 0 #1b2824,
+    4px 4px 0 #16221f,
+    5px 5px 0 #121c1a,
+    6px 6px 0 #0e1715,
+    7px 7px 0 #0a1311,
+    8px 8px 0 #07100e,
+    9px 9px 0 #040a09,
+    10px 10px 0 #020605,
+    0 24px 48px rgba(0, 0, 0, 0.9),
+    0 0 70px var(--glowc);
+  -webkit-text-stroke: 0.5px rgba(230, 255, 246, 0.3);
+  transition: text-shadow 2.4s ease;
+}
+.dg-welcome #end .en {
+  margin-top: 12px;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.5em;
+  color: var(--acc);
+  text-shadow: 0 0 18px rgba(108, 194, 131, 0.8);
+}
+.dg-welcome #end .sub {
+  margin-top: 14px;
+  max-width: 480px;
+  font-size: clamp(12px, 0.95vw, 14px);
+  line-height: 1.72;
+  font-weight: 500;
+  color: #e4efe9;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.8);
+}
+.dg-welcome #end .sub b {
+  color: var(--acc);
+  font-weight: 700;
+  text-shadow: 0 0 16px rgba(108, 194, 131, 0.7);
+}
+/* ---------- 底部状态条（只在能力详情层出现） ---------- */
+.dg-welcome #tele {
+  position: absolute;
+  left: 44px;
+  right: 44px;
+  bottom: 24px;
+  display: none;
+  gap: 0;
+  z-index: 50;
+  border-top: 1px solid rgba(244, 250, 247, 0.14);
+  padding-top: 10px;
+}
+.dg-welcome #stage.fo #tele {
+  display: flex;
+}
+.dg-welcome #tele div {
+  flex: 1;
+  min-width: 0;
+}
+.dg-welcome #tele em {
+  display: block;
+  font: 500 9px/1 var(--mono);
+  color: #a2b6ae;
+  letter-spacing: 0.24em;
+  font-style: normal;
+}
+.dg-welcome #tele strong {
+  display: block;
+  margin-top: 6px;
+  font: 600 12.5px/1.3 var(--sans);
+  color: #fff;
+  letter-spacing: 0.02em;
+  text-shadow:
+    1px 1px 0 rgba(0, 0, 0, 0.95),
+    0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.dg-welcome #tele strong u {
+  text-decoration: none;
+  color: var(--acc);
+  text-shadow: 0 0 12px rgba(108, 194, 131, 0.6);
+}
+.dg-welcome #prog {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: rgba(244, 250, 247, 0.08);
+  z-index: 60;
+}
+.dg-welcome #prog i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--acc);
+  box-shadow: 0 0 12px rgba(108, 194, 131, 0.7);
+}
+/* 平台外层浮标（右下角「豆包 AI 生成」与顶部细工具栏）不进入画面 */
+.dg-welcome #miaoda-html-comment {
+  display: none !important;
+}
+/* ---------- 响应式 ---------- */
+/* 竖屏 / 近方窗口：注释改成不互压的布点，字号与留白同步收紧 */
+@media (max-aspect-ratio: 15/10) {
+  .dg-welcome #bar {
+    left: 28px;
+    right: 28px;
+    height: 58px;
+    gap: 16px;
+  }
+  .dg-welcome #ruler {
+    display: none;
+  }
+  .dg-welcome #corners {
+    display: none;
+  }
+  .dg-welcome #intro {
+    left: 5%;
+    top: 13%;
+    width: min(62%, 460px);
+  }
+  .dg-welcome #intro h2,
+  .dg-welcome #intro h1 {
+    font-size: clamp(26px, 3.4vw, 38px);
+  }
+  .dg-welcome #intro p {
+    font-size: 12px;
+    line-height: 1.72;
+  }
+  .dg-welcome #intro .met {
+    gap: 16px;
+    margin-top: 18px;
+  }
+  .dg-welcome #intro .met b {
+    font-size: 20px;
+  }
+  .dg-welcome #intro .met b.t {
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .dg-welcome #intro .met span {
+    font-size: 8.5px;
+    letter-spacing: 0.14em;
+  }
+  .dg-welcome .co .plate {
+    width: clamp(196px, 22vw, 240px);
+    padding: 10px 12px 11px;
+  }
+  .dg-welcome .co h3 {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .dg-welcome .co p {
+    font-size: 10.5px;
+    line-height: 1.58;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  .dg-welcome .co .no {
+    font-size: 8.5px;
+    letter-spacing: 0.2em;
+  }
+  .dg-welcome #end {
+    left: 5%;
+    bottom: 10%;
+  }
+  .dg-welcome #end .t {
+    font-size: clamp(28px, 3.4vw, 44px);
+    text-shadow:
+      1px 1px 0 #25342f,
+      2px 2px 0 #202e2a,
+      3px 3px 0 #1b2824,
+      4px 4px 0 #16221f,
+      5px 5px 0 #121c1a,
+      6px 6px 0 #0e1715,
+      0 16px 34px rgba(0, 0, 0, 0.9),
+      0 0 50px var(--glowc);
+  }
+  .dg-welcome #end .en {
+    margin-top: 10px;
+    letter-spacing: 0.38em;
+  }
+  .dg-welcome #tele {
+    left: 28px;
+    right: 28px;
+    bottom: 18px;
+  }
+  .dg-welcome #tele strong {
+    font-size: 11px;
+  }
+  .dg-welcome #focus {
+    left: 5%;
+    top: 16%;
+    width: min(50%, 330px);
+    max-height: 64%;
+    overflow-y: auto;
+  }
+  .dg-welcome #focus p {
+    font-size: 11.5px;
+  }
+  .dg-welcome #focus li {
+    font-size: 11px;
+    padding: 6px 0;
+  }
+  .dg-welcome #anno .an .card,
+  .dg-welcome #amonl .an .card {
+    width: clamp(164px, 17vw, 208px);
+  }
+  .dg-welcome #anno .an .v,
+  .dg-welcome #amonl .an .v {
+    font-size: 10.5px;
+    line-height: 1.56;
+  }
+}
+@media (max-width: 1180px) {
+  .dg-welcome .brand .subname {
+    max-width: 34vw;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .dg-welcome #bar {
+    gap: 16px;
+  }
+}
+/* 手机 / 极窄：注释只留编号与标题，段落隐藏，避免叠字 */
+@media (max-width: 760px) {
+  .dg-welcome #bar {
+    left: 16px;
+    right: 16px;
+    height: 54px;
+  }
+  .dg-welcome .brand .subname,
+  .dg-welcome .brand .clock {
+    display: none;
+  }
+  .dg-welcome #readout .ttl {
+    max-width: 44vw;
+    font-size: 12px;
+  }
+  .dg-welcome #nav {
+    display: none;
+  }
+  .dg-welcome #portal {
+    display: inline-flex;
+    margin-left: auto;
+    font-size: 11.5px;
+    padding: 9px 13px;
+  }
+  .dg-welcome #rnote {
+    display: none;
+  }
+  .dg-welcome #flow {
+    display: none;
+  }
+  .dg-welcome #intro {
+    left: 16px;
+    right: 16px;
+    top: 12%;
+    width: auto;
+  }
+  .dg-welcome #intro .no {
+    font-size: 9px;
+    letter-spacing: 0.24em;
+  }
+  .dg-welcome #intro h2,
+  .dg-welcome #intro h1 {
+    font-size: clamp(25px, 7vw, 31px);
+    line-height: 1.14;
+    margin-top: 12px;
+  }
+  .dg-welcome #intro p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 10.5px;
+    line-height: 1.62;
+    margin-top: 11px;
+  }
+  .dg-welcome #intro .met {
+    margin-top: 14px;
+    gap: 14px;
+  }
+  .dg-welcome #intro .met b {
+    font-size: 19px;
+  }
+  .dg-welcome #intro .met b.t {
+    font-size: 11px;
+    line-height: 1.8;
+  }
+  .dg-welcome #intro .met span {
+    font-size: 8px;
+    letter-spacing: 0.12em;
+  }
+  .dg-welcome .co .plate {
+    width: 148px;
+    padding: 6px 8px 7px;
+  }
+  .dg-welcome .co h3 {
+    font-size: 11px;
+  }
+  .dg-welcome .co p {
+    display: none;
+  }
+  .dg-welcome #end {
+    display: none;
+  }
+  .dg-welcome #tele {
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+  }
+  .dg-welcome #tele div:nth-child(2),
+  .dg-welcome #tele div:nth-child(4) {
+    display: none;
+  }
+  .dg-welcome #focus {
+    left: 16px;
+    right: 16px;
+    top: auto;
+    bottom: 14%;
+    width: auto;
+    max-height: 66%;
+    overflow-y: auto;
+    padding: 0 14px 6px;
+    border-left: 1px solid rgba(108, 194, 131, 0.5);
+    background: linear-gradient(180deg, rgba(4, 8, 10, 0.9), rgba(4, 8, 10, 0.74));
+  }
+  .dg-welcome #focus:before {
+    display: none;
+  }
+  .dg-welcome #anno,
+  .dg-welcome #amonl {
+    display: none;
+  }
+}
+/* 窄且偏竖的窗口：主介绍占满上部，品牌收尾块让位 */
+@media (max-width: 1100px) and (max-aspect-ratio: 13/10) {
+  .dg-welcome #end {
+    display: none;
+  }
+}
+/* 矮屏：压掉纵向装饰，保证首屏不裁字 */
+@media (max-height: 700px) {
+  .dg-welcome #end {
+    display: none;
+  }
+  .dg-welcome #intro {
+    top: 13%;
+  }
+  .dg-welcome #intro h2,
+  .dg-welcome #intro h1 {
+    font-size: clamp(30px, 3vw, 42px);
+  }
+  .dg-welcome #intro p {
+    margin-top: 12px;
+    font-size: 12.5px;
+    line-height: 1.66;
+  }
+  .dg-welcome #intro .met {
+    margin-top: 16px;
+  }
+}
+@media (max-height: 560px) {
+  .dg-welcome #intro {
+    top: 20%;
+  }
+  .dg-welcome #intro p {
+    font-size: 11.5px;
+    line-height: 1.6;
+  }
+  .dg-welcome .co .plate {
+    padding: 7px 9px;
+  }
+  .dg-welcome #end .stat {
+    margin-top: 12px;
+  }
+  .dg-welcome #tele {
+    padding-top: 7px;
+  }
+  .dg-welcome #tele strong {
+    margin-top: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-welcome .co .dot:after {
+    animation: none;
+  }
+}
+
+/* ---------- 接入应用后的外层约束 ---------- */
+.dg-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}

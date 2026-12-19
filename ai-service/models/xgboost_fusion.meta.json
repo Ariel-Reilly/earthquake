@@ -1,12 +1,18 @@
 {
-  "version": "3.0.0",
-  "objective": "reg:squarederror",
-  "output_type": "regression",
-  "trained_at": "2026-09-29T07:53:29.905974+00:00",
-  "n_samples": 8000,
-  "n_train": 6800,
-  "n_val": 1200,
+  "status": "trained",
+  "version": "1.5.0",
+  "objective": "binary:logistic",
+  "output_type": "classification",
+  "output_scale": "probability_x100",
+  "model_id": "xgboost-fusion-binary",
   "n_features": 7,
+  "trained_at": "2026-12-17T20:06:00.456973+00:00",
+  "samples_total": 1500,
+  "samples_train": 1200,
+  "samples_val": 300,
+  "pos_rate_train": 0.325,
+  "scale_pos_weight": 2.0769,
+  "best_iteration": 7,
   "feature_names": [
     "displacement_rate",
     "displacement_total",
@@ -25,33 +31,58 @@
     "earthquake_mag": 7.0,
     "site_grade": 5.0
   },
-  "device_weights": {
-    "displacement_rate": 0.25,
-    "displacement_total": 0.15,
-    "rainfall_24h": 0.2,
-    "rainfall_7d": 0.12,
-    "crack_width": 0.1,
-    "earthquake_mag": 0.1,
-    "site_grade": 0.08
+  "feature_importance": [
+    {
+      "feature": "earthquake_mag",
+      "importance": 232.5671
+    },
+    {
+      "feature": "site_grade",
+      "importance": 164.3465
+    },
+    {
+      "feature": "displacement_total",
+      "importance": 139.9932
+    },
+    {
+      "feature": "crack_width",
+      "importance": 92.3996
+    },
+    {
+      "feature": "displacement_rate",
+      "importance": 51.0931
+    },
+    {
+      "feature": "rainfall_24h",
+      "importance": 14.6159
+    },
+    {
+      "feature": "rainfall_7d",
+      "importance": 2.3663
+    }
+  ],
+  "train_metrics": {
+    "accuracy": 0.9975,
+    "precision": 0.9924,
+    "recall": 1.0,
+    "f1": 0.9962,
+    "logloss": 0.0652
   },
-  "best_iteration": 599,
-  "best_score": 0.957973073883485,
-  "feature_importance": {
-    "displacement_rate": 1414.58203125,
-    "displacement_total": 265.30181884765625,
-    "rainfall_24h": 1318.1834716796875,
-    "rainfall_7d": 393.20623779296875,
-    "crack_width": 524.00341796875,
-    "earthquake_mag": 188.73097229003906,
-    "site_grade": 90.01112365722656
-  },
-  "feature_importance_type": "gain",
   "val_metrics": {
-    "mae": 0.7345201373100281,
-    "rmse": 0.957973062992096,
-    "level_agreement": 0.9766666666666667,
-    "eval_dataset": "synthetic",
-    "eval_seed": 42
+    "accuracy": 0.99,
+    "precision": 0.9806,
+    "recall": 0.9902,
+    "f1": 0.9854,
+    "logloss": 0.0802
   },
-  "meta_backfilled_at": "2026-11-06T18:06:29.690806+08:00"
+  "model_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\xgboost_fusion.json",
+  "archive_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\history\\xgboost_fusion-20261217-200600.json",
+  "training_seconds": 1.06,
+  "dataset": {
+    "real_samples": 0,
+    "skipped_no_features": 174,
+    "synthetic_samples": 1500,
+    "synthetic_ratio": 1.0,
+    "allow_synthetic": true
+  }
 }

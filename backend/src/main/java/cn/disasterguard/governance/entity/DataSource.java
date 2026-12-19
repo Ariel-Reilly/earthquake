@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * 数据源注册表实体，对应 {@code data_source} 表。
@@ -39,7 +41,8 @@ public class DataSource {
   @Column(name = "auth_type")
   private String authType;
 
-  /** 认证配置（JSONB）。不对外输出，避免泄露密钥。 */
+  /** 认证配置（JSONB）。不对外输出，避免泄露密钥。须显式声明 JSON 绑定类型，否则 PG 报 varchar → jsonb 类型不匹配。 */
+  @JdbcTypeCode(SqlTypes.JSON)
   @Column(name = "auth_config", columnDefinition = "jsonb")
   private String authConfig;
 

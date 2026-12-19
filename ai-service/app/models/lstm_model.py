@@ -31,16 +31,20 @@ class LstmForecaster:
         self.model_loaded = False
         self.norm_mean = 0.0
         self.norm_std = 1.0
+        self.output_steps = 7
         self._load()
 
     def _load(self) -> None:
-        # 加载归一化参数（由 scripts/download_models.py 训练时保存）
+        # 加载归一化与结构参数（由 train_lstm_displacement.py 训练时保存）
         norm_path = MODELS_DIR / "lstm_displacement.norm.json"
         if norm_path.exists():
             try:
                 norm_data = json.loads(norm_path.read_text(encoding="utf-8"))
                 self.norm_mean = float(norm_data.get("mean", 0.0))
                 self.norm_std = float(norm_data.get("std", 1.0))
+                self.input_size = int(norm_data.get("input_size", self.input_size))
+                self.output_steps = int(norm_data.get("output_steps", 7))
+                self.hidden_size = int(norm_data.get("hidden_size", self.hidden_size))
             except Exception:
                 pass
 
@@ -62,7 +66,7 @@ class LstmForecaster:
                     out, _ = self.lstm(x)
                     return self.fc(out[:, -1, :])
 
-            self.model = TinyLSTM(1, self.hidden_size, output_size=7)
+            self.model = TinyLSTM(1, self.hidden_size, output_size=self.output_steps)
             state = torch.load(str(self.model_path), map_location="cpu", weights_only=True)
             self.model.load_state_dict(state)
             self.model.eval()

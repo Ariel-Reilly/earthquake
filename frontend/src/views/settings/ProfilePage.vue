@@ -1,27 +1,30 @@
 <script setup>
 /**
- * 个人中心（三合一统一页面）。
- * 左侧分类导航 + 右侧内容区布局，整合 6 个分类：
+ * 个人中心（统一页面）。
+ * 左侧分类导航 + 右侧内容区，整合 6 个分类：
  * 1. 基本资料 — ProfileInfo 组件
  * 2. 账号安全 — PasswordChange 组件（密码修改）
  * 3. 通知偏好 — NotificationPreference 组件
  * 4. 显示设置 — ThemeLanguage 组件（主题/语言/界面密度）
  * 5. 帮助反馈 — 版本信息、帮助中心入口、意见反馈
  * 6. 服务状态 — 各服务连接状态展示（只读）
+ *
+ * 版式：v8 扁平连续工作面（.v7page），细线分隔，不使用卡片嵌套。
  */
 import { computed, onMounted, ref } from 'vue'
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import { useRouter } from 'vue-router'
 import {
   Bell,
+  BookOpen,
   HelpCircle,
   KeyRound,
   LogOut,
+  MessageSquare,
   Monitor,
   Server,
   ShieldCheck,
   User,
-  UserCircle,
 } from 'lucide-vue-next'
 import ProfileInfo from '../../components/profile/ProfileInfo.vue'
 import PasswordChange from '../../components/profile/PasswordChange.vue'
@@ -36,9 +39,37 @@ const confirmDialogRef = ref(null)
 defineProps({ searchTerm: { type: String, default: '' }, userRole: { type: String, default: 'admin' } })
 
 const router = useRouter()
-const user = computed(() => getAuthUser() ?? { name: '李晨曦', role: 'admin', email: 'admin@disasterguard.cn' })
-const roleLabel = computed(() => getRoleLabel(user.value.role))
-const avatarLetter = computed(() => (user.value.name || '?').charAt(0).toUpperCase())
+const authUser = getAuthUser() ?? {}
+
+// 侧栏用户信息：先用会话缓存兜底，再用 /api/profile 的真实资料刷新
+// （登录会话里只有 username/role/name=username，真实姓名、邮箱、部门要读个人资料接口）
+const profile = ref({
+  username: authUser.username || authUser.name || '',
+  name: authUser.name || '',
+  role: authUser.role || '',
+  email: authUser.email || '',
+  department: authUser.department || '',
+  avatar: authUser.avatar || '',
+})
+
+async function loadSummary() {
+  try {
+    const data = await dashboardApi.getProfile()
+    if (data && typeof data === 'object') profile.value = { ...profile.value, ...data }
+  } catch {
+    /* 离线：保留会话缓存 */
+  }
+}
+
+function onProfileSaved(payload) {
+  if (payload && typeof payload === 'object') profile.value = { ...profile.value, ...payload }
+}
+
+const displayName = computed(() => profile.value.name || profile.value.username || '用户')
+const displayInitial = computed(() => (displayName.value || '?').charAt(0).toUpperCase())
+const roleLabel = computed(() => getRoleLabel(profile.value.role || authUser.role || 'admin'))
+const avatarSrc = computed(() => profile.value.avatar || '')
+const displayEmail = computed(() => profile.value.email || '未填写邮箱')
 
 // 当前激活的分类
 const activeTab = ref('profile')
@@ -123,7 +154,7 @@ async function runServiceCheck() {
     const services = Array.isArray(data?.services) ? data.services : []
     serviceStatus.value = services.map((s) => ({
       name: s?.name ?? '未知服务',
-      detail: [s?.version ? `版本 ${s.version}` : '', s?.latency != null ? `${s.latency} ms` : '']
+      detail: [s?.version ? `版本 ${s.version}` : '', s?.latency != null && s.latency >= 0 ? `${s.latency} ms` : '']
         .filter(Boolean).join(' · ') || '—',
       state: s?.state === 'UP' ? '正常' : (s?.state ?? '未知'),
       color: s?.state === 'UP' ? 'teal' : 'amber',
@@ -138,654 +169,655 @@ async function runServiceCheck() {
   }
 }
 
-onMounted(runServiceCheck)
+onMounted(() => {
+  loadSummary()
+  runServiceCheck()
+})
 </script>
 
 <template>
-  <div class="profile-page">
-    <!-- 页面顶部标题栏 -->
-    <header class="profile-header">
-      <div class="header-left">
-        <h2><UserCircle :size="22" /> 个人中心</h2>
+  <div class="v7page profile-page">
+    <div class="stage" style="gap:12px">
+      <!-- 页头 -->
+      <div class="ph">
+        <div>
+          <h1>个人中心</h1>
+          <p>
+            {{ displayName }}　·　{{ roleLabel }}<template v-if="profile.department">　·　{{ profile.department }}</template>
+          </p>
+        </div>
+        <div class="sp"></div>
+        <button type="button" class="btn gh pf-logout" @click="logout">
+          <LogOut :size="14" />退出登录
+        </button>
       </div>
-      <button class="logout-btn" @click="logout">
-        <LogOut :size="14" /> 退出登录
-      </button>
-    </header>
 
-    <!-- 主体布局：左侧导航 + 右侧内容 -->
-    <div class="profile-layout">
-      <!-- 左侧导航 -->
-      <aside class="profile-sidebar">
-        <!-- 用户信息卡片 -->
-        <div class="profile-user-card">
-          <div class="user-avatar">{{ avatarLetter }}</div>
-          <div class="user-info">
-            <strong class="user-name">{{ user.name }}</strong>
-            <span class="user-role">{{ roleLabel }}</span>
-            <span class="user-email">{{ user.email || 'admin@disasterguard.cn' }}</span>
-          </div>
-        </div>
-
-        <!-- 导航菜单 -->
-        <nav class="profile-nav">
-          <button
-            v-for="item in navItems"
-            :key="item.key"
-            class="nav-item"
-            :class="{ active: activeTab === item.key }"
-            @click="activeTab = item.key"
-          >
-            <component :is="item.icon" :size="16" />
-            <span class="nav-label">{{ item.label }}</span>
-          </button>
-        </nav>
-
-        <!-- 底部安全提示 -->
-        <div class="sidebar-foot">
-          <ShieldCheck :size="13" />
-          <span>所有操作均记录到审计日志</span>
-        </div>
-      </aside>
-
-      <!-- 右侧内容区 -->
-      <main class="profile-content">
-        <!-- 1. 基本资料 -->
-        <ProfileInfo
-          v-if="activeTab === 'profile'"
-          @notify="(m) => emit('notify', m)"
-        />
-
-        <!-- 2. 账号安全（密码修改） -->
-        <PasswordChange
-          v-else-if="activeTab === 'security'"
-          @notify="(m) => emit('notify', m)"
-        />
-
-        <!-- 3. 通知偏好 -->
-        <NotificationPreference
-          v-else-if="activeTab === 'notifications'"
-          @notify="(m) => emit('notify', m)"
-        />
-
-        <!-- 4. 显示设置 -->
-        <ThemeLanguage
-          v-else-if="activeTab === 'display'"
-          @notify="(m) => emit('notify', m)"
-        />
-
-        <!-- 5. 帮助反馈 -->
-        <div v-else-if="activeTab === 'help'" class="profile-section">
-          <header class="section-head">
-            <div>
-              <h3><HelpCircle :size="18" /> 帮助与反馈</h3>
+      <!-- 主体：左侧分类 + 右侧内容区 -->
+      <div class="pf-body">
+        <aside class="pf-side">
+          <!-- 用户摘要 -->
+          <div class="pf-user">
+            <div class="pf-avatar">
+              <img v-if="avatarSrc" :src="avatarSrc" alt="头像" />
+              <span v-else>{{ displayInitial }}</span>
             </div>
-          </header>
+            <div class="pf-user-meta">
+              <strong>{{ displayName }}</strong>
+              <span class="pf-role">{{ roleLabel }}</span>
+              <span class="pf-username">@{{ profile.username || '—' }}</span>
+              <span class="pf-email" :title="displayEmail">{{ displayEmail }}</span>
+            </div>
+          </div>
 
-          <div class="help-grid">
-            <!-- 版本信息 -->
-            <div class="help-card">
-              <div class="help-card-head">
-                <ShieldCheck :size="18" color="#6f9e7f" />
-                <strong>版本信息</strong>
-              </div>
-              <div class="version-info">
-                <div class="version-row">
+          <!-- 分类导航 -->
+          <nav class="pf-nav" aria-label="个人中心导航">
+            <button
+              v-for="item in navItems"
+              :key="item.key"
+              type="button"
+              class="pf-nav-item"
+              :class="{ active: activeTab === item.key }"
+              :aria-current="activeTab === item.key ? 'page' : undefined"
+              @click="activeTab = item.key"
+            >
+              <component :is="item.icon" :size="15" />
+              <span>{{ item.label }}</span>
+            </button>
+          </nav>
+
+          <div class="pf-foot">
+            <ShieldCheck :size="13" />
+            <span>所有操作均记录到审计日志</span>
+          </div>
+        </aside>
+
+        <main class="pf-main">
+          <!-- 1. 基本资料 -->
+          <ProfileInfo
+            v-if="activeTab === 'profile'"
+            @notify="(m) => emit('notify', m)"
+            @saved="onProfileSaved"
+          />
+
+          <!-- 2. 账号安全（密码修改） -->
+          <PasswordChange
+            v-else-if="activeTab === 'security'"
+            @notify="(m) => emit('notify', m)"
+          />
+
+          <!-- 3. 通知偏好 -->
+          <NotificationPreference
+            v-else-if="activeTab === 'notifications'"
+            @notify="(m) => emit('notify', m)"
+          />
+
+          <!-- 4. 显示设置 -->
+          <ThemeLanguage
+            v-else-if="activeTab === 'display'"
+            @notify="(m) => emit('notify', m)"
+          />
+
+          <!-- 5. 帮助反馈 -->
+          <div v-else-if="activeTab === 'help'" class="pf-section">
+            <div class="pf-sec-head">
+              <h2><HelpCircle :size="15" />帮助与反馈</h2>
+            </div>
+
+            <section class="pf-block">
+              <h3 class="pf-block-title"><ShieldCheck :size="14" />版本信息</h3>
+              <div class="pf-rows">
+                <div class="pf-row">
                   <span>当前版本</span>
                   <code>{{ appVersion }}</code>
                 </div>
-                <div class="version-row">
+                <div class="pf-row">
                   <span>构建日期</span>
                   <code>{{ buildDate }}</code>
                 </div>
-                <div class="version-row">
+                <div class="pf-row">
                   <span>产品名称</span>
                   <code>地脉智巡 · DisasterGuard</code>
                 </div>
               </div>
-            </div>
+            </section>
 
-            <!-- 帮助中心 -->
-            <div class="help-card">
-              <div class="help-card-head">
-                <HelpCircle :size="18" color="#6f9e7f" />
-                <strong>帮助中心</strong>
+            <section class="pf-block">
+              <h3 class="pf-block-title"><BookOpen :size="14" />帮助中心</h3>
+              <div class="pf-inline-row">
+                <span>操作手册、常见问题、API 文档与事件状态说明</span>
+                <button type="button" class="pf-btn" @click="openHelpCenter">打开帮助中心</button>
               </div>
-              <button class="help-btn primary" @click="openHelpCenter">
-                打开帮助中心
+            </section>
+
+            <section class="pf-block">
+              <h3 class="pf-block-title"><MessageSquare :size="14" />意见反馈</h3>
+              <p class="pf-hint">提交内容写入操作审计日志</p>
+              <div class="pf-form">
+                <textarea
+                  v-model="feedbackForm.content"
+                  class="pf-input pf-textarea"
+                  rows="3"
+                  placeholder="请描述遇到的问题或改进建议"
+                />
+                <input v-model="feedbackForm.contact" class="pf-input" placeholder="联系方式（选填）" />
+                <div class="pf-form-actions">
+                  <button type="button" class="pf-btn primary" :disabled="feedbackSubmitting" @click="submitFeedback">
+                    {{ feedbackSubmitting ? '提交中…' : '提交反馈' }}
+                  </button>
+                  <p v-if="feedbackResult" class="pf-ok">{{ feedbackResult }}</p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- 6. 服务状态 -->
+          <div v-else-if="activeTab === 'service'" class="pf-section">
+            <div class="pf-sec-head">
+              <h2><Server :size="15" />服务状态</h2>
+              <button type="button" class="pf-btn" :disabled="serviceLoading" @click="runServiceCheck">
+                {{ serviceLoading ? '检测中…' : '检测服务' }}
               </button>
             </div>
 
-            <!-- 意见反馈 -->
-            <div class="help-card">
-              <div class="help-card-head">
-                <Bell :size="18" color="#cbaa76" />
-                <strong>意见反馈</strong>
+            <div v-if="serviceError" class="pf-alert">服务状态暂不可用：{{ serviceError }}</div>
+            <div v-else-if="!serviceStatus.length" class="pf-empty">暂无服务状态数据</div>
+            <div v-else class="pf-svc">
+              <div v-for="item in serviceStatus" :key="item.name" class="pf-svc-row">
+                <component :is="item.icon" :size="15" class="pf-svc-icon" />
+                <div class="pf-svc-meta">
+                  <strong>{{ item.name }}</strong>
+                  <small>{{ item.detail }}</small>
+                </div>
+                <em class="pf-badge" :class="item.color === 'teal' ? 'ok' : 'warn'">{{ item.state }}</em>
               </div>
-              <p class="help-desc">提交内容写入操作审计日志</p>
-              <textarea
-                v-model="feedbackForm.content"
-                class="feedback-input"
-                rows="3"
-                placeholder="请描述遇到的问题或改进建议"
-              />
-              <input
-                v-model="feedbackForm.contact"
-                class="feedback-input"
-                placeholder="联系方式（选填）"
-              />
-              <button class="help-btn" :disabled="feedbackSubmitting" @click="submitFeedback">
-                {{ feedbackSubmitting ? '提交中…' : '提交反馈' }}
-              </button>
-              <p v-if="feedbackResult" class="feedback-result">{{ feedbackResult }}</p>
             </div>
           </div>
-        </div>
-
-        <!-- 6. 服务状态 -->
-        <div v-else-if="activeTab === 'service'" class="profile-section">
-          <header class="section-head">
-            <div>
-              <h3><Server :size="18" /> 服务状态</h3>
-            </div>
-            <button class="refresh-btn" :disabled="serviceLoading" @click="runServiceCheck">
-              {{ serviceLoading ? '检测中...' : '检测服务' }}
-            </button>
-          </header>
-
-          <div v-if="serviceError" class="service-error-note">服务状态暂不可用：{{ serviceError }}</div>
-          <div v-else-if="!serviceStatus.length" class="service-error-note">暂无服务状态数据</div>
-          <div v-else class="service-list">
-            <div
-              v-for="item in serviceStatus"
-              :key="item.name"
-              class="service-item"
-            >
-              <div class="service-icon">
-                <component :is="item.icon" :size="18" />
-              </div>
-              <div class="service-meta">
-                <strong>{{ item.name }}</strong>
-                <small>{{ item.detail }}</small>
-              </div>
-              <em
-                class="service-state"
-                :class="item.color === 'teal' ? 'ok' : 'checking'"
-              >
-                {{ item.state }}
-              </em>
-            </div>
-          </div>
-
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
-  </div>
     <ConfirmDialog ref="confirmDialogRef" />
+  </div>
 </template>
 
 <style scoped>
-.profile-page {
-  padding: 22px 28px;
+/* ── 左栏：用户摘要 + 分类导航 + 安全提示 ── */
+.pf-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.pf-side {
+  width: 204px;
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  height: 100%;
-  overflow: auto;
-}
-
-/* 顶部标题栏 */
-.profile-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: linear-gradient(135deg, var(--c-brand) 0%, var(--c-brand-hover) 100%);
-
-  /* 深色主题下 --c-brand 提亮成 #6FD48A，白字只有 1.83:1；改用随主题翻转的 on-brand */
-  color: var(--c-on-brand);
-  padding: 18px 22px;
-  border-radius: var(--r-lg);
-  box-shadow: 0 8px 24px rgb(79 143 153 / 18%);
-}
-
-.profile-header .header-left h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 20px;
-}
-
-.logout-btn {
-  background: rgb(255 255 255 / 18%);
-  color: inherit;
-  border: 1px solid currentcolor;
-  padding: 6px 14px;
-  border-radius: var(--r-pill);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  transition: background 0.2s;
-}
-
-.logout-btn:hover {
-  background: rgb(255 255 255 / 30%);
-}
-
-/* 主体布局 */
-.profile-layout {
-  display: flex;
-  gap: 16px;
-  flex: 1;
+  padding-right: 18px;
   min-height: 0;
 }
 
-/* 左侧边栏 */
-.profile-sidebar {
-  width: 240px;
-  flex-shrink: 0;
-  background: var(--dashboard-card-bg, var(--c-surface));
-  border: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  border-radius: var(--r-lg);
-  padding: 16px;
+.pf-user {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-shadow: var(--shadow-md);
-}
-
-/* 用户卡片 */
-.profile-user-card {
-  display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 18px 12px 16px;
-  background: linear-gradient(180deg, rgb(79 143 153 / 8%) 0%, transparent 100%);
-  border-radius: var(--r-md);
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
+  padding-bottom: 14px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
 }
 
-.user-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--c-brand) 0%, var(--c-brand-hover) 100%);
-  color: var(--c-on-brand);
+.pf-avatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  border: 1px solid var(--line2);
+  background: var(--raised);
+  color: var(--green2);
   display: grid;
   place-items: center;
-  font-size: 22px;
-  font-weight: 700;
-  box-shadow: 0 4px 14px rgb(79 143 153 / 28%);
+  font-size: 17px;
+  font-weight: 600;
+  overflow: hidden;
 }
 
-.user-info {
+.pf-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pf-user-meta {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 2px;
-  text-align: center;
 }
 
-.user-name {
-  color: var(--dashboard-text, var(--c-ink-1));
-  font-size: 15px;
+.pf-user-meta strong {
+  font-size: 13px;
   font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.user-role {
+.pf-role {
+  font-size: 11.5px;
+  color: var(--green2);
+}
+
+.pf-email {
   font-size: 11px;
-  padding: 2px 8px;
-  border-radius: var(--r-pill);
-  background: rgb(79 143 153 / 12%);
-  color: var(--c-brand);
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  color: var(--ink4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.user-email {
+.pf-username {
+  font-family: var(--mono);
   font-size: 11px;
-  color: var(--c-text-4-ink);
+  color: var(--ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* 导航菜单 */
-.profile-nav {
+.pf-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  flex: 1;
+  gap: 1px;
 }
 
-.nav-item {
+.pf-nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  background: transparent;
+  gap: 9px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
   border: none;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  color: var(--dashboard-text, var(--c-ink-1));
-  font-size: 13px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink3);
+  font-family: inherit;
+  font-size: 12.5px;
   text-align: left;
-  transition: all 0.2s;
+  cursor: pointer;
   position: relative;
+  transition: color 0.15s, background 0.15s;
 }
 
-.nav-item:hover {
-  background: var(--dashboard-muted-bg, var(--c-brand-mist));
-  color: var(--dashboard-text, var(--c-ink-1));
+.pf-nav-item:hover {
+  color: var(--ink);
+  background: var(--v8-tint-soft);
 }
 
-.nav-item.active {
-  background: linear-gradient(135deg, rgb(79 143 153 / 12%), rgb(109 191 165 / 12%));
-  color: var(--c-brand-ink);
+.pf-nav-item.active {
+  color: var(--green2);
   font-weight: 600;
+  background: var(--green-tint);
 }
 
-.nav-item.active::before {
+.pf-nav-item.active::before {
   content: "";
   position: absolute;
-  left: -16px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 20px;
-  background: var(--c-brand);
-  border-radius: 0 3px 3px 0;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--green2);
 }
 
-.nav-label {
-  flex: 1;
+.pf-nav-item :deep(svg) {
+  flex: none;
 }
 
-/* 底部提示 */
-.sidebar-foot {
+.pf-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: var(--c-text-4-ink);
-  padding-top: 10px;
-  border-top: 1px solid var(--dashboard-border, var(--c-brand-mist));
+  color: var(--ink4);
 }
 
-/* 右侧内容区 */
-.profile-content {
+/* ── 右栏内容区：独立滚动，细线分隔 ── */
+.pf-main {
   flex: 1;
   min-width: 0;
-  background: var(--dashboard-card-bg, var(--c-surface));
-  border: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  border-radius: var(--r-lg);
-  padding: 22px 24px;
-  box-shadow: var(--shadow-md);
+  min-height: 0;
   overflow-y: auto;
+  border-left: 1px solid var(--line);
+  padding: 0 4px 4px 24px;
+  scrollbar-color: var(--line2) transparent;
 }
 
-/* 通用 section 样式（帮助反馈、服务状态） */
-.profile-section {
+.pf-logout {
+  height: 30px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* ── 通用：帮助反馈 / 服务状态 ── */
+.pf-section {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.section-head {
+.pf-sec-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: flex-start;
-  border-bottom: 1px solid var(--dashboard-border, var(--c-brand-mist));
-  padding-bottom: 14px;
-}
-
-.section-head h3 {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 18px;
-  color: var(--dashboard-text, var(--c-ink-1));
-}
-
-.section-head p {
-  margin: 4px 0 0;
-  color: var(--dashboard-muted, var(--c-text-2));
-  font-size: 13px;
-}
-
-.refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border: 1px solid var(--dashboard-border, var(--c-brand-tint));
-  background: var(--c-surface);
-  border-radius: var(--r-sm);
-  font-size: 12px;
-  cursor: pointer;
-  color: var(--c-ink-1);
-  transition: background 0.2s;
-}
-
-.refresh-btn:hover {
-  background: var(--c-brand-mist);
-}
-
-.refresh-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* ========== 帮助反馈 ========== */
-.help-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-
-.help-card {
-  background: var(--dashboard-muted-bg, var(--c-surface-2));
-  border: 1px solid var(--dashboard-border, var(--c-separator));
-  border-radius: var(--r-md);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
   gap: 12px;
+  min-height: 26px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.help-card-head {
-  display: flex;
+.pf-sec-head h2 {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--dashboard-text, var(--c-ink-1));
-  font-size: 14px;
-  padding-bottom: 8px;
-  border-bottom: 1px dashed var(--dashboard-border, var(--c-separator));
-}
-
-.help-desc {
+  gap: 7px;
   margin: 0;
-  font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-2));
-  line-height: 1.55;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
 }
 
-.version-info {
+.pf-sec-head h2 :deep(svg) {
+  color: var(--ink3);
+}
+
+.pf-block {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.version-row {
+.pf-block + .pf-block {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.pf-block-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink3);
+  letter-spacing: 0.04em;
+}
+
+.pf-block-title :deep(svg) {
+  color: var(--ink4);
+}
+
+.pf-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.pf-row:last-child {
+  border-bottom: none;
+}
+
+.pf-row span {
+  color: var(--ink3);
+}
+
+.pf-row code {
+  font-family: var(--mono);
   font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-2));
+  color: var(--ink);
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
-.version-row code {
-  background: var(--c-surface);
-  padding: 2px 8px;
-  border-radius: var(--r-xs);
-  font-size: 11px;
-  color: var(--dashboard-text, var(--c-ink-1));
-  border: 1px solid var(--dashboard-border, var(--c-separator));
-}
-
-.help-btn {
-  padding: 7px 14px;
-  border: 1px solid var(--dashboard-border, var(--c-brand-tint));
-  background: var(--c-surface);
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--c-ink-1);
-  transition: all 0.2s;
-}
-
-.help-btn:hover {
-  background: var(--c-brand-mist);
-}
-
-.help-btn.primary {
-  background: var(--c-brand);
-  color: var(--c-on-brand);
-  border-color: var(--c-brand);
-}
-
-.help-btn.primary:hover {
-  background: var(--sys-blue-deep);
-}
-
-.feedback-channels {
+.pf-inline-row {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px;
+  font-size: 12.5px;
+  color: var(--ink2);
 }
 
-.feedback-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
-  background: var(--c-surface);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--dashboard-border, var(--c-separator));
+.pf-hint {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--ink4);
 }
 
-.fb-label {
-  font-size: 11px;
-  color: var(--c-text-4-ink);
-}
-
-.feedback-item code {
-  font-size: 12px;
-  color: var(--dashboard-text, var(--c-ink-1));
-}
-
-/* ========== 服务状态 ========== */
-.service-list {
+.pf-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-width: 560px;
 }
 
-.service-item {
+.pf-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.pf-textarea {
+  height: auto;
+  min-height: 80px;
+  padding: 8px 10px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.pf-input::placeholder {
+  color: var(--ink4);
+}
+
+.pf-input:focus {
+  border-color: var(--green2);
+}
+
+.pf-form-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  background: var(--dashboard-muted-bg, var(--c-surface-2));
-  border: 1px solid var(--dashboard-border, var(--c-separator));
-  border-radius: var(--r-md);
-  transition: all 0.2s;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.service-item:hover {
-  border-color: var(--c-brand-tint);
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, color 0.15s, opacity 0.15s;
 }
 
-.service-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  border: 1px solid var(--dashboard-border, var(--c-separator));
-  display: grid;
-  place-items: center;
-  color: var(--c-brand);
-  flex-shrink: 0;
+.pf-btn:hover:not(:disabled) {
+  border-color: var(--green2);
 }
 
-.service-meta {
-  flex: 1;
+.pf-btn.primary {
+  border-color: transparent;
+  background: var(--green2);
+  color: var(--green-ink);
+  font-weight: 600;
+}
+
+.pf-btn.primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.pf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pf-ok {
+  margin: 0;
+  font-size: 12px;
+  color: var(--green2);
+}
+
+.pf-alert {
+  padding: 8px 10px;
+  border-left: 2px solid var(--red);
+  background: var(--v8-red-soft);
+  color: var(--red-ink);
+  font-size: 12.5px;
+}
+
+.pf-empty {
+  padding: 20px 2px;
+  font-size: 12.5px;
+  color: var(--ink3);
+}
+
+/* 服务状态列表：细线行 */
+.pf-svc {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+}
+
+.pf-svc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pf-svc-row:last-child {
+  border-bottom: none;
+}
+
+.pf-svc-icon {
+  flex: none;
+  color: var(--ink3);
+}
+
+.pf-svc-meta {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.service-meta strong {
-  font-size: 14px;
-  color: var(--dashboard-text, var(--c-ink-1));
+.pf-svc-meta strong {
+  font-size: 12.8px;
+  font-weight: 500;
+  color: var(--ink);
 }
 
-.service-meta small {
-  font-size: 12px;
-  color: var(--dashboard-muted, var(--c-text-2));
+.pf-svc-meta small {
+  font-size: 11.5px;
+  color: var(--ink3);
 }
 
-.service-state {
+.pf-badge {
+  flex: none;
   font-style: normal;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  letter-spacing: 0.03em;
-  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 3px;
 }
 
-.service-state.ok {
-  background: rgb(42 129 84 / 12%);
-  color: var(--c-brand-deep);
+.pf-badge.ok {
+  background: var(--v8-tint);
+  color: var(--green2);
 }
 
-.service-state.checking {
-  background: rgb(224 160 80 / 15%);
-  color: var(--c-warning);
+.pf-badge.warn {
+  background: var(--v8-amber-soft);
+  color: var(--amber);
 }
 
-
-/* 响应式 */
-@media (width <= 960px) {
-  .help-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (width <= 768px) {
-  .profile-layout {
+/* ── 响应式 ── */
+@media (width <= 860px) {
+  .pf-body {
     flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
   }
 
-  .profile-sidebar {
+  .pf-side {
     width: 100%;
+    padding-right: 0;
   }
 
-  .profile-nav {
+  .pf-nav {
     flex-flow: row wrap;
+    gap: 2px;
   }
 
-  .nav-item {
-    flex: 1;
-    min-width: calc(50% - 4px);
-    justify-content: center;
+  .pf-nav-item {
+    width: auto;
+    padding: 0 12px;
   }
 
-  .nav-item.active::before {
+  .pf-nav-item.active::before {
     display: none;
+  }
+
+  .pf-foot {
+    margin-top: 0;
+  }
+
+  .pf-main {
+    overflow: visible;
+    border-left: none;
+    border-top: 1px solid var(--line);
+    padding: 16px 0 0;
+    flex: none;
+  }
+
+  .pf-inline-row {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 </style>

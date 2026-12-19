@@ -44,6 +44,15 @@ const HORIZON_OPTIONS = [
   { value: 72, label: '72 小时' },
 ]
 
+const PREFERRED_DEVICES = [
+  'SB-GNSS-01',
+  'DV-002',
+  'DV-004',
+  'SB-CRACK-01',
+  'DV-005',
+  'SB-INCL-01',
+]
+
 const loading = ref(false)
 const errorMsg = ref('')
 const devices = ref([])
@@ -71,7 +80,12 @@ async function loadDevices() {
     const resp = await dashboardApi.getDevices({ page: 1, size: 200 })
     devices.value = resp.list ?? []
     if (devices.value.length > 0 && !selectedDeviceCode.value) {
-      selectedDeviceCode.value = devices.value[0].deviceCode ?? devices.value[0].code ?? ''
+      // 默认选有真实指标历史且与默认指标（位移速率）匹配的设备，避免首次进入就落到合成降级提示。
+      const preferred = PREFERRED_DEVICES
+        .map((code) => devices.value.find((d) => (d.deviceCode ?? d.code) === code))
+        .find(Boolean)
+      const picked = preferred ?? devices.value[0]
+      selectedDeviceCode.value = picked.deviceCode ?? picked.code ?? ''
     }
   } catch (e) {
     errorMsg.value = '设备列表加载失败'
@@ -237,10 +251,13 @@ const riskLevel = computed(() => {
   const maxPred = riskWindowStats.value.peak
   // 简单阈值（按 metric 分类）
   const thresholds = {
-    displacement: { high: 15, medium: 8 },
-    disp_rate: { high: 0.5, medium: 0.2 },
-    rainfall: { high: 50, medium: 25 },
+    displacement_rate: { high: 0.5, medium: 0.2 },
+    displacement_total: { high: 15, medium: 8 },
+    rainfall_24h: { high: 50, medium: 25 },
+    rainfall_1h: { high: 10, medium: 5 },
     crack_width: { high: 10, medium: 5 },
+    tilt_angle: { high: 8, medium: 4 },
+    water_level: { high: 8, medium: 5 },
     default: { high: 20, medium: 10 },
   }
   const t = thresholds[selectedMetric.value] ?? thresholds.default

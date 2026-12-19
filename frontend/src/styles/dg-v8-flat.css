@@ -1,0 +1,873 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   v8 · 无卡片连续工作面（对齐 mockups/v7-all 设计稿）
+   ───────────────────────────────────────────────────────────────────────
+   1. 深浅两套色板统一写入 --v8-* / --dg-* / .dgv3 / .v7page 变量；
+   2. 外壳：208px 侧栏 + 48px 顶栏，去掉外层圆角面板与阴影；
+   3. v7 页面与旧页面的卡片/面板/统计块统一压平为零圆角 + 1px 细线；
+   4. 顶栏提供深浅主题切换（useTheme 写入 data-theme / theme-*）。
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 深浅色板 ─────────────────────────────────────────────────────── */
+:root,
+:root[data-theme='dark'],
+:root.theme-dark {
+  color-scheme: dark;
+  --v8-bg: #0b0e10;
+  --v8-side: #0c1012;
+  --v8-work: #0e1214;
+  --v8-raised: #14191c;
+  --v8-muted: #161b1f;
+  --v8-line: #1d2428;
+  --v8-line2: #2a3237;
+  --v8-ink: #e8eef0;
+  --v8-ink2: #a9b5bc;
+  --v8-ink3: #75828a;
+  --v8-ink4: #5a656c;
+  --v8-accent: #55dfc4;
+  --v8-accent-deep: #1e9c85;
+  --v8-accent-ink: #04140f;
+  --v8-green: #2ec4a6;
+  --v8-tint: rgb(46 196 166 / 12%);
+  --v8-tint-soft: rgb(46 196 166 / 7%);
+  --v8-red: #f2725d;
+  --v8-red-ink: #ff9785;
+  --v8-red-soft: rgb(242 114 93 / 14%);
+  --v8-amber: #e2ae58;
+  --v8-amber-ink: #f0c070;
+  --v8-amber-soft: rgb(226 174 88 / 14%);
+  --v8-blue: #84a0ee;
+  --v8-blue-ink: #afc0f5;
+  --v8-blue-soft: rgb(132 160 238 / 14%);
+  --v8-map-filter: saturate(0.86) brightness(0.72);
+}
+
+:root[data-theme='light'],
+:root.theme-light {
+  color-scheme: light;
+  --v8-bg: #f6f7f8;
+  --v8-side: #fbfcfd;
+  --v8-work: #fff;
+  --v8-raised: #eef2f4;
+  --v8-muted: #e8eef1;
+  --v8-line: #dde3e7;
+  --v8-line2: #c9d3d9;
+  --v8-ink: #14191d;
+  --v8-ink2: #46535c;
+  --v8-ink3: #78858e;
+  --v8-ink4: #9ba7af;
+  --v8-accent: #0e8f7b;
+  --v8-accent-deep: #0b7a69;
+  --v8-accent-ink: #fff;
+  --v8-green: #0e8f7b;
+  --v8-tint: #e8f4f1;
+  --v8-tint-soft: rgb(14 143 123 / 6%);
+  --v8-red: #c94c3b;
+  --v8-red-ink: #b83e2e;
+  --v8-red-soft: #fbedea;
+  --v8-amber: #a96f16;
+  --v8-amber-ink: #8a5a0e;
+  --v8-amber-soft: #faf1e1;
+  --v8-blue: #3d6bc9;
+  --v8-blue-ink: #3159a8;
+  --v8-blue-soft: #eaf0fb;
+  --v8-map-filter: saturate(0.5) brightness(1.22) contrast(0.78);
+}
+
+/* 把现有整套 --dg-* 别名重映射到 v8 色板，旧页面跟随主题 */
+:root {
+  --dg-bg: var(--v8-bg);
+  --dg-bg-deep: var(--v8-bg);
+  --dg-surface: var(--v8-work);
+  --dg-surface-2: var(--v8-raised);
+  --dg-surface-3: var(--v8-raised);
+  --dg-line: var(--v8-line);
+  --dg-line-strong: var(--v8-line2);
+  --dg-line-soft: var(--v8-line);
+  --dg-ink-1: var(--v8-ink);
+  --dg-ink-2: var(--v8-ink2);
+  --dg-ink-3: var(--v8-ink3);
+  --dg-ink-4: var(--v8-ink4);
+  --dg-green-300: var(--v8-accent);
+  --dg-green-400: var(--v8-accent);
+  --dg-green-500: var(--v8-accent-deep);
+  --dg-green-600: var(--v8-accent-deep);
+  --dg-green-700: var(--v8-accent-deep);
+  --dg-green-soft: var(--v8-tint);
+  --dg-green-tint: var(--v8-tint-soft);
+  --dg-green-line: var(--v8-accent);
+  --dg-red: var(--v8-red);
+  --dg-red-bright: var(--v8-red-ink);
+  --dg-red-soft: var(--v8-red-soft);
+  --dg-red-line: var(--v8-red);
+  --dg-yellow: var(--v8-amber);
+  --dg-yellow-bright: var(--v8-amber-ink);
+  --dg-yellow-soft: var(--v8-amber-soft);
+  --dg-yellow-line: var(--v8-amber);
+  --color-on-primary: var(--v8-accent-ink);
+  --color-on-bright: var(--v8-accent-ink);
+  --color-on-accent: var(--v8-accent-ink);
+  --primary-on: var(--v8-accent-ink);
+  --c-on-brand: var(--v8-accent-ink);
+  --c-on-bright: var(--v8-accent-ink);
+  --color-background: var(--v8-bg);
+  --bg-page: var(--v8-bg);
+  --bg-card: var(--v8-work);
+  --bg-hover: var(--v8-raised);
+  --bg-active: var(--v8-tint);
+  --bg-active-hover: var(--v8-tint);
+  --color-card: var(--v8-work);
+  --color-surface-1: var(--v8-work);
+  --color-surface-2: var(--v8-raised);
+  --color-surface-3: var(--v8-raised);
+  --color-foreground: var(--v8-ink);
+  --color-muted-foreground: var(--v8-ink2);
+  --color-primary: var(--v8-accent-deep);
+  --color-primary-hover: var(--v8-accent-deep);
+  --color-accent: var(--v8-accent);
+  --color-radius: 0;
+  --dg-r: 4px;
+  --dg-r-lg: 4px;
+}
+
+/* ── 2. 外壳与 v7 作用域变量 ────────────────────────────────────────── */
+.dgv3,
+.v7page {
+  --bg: var(--v8-bg);
+  --side: var(--v8-side);
+  --sheet-a: var(--v8-bg);
+  --sheet-b: var(--v8-bg);
+  --surface: var(--v8-work);
+  --surface2: var(--v8-raised);
+  --raised: var(--v8-raised);
+  --raise: var(--v8-raised);
+  --muted: var(--v8-muted);
+  --line: var(--v8-line);
+  --line2: var(--v8-line2);
+  --hl: transparent;
+  --deep: var(--v8-accent-deep);
+  --green: var(--v8-green);
+  --green2: var(--v8-accent);
+  --green-hi: var(--v8-accent);
+  --green-t: var(--v8-accent);
+  --green-dk: var(--v8-accent-deep);
+  --green-ink: var(--v8-accent-ink);
+  --green-tint: var(--v8-tint);
+  --tint: var(--v8-tint);
+  --cyan: var(--v8-blue);
+  --ink: var(--v8-ink);
+  --ink2: var(--v8-ink2);
+  --ink3: var(--v8-ink3);
+  --ink4: var(--v8-ink4);
+  --red: var(--v8-red);
+  --red-t: var(--v8-red-ink);
+  --red-ink: var(--v8-red-ink);
+  --amber: var(--v8-amber);
+  --yel: var(--v8-amber);
+  --yel-t: var(--v8-amber-ink);
+  --blue: var(--v8-blue);
+  --info: var(--v8-blue);
+  --mono: 'Cascadia Mono', 'JetBrains Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace;
+  --sans: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+/* ── 3. 外壳：208 侧栏 + 48 顶栏、单一连续工作面 ─────────────────────── */
+.dgv3.app {
+  background: var(--v8-bg) !important;
+  color: var(--v8-ink);
+}
+
+.dgv3 .side {
+  width: 208px !important;
+  background: var(--v8-side) !important;
+  border-right: 1px solid var(--v8-line) !important;
+  padding-bottom: 0;
+}
+
+.dgv3 .brand {
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--v8-line);
+}
+
+.dgv3 .logo {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--v8-accent);
+  color: var(--v8-accent-ink);
+}
+
+.dgv3 .brand b {
+  color: var(--v8-ink);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.dgv3 .brand small {
+  color: var(--v8-ink3);
+  font-size: 8px;
+}
+
+.dgv3 .navgrp {
+  margin-top: 10px;
+  padding: 0 10px;
+}
+
+.dgv3 .navgrp > i {
+  padding: 0 10px 5px;
+  color: var(--v8-ink4);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+}
+
+.dgv3 .nav {
+  height: 34px;
+  margin-bottom: 1px;
+  border-radius: 4px;
+  color: var(--v8-ink2);
+  font-size: 13px;
+}
+
+.dgv3 .nav:hover {
+  background: var(--v8-raised);
+  color: var(--v8-ink);
+}
+
+.dgv3 .nav.on {
+  background: var(--v8-tint) !important;
+  color: var(--v8-ink) !important;
+  box-shadow: none !important;
+}
+
+.dgv3 .nav.on::before {
+  background: var(--v8-accent) !important;
+  box-shadow: none !important;
+}
+
+.dgv3 .nav.on svg {
+  color: var(--v8-accent);
+}
+
+.dgv3 .nav em {
+  color: var(--v8-red-ink);
+  background: transparent;
+}
+
+.dgv3 .portal-id {
+  margin: 0 10px 4px !important;
+  border-color: var(--v8-line) !important;
+  background: transparent !important;
+  border-radius: 4px !important;
+}
+
+.dgv3 .portal-id b {
+  color: var(--v8-ink) !important;
+}
+
+.dgv3 .portal-id em {
+  color: var(--v8-accent) !important;
+}
+
+.dgv3 .portal-id .portal-dot {
+  background: var(--v8-accent) !important;
+  box-shadow: none !important;
+}
+
+.dgv3 .me {
+  margin: 0;
+  height: 58px;
+  padding: 0 16px;
+  border-top: 1px solid var(--v8-line);
+  background: var(--v8-side);
+}
+
+.dgv3 .avatar {
+  background: var(--v8-raised);
+  border: 1px solid var(--v8-line2);
+  color: var(--v8-accent);
+}
+
+.dgv3 .me b {
+  color: var(--v8-ink);
+}
+
+.dgv3 .me small {
+  color: var(--v8-ink3);
+}
+
+.dgv3 .top {
+  height: 48px;
+  padding: 0 24px;
+  gap: 16px;
+  background: var(--v8-bg) !important;
+  border-bottom: 1px solid var(--v8-line) !important;
+}
+
+.dgv3 .crumb {
+  color: var(--v8-ink3);
+  font-size: 13px;
+}
+
+.dgv3 .crumb b {
+  color: var(--v8-ink);
+  font-weight: 600;
+}
+
+.dgv3 .seg span {
+  border-radius: 3px;
+}
+
+.dgv3 .seg span.on {
+  background: var(--v8-raised);
+  color: var(--v8-ink);
+}
+
+.dgv3 .clock {
+  color: var(--v8-ink3);
+  font-size: 12px;
+}
+
+.dgv3 .clock b {
+  color: var(--v8-ink2);
+}
+
+.dgv3 .top .sys {
+  color: var(--v8-ink3);
+  font-size: 10px;
+}
+
+.dgv3 .top .sys b {
+  color: var(--v8-accent);
+}
+
+.dgv3 .search {
+  width: 250px;
+  height: 32px;
+  border-radius: 4px;
+  background: var(--v8-work) !important;
+  border: 1px solid var(--v8-line) !important;
+  color: var(--v8-ink3);
+}
+
+.dgv3 .search input {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--v8-ink) !important;
+  outline: none;
+}
+
+.dgv3 .search-pop {
+  background: var(--v8-work) !important;
+  border-color: var(--v8-line) !important;
+}
+
+.dgv3 .iconbtn {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--v8-ink2);
+  background: transparent;
+}
+
+.dgv3 .iconbtn:hover {
+  background: var(--v8-raised);
+  color: var(--v8-ink);
+}
+
+/* 内容承载区不再套一层圆角大卡片 */
+.dgv3 .sheet {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--v8-bg) !important;
+  box-shadow: none !important;
+}
+
+.dgv3 .content-host > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ── 4. v7 页面：无卡片、细线分隔、统一控件 ─────────────────────────── */
+.v7page {
+  background: var(--v8-bg) !important;
+  color: var(--v8-ink);
+}
+
+.v7page .side {
+  background: var(--v8-side) !important;
+}
+
+.v7page .top {
+  height: 48px;
+  background: var(--v8-bg) !important;
+}
+
+.v7page .panel {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.v7page .panel > .ph2,
+.v7page .float .ph2 {
+  height: 40px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--v8-line);
+  background: transparent !important;
+}
+
+.v7page .ph2::before {
+  display: none;
+}
+
+.v7page .ph2 b {
+  color: var(--v8-ink2);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+}
+
+.v7page .ph2 s,
+.v7page .ph2 .r {
+  color: var(--v8-ink3);
+  font-size: 12px;
+}
+
+.v7page .float {
+  background: var(--v8-work) !important;
+  border: 1px solid var(--v8-line) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.v7page .btn {
+  border: 1px solid transparent;
+  border-radius: 4px !important;
+  background: var(--v8-accent) !important;
+  color: var(--v8-accent-ink) !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+.v7page .btn.gh {
+  background: var(--v8-raised) !important;
+  border-color: var(--v8-line2) !important;
+  color: var(--v8-ink) !important;
+  font-weight: 500;
+}
+
+.v7page .btn.danger {
+  background: var(--v8-red) !important;
+  color: var(--v8-accent-ink) !important;
+}
+
+.v7page .bd {
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  background: var(--v8-raised);
+  color: var(--v8-ink2);
+}
+
+.v7page .bd.r {
+  background: var(--v8-red-soft);
+  color: var(--v8-red-ink);
+}
+
+.v7page .bd.y {
+  background: var(--v8-amber-soft);
+  color: var(--v8-amber-ink);
+}
+
+.v7page .bd.g {
+  background: var(--v8-tint);
+  color: var(--v8-accent);
+}
+
+.v7page .bd.i {
+  background: var(--v8-blue-soft);
+  color: var(--v8-blue-ink);
+}
+
+.v7page .bd.k {
+  background: var(--v8-raised);
+  color: var(--v8-ink3);
+}
+
+/* 分角色控制台共享组件：去掉暗底渐变按钮与圆角面板 */
+.v7page.role-console {
+  background: var(--v8-bg) !important;
+  padding: 16px 20px 20px !important;
+  gap: 12px !important;
+}
+
+.v7page.role-console::before {
+  display: none !important;
+}
+
+.v7page.role-console .rp-kicker {
+  color: var(--v8-accent) !important;
+}
+
+.v7page.role-console .rp-kicker::before {
+  background: var(--v8-accent) !important;
+}
+
+.v7page.role-console .rp-head h1 {
+  color: var(--v8-ink);
+  font-size: 22px;
+}
+
+.v7page.role-console .rp-head p {
+  color: var(--v8-ink3);
+}
+
+.v7page.role-console .rp-btn {
+  background: var(--v8-raised) !important;
+  border-color: var(--v8-line2) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  color: var(--v8-ink) !important;
+}
+
+.v7page.role-console .rp-btn:hover {
+  border-color: var(--v8-accent) !important;
+  color: var(--v8-ink) !important;
+}
+
+.v7page.role-console .rp-btn.pri {
+  background: var(--v8-accent) !important;
+  border-color: transparent !important;
+  color: var(--v8-accent-ink) !important;
+}
+
+.v7page.role-console .rp-panel {
+  background: transparent !important;
+  border: 1px solid var(--v8-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.v7page.role-console .rp-ph {
+  height: 40px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--v8-line);
+  background: transparent !important;
+  color: var(--v8-ink2);
+  font-size: 12.5px;
+}
+
+.v7page.role-console .rp-ph::before {
+  display: none !important;
+}
+
+.v7page.role-console .rp-ph small {
+  color: var(--v8-ink3);
+}
+
+.v7page.role-console .rp-badge {
+  background: var(--v8-raised) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  color: var(--v8-ink2) !important;
+}
+
+.v7page.role-console .rp-badge.green {
+  background: var(--v8-tint) !important;
+  color: var(--v8-accent) !important;
+}
+
+.v7page.role-console .rp-badge.amber {
+  background: var(--v8-amber-soft) !important;
+  color: var(--v8-amber-ink) !important;
+}
+
+.v7page.role-console .rp-badge.red {
+  background: var(--v8-red-soft) !important;
+  color: var(--v8-red-ink) !important;
+}
+
+.v7page.role-console .rp-badge.blue {
+  background: var(--v8-blue-soft) !important;
+  color: var(--v8-blue-ink) !important;
+}
+
+.v7page.role-console .rp-badge.dim {
+  background: var(--v8-raised) !important;
+  color: var(--v8-ink3) !important;
+}
+
+.v7page.role-console .rp-err {
+  border-radius: 0 !important;
+  background: var(--v8-red-soft) !important;
+  border-color: var(--v8-red) !important;
+  color: var(--v8-red-ink) !important;
+}
+
+.v7page.role-console .rp-link {
+  color: var(--v8-accent) !important;
+}
+
+.v7page.role-console .rp-body {
+  scrollbar-color: var(--v8-line2) transparent;
+}
+
+.v7page .chip {
+  border: 1px solid var(--v8-line);
+  border-radius: 3px;
+  background: var(--v8-raised);
+  box-shadow: none;
+  color: var(--v8-ink2);
+}
+
+.v7page .inp {
+  border: 1px solid var(--v8-line2);
+  border-radius: 4px;
+  background: var(--v8-work);
+  color: var(--v8-ink);
+  box-shadow: none;
+}
+
+.v7page .inp.ph,
+.v7page .inp::placeholder {
+  color: var(--v8-ink4);
+}
+
+.v7page .seg {
+  border: 1px solid var(--v8-line2);
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.v7page .seg span {
+  border-radius: 3px;
+}
+
+.v7page .seg span.on {
+  background: var(--v8-raised);
+  box-shadow: none;
+  color: var(--v8-ink);
+}
+
+.v7page table th {
+  height: 36px;
+  padding: 0 18px;
+  background: transparent;
+  border-bottom: 1px solid var(--v8-line);
+  color: var(--v8-ink3);
+  font-size: 11.5px;
+}
+
+.v7page table td {
+  height: 46px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--v8-line);
+  color: var(--v8-ink2);
+}
+
+.v7page table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.v7page tr.sel td {
+  background: var(--v8-tint-soft);
+}
+
+.v7page tr.sel td:first-child {
+  box-shadow: 2px 0 0 var(--v8-accent) inset;
+}
+
+.v7page .lnk {
+  color: var(--v8-accent);
+}
+
+.v7page .st.g i {
+  box-shadow: none;
+}
+
+.v7page .mapbg,
+.v7page .minimap .mapbg {
+  filter: var(--v8-map-filter);
+}
+
+.v7page .v7err {
+  border-radius: 0;
+  background: var(--v8-red-soft);
+  border-color: var(--v8-red);
+  color: var(--v8-red-ink);
+}
+
+.v7page .scrolly {
+  scrollbar-color: var(--v8-line2) transparent;
+}
+
+/* v7 页面内的内联深色块统一收敛到色板（浅色模式下不残留黑块） */
+:root[data-theme='light'] .v7page [style*='background:#1A1513'] {
+  background: var(--v8-red-soft) !important;
+}
+
+:root[data-theme='light'] .v7page [style*='border-bottom:1px solid #1F2427'],
+:root[data-theme='light'] .v7page [style*='border-bottom:1px solid #1B2023'],
+:root[data-theme='light'] .v7page [style*='border-bottom:1px solid #262C30'] {
+  border-bottom-color: var(--v8-line) !important;
+}
+
+:root[data-theme='light'] .v7page [style*='border-right:1px solid #262C30'],
+:root[data-theme='light'] .v7page [style*='border-top:1px solid #262C30'] {
+  border-color: var(--v8-line) !important;
+}
+
+:root[data-theme='light'] .v7page [style*='color:#fff'],
+:root[data-theme='light'] .v7page [style*='color:#FFF'] {
+  color: var(--v8-ink) !important;
+}
+
+/* ── 5. 旧页面（ref-* / b-* / *-card / *.panel）统一压平 ─────────────── */
+.dgv3 .panel,
+.dgv3 .b-card,
+.dgv3 .b-stat,
+.dgv3 .stat-cell,
+.dgv3 .sk-card,
+.dgv3 .ref-panel,
+.dgv3 .ref-tile,
+.dgv3 .ref-rail-stat,
+.dgv3 [class*='-strip'],
+.dgv3 [class~='card'],
+.dgv3 [class*='-card'],
+.dgv3 [class*='-panel'],
+.dgv3 [class*='-tile'] {
+  background: transparent !important;
+  border-color: var(--v8-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.v7page.role-console [class*='-strip'] {
+  background: transparent !important;
+  border: 1px solid var(--v8-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.dgv3 .panel-header,
+.dgv3 .ref-panel__head,
+.dgv3 .sk-card-head,
+.dgv3 .card-head {
+  background: transparent !important;
+  border-bottom: 1px solid var(--v8-line) !important;
+  border-radius: 0 !important;
+}
+
+.dgv3 .ref-panel__title,
+.dgv3 .panel-title,
+.dgv3 .card-title {
+  color: var(--v8-ink) !important;
+}
+
+.dgv3 .ref-tile__figure,
+.dgv3 .b-stat-v,
+.dgv3 .stat-value {
+  color: var(--v8-ink) !important;
+}
+
+.dgv3 .ref-tile__label,
+.dgv3 .b-stat-k,
+.dgv3 .stat-k {
+  color: var(--v8-ink3) !important;
+}
+
+/* 旧页面输入框 / 按钮跟主题走 */
+.dgv3 input,
+.dgv3 select,
+.dgv3 textarea {
+  background-color: var(--v8-work) !important;
+  border-color: var(--v8-line2) !important;
+  color: var(--v8-ink) !important;
+}
+
+.dgv3 input::placeholder,
+.dgv3 textarea::placeholder {
+  color: var(--v8-ink4) !important;
+}
+
+.dgv3 select option {
+  background: var(--v8-work);
+  color: var(--v8-ink);
+}
+
+.dgv3 button.primary,
+.dgv3 .btn-primary,
+.dgv3 .b-btn--primary,
+.dgv3 .primary-btn {
+  background: var(--v8-accent) !important;
+  border-color: transparent !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  color: var(--v8-accent-ink) !important;
+}
+
+.dgv3 .b-btn,
+.dgv3 .ghost-btn,
+.dgv3 .secondary-btn {
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+/* 下拉浮层、通知抽屉、弹窗统一使用主题面底色，避免浅色模式白底白字/黑块 */
+.dgv3 .me-pop,
+.dgv3 .search-pop,
+.dgv3 .dropdown-menu,
+.dgv3 .select-dropdown {
+  background: var(--v8-work) !important;
+  border: 1px solid var(--v8-line) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.dgv3 .me-pop button {
+  color: var(--v8-ink2) !important;
+}
+
+.dgv3 .me-pop button:hover {
+  background: var(--v8-raised) !important;
+  color: var(--v8-ink) !important;
+}
+
+/* 滚动条 */
+.dgv3 *,
+.v7page * {
+  scrollbar-color: var(--v8-line2) transparent;
+}
+
+/* 地图底图随主题做明暗柔化 */
+:root[data-theme='light'] .dgv3 .mapbg,
+:root[data-theme='light'] .dgv3 .ol-viewport canvas {
+  filter: var(--v8-map-filter);
+}
+
+/* ── 6. 顶栏主题切换按钮 ─────────────────────────────────────────────── */
+.dgv3 .theme-toggle {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--v8-ink2);
+  cursor: pointer;
+}
+
+.dgv3 .theme-toggle:hover {
+  background: var(--v8-raised);
+  color: var(--v8-accent);
+}
+
+.dgv3 .theme-toggle:focus-visible {
+  outline: 2px solid var(--v8-accent);
+  outline-offset: 1px;
+}
