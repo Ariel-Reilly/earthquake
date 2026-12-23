@@ -40,12 +40,12 @@ const pipeline = computed(() => {
   const up = (m.services || []).filter((svc) => svc.state === 'UP').length
   const totalSvc = (m.services || []).length
   return [
-    { no: '01', to: '/dashboard/data-sources', label: '数据源接入', value: `${onlineSources.value.length}/${sources.value.length}`, sub: '在线通道 / 全部来源', icon: Database, tone: onlineSources.value.length ? 'green' : 'amber' },
-    { no: '02', to: '/dashboard/data-sync', label: '同步管道', value: `${s.runningTasks ?? 0}/${s.totalTasks ?? 0}`, sub: s.errorTasks ? `${s.errorTasks} 个同步异常` : '运行中 / 任务总数', icon: Radio, tone: s.errorTasks ? 'amber' : 'green' },
-    { no: '03', to: '/dashboard/ai-models', label: '模型仓库', value: `${onlineModels.value.length}/${models.value.length}`, sub: '在线版本 / 版本总数', icon: Network, tone: 'green' },
-    { no: '04', to: '/dashboard/ai-tasks', label: 'AI 巡检任务', value: `${t.inProgress ?? 0}`, sub: `待处理 ${t.pending ?? 0} · 完成 ${t.done ?? 0}`, icon: Activity, tone: t.pending ? 'blue' : 'green' },
-    { no: '05', to: '/dashboard/rule-engine', label: '规则引擎', value: `${activeRules.value.length}/${rules.value.length}`, sub: '已启用 / 规则总数', icon: ListChecks, tone: rules.value.length && activeRules.value.length < rules.value.length ? 'amber' : 'green' },
-    { no: '06', to: '/dashboard/system-monitor', label: '推理服务', value: `${up}/${totalSvc}`, sub: '服务探针在线', icon: Monitor, tone: up === totalSvc && totalSvc > 0 ? 'green' : 'amber' },
+    { to: '/dashboard/data-sources', label: '数据源在线 / 总数', value: `${onlineSources.value.length}/${sources.value.length}`, icon: Database, tone: onlineSources.value.length ? 'green' : 'amber' },
+    { to: '/dashboard/data-sync', label: '同步任务 运行 / 总数', value: `${s.runningTasks ?? 0}/${s.totalTasks ?? 0}`, icon: Radio, tone: s.errorTasks ? 'amber' : 'green' },
+    { to: '/dashboard/ai-models', label: '模型在线 / 总数', value: `${onlineModels.value.length}/${models.value.length}`, icon: Network, tone: 'green' },
+    { to: '/dashboard/ai-tasks', label: '巡检任务执行中', value: `${t.inProgress ?? 0}`, icon: Activity, tone: t.pending ? 'blue' : 'green' },
+    { to: '/dashboard/rule-engine', label: '启用规则 / 总数', value: `${activeRules.value.length}/${rules.value.length}`, icon: ListChecks, tone: rules.value.length && activeRules.value.length < rules.value.length ? 'amber' : 'green' },
+    { to: '/dashboard/system-monitor', label: '推理服务在线 / 总数', value: `${up}/${totalSvc}`, icon: Monitor, tone: up === totalSvc && totalSvc > 0 ? 'green' : 'amber' },
   ]
 })
 
@@ -58,14 +58,6 @@ function modelScore(m) {
   const raw = m.accuracy ?? m.f1Score ?? metrics.f1 ?? metrics.accuracy ?? metrics.r2 ?? metrics.map
   const n = Number(raw)
   return Number.isFinite(n) && n > 0 ? n : null
-}
-
-function permissionLabel(s) {
-  if (!s) return '同步中'
-  if (s.runningTasks > 0 && s.errorTasks > 0) return '部分异常'
-  if (s.runningTasks > 0) return '同步中'
-  if (s.online === false) return '离线'
-  return '正常'
 }
 
 async function load() {
@@ -102,11 +94,7 @@ onMounted(load)
 <template>
   <section class="v7page role-console rp-ai">
     <header class="rp-head">
-      <div>
-        <div class="rp-kicker">AI ENGINEERING · AI 工程师</div>
-        <h1>模型工程控制台</h1>
-        <p>造模型不管业务 · 数据源、同步管道、模型仓库与推理任务全链路</p>
-      </div>
+      <h1>模型工程控制台</h1>
       <div class="rp-head-actions">
         <button class="rp-btn" type="button" :disabled="loading" @click="load">
           <RefreshCw :size="14" /> {{ loading ? '刷新中…' : '刷新工程链路' }}
@@ -129,18 +117,16 @@ onMounted(load)
       <div class="ai-flow">
         <button
           v-for="(step, idx) in pipeline"
-          :key="step.no"
+          :key="step.to"
           type="button"
           class="ai-step"
           :class="{ edge: idx > 0 }"
           @click="go(step.to)"
         >
-          <span class="ai-step-no rp-mono">{{ step.no }}</span>
           <component :is="step.icon" :size="15" class="ai-step-ico" />
           <span class="ai-step-txt">
             <small>{{ step.label }}</small>
             <b class="rp-mono" :class="step.tone">{{ step.value }}</b>
-            <em>{{ step.sub }}</em>
           </span>
         </button>
       </div>
@@ -202,7 +188,7 @@ onMounted(load)
 
           <div class="ai-tasks rp-panel">
             <div class="rp-ph">
-              AI 巡检任务队列 <small>{{ permissionLabel(syncStats) }}</small>
+              AI 巡检任务队列
               <div class="rp-ph-r"><span class="rp-link" @click="go('/dashboard/ai-tasks')">任务中心 →</span></div>
             </div>
             <div class="rp-body">
@@ -246,15 +232,13 @@ onMounted(load)
 }
 .ai-step:hover { background: #151D21; }
 .ai-step.edge { border-left: 1px solid var(--line); }
-.ai-step-no { position: absolute; right: 9px; top: 8px; font-size: 9.5px; color: #3C464D; letter-spacing: .06em; }
-.ai-step-ico { color: var(--green2); flex: none; margin-top: 1px; }
-.ai-step-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ai-step-ico { color: var(--green2); flex: none; margin-top: 2px; }
+.ai-step-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ai-step-txt small { font-size: 11px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai-step-txt b { font-size: 19px; line-height: 1.15; font-weight: 500; color: var(--ink); }
 .ai-step-txt b.green { color: var(--green2); }
 .ai-step-txt b.amber { color: var(--amber); }
 .ai-step-txt b.blue { color: #8FB4F0; }
-.ai-step-txt em { font-style: normal; font-size: 10px; color: var(--ink4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .ai-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, .9fr); gap: 12px; }
 .ai-mini-tab { height: 24px; padding: 0 8px; border-radius: 4px; font-size: 11px; color: var(--ink3); cursor: pointer; }

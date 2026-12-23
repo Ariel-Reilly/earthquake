@@ -63,10 +63,7 @@ async function submit() {
 <template>
   <section class="pwd">
     <header class="sub-head">
-      <div>
-        <h2>账号安全</h2>
-        <p>修改登录密码：至少 8 位，建议同时包含字母与数字</p>
-      </div>
+      <h2>账号安全</h2>
     </header>
 
     <div class="row">
@@ -93,7 +90,7 @@ async function submit() {
     </div>
 
     <div class="row">
-      <label for="pwd-next">新密码</label>
+      <label for="pwd-next">新密码（≥8 位，含字母数字）</label>
       <div class="input-wrap">
         <input
           id="pwd-next"
@@ -178,11 +175,6 @@ async function submit() {
   letter-spacing: 0.02em;
 }
 
-.sub-head p {
-  margin: 4px 0 0;
-  font-size: 11.5px;
-  color: var(--ink4);
-}
 
 .row {
   display: flex;

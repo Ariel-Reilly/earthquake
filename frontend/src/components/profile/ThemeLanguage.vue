@@ -6,7 +6,7 @@
  * 语言：简体中文 / English（实验性）
  * 与 /api/profile/theme-language 联动。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { Moon, Save, Sun, Monitor } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import { useTheme } from '../../composables/useTheme'
@@ -15,17 +15,17 @@ const emit = defineEmits(['notify'])
 const { theme, setTheme } = useTheme()
 
 const THEMES = [
-  { value: 'light', label: '浅色', icon: Sun, desc: '白天办公，眼睛不易疲劳' },
-  { value: 'dark',  label: '深色', icon: Moon, desc: '夜间值守 / 指挥大屏' },
-  { value: 'auto',  label: '跟随系统', icon: Monitor, desc: '依据系统暗色模式自动切换' },
+  { value: 'light', label: '浅色', icon: Sun },
+  { value: 'dark',  label: '深色', icon: Moon },
+  { value: 'auto',  label: '跟随系统', icon: Monitor },
 ]
 const LANGS = [
-  { value: 'zh-CN', label: '简体中文', desc: '默认中文界面' },
-  { value: 'en-US', label: 'English', desc: '实验性，部分文案未翻译' },
+  { value: 'zh-CN', label: '简体中文' },
+  { value: 'en-US', label: 'English' },
 ]
 const DENSITY = [
-  { value: 'comfortable', label: '标准', desc: '默认间距' },
-  { value: 'compact',     label: '紧凑', desc: '信息密度更高' },
+  { value: 'comfortable', label: '标准' },
+  { value: 'compact',     label: '紧凑' },
 ]
 
 // 当前主题以本机实际生效的主题为准（顶栏切换写入 useTheme），
@@ -90,16 +90,12 @@ async function save() {
 }
 
 onMounted(load)
-const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.desc ?? '')
 </script>
 
 <template>
   <section class="theme-lang">
     <header class="sub-head">
-      <div>
-        <h2>显示设置</h2>
-        <p>主题、语言与界面密度，保存后立即生效</p>
-      </div>
+      <h2>显示设置</h2>
       <button type="button" class="primary" :disabled="!dirty || saving" @click="save">
         <Save :size="14" /> 保存
       </button>
@@ -121,7 +117,6 @@ const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.
           <component :is="t.icon" :size="15" class="opt-icon" />
           <span class="opt-body">
             <strong>{{ t.label }}</strong>
-            <small>{{ t.desc }}</small>
           </span>
           <i class="radio"></i>
         </button>
@@ -143,12 +138,10 @@ const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.
         >
           <span class="opt-body">
             <strong>{{ l.label }}</strong>
-            <small>{{ l.desc }}</small>
           </span>
           <i class="radio"></i>
         </button>
       </div>
-      <p class="hint">当前语言：{{ choice.language }}（{{ langDesc }}）</p>
     </div>
 
     <div class="block">
@@ -166,7 +159,6 @@ const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.
         >
           <span class="opt-body">
             <strong>{{ d.label }}</strong>
-            <small>{{ d.desc }}</small>
           </span>
           <i class="radio"></i>
         </button>
@@ -199,11 +191,6 @@ const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.
   letter-spacing: 0.02em;
 }
 
-.sub-head p {
-  margin: 4px 0 0;
-  font-size: 11.5px;
-  color: var(--ink4);
-}
 
 .primary {
   flex: none;
@@ -303,10 +290,6 @@ const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.
   transition: color 0.15s;
 }
 
-.opt-body small {
-  font-size: 11.5px;
-  color: var(--ink3);
-}
 
 .radio {
   flex: none;
@@ -329,9 +312,4 @@ const langDesc = computed(() => LANGS.find((l) => l.value === choice.language)?.
   background: var(--green2);
 }
 
-.hint {
-  margin: 6px 0 0;
-  font-size: 11.5px;
-  color: var(--ink4);
-}
 </style>

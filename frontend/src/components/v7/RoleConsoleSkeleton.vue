@@ -11,7 +11,6 @@
       <div v-for="n in 4" :key="n" class="rp-sk-stat">
         <span class="rp-sk-bar" style="width: 38%; height: 10px"></span>
         <span class="rp-sk-bar" style="width: 52%; height: 22px"></span>
-        <span class="rp-sk-bar" style="width: 70%; height: 9px"></span>
       </div>
     </div>
     <div class="rp-sk-grid">

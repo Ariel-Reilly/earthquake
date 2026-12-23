@@ -48,19 +48,6 @@ const evidence = computed(() => {
   ]
 })
 
-const reviewPoints = computed(() => {
-  const it = selected.value
-  if (!it) return []
-  const pts = [
-    `核验「${it.title || it.hazardName || it.eventCode}」的触发条件与现场体征是否一致。`,
-    '对照灾害类型与历史复核记录，判断是否存在 AI 误报或漏报风险。',
-  ]
-  if (Number(it.priority) >= 4) pts.push('该事件优先级较高，建议优先完成二次确认并给出会签意见。')
-  if (String(it.state || '') === 'DETECTED') pts.push('事件尚处于已发现状态，可先进入核验工作台领取后再提交专业意见。')
-  if (!it.assignee) pts.push('当前尚未指派处置人，可转交或签收后再流转。')
-  return pts
-})
-
 function go(to) {
   router.push(to).catch(() => {})
 }
@@ -102,11 +89,7 @@ onMounted(load)
 <template>
   <section class="v7page role-console rp-expert">
     <header class="rp-head">
-      <div>
-        <div class="rp-kicker">EXPERT REVIEW · 领域专家</div>
-        <h1>专家复核台</h1>
-        <p>专业背书 · 二次确认、会签复核、误报拦截与研判证据调阅</p>
-      </div>
+      <h1>专家复核台</h1>
       <div class="rp-head-actions">
         <button class="rp-btn" type="button" :disabled="loading" @click="load">
           <RefreshCw :size="14" /> {{ loading ? '刷新中…' : '刷新复核队列' }}
@@ -127,7 +110,7 @@ onMounted(load)
     <div v-else class="exp-grid">
       <!-- 左：待复核队列 -->
       <div class="exp-queue rp-panel">
-        <div class="rp-ph">待复核核验事件 <small>{{ filtered.length }} 条</small></div>
+        <div class="rp-ph">待复核事件 <small>{{ filtered.length }} 条</small></div>
         <div class="exp-filters">
           <button type="button" :class="{ on: filter === 'all' }" @click="setFilter('all')">全部</button>
           <button type="button" :class="{ on: filter === 'pending' }" @click="setFilter('pending')">待确认</button>
@@ -143,7 +126,6 @@ onMounted(load)
             @click="selectedId = it.id"
           >
             <div class="exp-item-top">
-              <span class="rp-badge dim">核验事件</span>
               <span class="exp-item-code rp-mono">{{ it.eventCode || `#${it.id}` }}</span>
               <span class="rp-badge" :class="Number(it.priority) >= 4 ? 'amber' : 'dim'">P{{ it.priority ?? '—' }}</span>
             </div>
@@ -157,7 +139,7 @@ onMounted(load)
               <span class="exp-item-time rp-mono">{{ fmtDate(it.discoveredAt, false) }}</span>
             </div>
           </button>
-          <div v-if="!filtered.length" class="rp-empty"><b>该筛选下暂无复核任务</b><span>切换其他状态查看</span></div>
+          <div v-if="!filtered.length" class="rp-empty"><b>暂无复核任务</b></div>
         </div>
       </div>
 
@@ -166,19 +148,16 @@ onMounted(load)
         <div class="rp-ph">
           复核材料 <small v-if="selected" class="rp-mono">{{ selected.eventCode || `#${selected.id}` }}</small>
           <div class="rp-ph-r">
-            <span v-if="selected" class="rp-badge dim">核验事件</span>
             <span v-if="selected" class="rp-badge" :class="statusTone(selected.state)">{{ stateLabel(selected.state) }}</span>
           </div>
         </div>
         <div v-if="selected" class="rp-body exp-doc-body">
           <header class="exp-doc-head">
-            <div class="exp-doc-no rp-mono">EXPERT REVIEW SHEET / {{ selected.eventCode || `#${selected.id}` }} · 关联隐患 {{ selected.hazardCode || '—' }}</div>
             <h2>{{ selected.title || selected.hazardName || '未命名核验事件' }}</h2>
-            <p>关联隐患 {{ selected.hazardCode || '—' }} · {{ selected.regionCode || '区域待补充' }} · 来源 {{ selected.source === 'AI_AUTO' ? 'AI 自动发现' : textOf(selected.source) }}</p>
           </header>
 
           <section class="exp-section">
-            <h3><span class="rp-mono">01</span> 基础事实</h3>
+            <h3>基础事实</h3>
             <div class="exp-facts">
               <div v-for="row in evidence" :key="row.k">
                 <span>{{ row.k }}</span>
@@ -187,16 +166,8 @@ onMounted(load)
             </div>
           </section>
 
-          <section class="exp-section">
-            <h3><span class="rp-mono">02</span> 复核要点</h3>
-            <ol class="exp-points">
-              <li v-for="(pt, i) in reviewPoints" :key="i">{{ pt }}</li>
-            </ol>
-          </section>
-
-          <section class="exp-section">
-            <h3><span class="rp-mono">03</span> 专业结论入口</h3>
-            <p class="exp-note">专家意见、会签结论与转派动作在核验工作台中提交，本控制台只做证据调阅与研判入口聚合。</p>
+          <section class="exp-section exp-actions-section">
+            <h3>专业结论</h3>
             <div class="exp-actions">
               <button type="button" class="rp-btn pri" @click="go('/dashboard/confirmation-workbench')">
                 <FileCheck :size="14" /> 打开人工确认台
@@ -210,7 +181,7 @@ onMounted(load)
             </div>
           </section>
         </div>
-        <div v-else class="rp-empty"><b>暂无复核材料</b><span>请从左侧选择一条复核事件</span></div>
+        <div v-else class="rp-empty"><b>选择左侧复核事件</b></div>
       </article>
 
       <!-- 右：台账与知识入口 -->
@@ -242,22 +213,22 @@ onMounted(load)
         </div>
 
         <div class="exp-knowledge rp-panel">
-          <div class="rp-ph">研判知识入口</div>
+          <div class="rp-ph">研判知识</div>
           <div class="rp-body">
             <button type="button" class="exp-k-row" @click="go('/dashboard/rule-engine')">
-              <BookOpen :size="14" /><span><b>规则库</b><small>预警规则与阈值依据</small></span><em>→</em>
+              <BookOpen :size="14" /><span>规则库</span><em>→</em>
             </button>
             <button type="button" class="exp-k-row" @click="go('/dashboard/disaster-forecast')">
-              <Activity :size="14" /><span><b>灾害预测</b><small>趋势预测与模型输出</small></span><em>→</em>
+              <Activity :size="14" /><span>灾害预测</span><em>→</em>
             </button>
             <button type="button" class="exp-k-row" @click="go('/dashboard/damage-assessment')">
-              <BarChart3 :size="14" /><span><b>灾损评估</b><small>承灾体损失复核参考</small></span><em>→</em>
+              <BarChart3 :size="14" /><span>灾损评估</span><em>→</em>
             </button>
             <button type="button" class="exp-k-row" @click="go('/dashboard/approvals')">
-              <CheckCircle2 :size="14" /><span><b>审批中心</b><small>会签与审批记录</small></span><em>→</em>
+              <CheckCircle2 :size="14" /><span>审批中心</span><em>→</em>
             </button>
             <button type="button" class="exp-k-row" @click="go('/dashboard/analytics')">
-              <FileText :size="14" /><span><b>趋势分析</b><small>历史复核与误报统计</small></span><em>→</em>
+              <FileText :size="14" /><span>趋势分析</span><em>→</em>
             </button>
           </div>
         </div>
@@ -288,23 +259,17 @@ onMounted(load)
 .exp-item-meta { display: flex; align-items: center; gap: 5px; margin-top: 7px; font-size: 10.5px; color: var(--ink3); }
 .exp-item-time { margin-left: auto; }
 
-.exp-doc-body { padding: 22px 28px 24px; }
+.exp-doc-body { padding: 22px 28px 24px; display: flex; flex-direction: column; }
 .exp-doc-head { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.exp-doc-no { font-size: 10px; letter-spacing: .12em; color: var(--green2); }
-.exp-doc-head h2 { margin-top: 8px; font-size: 22px; line-height: 1.35; font-weight: 600; letter-spacing: .02em; color: var(--ink); }
-.exp-doc-head p { margin-top: 8px; font-size: 12px; color: var(--ink3); line-height: 1.5; }
+.exp-doc-head h2 { font-size: 22px; line-height: 1.35; font-weight: 600; letter-spacing: .02em; color: var(--ink); }
 .exp-section { margin-top: 20px; }
-.exp-section h3 { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .04em; }
-.exp-section h3 span { color: var(--green2); font-size: 10.5px; letter-spacing: .06em; }
+.exp-section h3 { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .04em; }
 .exp-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; margin-top: 6px; }
-.exp-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #1C2225; min-width: 0; }
+.exp-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1C2225; min-width: 0; }
 .exp-facts span { font-size: 11.5px; color: var(--ink3); flex: none; }
 .exp-facts b { font-size: 12.5px; font-weight: 500; color: var(--ink); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.exp-points { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
-.exp-points li { font-size: 13px; line-height: 1.7; color: var(--ink2); padding-left: 2px; }
-.exp-points li::marker { color: var(--green2); font-family: var(--mono); font-size: 11px; }
-.exp-note { margin-top: 10px; font-size: 12px; line-height: 1.7; color: var(--ink3); }
-.exp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.exp-actions-section { margin-top: auto; padding-top: 22px; border-top: 1px solid var(--line); }
+.exp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 .exp-side { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .exp-ledger-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #1B2125; }
@@ -316,11 +281,9 @@ onMounted(load)
 .exp-ledger-foot b { color: var(--ink2); font-weight: 500; }
 .exp-knowledge { flex: 1; min-height: 0; }
 .exp-knowledge .rp-body { padding: 2px 0; }
-.exp-k-row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 13px; border-bottom: 1px solid #1A2023; cursor: pointer; text-align: left; color: var(--green2); }
+.exp-k-row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 12px 13px; border-bottom: 1px solid #1A2023; cursor: pointer; text-align: left; color: var(--green2); }
 .exp-k-row:hover { background: rgba(255, 255, 255, .03); }
-.exp-k-row > span { flex: 1; min-width: 0; }
-.exp-k-row b { display: block; font-size: 12px; font-weight: 500; color: var(--ink); }
-.exp-k-row small { display: block; margin-top: 1px; font-size: 10.5px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exp-k-row > span { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--ink); }
 .exp-k-row em { font-style: normal; color: var(--ink4); font-size: 12px; }
 
 @media (max-width: 1280px) {

@@ -182,9 +182,6 @@ onMounted(() => {
       <div class="ph">
         <div>
           <h1>个人中心</h1>
-          <p>
-            {{ displayName }}　·　{{ roleLabel }}<template v-if="profile.department">　·　{{ profile.department }}</template>
-          </p>
         </div>
         <div class="sp"></div>
         <button type="button" class="btn gh pf-logout" @click="logout">
@@ -224,11 +221,6 @@ onMounted(() => {
               <span>{{ item.label }}</span>
             </button>
           </nav>
-
-          <div class="pf-foot">
-            <ShieldCheck :size="13" />
-            <span>所有操作均记录到审计日志</span>
-          </div>
         </aside>
 
         <main class="pf-main">
@@ -284,14 +276,12 @@ onMounted(() => {
             <section class="pf-block">
               <h3 class="pf-block-title"><BookOpen :size="14" />帮助中心</h3>
               <div class="pf-inline-row">
-                <span>操作手册、常见问题、API 文档与事件状态说明</span>
                 <button type="button" class="pf-btn" @click="openHelpCenter">打开帮助中心</button>
               </div>
             </section>
 
             <section class="pf-block">
               <h3 class="pf-block-title"><MessageSquare :size="14" />意见反馈</h3>
-              <p class="pf-hint">提交内容写入操作审计日志</p>
               <div class="pf-form">
                 <textarea
                   v-model="feedbackForm.content"
@@ -474,16 +464,6 @@ onMounted(() => {
   flex: none;
 }
 
-.pf-foot {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--ink4);
-}
 
 /* ── 右栏内容区：独立滚动，细线分隔 ── */
 .pf-main {
@@ -606,11 +586,6 @@ onMounted(() => {
   color: var(--ink2);
 }
 
-.pf-hint {
-  margin: 0;
-  font-size: 11.5px;
-  color: var(--ink4);
-}
 
 .pf-form {
   display: flex;
@@ -803,10 +778,7 @@ onMounted(() => {
     display: none;
   }
 
-  .pf-foot {
-    margin-top: 0;
-  }
-
+  
   .pf-main {
     overflow: visible;
     border-left: none;

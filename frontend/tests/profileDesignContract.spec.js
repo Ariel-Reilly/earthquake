@@ -58,19 +58,22 @@ describe('个人中心 v8 扁平风格契约', () => {
     expect(page).toMatch(/<\/nav>\s*<div class="as-scroll">/)
   })
 
-  it('基本资料：全平台实名认证，用户名/姓名/部门/角色均只读', () => {
+  it('基本资料：按实名信息与联系方式分区，只读项由布局与语义表达而非提示文案', () => {
     const info = read('components/profile/ProfileInfo.vue')
-    // 用户名只读（登录账号）
-    expect(info).toContain(':value="profile.username" disabled')
-    expect(info).toContain('实名认证后不可修改')
+    // 用户名、姓名、部门、角色以只读输入呈现，并由分组结构表达归属
+    expect(info).toContain(':value="profile.username" disabled aria-readonly="true"')
+    expect(info).toContain(':value="profile.name" disabled aria-readonly="true"')
+    expect(info).toContain(':value="profile.department')
+    expect(info).toContain(':value="roleLabel" disabled aria-readonly="true"')
+    expect(info).toContain('实名信息')
+    expect(info).toContain('联系方式')
+    // 不靠字段下方提示文字解释只读规则
+    expect(info).not.toContain('实名认证后不可修改')
+    expect(info).not.toContain('实名认证信息，不可修改')
+    expect(info).not.toContain('由超级管理员统一分配')
+    expect(info).not.toContain('field-hint')
     expect(info).not.toContain('v-model.trim="profile.username"')
     expect(info).not.toContain('store.setSession(')
-    // 姓名只读（实名认证）
-    expect(info).toContain(':value="profile.name" disabled')
-    expect(info).toContain('实名认证信息，不可修改')
-    // 部门/角色只读且注明超级管理员分配
-    expect(info).toContain(':value="profile.department')
-    expect(info).toContain('由超级管理员统一分配')
     // 保存仅提交手机号/邮箱/头像，不提交用户名/姓名/部门/角色
     const saveBlock = info.match(/const payload = \{([\s\S]*?)\}/)?.[1] ?? ''
     expect(saveBlock).toContain('phone')

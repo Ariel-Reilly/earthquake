@@ -10,10 +10,7 @@
         <div class="mapbg"></div>
         <!-- 标题 -->
         <div style="position:absolute;left:24px;top:20px;z-index:5;text-shadow:0 1px 4px rgba(0,0,0,.95),0 0 16px rgba(0,0,0,.75)">
-          <h1 style="font-size:30px;font-weight:600;letter-spacing:.02em;line-height:1.15"><span v-if="isCommander" style="display:inline-block;margin-right:10px;padding:2px 7px;border:1px solid rgba(85,223,196,.55);border-radius:3px;color:var(--green2);font-size:11px;font-weight:500;letter-spacing:.08em;vertical-align:5px">指挥决策端</span>{{ pageTitle }}</h1>
-          <p style="font-size:13px;color:rgba(255,255,255,.92);margin-top:7px">
-            {{ regionLine }}　｜　{{ pointTotal }} 个监测点　｜　{{ deviceStats.total }} 台设备　｜　数据更新 {{ updatedText }}
-          </p>
+          <h1 style="font-size:30px;font-weight:600;letter-spacing:.02em;line-height:1.15">{{ pageTitle }}</h1>
         </div>
 
         <!-- 左：实时概览 -->
@@ -78,7 +75,7 @@
           <div class="scrolly" style="flex:1;min-height:0">
             <div v-if="loading && !todoItems.length" class="v7empty" style="min-height:200px">正在加载…</div>
             <div v-else-if="!todoItems.length" class="v7empty" style="min-height:200px">
-              <b>暂无待办</b><span>当前没有需要你处置的预警、审批或应急事件</span>
+              <b>暂无待办</b>
             </div>
             <div
               v-for="(it, idx) in todoItems"
@@ -127,7 +124,6 @@
             </div>
             <div style="min-width:0">
               <div style="font-size:14.5px;font-weight:600">当前没有待确认的预警</div>
-              <div class="mono" style="font-size:11.5px;color:var(--ink3);margin-top:4px">全部预警均已确认 / 关闭 / 解除</div>
             </div>
             <div style="flex:1"></div>
             <span class="btn gh" @click="go('/dashboard/warnings')">查看全部预警</span>
@@ -161,7 +157,7 @@ import { useRouter } from 'vue-router'
 import { dashboardApi } from '../services/dashboardApi'
 import { useAuthStore, normalizeRole, hasPermission, canAccessPath } from '../stores/auth'
 import { v7Confirm } from '../composables/useV7Ui'
-import { fmtHms, fmtMd, regionName, hazardTypeName, warnGrade } from '../utils/v7Format'
+import { fmtMd, hazardTypeName, warnGrade } from '../utils/v7Format'
 import { rowsOf } from '../utils/roleConsole'
 
 const emit = defineEmits(['notify'])
@@ -190,7 +186,6 @@ const canOpenEmergency = computed(() => hasPermission(auth.role || auth.user?.ro
 
 const loading = ref(true)
 const error = ref('')
-const updatedAt = ref(null)
 const hazards = ref([])
 const warningStats = ref({})
 const deviceStats = ref({})
@@ -209,10 +204,8 @@ function go(path) {
 
 const regionCodes = computed(() => [...new Set(hazards.value.map((h) => h.regionCode).filter(Boolean))])
 const regionCount = computed(() => regionCodes.value.length)
-const regionLine = computed(() => regionCodes.value.map((c) => regionName(c)).join(' · ') || '—')
 const pointTotal = computed(() => hazards.value.length)
 const typeCount = computed(() => new Set(hazards.value.map((h) => h.type).filter(Boolean)).size)
-const updatedText = computed(() => fmtHms(updatedAt.value))
 
 const activeWarnings = computed(() => Number(warningStats.value.pending ?? 0) + Number(warningStats.value.dispatched ?? 0))
 const highLevelCount = computed(() => {
@@ -422,8 +415,7 @@ async function reload() {
       todoConfirmations.value = []
       todoApprovals.value = []
     }
-    updatedAt.value = new Date()
-  } catch (e) {
+    } catch (e) {
     error.value = e?.message || '未知错误'
   } finally {
     loading.value = false

@@ -7,7 +7,6 @@
 .dgv3 .brand { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; }
 .dgv3 .logo { width: 26px; height: 26px; border-radius: 6px; background: var(--deep); border: 1px solid rgba(79,211,184,.36);display: grid; place-items: center; color: var(--green-t); flex: none; }
 .dgv3 .brand b { display: block; font-size: 13px; font-weight: 600; letter-spacing: .08em; color: #fff; line-height: 1.15; }
-.dgv3 .brand small { display: block; font-family: var(--mono); font-size: 7px; letter-spacing: .2em; color: var(--ink3); margin-top: 3px; }
 .dgv3 .navgrp { padding: 0 10px; margin-top: 13px; }
 .dgv3 .navgrp > i { display: block; padding: 0 10px 6px; font-style: normal; font-size: 9.5px; letter-spacing: .16em; color: var(--ink3); }
 .dgv3 .nav { height: 32px; display: flex; align-items: center; gap: 9px; padding: 0 10px; border-radius: 4px;font-size: 12.5px; color: var(--ink2); position: relative; letter-spacing: .02em; }
@@ -189,8 +188,6 @@
 .dgv3 .hud i:nth-child(2) { right: -1px; top: -1px; border-right-width: 1px; border-top-width: 1px; }
 .dgv3 .hud i:nth-child(3) { left: -1px; bottom: -1px; border-left-width: 1px; border-bottom-width: 1px; }
 .dgv3 .hud i:nth-child(4) { right: -1px; bottom: -1px; border-right-width: 1px; border-bottom-width: 1px; }
-.dgv3 .top .sys { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: .1em; color: var(--ink3); white-space: nowrap; }
-.dgv3 .top .sys b { color: var(--green-t); font-weight: 400; }
 .dgv3 .stat .k .idx { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: .1em; color: var(--ink3); opacity: .7; }
 .dgv3 .map .ticks { position: absolute; inset: 0; pointer-events: none;background-image: repeating-linear-gradient(90deg, rgba(79,211,184,.32) 0 1px, transparent 1px 72px),repeating-linear-gradient(90deg, rgba(79,211,184,.13) 0 1px, transparent 1px 12px),repeating-linear-gradient(0deg, rgba(79,211,184,.28) 0 1px, transparent 1px 72px),repeating-linear-gradient(0deg, rgba(79,211,184,.11) 0 1px, transparent 1px 12px);background-repeat: no-repeat; background-size: 100% 7px, 100% 4px, 7px 100%, 4px 100%; }
 .dgv3 .map .sec { position: absolute; right: 12px; top: 25px; font-family: var(--mono); font-size: 9px; letter-spacing: .09em; color: var(--ink3); text-shadow: 0 1px 3px #000; }

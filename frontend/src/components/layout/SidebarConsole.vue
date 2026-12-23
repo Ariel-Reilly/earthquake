@@ -120,13 +120,12 @@ onBeforeUnmount(() => {
   <aside ref="rootRef" class="side">
     <div class="brand" role="banner">
       <div class="logo"><ShieldCheck :size="15" :stroke-width="1.7" /></div>
-      <div><b>御灾智巡</b><small>{{ portal.brandEn }}</small></div>
+      <div><b>御灾智巡</b></div>
     </div>
 
     <div class="portal-id" :title="`${portal.portalName} · ${portal.roleLabel}`">
       <span class="portal-dot"></span>
       <b>{{ portal.portalName }}</b>
-      <em>{{ portal.roleLabel }}</em>
     </div>
 
     <nav class="v3-nav" aria-label="主导航">
@@ -182,7 +181,6 @@ onBeforeUnmount(() => {
 }
 .portal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green-t); box-shadow: 0 0 0 3px rgba(79, 211, 184, 0.13); flex: none; }
 .portal-id b { font-size: 11.5px; font-weight: 600; color: #fff; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.portal-id em { margin-left: auto; font-style: normal; font-size: 10px; color: var(--green-t); white-space: nowrap; flex: none; }
 .v3-nav {
   display: flex;
   flex-direction: column;

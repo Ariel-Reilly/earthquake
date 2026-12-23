@@ -123,9 +123,8 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="clock"><b>{{ clock }}</b></div>
-    <div class="sys">NODE 03 · CN-SW · <b>UPLINK OK</b></div>
 
-    <div ref="searchRef" class="search" style="margin-left: 12px; position: relative">
+    <div ref="searchRef" class="search" style="margin-left: auto; position: relative">
       <Search :size="12" :stroke-width="1.6" />
       <input
         v-model="keyword"

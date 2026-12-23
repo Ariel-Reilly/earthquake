@@ -10,7 +10,7 @@ import {
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
-import { fmtDate, fmtUptime, rowsOf, safeLoad, textOf } from '../../utils/roleConsole'
+import { fmtDate, fmtUptime, rowsOf, safeLoad } from '../../utils/roleConsole'
 
 const router = useRouter()
 const loading = ref(true)
@@ -18,7 +18,6 @@ const error = ref('')
 const monitor = ref(null)
 const auditLogs = ref([])
 const auditTotal = ref(0)
-const syncStats = ref(null)
 
 const telemetry = computed(() => {
   const m = monitor.value || {}
@@ -46,16 +45,14 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [mon, audit, sync] = await Promise.all([
+    const [mon, audit] = await Promise.all([
       safeLoad(dashboardApi.getSystemMonitor(), null),
       safeLoad(dashboardApi.getAuditLogs({ page: 1, size: 9 }), null),
-      safeLoad(dashboardApi.getSyncStats(), null),
     ])
     if (!mon) error.value = '系统监控接口不可用，请检查后端运行状态'
     monitor.value = mon
     auditLogs.value = rowsOf(audit)
     auditTotal.value = Number(audit?.total ?? 0)
-    syncStats.value = sync || null
   } catch (e) {
     error.value = e?.message || '系统控制台加载失败'
   } finally {
@@ -69,11 +66,7 @@ onMounted(load)
 <template>
   <section class="v7page role-console rp-ops">
     <header class="rp-head">
-      <div>
-        <div class="rp-kicker">SYSTEM OPERATIONS · 系统管理员</div>
-        <h1>系统运行控制台</h1>
-        <p>管系统不管业务 · 服务探针、资源水位、数据同步与审计流水</p>
-      </div>
+      <h1>系统运行控制台</h1>
       <div class="rp-head-actions">
         <button class="rp-btn" type="button" :disabled="loading" @click="load">
           <RefreshCw :size="14" /> {{ loading ? '探测中…' : '重新探测' }}
@@ -107,7 +100,7 @@ onMounted(load)
         <!-- 左：服务探针矩阵 -->
         <div class="ops-probes rp-panel">
           <div class="rp-ph">
-            依赖服务探针 <small>并行连通性探测</small>
+            依赖服务
             <div class="rp-ph-r">
               <span class="rp-mono">{{ services.filter((s) => s.state === 'UP').length }}/{{ services.length }} UP</span>
               <span class="rp-link" @click="go('/dashboard/system-monitor')">服务监控 →</span>
@@ -118,7 +111,6 @@ onMounted(load)
               <span class="ops-dot" :class="svc.state === 'UP' ? 'on' : svc.state === 'DISABLED' ? 'off' : 'bad'"></span>
               <div class="ops-probe-name">
                 <b>{{ svc.name }}</b>
-                <small class="rp-mono">{{ svc.state }}</small>
               </div>
               <div class="ops-probe-bar">
                 <i :style="{ width: `${Math.min(100, Math.max(4, ((Number(svc.latency) || 0) / maxLatency) * 100))}%` }"></i>
@@ -139,21 +131,21 @@ onMounted(load)
                 <AlertTriangle :size="14" :class="a.resolved ? 'ico ok' : 'ico bad'" />
                 <div class="ops-alert-txt">
                   <b>{{ a.title }}</b>
-                  <small>{{ a.source || 'System' }} · {{ a.time || '—' }}</small>
+                  <small class="rp-mono">{{ a.time || '—' }}</small>
                 </div>
                 <span class="rp-badge" :class="a.resolved ? 'green' : 'amber'">{{ a.resolved ? '已恢复' : '关注' }}</span>
               </div>
-              <div v-if="!alerts.length" class="rp-empty"><b>当前无告警</b><span>依赖探针返回正常</span></div>
+              <div v-if="!alerts.length" class="rp-empty"><b>当前无告警</b></div>
             </div>
           </div>
 
           <div class="ops-link-panel rp-panel">
             <div class="rp-ph">运维入口</div>
             <div class="ops-links">
-              <button type="button" class="ops-link" @click="go('/dashboard/user-management')"><Users :size="15" /><span>用户管理</span><em>账号与角色</em></button>
-              <button type="button" class="ops-link" @click="go('/dashboard/data-sync')"><Database :size="15" /><span>数据同步</span><em>{{ syncStats ? `${syncStats.runningTasks || 0} 运行中 / ${syncStats.totalTasks || 0} 任务` : '查看同步任务' }}</em></button>
-              <button type="button" class="ops-link" @click="go('/dashboard/settings')"><Settings :size="15" /><span>系统配置</span><em>参数与存储</em></button>
-              <button type="button" class="ops-link" @click="go('/dashboard/system-monitor')"><Gauge :size="15" /><span>详细监控</span><em>CPU / 内存趋势</em></button>
+              <button type="button" class="ops-link" @click="go('/dashboard/user-management')"><Users :size="15" /><span>用户管理</span></button>
+              <button type="button" class="ops-link" @click="go('/dashboard/data-sync')"><Database :size="15" /><span>数据同步</span></button>
+              <button type="button" class="ops-link" @click="go('/dashboard/settings')"><Settings :size="15" /><span>系统配置</span></button>
+              <button type="button" class="ops-link" @click="go('/dashboard/system-monitor')"><Gauge :size="15" /><span>详细监控</span></button>
             </div>
           </div>
         </aside>
@@ -212,7 +204,7 @@ onMounted(load)
   grid-template-columns: 12px 150px minmax(50px, 1fr) 62px auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid #1B2125;
 }
 .ops-probe-row:last-child { border-bottom: 0; }
@@ -222,7 +214,6 @@ onMounted(load)
 .ops-dot.off { background: #465058; }
 .ops-probe-name { min-width: 0; }
 .ops-probe-name b { display: block; font-size: 13px; font-weight: 500; color: var(--ink); }
-.ops-probe-name small { display: block; font-size: 10px; color: var(--ink4); margin-top: 2px; letter-spacing: .05em; }
 .ops-probe-bar { height: 2px; background: rgba(255, 255, 255, .07); position: relative; }
 .ops-probe-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green); opacity: .75; }
 .ops-probe-lat { font-size: 11px; color: var(--ink3); text-align: right; }
@@ -239,11 +230,10 @@ onMounted(load)
 .ops-alert-txt small { display: block; font-size: 11px; color: var(--ink3); margin-top: 3px; }
 .ops-link-panel { flex: none; }
 .ops-links { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #1B2125; }
-.ops-link { background: #12171A; padding: 11px 12px; display: grid; grid-template-columns: 18px 1fr; align-items: center; column-gap: 7px; cursor: pointer; text-align: left; color: var(--ink2); }
+.ops-link { background: #12171A; padding: 12px; display: flex; align-items: center; gap: 8px; cursor: pointer; text-align: left; color: var(--ink2); }
 .ops-link:hover { background: #172025; color: #fff; }
-.ops-link svg { grid-row: 1 / 3; color: var(--green2); }
+.ops-link svg { flex: none; color: var(--green2); }
 .ops-link span { font-size: 12.5px; color: var(--ink); }
-.ops-link em { font-style: normal; font-size: 10.5px; color: var(--ink3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .ops-audit { flex: none; height: 224px; }
 .ops-audit-head,

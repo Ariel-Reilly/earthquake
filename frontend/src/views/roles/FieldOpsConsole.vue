@@ -6,8 +6,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  BatteryCharging, ClipboardCheck, ClipboardList, Cpu, Map as MapIcon, MapPin, MessageSquare,
-  RefreshCw, Route, Wrench, Zap,
+  BatteryCharging, ClipboardCheck, ClipboardList, Cpu, Map as MapIcon, MapPin, RefreshCw, Wrench,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 import RoleConsoleSkeleton from '../../components/v7/RoleConsoleSkeleton.vue'
@@ -52,33 +51,14 @@ const summary = computed(() => {
 })
 
 const openTasks = computed(() => myTasks.value.filter((t) => !String(t.status || '').includes('完成')).slice(0, 6))
-const myTaskStats = computed(() => {
-  const by = { pending: 0, inProgress: 0, done: 0 }
-  for (const t of myTasks.value) {
-    const status = String(t.status || '')
-    if (status.includes('完成') || status === 'DONE') by.done += 1
-    else if (status.includes('执行') || status.includes('进行') || status === 'IN_PROGRESS') by.inProgress += 1
-    else if (status.includes('待') || status === 'PENDING') by.pending += 1
-  }
-  return by
-})
-const hints = computed(() => {
-  const list = []
-  const offline = summary.value.find((s) => s.label === '离线待巡')?.value || 0
-  if (offline > 0) list.push({ tone: 'amber', text: `有 ${offline} 台设备离线，建议优先安排现场巡检` })
-  if (myTaskStats.value.pending > 0) list.push({ tone: 'blue', text: `${myTaskStats.value.pending} 个分配给你的巡检任务待开始` })
-  if (myTaskStats.value.inProgress > 0) list.push({ tone: 'green', text: `${myTaskStats.value.inProgress} 个分配给你的任务执行中，注意回报进度` })
-  if (!list.length) list.push({ tone: 'green', text: '当前设备与我的任务状态正常，无待办风险' })
-  return list
-})
 
 const quickActions = [
-  { to: '/dashboard/devices', label: '设备台账', desc: '查看与维护全部设备', icon: Cpu },
-  { to: '/dashboard/devices/ota', label: 'OTA 升级', desc: '固件版本与升级任务', icon: Wrench },
-  { to: '/dashboard/field-inspection', label: '现场巡检', desc: '隐患点巡检与回报', icon: ClipboardCheck },
-  { to: '/dashboard/real-time-map', label: '设备地图', desc: '测点分布与离线定位', icon: MapIcon },
-  { to: '/dashboard/workbench', label: '我的任务', desc: '巡检工单与进度', icon: ClipboardList },
-  { to: '/dashboard/todo', label: '待办中心', desc: '待处理与已逾期', icon: MapPin },
+  { to: '/dashboard/devices', label: '设备台账', icon: Cpu },
+  { to: '/dashboard/devices/ota', label: 'OTA 升级', icon: Wrench },
+  { to: '/dashboard/field-inspection', label: '现场巡检', icon: ClipboardCheck },
+  { to: '/dashboard/real-time-map', label: '设备地图', icon: MapIcon },
+  { to: '/dashboard/workbench', label: '我的任务', icon: ClipboardList },
+  { to: '/dashboard/todo', label: '待办中心', icon: MapPin },
 ]
 
 function go(to) {
@@ -116,11 +96,7 @@ onMounted(load)
 <template>
   <section class="v7page role-console rp-field">
     <header class="rp-head">
-      <div>
-        <div class="rp-kicker">FIELD OPERATIONS · 现场运维</div>
-        <h1>现场运维台</h1>
-        <p>一线设备保障 · 离线优先、故障巡检、工单进度与 OTA 升级</p>
-      </div>
+      <h1>现场运维台</h1>
       <div class="rp-head-actions">
         <button class="rp-btn" type="button" :disabled="loading" @click="load">
           <RefreshCw :size="14" /> {{ loading ? '刷新中…' : '刷新设备状态' }}
@@ -183,28 +159,12 @@ onMounted(load)
             </div>
             <div v-if="!filteredDevices.length" class="rp-empty">
               <b>{{ filter === 'offline' ? '当前没有离线设备' : '暂无设备数据' }}</b>
-              <span>{{ filter === 'offline' ? '设备运行状态良好' : '请检查设备台账' }}</span>
             </div>
           </div>
         </div>
 
-        <!-- 右：现场提示 + 任务进度 + 快捷动作 -->
+        <!-- 右：任务进度 + 快捷动作 -->
         <aside class="fld-side">
-          <div class="fld-hints rp-panel">
-            <div class="rp-ph">现场提示</div>
-            <div class="fld-hint-list">
-              <div v-for="(h, i) in hints" :key="i" class="fld-hint" :class="h.tone">
-                <span class="fld-hint-dot"></span>
-                <p>{{ h.text }}</p>
-              </div>
-              <div class="fld-hint-meta">
-                <span>我的待办 <b class="rp-mono">{{ myTaskStats.pending }}</b></span>
-                <span>执行中 <b class="rp-mono">{{ myTaskStats.inProgress }}</b></span>
-                <span>已完成 <b class="rp-mono">{{ myTaskStats.done }}</b></span>
-              </div>
-            </div>
-          </div>
-
           <div class="fld-tasks rp-panel">
             <div class="rp-ph">
               我的现场任务 <small>{{ openTasks.length }} 个未完成</small>
@@ -223,14 +183,14 @@ onMounted(load)
                 </div>
                 <div class="fld-task-progress"><i :style="{ width: `${Math.min(100, Math.max(2, Number(t.progress) || 0))}%` }"></i></div>
               </button>
-              <div v-if="!openTasks.length" class="rp-empty"><b>暂无未完成任务</b><span>当前现场任务已清空</span></div>
+              <div v-if="!openTasks.length" class="rp-empty"><b>暂无未完成任务</b></div>
             </div>
           </div>
 
           <div class="fld-actions">
             <button v-for="a in quickActions" :key="a.to" type="button" class="fld-action" @click="go(a.to)">
               <span class="fld-action-ico"><component :is="a.icon" :size="16" /></span>
-              <span class="fld-action-txt"><b>{{ a.label }}</b><small>{{ a.desc }}</small></span>
+              <span class="fld-action-txt"><b>{{ a.label }}</b></span>
               <span class="rp-dim">→</span>
             </button>
           </div>
@@ -287,16 +247,6 @@ onMounted(load)
 .fld-dev-time { font-size: 11px; color: var(--ink3); }
 
 .fld-side { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.fld-hints { flex: none; }
-.fld-hint-list { padding: 10px 13px 12px; display: flex; flex-direction: column; gap: 7px; }
-.fld-hint { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 5px; background: #12171A; border: 1px solid #1D2428; }
-.fld-hint-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 4px; flex: none; background: var(--green2); }
-.fld-hint.amber .fld-hint-dot { background: var(--amber); }
-.fld-hint.blue .fld-hint-dot { background: #8FB4F0; }
-.fld-hint p { font-size: 12px; line-height: 1.5; color: var(--ink2); }
-.fld-hint-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; font-size: 11px; color: var(--ink3); }
-.fld-hint-meta b { margin-left: 3px; color: var(--ink2); font-weight: 500; }
-
 .fld-tasks { flex: 1; min-height: 0; }
 .fld-task-row { width: 100%; display: block; padding: 10px 14px 11px; border-bottom: 1px solid #1A2023; cursor: pointer; text-align: left; }
 .fld-task-row:hover { background: rgba(255, 255, 255, .03); }
@@ -312,8 +262,7 @@ onMounted(load)
 .fld-action:hover { background: #172025; }
 .fld-action-ico { color: var(--green2); flex: none; }
 .fld-action-txt { flex: 1; min-width: 0; }
-.fld-action-txt b { display: block; font-size: 12px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fld-action-txt small { display: block; margin-top: 1px; font-size: 10px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fld-action-txt b { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 1240px) {
   .fld-grid { grid-template-columns: 1fr; overflow-y: auto; }

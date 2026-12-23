@@ -204,10 +204,6 @@
   letter-spacing: 0.04em;
 }
 
-.dgv3 .brand small {
-  color: var(--v8-ink3);
-  font-size: 8px;
-}
 
 .dgv3 .navgrp {
   margin-top: 10px;
@@ -265,9 +261,6 @@
   color: var(--v8-ink) !important;
 }
 
-.dgv3 .portal-id em {
-  color: var(--v8-accent) !important;
-}
 
 .dgv3 .portal-id .portal-dot {
   background: var(--v8-accent) !important;
@@ -332,14 +325,6 @@
   color: var(--v8-ink2);
 }
 
-.dgv3 .top .sys {
-  color: var(--v8-ink3);
-  font-size: 10px;
-}
-
-.dgv3 .top .sys b {
-  color: var(--v8-accent);
-}
 
 .dgv3 .search {
   width: 250px;
@@ -507,21 +492,9 @@
   display: none !important;
 }
 
-.v7page.role-console .rp-kicker {
-  color: var(--v8-accent) !important;
-}
-
-.v7page.role-console .rp-kicker::before {
-  background: var(--v8-accent) !important;
-}
-
 .v7page.role-console .rp-head h1 {
   color: var(--v8-ink);
   font-size: 22px;
-}
-
-.v7page.role-console .rp-head p {
-  color: var(--v8-ink3);
 }
 
 .v7page.role-console .rp-btn {

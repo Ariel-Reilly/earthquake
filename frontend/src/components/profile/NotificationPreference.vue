@@ -5,7 +5,7 @@
  * 等级：红 / 橙 / 黄 / 蓝
  * 与 /api/profile/notification-preference 联动。
  */
-import { computed, reactive, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { Bell, Loader2, Save } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
 
@@ -57,11 +57,6 @@ async function load() {
   }
 }
 
-const summary = computed(() => {
-  const enabled = CHANNELS.filter((c) => pref.channels[c.value]).map((c) => c.label).join(' / ') || '无'
-  return `已开启通道：${enabled}`
-})
-
 function toggleChannel(ch) {
   pref.channels[ch] = !pref.channels[ch]
 }
@@ -94,10 +89,7 @@ load()
 <template>
   <section class="pref">
     <header class="sub-head">
-      <div>
-        <h2>通知偏好</h2>
-        <p>{{ summary }}；按等级选择通道，未勾选代表该等级下不通过该通道送达。</p>
-      </div>
+      <h2>通知偏好</h2>
       <button type="button" class="primary" :disabled="!dirty || saving" @click="save">
         <Loader2 v-if="saving" class="spin" :size="14" />
         <Save v-else :size="14" /> 保存
@@ -168,12 +160,6 @@ load()
   letter-spacing: 0.02em;
 }
 
-.sub-head p {
-  margin: 4px 0 0;
-  font-size: 11.5px;
-  color: var(--ink4);
-  line-height: 1.6;
-}
 
 .primary {
   flex: none;

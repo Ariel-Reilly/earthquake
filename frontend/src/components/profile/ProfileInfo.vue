@@ -112,10 +112,7 @@ loadFromApi()
 <template>
   <section class="profile-info">
     <header class="sub-head">
-      <div>
-        <h2>基本资料</h2>
-        <p>手机号、邮箱与头像可自行修改；用户名、姓名（实名认证）、部门与角色由平台统一管理</p>
-      </div>
+      <h2>基本资料</h2>
       <span v-if="loading" class="status"><Loader2 class="spin" :size="14" /> 同步中</span>
     </header>
 
@@ -125,49 +122,52 @@ loadFromApi()
         <span v-else>{{ avatarLetter }}</span>
       </div>
       <div class="avatar-meta">
-        <label class="upload-btn">
+        <label class="upload-btn" title="JPG / PNG，200KB 以内">
           <Upload :size="14" /> 上传新头像
-          <input type="file" accept="image/*" @change="pickAvatar" hidden />
+          <input type="file" accept="image/jpeg,image/png" @change="pickAvatar" hidden />
         </label>
-        <p class="hint">JPG / PNG · ≤200KB · 1:1</p>
       </div>
     </div>
 
-    <div class="form-grid">
-      <label class="field">
-        <span>用户名</span>
-        <input :value="profile.username" disabled autocomplete="username" />
-        <small class="field-hint">登录账号，实名认证后不可修改</small>
-      </label>
-      <label class="field">
-        <span>姓名 <em class="real-badge">已实名</em></span>
-        <input :value="profile.name" disabled />
-        <small class="field-hint">实名认证信息，不可修改</small>
-      </label>
-      <label class="field">
-        <span>手机号</span>
-        <input v-model="profile.phone" placeholder="如 13800138000" />
-        <small v-if="!phoneValid" class="err">手机号格式不正确</small>
-      </label>
-      <label class="field">
-        <span>邮箱</span>
-        <input v-model="profile.email" placeholder="name@example.com" />
-        <small v-if="!emailValid" class="err">邮箱格式不正确</small>
-      </label>
-      <label class="field">
-        <span>部门</span>
-        <input :value="profile.department || '未分配'" disabled />
-        <small class="field-hint">由超级管理员统一分配</small>
-      </label>
-      <label class="field">
-        <span>角色</span>
-        <input :value="roleLabel" disabled />
-        <small class="field-hint">由超级管理员统一分配</small>
-      </label>
-    </div>
+    <section class="field-group">
+      <h3 class="group-title">实名信息</h3>
+      <div class="form-grid">
+        <label class="field">
+          <span>用户名</span>
+          <input :value="profile.username" disabled aria-readonly="true" autocomplete="username" />
+        </label>
+        <label class="field">
+          <span>姓名</span>
+          <input :value="profile.name" disabled aria-readonly="true" />
+        </label>
+        <label class="field">
+          <span>部门</span>
+          <input :value="profile.department || '未分配'" disabled aria-readonly="true" />
+        </label>
+        <label class="field">
+          <span>角色</span>
+          <input :value="roleLabel" disabled aria-readonly="true" />
+        </label>
+      </div>
+    </section>
+
+    <section class="field-group">
+      <h3 class="group-title">联系方式</h3>
+      <div class="form-grid">
+        <label class="field">
+          <span>手机号</span>
+          <input v-model="profile.phone" placeholder="如 13800138000" />
+          <small v-if="!phoneValid" class="err">手机号格式不正确</small>
+        </label>
+        <label class="field">
+          <span>邮箱</span>
+          <input v-model="profile.email" placeholder="name@example.com" />
+          <small v-if="!emailValid" class="err">邮箱格式不正确</small>
+        </label>
+      </div>
+    </section>
 
     <div class="actions">
-      <span class="dirty-hint">{{ dirty ? '有未保存的修改' : '' }}</span>
       <button type="button" class="primary" :disabled="!canSave || saving" @click="save">
         <Loader2 v-if="saving" :size="14" class="spin" />
         <Save v-else :size="14" />
@@ -199,12 +199,6 @@ loadFromApi()
   font-weight: 600;
   color: var(--ink);
   letter-spacing: 0.02em;
-}
-
-.sub-head p {
-  margin: 4px 0 0;
-  font-size: 11.5px;
-  color: var(--ink4);
 }
 
 .status {
@@ -284,10 +278,18 @@ loadFromApi()
   border-color: var(--green2);
 }
 
-.hint {
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group-title {
   margin: 0;
-  font-size: 11.5px;
-  color: var(--ink4);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+  letter-spacing: .02em;
 }
 
 .form-grid {
@@ -317,24 +319,6 @@ loadFromApi()
 .field em {
   font-style: normal;
   color: var(--red-ink);
-}
-
-.field em.real-badge {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 5px;
-  border-radius: 3px;
-  background: var(--green-tint);
-  color: var(--green2);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 16px;
-}
-
-.field-hint {
-  color: var(--ink4);
-  font-size: 11px;
-  line-height: 1.4;
 }
 
 .field input {
@@ -375,15 +359,10 @@ loadFromApi()
 .actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
-}
-
-.dirty-hint {
-  font-size: 11.5px;
-  color: var(--ink4);
 }
 
 .primary {

@@ -17,6 +17,7 @@
 | [ONBOARDING/](./ONBOARDING/README.md) | 新人入门：模块职责 + 数据流 + 决策记录 | **必读** — 第一次接触项目时 |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 系统分层、数据流、模块依赖、关键时序图 | **必读** — 第一次接触项目时 |
 | [DEVELOPER.md](./DEVELOPER.md) | 开发环境、技术栈、API、数据库、权限、部署、二次开发 | **必读** — 准备动手改代码前 |
+| [UI_PRINCIPLES.md](./UI_PRINCIPLES.md) | 静默界面原则：砍掉标语/提示/次要标签，用布局与语义表达 | 改界面、组件或工作台前 |
 | [FRONTEND_API.md](./FRONTEND_API.md) | 前端功能 ↔ 后端 REST 接口对照表 | 写前端或调试接口时 |
 | [UNIFIED_EVENT_STATEMACHINE.md](./UNIFIED_EVENT_STATEMACHINE.md) | 统一事件中心 7 状态 · 10 触发 · 16 流转的详细规则 | 改 hazard/warning/emergency 业务时 |
 | [CDSE_SETUP.md](./CDSE_SETUP.md) | Copernicus Data Space OAuth 接入 + STAC fallback 链路 | 第一次部署卫星合成功能时 |
@@ -34,8 +35,9 @@
 6. [DEVELOPER.md](./DEVELOPER.md) §1–§6 — 环境 + 开发指南
 
 ### 🔧 改前端代码
-1. [DEVELOPER.md](./DEVELOPER.md) §5（前端开发指南）
-2. [FRONTEND_API.md](./FRONTEND_API.md) — 找对应功能的接口路径
+1. [UI_PRINCIPLES.md](./UI_PRINCIPLES.md) — 静默界面与 UX / DX / AX 检查清单
+2. [DEVELOPER.md](./DEVELOPER.md) §5（前端开发指南）
+3. [FRONTEND_API.md](./FRONTEND_API.md) — 找对应功能的接口路径
 
 ### 🔧 改后端代码
 1. [DEVELOPER.md](./DEVELOPER.md) §6（后端开发指南）+ §7（API 参考）+ §8（数据库设计）

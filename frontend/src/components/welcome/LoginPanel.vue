@@ -110,7 +110,6 @@ async function submit() {
       </button>
 
       <div class="dg-login-head">
-        <span class="dg-login-kicker">DISASTERGUARD / SIGN IN</span>
         <h2 id="dg-login-title">登录业务系统</h2>
         <p>支持用户名、手机号或邮箱登录，按角色进入对应工作台；新用户请先申请注册。</p>
       </div>
