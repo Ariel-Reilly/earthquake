@@ -384,7 +384,7 @@ export function getInspectionReportMock(params = {}) {
 // 模块元信息（顶部 BrandMascot 用）
 
 export const moduleMetaMock = {
-  item: { title: '地脉智巡', desc: '本地模拟模式' },
+  item: { title: '御灾智巡', desc: '本地模拟模式' },
 }
 
 // Sentinel 卫星合成图层离线回退

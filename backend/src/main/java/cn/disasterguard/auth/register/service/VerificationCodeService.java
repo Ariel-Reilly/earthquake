@@ -348,8 +348,8 @@ public class VerificationCodeService {
       return;
     }
 
-    String title = "地脉智巡注册验证码";
-    String content = "【地脉智巡】您的注册验证码为 " + code + "，5 分钟内有效。";
+    String title = "御灾智巡注册验证码";
+    String content = "【御灾智巡】您的注册验证码为 " + code + "，5 分钟内有效。";
     var result = emailSender.send(email, title, content, java.util.Map.of("code", code));
     // fail-closed：一旦 Sender 不再返回 mock（说明真实 SMTP 已接入），而 isRealEmailDelivery()
     // 还没同步声明，就必须立刻暴露配置遗漏，不能让邮件悄悄绕过白名单闸门。

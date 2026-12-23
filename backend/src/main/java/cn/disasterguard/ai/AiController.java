@@ -294,7 +294,7 @@ public class AiController {
 
   /**
    * 综合分析落库列表（按 AI 综合分数倒序）。
-   * 给地脉智巡助手 + 概览页面 + 排行榜组件使用；5 分钟一定时刷新（来自 scheduler）。
+   * 给御灾智巡 AI 助手 + 概览页面 + 排行榜组件使用；5 分钟一定时刷新（来自 scheduler）。
    */
   @GetMapping("/comprehensive-analysis/all")
   @PreAuthorize("hasAuthority('ai:insight:view')")
@@ -542,7 +542,7 @@ public class AiController {
         .toList();
 
     Map<String, Object> data = new LinkedHashMap<>();
-    data.put("welcomeText", "你好，我是地脉智巡 AI 助手，正在关注「" + subject + "」。你可以直接问我：");
+    data.put("welcomeText", "你好，我是御灾智巡 AI 助手，正在关注「" + subject + "」。你可以直接问我：");
     data.put("quickPrompts", quickPrompts);
     data.put("prompts", prompts);
     data.put("contextType", type);

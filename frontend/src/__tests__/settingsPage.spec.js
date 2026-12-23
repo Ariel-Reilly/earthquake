@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../services/dashboardApi', () => {
   const api = {
     getSystemSettings: vi.fn(async () => ({
-      platformName: '地脉智巡', timezone: 'Asia/Shanghai', refreshInterval: 30, mapProvider: 'auto',
+      platformName: '御灾智巡 · DisasterGuard', timezone: 'Asia/Shanghai', refreshInterval: 30, mapProvider: 'auto',
       warningChannels: { email: false, sms: true, station: true, phone: true },
       displacementThreshold: 10, rainfallThreshold: 50, mfaEnabled: false, autoSignOut: true,
       dataRetention: 180, backupEnabled: true, theme: 'auto', language: 'zh-CN', landingPage: '/dashboard',
@@ -46,7 +46,7 @@ describe('SettingsPage（v7 + 真实数据）', () => {
       '配置指纹', '待保存修改', 'Backend API', 'PostgreSQL', 'EMQX',
     ].forEach((k) => expect(text).toContain(k))
     // 后端值已回填
-    expect(wrapper.findAll('input').some((i) => i.element.value === '地脉智巡')).toBe(true)
+    expect(wrapper.findAll('input').some((i) => i.element.value === '御灾智巡 · DisasterGuard')).toBe(true)
     expect(text).not.toContain('数据加载失败')
     expect(wrapper.findAll('.sw').length).toBeGreaterThanOrEqual(3)
     wrapper.unmount()

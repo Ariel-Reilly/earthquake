@@ -346,7 +346,7 @@ function goVideo() {
       <div class="header-left">
         <Globe :size="20" class="brand-icon" />
         <div>
-          <div class="brand-name">地脉智巡</div>
+          <div class="brand-name">御灾智巡</div>
         </div>
       </div>
       <div class="header-right">
@@ -516,7 +516,7 @@ function goVideo() {
 
     <!-- 底部安全提示 -->
     <footer class="mobile-footer">
-      <span>地脉智巡 v1.7+ · 移动指挥终端</span>
+      <span>御灾智巡 v1.7+ · 移动指挥终端</span>
       <span v-if="isOnline" class="online-dot" />
       <span v-else class="offline-dot" />
     </footer>

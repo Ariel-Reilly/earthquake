@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
   <aside ref="rootRef" class="side">
     <div class="brand" role="banner">
       <div class="logo"><ShieldCheck :size="15" :stroke-width="1.7" /></div>
-      <div><b>御灾智脑</b><small>{{ portal.brandEn }}</small></div>
+      <div><b>御灾智巡</b><small>{{ portal.brandEn }}</small></div>
     </div>
 
     <div class="portal-id" :title="`${portal.portalName} · ${portal.roleLabel}`">

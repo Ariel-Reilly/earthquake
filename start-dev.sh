@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# start-dev.sh — 地脉智巡一键全栈启动（Linux / macOS / WSL）
+# start-dev.sh — 御灾智巡一键全栈启动（Linux / macOS / WSL）
 # ================================================================
 #
 # 用法：
@@ -594,7 +594,7 @@ doctor_check() {
 
 # ─── 主调度 ───
 printf "${C_CYAN}============================================================${C_RESET}\n"
-printf "${C_CYAN}  DisasterGuard 地脉智巡 · 一键开发启动${C_RESET}\n"
+printf "${C_CYAN}  DisasterGuard 御灾智巡 · 一键开发启动${C_RESET}\n"
 printf "${C_CYAN}============================================================${C_RESET}\n"
 
 case "$CMD" in

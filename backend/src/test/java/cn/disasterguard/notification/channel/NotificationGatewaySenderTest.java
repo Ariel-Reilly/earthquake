@@ -59,7 +59,7 @@ class NotificationGatewaySenderTest {
     ReflectionTestUtils.setField(sender, "enabled", true);
     ReflectionTestUtils.setField(sender, "endpoint", endpoint);
     ReflectionTestUtils.setField(sender, "apiKey", "test-key");
-    ReflectionTestUtils.setField(sender, "signature", "地脉智巡");
+    ReflectionTestUtils.setField(sender, "signature", "御灾智巡");
     ReflectionTestUtils.setField(sender, "timeoutMs", 2000);
     return sender;
   }
@@ -84,7 +84,7 @@ class NotificationGatewaySenderTest {
     String body = lastBody.get();
     assertTrue(body.contains("\"channel\":\"SMS\""), body);
     assertTrue(body.contains("\"mobile\":\"13800000000\""), body);
-    assertTrue(body.contains("\"signName\":\"地脉智巡\""), body);
+    assertTrue(body.contains("\"signName\":\"御灾智巡\""), body);
     assertTrue(body.contains("\"level\":\"red\""), body);
   }
 

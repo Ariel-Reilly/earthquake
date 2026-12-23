@@ -276,7 +276,7 @@ onMounted(() => {
                 </div>
                 <div class="pf-row">
                   <span>产品名称</span>
-                  <code>地脉智巡 · DisasterGuard</code>
+                  <code>御灾智巡 · DisasterGuard</code>
                 </div>
               </div>
             </section>

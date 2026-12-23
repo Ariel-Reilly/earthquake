@@ -527,7 +527,7 @@ function relativeTime(isoStr) {
       <!-- 左: 系统名 -->
       <div class="cs-header-left">
         <ShieldAlert :size="22" class="cs-logo-icon" />
-        <span class="cs-logo-text">地脉智巡 · 指挥大厅</span>
+        <span class="cs-logo-text">御灾智巡 · 指挥大厅</span>
       </div>
 
       <!-- 中: 视图切换标签 -->

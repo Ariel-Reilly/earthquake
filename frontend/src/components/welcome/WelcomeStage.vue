@@ -60,7 +60,7 @@ onBeforeUnmount(() => {
             <path d="M12 3.2 20.4 7v5.1c0 4.2-3.3 7.4-8.4 8.7-5.1-1.3-8.4-4.5-8.4-8.7V7z" />
             <path d="M3.9 13.4h4.2l1.7-2.6 2 4.3 1.8-2.7 1.3 1.9h5.2" opacity=".85" />
           </svg>
-          <b>御灾智巡</b><span class="subname">自然灾害监测预警与应急指挥平台</span>
+          <b>御灾智巡</b><span class="subname">基于多源数据融合与 AI 智能研判的自然灾害监测预警与应急指挥平台</span>
           <span class="clock" id="phase" aria-hidden="true">黄昏</span>
           <span class="clock" id="clock" aria-hidden="true">CST --:--</span>
         </div>

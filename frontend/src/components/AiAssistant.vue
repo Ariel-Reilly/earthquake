@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 地脉智巡助手 — 上下文感知的 AI 对话组件
+ * 御灾智巡 AI 助手 — 上下文感知的 AI 对话组件
  *
  * 升级内容：
  * 1. 按需显示：仅在详情页（路由 meta.showAiAssistant = true）时渲染
@@ -43,7 +43,7 @@ const DRAG_THRESHOLD = 4
 const welcomeMessage = computed(() => {
   const ctx = aiContext.value
   if (!ctx.contextType || !ctx.contextId) {
-    return '你好！我是地脉智巡 AI 助手 🐱，有什么可以帮你的吗？'
+    return '你好！我是御灾智巡 AI 助手 🐱，有什么可以帮你的吗？'
   }
 
   const typeLabels = {
@@ -55,7 +55,7 @@ const welcomeMessage = computed(() => {
   const typeLabel = typeLabels[ctx.contextType] || '数据'
   const title = ctx.title || ctx.contextId
 
-  return `你好！我是地脉智巡 AI 助手 🐱，正在分析当前${typeLabel} **${title}**。`
+  return `你好！我是御灾智巡 AI 助手 🐱，正在分析当前${typeLabel} **${title}**。`
 })
 
 /**
@@ -257,7 +257,7 @@ const messages = ref([
 
 // 兜底关键词（AI 失联时仍可回答 FAQ）
 const knowledgeBase = [
-  { keywords: ['功能', '介绍', '有什么', '能做什么'], answer: '地脉智巡平台包含六大核心模块：\n1️⃣ AI 综合分析 — 图像+降水+地理+设备多维度智能研判\n2️⃣ 灾害点管理 — 滑坡、崩塌、泥石流隐患点全生命周期管理\n3️⃣ 设备监测 — IoT 传感器实时数据采集\n4️⃣ 智能预警 — 规则引擎 + AI 综合评分双驱动\n5️⃣ 应急处置 — 派单 + 联动部门响应\n6️⃣ 数据统计 — 多维度图表与数据导出', action: null },
+  { keywords: ['功能', '介绍', '有什么', '能做什么'], answer: '御灾智巡平台包含六大核心模块：\n1️⃣ AI 综合分析 — 图像+降水+地理+设备多维度智能研判\n2️⃣ 灾害点管理 — 滑坡、崩塌、泥石流隐患点全生命周期管理\n3️⃣ 设备监测 — IoT 传感器实时数据采集\n4️⃣ 智能预警 — 规则引擎 + AI 综合评分双驱动\n5️⃣ 应急处置 — 派单 + 联动部门响应\n6️⃣ 数据统计 — 多维度图表与数据导出', action: null },
   { keywords: ['预警', '警告', '告警', 'warning'], answer: '预警管理支持多级预警闭环处置。你可以在「预警管理」页面查看所有预警事件，进行确认、派发、关闭操作。', action: '/dashboard/warnings' },
   { keywords: ['设备', '传感器', '监测设备', 'device'], answer: '设备监测页面展示所有 IoT 设备的在线状态和实时数据，包括位移、雨量、倾斜等传感器数据。', action: '/dashboard/devices' },
   { keywords: ['灾害', '隐患', 'hazard', '滑坡'], answer: '灾害点管理页面统一管理所有地质灾害隐患点，支持空间可视化展示和全生命周期追踪。', action: '/dashboard' },
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
           <div class="panel-header-info">
             <div class="panel-avatar"><BrandMascot :size="36" /></div>
             <div>
-              <strong>地脉智巡助手</strong>
+              <strong>御灾智巡 AI 助手</strong>
               <span><span class="status-dot" /> AI 综合分析 · 在线</span>
             </div>
           </div>

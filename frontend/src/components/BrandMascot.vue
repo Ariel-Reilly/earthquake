@@ -6,7 +6,7 @@ defineProps({
 
 <template>
   <div class="mascot" :style="{ width: size + 'px', height: size + 'px' }">
-    <img src="/mascot.jpg" alt="地脉智巡品牌形象" class="mascot-img" />
+    <img src="/mascot.jpg" alt="御灾智巡品牌形象" class="mascot-img" />
     <div class="mascot-shadow" />
   </div>
 </template>

@@ -854,17 +854,17 @@ ON CONFLICT (plan_code) DO NOTHING;
 -- =====================================================================
 INSERT INTO notice_template (template_code, template_name, disaster_type, level, channel, title_template, content_template, enabled) VALUES
 ('NT-001','洪水红色短信','flood','red','sms',
- '【地脉智巡 红色预警】{{region}}发生{{disaster}}，{{content}}，请{{action}}。',
+ '【御灾智巡 红色预警】{{region}}发生{{disaster}}，{{content}}，请{{action}}。',
  '水位持续上涨，已超警戒线{{value}}米。未来{{hours}}小时仍有强降雨。请沿江居民立即撤离至高处。',TRUE),
 ('NT-002','滑坡橙色短信','landslide','orange','sms',
- '【地脉智巡 橙色预警】{{region}}发生{{disaster}}，{{content}}，请{{action}}。',
+ '【御灾智巡 橙色预警】{{region}}发生{{disaster}}，{{content}}，请{{action}}。',
  '{{area}}区域位移速率持续增大，存在滑坡风险。请周边居民注意避让，服从现场指挥。',TRUE),
 ('NT-003','预警APP推送','*','*','app',
  '【{{level}}预警】{{title}}',
- '{{region}}于{{time}}发布{{level}}预警：{{content}}。详情请查看地脉智巡平台。',TRUE),
+ '{{region}}于{{time}}发布{{level}}预警：{{content}}。详情请查看御灾智巡平台。',TRUE),
 ('NT-004','专家会签邮件','*','*','email',
- '【地脉智巡 待会签】{{title}}',
- '您好，{{region}}发生{{disaster}}事件，请登录地脉智巡系统进行会签确认。事件详情：{{content}}',TRUE),
+ '【御灾智巡 待会签】{{title}}',
+ '您好，{{region}}发生{{disaster}}事件，请登录御灾智巡系统进行会签确认。事件详情：{{content}}',TRUE),
 ('NT-005','LED大屏展示','*','*','led',
  '{{level}}：{{title}}',
  '{{region}}提醒：{{content}}。请广大市民注意安全，配合应急指挥。',TRUE)

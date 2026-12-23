@@ -1,4 +1,4 @@
-/* 御灾智脑 v3 视觉系统 —— 深石墨 · 松石绿（由设计稿 mockups/gen/ui.py 同步生成，请勿手改样式规则）
+/* 御灾智巡 v3 视觉系统 —— 深石墨 · 松石绿（由设计稿 mockups/gen/ui.py 同步生成，请勿手改样式规则）
    作用域：.dgv3（挂在 MainLayout 根节点），不污染登录页/大屏等公开页。 */
 
 .dgv3 { --bg: #08090B; --side: #0B0E11; --sheet-a: #101418; --sheet-b: #0D1014; --raise: #14181D;--line: rgba(255,255,255,.082); --line2: rgba(255,255,255,.15);--ink: #EFF3F2; --ink2: #9FADAA; --ink3: #6A7573;--deep: #0D7A5F; --green: #23B498; --green-hi: #4FD3B8; --green-t: #4FD3B8; --green-tint: rgba(35,180,152,.14);--cyan: #5FD0E0; --red: #FF7A6B; --red-t: #FF7A6B; --yel: #F2C078; --yel-t: #F2C078; --info: #7F92E0;--mono: "JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace;--sans: "Inter","Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }

@@ -58,7 +58,7 @@ function goBack() {
 
       <div class="error-brand">
         <MountainSnow :size="14" :stroke-width="2.4" />
-        <span>地脉智巡 · GEO-SENTRY v1.7</span>
+        <span>御灾智巡 · DisasterGuard</span>
       </div>
     </div>
   </div>

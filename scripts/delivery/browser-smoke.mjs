@@ -508,7 +508,7 @@ async function main() {
     const input = label ? label.querySelector('input') : null;
     if (!input) return false;
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-    setter.call(input, '地脉智巡');
+    setter.call(input, '御灾智巡 · DisasterGuard');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   })()`)

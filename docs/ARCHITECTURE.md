@@ -1,6 +1,6 @@
 # 架构总览 · ARCHITECTURE
 
-> 地脉智巡（DisasterGuard）系统架构与模块依赖关系
+> 御灾智巡（DisasterGuard）系统架构与模块依赖关系
 > 最后更新：2026-09-16
 
 ---

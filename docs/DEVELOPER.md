@@ -1,4 +1,4 @@
-# 地脉智巡 · 开发者文档
+# 御灾智巡 · 开发者文档
 
 > 地质灾害点智能巡检与预警管理平台（Disasterguard Inspection Dashboard）
 > 本文档面向参与本项目的开发者，覆盖架构、代码组织、核心模块、接口、数据库、部署与二次开发指南。
@@ -46,7 +46,7 @@
 
 ## 1. 项目简介
 
-「地脉智巡」是一个面向地质灾害监测、巡检、预警和应急响应的综合管理平台。系统围绕 **灾害点 → 监测设备 → 巡检任务 → 预警事件 → 应急联动** 的业务主线，为区县/乡镇级别乃至全国范围的地质灾害防治提供一体化支撑。
+「御灾智巡」是一个面向地质灾害监测、巡检、预警和应急响应的综合管理平台。系统围绕 **灾害点 → 监测设备 → 巡检任务 → 预警事件 → 应急联动** 的业务主线，为区县/乡镇级别乃至全国范围的地质灾害防治提供一体化支撑。
 
 系统主要能力：
 
@@ -66,7 +66,7 @@
 
 ### 当前阶段说明
 
-- **前端**：以真实后端为主。应用启动时会先探测后端健康状态，核心业务操作不再静默回退到本地 mock；若后端不可用，相关接口会给出明确错误提示。HazardDetailPage 展示 AI 位移趋势预测（未来 7 天柱状图 + 置信度）；WarningDetailPage 展示 AI 融合风险评分（等级 + 分数 + 置信度）；AiInsightPage 展示综合分析报告（AI 分 + 关注度 + 灾害类型 + reasoning + suggestedActions + 特征贡献度条形图 + 反馈按钮）。应用右下角悬浮**地脉智巡助手**（AiAssistant，自然语言入口：哪些灾害点最危险 / 应急派单 / 综合报告 / 哪些设备异常），左下角显示**运行模式角标**（后端连接中 / 演示模式 / 检测中），数据来源一目了然。路由 `/` 是 WelcomePage（公开，登录弹窗 + 角色切换），所有业务页面统一在 `/dashboard/*` 之下（DashboardLayout，含侧边栏 + 顶栏 + 全局反馈条）。
+- **前端**：以真实后端为主。应用启动时会先探测后端健康状态，核心业务操作不再静默回退到本地 mock；若后端不可用，相关接口会给出明确错误提示。HazardDetailPage 展示 AI 位移趋势预测（未来 7 天柱状图 + 置信度）；WarningDetailPage 展示 AI 融合风险评分（等级 + 分数 + 置信度）；AiInsightPage 展示综合分析报告（AI 分 + 关注度 + 灾害类型 + reasoning + suggestedActions + 特征贡献度条形图 + 反馈按钮）。应用右下角悬浮**御灾智巡 AI 助手**（AiAssistant，自然语言入口：哪些灾害点最危险 / 应急派单 / 综合报告 / 哪些设备异常），左下角显示**运行模式角标**（后端连接中 / 演示模式 / 检测中），数据来源一目了然。路由 `/` 是 WelcomePage（公开，登录弹窗 + 角色切换），所有业务页面统一在 `/dashboard/*` 之下（DashboardLayout，含侧边栏 + 顶栏 + 全局反馈条）。
 - **后端**：已具备主要业务模块实现（灾害点/任务/设备/预警/巡检/附件/认证/统计/应急/值守人员位置/实时推送/AI 推理集成/审计归档），预警六态状态机、应急 CRUD（含橙/红预警派发自动联动、`POST /{id}/close` 闭环与导出）、Analytics 真实聚合、WebSocket `/ws` + JWT 鉴权广播（含 Origin 白名单）、EMQX MQTT 桥接（broker 侧认证通过 `infra/emqx/init.sh` 自动创建 BCrypt 用户）、TDengine 时序写入主链路（`infra/tdengine/init.sql` 容器首启建库建表 + 熔断器降级 + 异步 3 次重试）、值守人员 Redis 实时缓存（位置上报限本人，Redis SCAN 非阻塞遍历）、设备数据上报 X-Device-Key 鉴权、**设备离线自动心跳**（`DeviceOnlineChecker` 每 60s 游标分批扫描 `last_report_at` 超时设备置离线并广播）、**AI 后端全链路**（AiServiceClient + AiForecastScheduler 复用类级线程池从 DB 拉取历史批量预测、RuleEngineScheduler 经 `WarningCreateService` 两阶段创建预警 + AI 融合升级预警等级、DeviceDataService 设备侧时间戳去重 + 异步异常检测、**AiInsightService 综合分析 5 分钟调度落库** + **`AiWarningScheduler` 综合分→预警 10 分钟联动**、**AiDeviceHealthService 设备健康 5 分钟调度落库**、**AiHazardMonitorScheduler 实时监测 90 秒全国网格扫描**）、**ExternalDataService 多源外部数据接入**（7 个真实公开 API + 缓存 + 降级）、**OperationLogAspect AOP 审计**（自动拦截所有 `*Controller` 写方法）+ **OperationLogArchiver 每日归档** 均已落地。剩余缺口：真实 AI 模型文件需放入 `ai-service/models/`（训练脚本已就绪，可通过 `python -m app.training.train_xgboost --samples 2000` 一键训练）、EMQX broker TLS 证书（broker 自身配置，代码已预留 username/password 鉴权）、Copernicus Data Space OAuth token（已可读公开元数据，下载影像需 token）。
 
 ---
@@ -629,7 +629,7 @@ docker compose up -d postgres redis minio emqx tdengine   # 重新初始化
 ### 5.1 应用入口
 
 - `src/main.js`：创建应用、挂载路由、引入 `styles.css`。
-- `src/App.vue`：根组件（全局路由视图 + **左下角运行模式角标**——启动时调 `getRuntimeMode()` 显示"后端连接中 / 演示模式 / 检测中" + **右下角地脉智巡助手**——AiAssistant 自然语言入口，可问"哪些灾害点最危险" / "应急" / "分析 GS-001" / "哪些设备异常"）。
+- `src/App.vue`：根组件（全局路由视图 + **左下角运行模式角标**——启动时调 `getRuntimeMode()` 显示"后端连接中 / 演示模式 / 检测中" + **右下角御灾智巡 AI 助手**——AiAssistant 自然语言入口，可问"哪些灾害点最危险" / "应急" / "分析 GS-001" / "哪些设备异常"）。
 - `src/router/index.js`：全部路由定义 + 全局前置守卫（含 JWT 过期本地校验与 404 兜底）。
 
 ### 5.2 路由表
@@ -2685,7 +2685,7 @@ docker exec disasterguard-backend curl -m 5 http://img.nsmc.org.cn/PORTAL/NSMC/X
 
 > **定位**：AI 综合分析（图像现况 + 当地降水量 + 当地地理情况 + 设备指标）不是孤立页面，
 > 而是整个系统的**单一可信源（single source of truth）**。所有预警、分析、巡检、概览的
-> 风险判断都基于它的输出。地脉智巡助手是它的自然语言入口。
+> 风险判断都基于它的输出。御灾智巡 AI 助手是它的自然语言入口。
 
 ### 18.1 数据流
 
@@ -2726,7 +2726,7 @@ docker exec disasterguard-backend curl -m 5 http://img.nsmc.org.cn/PORTAL/NSMC/X
 | Java | `ai/entity/AiComprehensiveScore.java` | JPA 实体（unique on hazard_code） |
 | Java | `warning/engine/AiWarningScheduler.java` | **AI 分 → 预警事件（每 10 分钟）** |
 | 前端 | `views/AiInsightPage.vue` | `/dashboard/ai-insight` 综合报告页 |
-| 前端 | `components/AiAssistant.vue` | 地脉智巡助手（接 `/api/ai/chat`） |
+| 前端 | `components/AiAssistant.vue` | 御灾智巡 AI 助手（接 `/api/ai/chat`） |
 
 ### 18.3 REST API
 

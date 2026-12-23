@@ -192,7 +192,7 @@ export const aiApi = {
 
   /**
    * 综合分析排行榜（来自 DB 落库数据，每 5 分钟由 scheduler 刷新）。
-   * 适用于"AI 综合分析"页面"一键分析"完成后 + 地脉智巡助手"哪些灾害点最危险"。
+   * 适用于"AI 综合分析"页面"一键分析"完成后 + 御灾智巡 AI 助手"哪些灾害点最危险"。
    * @returns {Promise<Array<{
    *   hazardCode, riskLevel, riskScore, confidence, model, analyzedAt,
    *   dimensions, reasoning, suggestedActions
@@ -231,7 +231,7 @@ export const aiApi = {
   },
 
   /**
-   * 自然语言聊天入口（给地脉智巡助手用）。
+   * 自然语言聊天入口（给御灾智巡 AI 助手用）。
    *
    * demo 阶段后端用关键词分发：
    *   - "分析 GS-001" → 返回该灾害点最新综合分析缓存 + reasoning + 建议

@@ -1,4 +1,4 @@
-/* 御灾智脑 v7 视觉系统（由 mockups/v7/v7.css 转为应用内作用域 .v7page）
+/* 御灾智巡 v7 视觉系统（由 mockups/v7/v7.css 转为应用内作用域 .v7page）
    仅作用于 v7 重做后的 14 个页面根节点，不污染其它页面与公开页。 */
 .v7page, .v7page *, .v7page *::before, .v7page *::after {margin:0;padding:0;box-sizing:border-box}
 .v7page {--bg:#0A0D0F; --side:#0C1012; --surface:#121719; --surface2:#171D20; --raised:#1C2327;

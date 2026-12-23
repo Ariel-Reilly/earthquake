@@ -291,7 +291,7 @@ notification:
     enabled: ${NOTIFICATION_SMS_ENABLED:true}
     endpoint: ${NOTIFICATION_SMS_ENDPOINT:}
     api-key: ${NOTIFICATION_SMS_API_KEY:}
-    signature: ${NOTIFICATION_SMS_SIGNATURE:地脉智巡}
+    signature: ${NOTIFICATION_SMS_SIGNATURE:御灾智巡}
     timeout-ms: ${NOTIFICATION_SMS_TIMEOUT_MS:5000}
   email:
     enabled: ${NOTIFICATION_EMAIL_ENABLED:true}

@@ -28,7 +28,7 @@ public class SmsSender extends AbstractHttpGatewaySender {
   @Value("${notification.sms.api-key:}")
   private String apiKey;
 
-  @Value("${notification.sms.signature:地脉智巡}")
+  @Value("${notification.sms.signature:御灾智巡}")
   private String signature;
 
   @Value("${notification.sms.timeout-ms:5000}")

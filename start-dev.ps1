@@ -1,4 +1,4 @@
-﻿# start-dev.ps1 — 地脉智巡一键开发启动（Windows PowerShell）
+﻿# start-dev.ps1 — 御灾智巡一键开发启动（Windows PowerShell）
 # ================================================================
 #
 # 用法：
@@ -830,7 +830,7 @@ function Invoke-Doctor {
 # ─── 主调度 ───
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Magenta
-Write-Host "  DisasterGuard 地脉智巡 · 一键开发启动" -ForegroundColor Magenta
+Write-Host "  DisasterGuard 御灾智巡 · 一键开发启动" -ForegroundColor Magenta
 Write-Host "============================================================" -ForegroundColor Magenta
 
 if ($Stop) {

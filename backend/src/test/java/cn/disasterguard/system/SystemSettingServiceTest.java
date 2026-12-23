@@ -34,11 +34,11 @@ class SystemSettingServiceTest {
   @Test
   void load_parsesStoredJson() {
     when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq("platform")))
-        .thenReturn(List.of("{\"platformName\":\"地脉智巡\",\"refreshInterval\":15}"));
+        .thenReturn(List.of("{\"platformName\":\"御灾智巡\",\"refreshInterval\":15}"));
 
     Map<String, Object> settings = service.load();
 
-    assertThat(settings).containsEntry("platformName", "地脉智巡");
+    assertThat(settings).containsEntry("platformName", "御灾智巡");
     assertThat(settings).containsEntry("refreshInterval", 15);
   }
 

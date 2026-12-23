@@ -279,7 +279,7 @@ function snapshot() {
 }
 function applyFrom(s) {
   const src = s || {}
-  draft.platformName = src.platformName ?? '御灾智脑 · DisasterGuard'
+  draft.platformName = src.platformName ?? '御灾智巡 · DisasterGuard'
   draft.timezone = src.timezone || 'Asia/Shanghai'
   draft.refreshInterval = Number(src.refreshInterval ?? 30)
   draft.mapProvider = src.mapProvider || 'auto'
