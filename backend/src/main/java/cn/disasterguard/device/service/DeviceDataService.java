@@ -64,6 +64,24 @@ public class DeviceDataService {
     this.self = self;
   }
 
+  /**
+   * 兼容旧版板 A 无线直连固件：现场在网固件把水深 cm（0~8）直接写进 water_level，
+   * 而平台规则 R003、AI 模型和历史数据统一使用河水位高程 m（约 160~180）。
+   *
+   * <p>仅对 WS-RIVER-01 的 water_level 且值小于 100 时按沙盘水深换算；
+   * 板 A 固件修复并重新烧录后上报 160~180 m，本分支自然不再触发。
+   * 换算口径与 gateway/config.yaml calibration.water 保持一致：
+   * 160.0 + clamp(depthCm, 0, 8) / 8 * 20.0。
+   */
+  static double normalizeSandboxWaterLevel(String deviceCode, String metricCode, double value) {
+    if ("WS-RIVER-01".equals(deviceCode) && "water_level".equals(metricCode)
+        && Double.isFinite(value) && value >= 0.0 && value < 100.0) {
+      double depthCm = Math.min(value, 8.0);
+      return 160.0 + depthCm / 8.0 * 20.0;
+    }
+    return value;
+  }
+
   @Transactional
   public int ingest(String deviceCode, Map<String, Object> payload) {
     MonitoringDevice device = deviceRepository.findByDeviceCode(deviceCode);
@@ -96,11 +114,12 @@ public class DeviceDataService {
             deviceCode, entry.getKey(), entry.getValue() == null ? "null" : entry.getValue().getClass().getSimpleName());
         continue;
       }
+      double ingestedValue = normalizeSandboxWaterLevel(deviceCode, entry.getKey(), value.doubleValue());
       DeviceMetric metric = new DeviceMetric();
       metric.setDeviceCode(deviceCode);
       metric.setHazardCode(device.getHazardCode());
       metric.setMetricCode(entry.getKey());
-      metric.setValue(value.doubleValue());
+      metric.setValue(ingestedValue);
       metric.setRecordedAt(recordedAt);
       metric.setRawPayload(toJson(payload));
       try {
@@ -119,7 +138,7 @@ public class DeviceDataService {
 
       // TDengine 写入：异步执行，不阻塞主上报事务（最多重试 3 次，含指数退避）
       if (tdengineMetricService.isEnabled()) {
-        self.asyncTdengineWrite(deviceCode, entry.getKey(), value.doubleValue(), recordedAt);
+        self.asyncTdengineWrite(deviceCode, entry.getKey(), ingestedValue, recordedAt);
       }
     }
 

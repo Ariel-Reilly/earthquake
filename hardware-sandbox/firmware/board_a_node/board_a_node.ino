@@ -21,7 +21,7 @@
  *    "temp_c":24.3,"humidity":61.0,"rain_tips":0,"pump":0,"send_ms":2100}
  *
  *   字段名必须和网关 build_payloads() 里的一致：
- *     water_mm  → WS-RIVER-01 water_level      （槽底到水面 mm，0~80）
+ *     water_mm  → WS-RIVER-01 water_level      （槽底到水面 mm，0~80；上报平台按河水位高程 m 换算）
  *     pond_cm   → SB-FLOOD-01 ponding_depth    （积水 cm）
  *     rain_tips → SB-RAIN-01 降雨（网关按 0.5mm/斗 复原）
  *     temp_c / humidity 目前不进 payload，只做记录
@@ -63,6 +63,8 @@
 #define PUMP_MAX_ON_MS 30000UL   // 单次喷淋上限 30 秒
 #define ULTRASONIC_US  30000UL   // pulseIn 超时 30ms ≈ 5m
 #define TANK_DEPTH_MM     80.0f  // 沙盘水深满量程
+#define WATER_BASE_M     160.0f  // 沙盘水深 0mm 对应的嘉陵江河水位高程（与 gateway/config.yaml 一致）
+#define WATER_SPAN_M      20.0f  // 沙盘水深 80mm 对应的水位变幅
 #define SENSOR_HEIGHT_MM 300.0f  // 探头到槽底距离（盲区 25cm，必须架高）
 #define RAIN_MM_PER_SEC    0.40f // 泵开着时的等价雨强（演示尺度）
 
@@ -221,16 +223,19 @@ static void publish() {
   Serial.println(buf);
 
   // ── 无线直连：按设备码拆三路发 ──
-  float wlCm = w1 / 10.0f;                      // mm → cm
-  if (!(wlCm > 0)) wlCm = 0;
-  if (wlCm > 50) wlCm = 50;
+  // 平台规则 R003 / AI / 预警阈值的 water_level 统一是河水位高程（m，约 160~180）。
+  // 不能把水深 cm 直接写进 water_level，否则 R003 的 >175.0m 永远不可能命中。
+  float depthMm = w1;
+  if (!(depthMm > 0)) depthMm = 0;
+  if (depthMm > TANK_DEPTH_MM) depthMm = TANK_DEPTH_MM;
+  float waterLevelM = WATER_BASE_M + depthMm / TANK_DEPTH_MM * WATER_SPAN_M;
   char mq[224];
   snprintf(mq, sizeof(mq),
            "{\"metrics\":{\"rainfall_1h\":%.1f,\"rainfall_6h\":%.1f,\"rainfall_24h\":%.1f,\"rainfall_30d\":%.1f}}",
            g_rainMm, g_rainMm, g_rainMm, g_rainMm);
   dgPublish("disasterguard/SB-RAIN-01/data", mq);
   snprintf(mq, sizeof(mq),
-           "{\"metrics\":{\"water_level\":%.1f,\"rainfall_6h\":%.1f}}", wlCm, g_rainMm);
+           "{\"metrics\":{\"water_level\":%.2f,\"rainfall_6h\":%.1f}}", waterLevelM, g_rainMm);
   dgPublish("disasterguard/WS-RIVER-01/data", mq);
   snprintf(mq, sizeof(mq),
            "{\"metrics\":{\"ponding_depth\":%.1f,\"rainfall_1h\":%.1f}}", pond, g_rainMm);
