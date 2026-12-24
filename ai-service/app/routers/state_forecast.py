@@ -89,7 +89,7 @@ class StateForecastResponse(BaseModel):
     state_mock: bool
     degraded_fields: List[str] = Field(default_factory=list)
     image_evidence: Optional[dict] = None
-    prediction_note: str = "predicted_7d_displacement_mm 为 LSTM 对日位移速率的 7 日求和，仅作趋势参考；风险等级由 state-risk-xgb 的未来 7 日高风险事件概率（叠加图片阈值规则）决定。"
+    prediction_note: str = "未来 7 日预测位移为 LSTM 对日位移速率的 7 日求和，仅作趋势参考；风险等级由 state-risk-xgb 的未来 7 日高风险事件概率（叠加图片阈值规则）决定。"
     message: str = "ok"
 
 

@@ -154,6 +154,39 @@ export const aiApi = {
     return payload.data
   },
 
+  /**
+   * 未来 7 天状态预测（真实数据 + 可选图片检测结果）。
+   *
+   * @param {{
+   *   device_code: string,
+   *   displacement_history: number[],
+   *   rainfall_history?: number[],
+   *   water_level_history?: number[],
+   *   date?: string,
+   *   image_detections?: Array<{class_name: string, confidence: number}>,
+   *   horizon?: number,
+   * }} payload
+   * @returns {Promise<{
+   *   risk_level: 'green'|'yellow'|'orange'|'red',
+   *   risk_label: string,
+   *   probability: number,
+   *   time_series_risk: string,
+   *   image_risk?: string|null,
+   *   predicted_7d_displacement_mm: number,
+   *   predictions: number[],
+   *   state_model: string,
+   *   forecast_model: string,
+   *   degraded_fields: string[],
+   *   image_evidence?: Record<string, any>|null,
+   *   prediction_note?: string,
+   * }>} */
+  async stateForecast(payload) {
+    return request('/ai/state-forecast', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
   /** 查询 AI 分析历史（针对某个 deviceCode/hazardCode）。 */
   async listRecords(businessType, businessCode) {
     return request(

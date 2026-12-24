@@ -16,13 +16,17 @@ import {
   BarChart3,
   Bot,
   ChevronDown,
+  ImagePlus,
   Loader2,
   TrendingUp,
+  Upload,
   Wifi,
   WifiOff,
+  X,
   Zap,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../../services/dashboardApi'
+import { aiApi } from '../../services/aiApi'
 import AiHealthBadge from '../../components/AiHealthBadge.vue'
 import { formatClockText } from '../../utils/dateText'
 
@@ -299,6 +303,179 @@ const paramsDirty = computed(() => {
     || applied.horizon !== selectedHorizon.value
 })
 
+// ============ 未来 7 天状态预测（数据 + 图片） ============
+const mode = ref('trend')
+
+const STATE_RISK_META = {
+  green: { color: '#4f8f6a', soft: 'rgba(79,143,106,.12)', border: 'rgba(79,143,106,.35)' },
+  yellow: { color: '#c29a2e', soft: 'rgba(194,154,46,.12)', border: 'rgba(194,154,46,.35)' },
+  orange: { color: '#d97706', soft: 'rgba(217,119,6,.12)', border: 'rgba(217,119,6,.35)' },
+  red: { color: '#dc4c4c', soft: 'rgba(220,76,76,.12)', border: 'rgba(220,76,76,.38)' },
+}
+const RISK_LABELS = { green: '低风险', yellow: '中低风险', orange: '较高风险', red: '高风险' }
+const CLASS_LABELS = { crack: '裂缝', landslide: '滑坡' }
+function riskLabel(level) {
+  return RISK_LABELS[level] || level || '—'
+}
+function classLabel(name) {
+  return CLASS_LABELS[name] || name || '未知'
+}
+function todayIso() {
+  const d = new Date()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
+const stateDisplacementText = ref('')
+const stateRainText = ref('')
+const stateWaterText = ref('')
+const stateDate = ref(todayIso())
+const stateImageFile = ref(null)
+const statePreviewUrl = ref('')
+const stateDetections = ref([])
+const stateLoading = ref(false)
+const stateError = ref('')
+const stateResult = ref(null)
+let stateSeq = 0
+
+/** 解析粘贴/上传的序列：支持每行一个数、逗号/空格分隔，或 `日期,数值` 行；自动忽略表头。 */
+function parseSeriesText(text) {
+  const out = []
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#')) continue
+    if (/^\d{4}[-/]\d{1,2}/.test(line)) {
+      const m = line.match(/([+-]?\d+(?:\.\d+)?)\s*$/)
+      if (m && Number.isFinite(Number(m[1]))) out.push(Number(m[1]))
+      continue
+    }
+    const nums = line.split(/[,;\t ]+/).map((x) => Number(x)).filter((x) => Number.isFinite(x))
+    if (nums.length) out.push(...nums)
+  }
+  return out
+}
+
+const stateDispHistory = computed(() => parseSeriesText(stateDisplacementText.value))
+const stateRainHistory = computed(() => parseSeriesText(stateRainText.value))
+const stateWaterHistory = computed(() => parseSeriesText(stateWaterText.value))
+const stateDispCount = computed(() => stateDispHistory.value.length)
+
+function onStateDataFile(event) {
+  const f = event.target?.files?.[0]
+  if (!f) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    stateDisplacementText.value = String(reader.result || '').slice(0, 30000)
+    stateError.value = ''
+  }
+  reader.onerror = () => {
+    stateError.value = '数据文件读取失败'
+  }
+  reader.readAsText(f)
+  if (event.target) event.target.value = ''
+}
+
+function releaseStatePreview() {
+  if (statePreviewUrl.value) {
+    URL.revokeObjectURL(statePreviewUrl.value)
+    statePreviewUrl.value = ''
+  }
+}
+
+function onStateImageChange(event) {
+  const f = event.target?.files?.[0]
+  if (!f) return
+  releaseStatePreview()
+  stateImageFile.value = f
+  statePreviewUrl.value = URL.createObjectURL(f)
+  stateDetections.value = []
+  stateError.value = ''
+  if (event.target) event.target.value = ''
+}
+
+function clearStateImage() {
+  releaseStatePreview()
+  stateImageFile.value = null
+  stateDetections.value = []
+}
+
+async function runStateForecast() {
+  const disp = stateDispHistory.value
+  if (disp.length < 7) {
+    stateError.value = '位移序列至少需要 7 个有效数值'
+    return
+  }
+  if (stateLoading.value) return
+  const seq = ++stateSeq
+  stateLoading.value = true
+  stateError.value = ''
+  stateResult.value = null
+  stateDetections.value = []
+  try {
+    let detections = []
+    if (stateImageFile.value) {
+      const detected = await aiApi.detect(stateImageFile.value, 'yolo')
+      detections = (detected?.detections ?? [])
+        .map((d) => ({
+          class_name: String(d.class_name ?? d.className ?? '').toLowerCase(),
+          confidence: Number(d.confidence ?? 0),
+        }))
+        .filter((d) => d.class_name && Number.isFinite(d.confidence) && d.confidence > 0)
+      if (seq !== stateSeq) return
+      stateDetections.value = detections
+    }
+
+    const payload = {
+      device_code: selectedDeviceCode.value || 'MANUAL-DATA',
+      displacement_history: disp.slice(-240),
+      date: stateDate.value || undefined,
+      horizon: 7,
+      image_detections: detections,
+    }
+    if (stateRainHistory.value.length) payload.rainfall_history = stateRainHistory.value.slice(-240)
+    if (stateWaterHistory.value.length) payload.water_level_history = stateWaterHistory.value.slice(-240)
+    if (!payload.date) delete payload.date
+
+    const result = await aiApi.stateForecast(payload)
+    if (seq !== stateSeq) return
+    stateResult.value = result
+  } catch (e) {
+    if (seq !== stateSeq) return
+    stateError.value = '状态预测失败：' + (e?.message || '请检查 AI 服务')
+  } finally {
+    if (seq === stateSeq) stateLoading.value = false
+  }
+}
+
+const stateRisk = computed(() => {
+  const key = stateResult.value?.risk_level || 'green'
+  return {
+    key,
+    ...(STATE_RISK_META[key] ?? STATE_RISK_META.green),
+    label: stateResult.value?.risk_label || riskLabel(key),
+  }
+})
+
+const stateRows = computed(() => {
+  const preds = Array.isArray(stateResult.value?.predictions) ? stateResult.value.predictions : []
+  const values = preds.slice(0, 7).map((v) => Number(v)).map((v) => (Number.isFinite(v) ? v : 0))
+  const max = Math.max(...values, 0.0001)
+  return values.map((value, i) => ({
+    day: i + 1,
+    value,
+    width: `${Math.max(4, Math.round((value / max) * 100))}%`,
+  }))
+})
+
+const stateDegradedLabels = computed(() =>
+  (stateResult.value?.degraded_fields ?? []).map((key) => {
+    if (key === 'rainfall_history') return '降雨序列'
+    if (key === 'water_level_history') return '水位序列'
+    return key
+  }),
+)
+
 onMounted(async () => {
   await loadDevices()
   if (selectedDeviceCode.value) await runForecast()
@@ -319,6 +496,7 @@ watch(forecastResult, async () => {
 onBeforeUnmount(() => {
   chartObserver?.disconnect()
   chartObserver = null
+  releaseStatePreview()
 })
 </script>
 
@@ -330,8 +508,27 @@ onBeforeUnmount(() => {
         <TrendingUp :size="18" class="dfp-title-icon" aria-hidden="true" />
         灾害预测
       </h1>
+      <div class="dfp-mode-tabs" role="tablist" aria-label="预测模式">
+        <button
+          type="button"
+          role="tab"
+          class="dfp-mode-tab"
+          :class="{ active: mode === 'trend' }"
+          :aria-selected="mode === 'trend'"
+          @click="mode = 'trend'"
+        >趋势预测</button>
+        <button
+          type="button"
+          role="tab"
+          class="dfp-mode-tab"
+          :class="{ active: mode === 'state' }"
+          :aria-selected="mode === 'state'"
+          @click="mode = 'state'"
+        >未来 7 天状态</button>
+      </div>
     </header>
 
+    <template v-if="mode === 'trend'">
     <!-- Control Bar -->
     <div class="dfp-controls">
       <!-- 设备选择 -->
@@ -597,6 +794,205 @@ onBeforeUnmount(() => {
       <TrendingUp :size="48" class="dfp-empty-icon" />
       <p>选择设备并设置参数</p>
     </div>
+    </template>
+
+    <template v-else>
+      <div class="dfp-state-layout">
+        <section class="dfp-state-form">
+          <div class="dfp-state-grid2">
+            <div class="dfp-control-group">
+              <label class="dfp-label" for="dfp-state-device">关联设备</label>
+              <select id="dfp-state-device" v-model="selectedDeviceCode" class="dfp-select">
+                <option value="">手工数据</option>
+                <option
+                  v-for="d in devices"
+                  :key="d.id"
+                  :value="d.deviceCode ?? d.code"
+                >{{ d.name ?? d.deviceCode }} · {{ d.deviceCode ?? d.code }}</option>
+              </select>
+            </div>
+            <div class="dfp-control-group">
+              <label class="dfp-label" for="dfp-state-date">观测截止日</label>
+              <input id="dfp-state-date" v-model="stateDate" type="date" class="dfp-select" />
+            </div>
+          </div>
+
+          <div class="dfp-control-group">
+            <div class="dfp-state-label-row">
+              <label class="dfp-label" for="dfp-state-disp">日位移速率（mm/d，≥7 天，建议 30 天）</label>
+              <span class="dfp-state-count">{{ stateDispCount }} 个值</span>
+            </div>
+            <textarea
+              id="dfp-state-disp"
+              v-model="stateDisplacementText"
+              class="dfp-state-textarea"
+              rows="6"
+              placeholder="每行一个数值，或 日期,速率"
+              spellcheck="false"
+            />
+            <div class="dfp-state-file-row">
+              <label class="dfp-state-file-btn">
+                <Upload :size="13" />
+                导入 CSV / TXT
+                <input
+                  type="file"
+                  accept=".csv,.txt,text/plain,text/csv"
+                  class="dfp-state-file-input"
+                  @change="onStateDataFile"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div class="dfp-state-grid2">
+            <div class="dfp-control-group">
+              <label class="dfp-label" for="dfp-state-rain">日降雨（mm，可选）</label>
+              <input
+                id="dfp-state-rain"
+                v-model="stateRainText"
+                class="dfp-select"
+                type="text"
+                placeholder="逗号分隔"
+              />
+            </div>
+            <div class="dfp-control-group">
+              <label class="dfp-label" for="dfp-state-water">水位（m，可选）</label>
+              <input
+                id="dfp-state-water"
+                v-model="stateWaterText"
+                class="dfp-select"
+                type="text"
+                placeholder="逗号分隔"
+              />
+            </div>
+          </div>
+
+          <div class="dfp-control-group">
+            <label class="dfp-label">巡检图片（可选）</label>
+            <div class="dfp-state-image-row">
+              <div v-if="statePreviewUrl" class="dfp-state-thumb">
+                <img :src="statePreviewUrl" alt="待检测巡检图片" />
+                <button
+                  type="button"
+                  class="dfp-state-thumb-clear"
+                  aria-label="移除图片"
+                  @click="clearStateImage"
+                >
+                  <X :size="12" />
+                </button>
+              </div>
+              <label class="dfp-state-file-btn">
+                <ImagePlus :size="13" />
+                {{ stateImageFile ? stateImageFile.name : '选择图片' }}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  class="dfp-state-file-input"
+                  @change="onStateImageChange"
+                />
+              </label>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="dfp-run-btn dfp-state-run"
+            :disabled="stateLoading || stateDispCount < 7"
+            @click="runStateForecast"
+          >
+            <Loader2 v-if="stateLoading" :size="15" class="spin" />
+            <Zap v-else :size="15" />
+            {{ stateLoading ? '预测中…' : '开始预测' }}
+          </button>
+
+          <div v-if="stateError" class="dfp-error">
+            <AlertTriangle :size="15" />
+            {{ stateError }}
+          </div>
+        </section>
+
+        <section class="dfp-state-output">
+          <div v-if="stateLoading" class="dfp-state-empty">
+            <Loader2 :size="26" class="spin" />
+          </div>
+          <div v-else-if="!stateResult" class="dfp-state-empty">
+            <TrendingUp :size="40" class="dfp-empty-icon" />
+          </div>
+          <template v-else>
+            <div
+              class="dfp-state-risk"
+              :style="{
+                '--risk-color': stateRisk.color,
+                '--risk-soft': stateRisk.soft,
+                '--risk-border': stateRisk.border,
+              }"
+            >
+              <div class="dfp-state-risk-head">
+                <span class="dfp-state-risk-tag">{{ stateRisk.label }}</span>
+                <span class="dfp-state-risk-prob">{{ Math.round((stateResult.probability ?? 0) * 100) }}%</span>
+              </div>
+              <div class="dfp-state-risk-meta">
+                <span>未来 7 日高风险事件概率</span>
+                <span>{{ stateResult.state_model }} · {{ stateResult.forecast_model }}</span>
+              </div>
+              <div class="dfp-state-kpis">
+                <div>
+                  <em>未来 7 日预测位移</em>
+                  <strong>{{ Number(stateResult.predicted_7d_displacement_mm ?? 0).toFixed(2) }} mm</strong>
+                </div>
+                <div>
+                  <em>时序风险</em>
+                  <strong>{{ riskLabel(stateResult.time_series_risk) }}</strong>
+                </div>
+                <div>
+                  <em>图片风险</em>
+                  <strong>{{ stateResult.image_risk ? riskLabel(stateResult.image_risk) : '—' }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="dfp-state-card">
+              <div class="dfp-chart-header">
+                <strong><BarChart3 :size="15" /> 未来 7 日速率</strong>
+                <span class="dfp-chart-meta">mm/d</span>
+              </div>
+              <div class="dfp-state-bars">
+                <div v-for="row in stateRows" :key="row.day" class="dfp-state-bar-row">
+                  <span class="dfp-state-day">D+{{ row.day }}</span>
+                  <span class="dfp-state-bar-track">
+                    <i :style="{ width: row.width, background: stateRisk.color }" />
+                  </span>
+                  <span class="dfp-state-bar-val">{{ row.value.toFixed(3) }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="stateResult.image_evidence || stateDetections.length || stateImageFile" class="dfp-state-card">
+              <div class="dfp-chart-header">
+                <strong><ImagePlus :size="15" /> 图片识别</strong>
+                <span class="dfp-chart-meta">{{ stateDetections.length }} 个目标</span>
+              </div>
+              <div v-if="stateDetections.length" class="dfp-state-detections">
+                <span v-for="(d, i) in stateDetections" :key="i" class="dfp-state-det">
+                  {{ classLabel(d.class_name) }} · {{ (d.confidence * 100).toFixed(0) }}%
+                </span>
+              </div>
+              <div v-else class="dfp-state-evidence">未识别到裂缝/滑坡目标</div>
+              <div v-if="stateResult.image_evidence?.top_class" class="dfp-state-evidence">
+                最高置信：{{ classLabel(stateResult.image_evidence.top_class) }}
+                {{ (Number(stateResult.image_evidence.top_confidence ?? 0) * 100).toFixed(0) }}%
+              </div>
+            </div>
+
+            <div v-if="stateDegradedLabels.length" class="dfp-state-note dfp-state-note--warn">
+              <AlertTriangle :size="13" />
+              缺失 {{ stateDegradedLabels.join('、') }}，已按训练中位数补齐
+            </div>
+            <p v-if="stateResult.prediction_note" class="dfp-state-note">{{ stateResult.prediction_note }}</p>
+          </template>
+        </section>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -606,8 +1002,12 @@ onBeforeUnmount(() => {
   min-height: 100%;
 }
 
-/* Header: 主标题 */
+/* Header: 主标题 + 预测模式 */
 .dfp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 20px;
 }
 
@@ -1169,6 +1569,328 @@ onBeforeUnmount(() => {
   color: var(--c-brand-deep);
 }
 
+/* ===== 预测模式切换 ===== */
+.dfp-mode-tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--c-brand-tint);
+  border-radius: var(--r-sm);
+  background: var(--c-brand-mist);
+}
+
+.dfp-mode-tab {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: calc(var(--r-sm) - 2px);
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dfp-mode-tab.active {
+  background: var(--c-surface);
+  color: var(--c-brand-deep);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+}
+
+/* ===== 未来 7 天状态预测 ===== */
+.dfp-state-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.3fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.dfp-state-form,
+.dfp-state-output {
+  background: var(--c-surface);
+  border: 1px solid var(--c-brand-soft);
+  border-radius: var(--r-lg);
+  padding: 16px 18px;
+}
+
+.dfp-state-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dfp-state-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dfp-state-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dfp-state-count {
+  font-size: 11px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.dfp-state-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 112px;
+  padding: 9px 12px;
+  border: 1px solid var(--c-brand-tint);
+  border-radius: var(--r-sm);
+  background: var(--c-brand-mist);
+  color: var(--c-ink-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.dfp-state-textarea:focus {
+  outline: none;
+  border-color: var(--c-brand);
+}
+
+.dfp-state-file-row,
+.dfp-state-image-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dfp-state-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--c-brand-tint);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-brand-deep);
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dfp-state-file-btn:hover {
+  border-color: var(--c-brand);
+}
+
+.dfp-state-file-input {
+  display: none;
+}
+
+.dfp-state-thumb {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  border: 1px solid var(--c-brand-tint);
+}
+
+.dfp-state-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dfp-state-thumb-clear {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  cursor: pointer;
+}
+
+.dfp-state-run {
+  width: 100%;
+}
+
+.dfp-state-output {
+  min-height: 300px;
+}
+
+.dfp-state-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 264px;
+  color: var(--c-text-2);
+}
+
+.dfp-state-risk {
+  border-radius: var(--r-lg);
+  border: 1px solid var(--risk-border);
+  background: var(--risk-soft);
+  padding: 14px 16px;
+}
+
+.dfp-state-risk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dfp-state-risk-tag {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--risk-color);
+}
+
+.dfp-state-risk-prob {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--risk-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.dfp-state-risk-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--c-text-2);
+}
+
+.dfp-state-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--risk-border);
+}
+
+.dfp-state-kpis div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dfp-state-kpis em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--c-text-2);
+}
+
+.dfp-state-kpis strong {
+  font-size: 14px;
+  color: var(--c-ink-1);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dfp-state-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-brand-soft);
+  border-radius: var(--r-md, 10px);
+}
+
+.dfp-state-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.dfp-state-bar-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+}
+
+.dfp-state-day {
+  font-size: 11px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.dfp-state-bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c-brand-mist);
+  overflow: hidden;
+}
+
+.dfp-state-bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.25s ease;
+}
+
+.dfp-state-bar-val {
+  font-size: 12px;
+  text-align: right;
+  color: var(--c-ink-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.dfp-state-detections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.dfp-state-det {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--c-brand-mist);
+  color: var(--c-brand-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dfp-state-evidence {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.dfp-state-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--c-text-2);
+}
+
+.dfp-state-note--warn {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--c-warning-bg, rgb(194 154 46 / 12%));
+  color: var(--c-warning-ink, #8a6a16);
+}
 
 @media (width <= 1180px) {
   .dfp-controls {
@@ -1181,6 +1903,10 @@ onBeforeUnmount(() => {
 
   .dfp-kpi-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dfp-state-layout {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1195,6 +1921,15 @@ onBeforeUnmount(() => {
 
   .dfp-kpi-row {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dfp-header {
+    flex-wrap: wrap;
+  }
+
+  .dfp-state-grid2,
+  .dfp-state-kpis {
+    grid-template-columns: 1fr;
   }
 }
 </style>

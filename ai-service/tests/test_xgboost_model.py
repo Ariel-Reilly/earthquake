@@ -1,10 +1,10 @@
-"""XGBoost 模型加载与推理测试。
+"""XGBoost 融合模型加载与推理测试。
 
-口径说明（2026-11-06 修正）：当前磁盘上是 **v3 回归模型**
-（``objective = reg:squarederror``，输出 [0,100] 连续 risk_score）。
-历史断言按 v2 分类口径写成 ``model == "xgboost-fusion"`` 和 ``val_metrics.f1``，
-与实现不符，导致全量 pytest 长期 3 例失败。这里改为断言 v3 的真实约定：
-模型标识带 ``-v3`` 后缀、meta 提供 gain 重要性、回归指标用 MAE/RMSE/分档一致性。
+口径说明（2026-12-24 修正）：线上 ``models/xgboost_fusion.json`` 可能是 v3 回归模型
+（``reg:squarederror``，输出 0~100 风险分），也可能是训练脚本/重训接口产出的
+二分类模型（``binary:logistic``，输出概率后 ×100 归一到 0~100）。测试不再
+硬编码某一个版本的模型标识和指标字段，而是按 ``model_contract`` 的 objective
+契约断言真实行为，避免模型合法切换后测试大面积误报。
 """
 from __future__ import annotations
 
@@ -13,10 +13,17 @@ from pathlib import Path
 
 import pytest
 
+from app.models.model_contract import (
+    OBJECTIVE_REGRESSION,
+    spec_for,
+)
 from app.models.xgboost_model import MODELS_DIR, FusionRiskModel, get_fusion_model
 
-# v3 回归模型的对外标识；与 app/models/xgboost_model.py::_run_xgboost 保持一致。
-EXPECTED_MODEL_ID = "xgboost-fusion-v3"
+
+def _expected_model_id(model) -> str:
+    spec = spec_for(model.objective)
+    assert spec is not None, f"线上模型 objective 不受支持: {model.objective!r}"
+    return spec["model_id"]
 
 
 class TestFusionRiskModel:
@@ -54,7 +61,8 @@ class TestFusionRiskModel:
             "site_grade": 4.5,
         })
         assert result["risk_level"] == "CRITICAL"
-        assert result["model"] == EXPECTED_MODEL_ID
+        assert result["model"] == _expected_model_id(m)
+        assert result["objective"] == m.objective
         assert result["mock"] is False
 
     def test_low_factors_yields_low(self):
@@ -72,33 +80,48 @@ class TestFusionRiskModel:
             "site_grade": 1.5,
         })
         assert result["risk_level"] == "LOW"
-        assert result["model"] == EXPECTED_MODEL_ID
+        assert result["model"] == _expected_model_id(m)
+        assert result["objective"] == m.objective
 
     def test_meta_json_exists(self):
         meta_path = MODELS_DIR / "xgboost_fusion.meta.json"
         if not meta_path.exists():
             pytest.skip("meta 未生成")
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        m = get_fusion_model()
+        if not m.is_loaded():
+            pytest.skip("模型未加载")
 
-        # 基础结构
-        assert meta["version"].startswith("3.")
-        assert meta["objective"] == "reg:squarederror"
+        # 基础结构：meta 与模型本体 objective 必须一致（防止 sidecar 过期误导）
+        assert meta["objective"] == m.objective
+        spec = spec_for(m.objective)
+        assert spec is not None
+        assert meta.get("model_id", spec["model_id"]) == spec["model_id"]
         assert meta["n_features"] == 7
 
-        # 特征重要性：v3 训练脚本此前只 print 不落盘，2026-11-06 已补齐并回填
-        assert "feature_importance" in meta, "meta 缺少 feature_importance（按 gain 落盘）"
-        assert meta.get("feature_importance_type") == "gain"
-        assert len(meta["feature_importance"]) == 7
-        assert set(meta["feature_importance"]) == set(meta["feature_names"])
-        assert all(v >= 0 for v in meta["feature_importance"].values())
-        assert sum(meta["feature_importance"].values()) > 0
+        # 特征重要性：同时兼容 dict（v3 写入）与 list[{feature, importance}]（二分类 meta）
+        fi = meta.get("feature_importance")
+        if isinstance(fi, list):
+            fi_map = {item["feature"]: float(item["importance"]) for item in fi}
+        else:
+            fi_map = {k: float(v) for k, v in (fi or {}).items()}
+        assert len(fi_map) == 7, "meta 缺少 7 个特征的重要性"
+        assert set(fi_map) == set(meta["feature_names"])
+        assert all(v >= 0 for v in fi_map.values())
+        assert sum(fi_map.values()) > 0
 
-        # 回归模型没有 f1；指标用 MAE / RMSE / 分档一致性。
-        # 评估集是合成数据（eval_dataset=synthetic），阈值只用于防回归劣化。
         vm = meta["val_metrics"]
-        assert vm["eval_dataset"] in ("synthetic", "real")
-        assert vm["rmse"] < 2.0, f"验证集 RMSE 劣化: {vm['rmse']}"
-        assert vm["mae"] < 1.5, f"验证集 MAE 劣化: {vm['mae']}"
-        assert vm["level_agreement"] >= 0.9, f"分档一致性劣化: {vm['level_agreement']}"
-        # best_score 是 early_stopping 记录的 val RMSE，应与重算值一致
-        assert abs(meta["best_score"] - vm["rmse"]) < 0.01
+        if m.objective == OBJECTIVE_REGRESSION:
+            # 回归模型：MAE / RMSE / 分档一致性；阈值用于防回归劣化。
+            assert vm["eval_dataset"] in ("synthetic", "real")
+            assert vm["rmse"] < 2.0, f"验证集 RMSE 劣化: {vm['rmse']}"
+            assert vm["mae"] < 1.5, f"验证集 MAE 劣化: {vm['mae']}"
+            assert vm["level_agreement"] >= 0.9, f"分档一致性劣化: {vm['level_agreement']}"
+            assert abs(meta["best_score"] - vm["rmse"]) < 0.01
+        else:
+            # 二分类模型：val_metrics 为 accuracy / precision / recall / f1 / logloss。
+            for key in ("accuracy", "precision", "recall", "f1", "logloss"):
+                assert key in vm, f"二分类 meta val_metrics 缺少 {key}"
+            assert 0.0 <= vm["f1"] <= 1.0
+            assert vm["f1"] >= 0.9, f"验证集 F1 劣化: {vm['f1']}"
+            assert vm["logloss"] < 0.5, f"验证集 logloss 劣化: {vm['logloss']}"

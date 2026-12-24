@@ -604,7 +604,7 @@ function buildProbeSource() {
       bodyLen: text.length,
       sample: text.slice(0, 140).replace(/\\s+/g, ' '),
       hasLayout: !!document.querySelector('.main-layout, .sidebar-nav, .top-toolbar, aside, nav'),
-      hasErrorText: /(加载失败|请求失败|服务异常|网络错误|无权限|403|404|500|系统繁忙|服务不可用)/.test(text),
+      hasErrorText: /(加载失败|请求失败|服务异常|网络错误|无权限|系统繁忙|服务不可用|页面不存在|找不到页面|错误码[ :：]*(403|404|500)|状态码[ :：]*(403|404|500)|HTTP[ ]*(403|404|500))/.test(text),
       isEmpty: text.trim().length < 40,
     };
   };
@@ -853,6 +853,7 @@ function buildProbeSource() {
     const maxAttempts = Math.min(3, groups.length);
     let attempts = 0;
     let lastClickAt = t0;
+    let followTried = false;
     let pathChangedAt = null;
     let contentReadyAt = null;
     let firstMut = null;
@@ -901,6 +902,31 @@ function buildProbeSource() {
         if (location.pathname + location.search !== startPath) {
           if (pathChangedAt == null) pathChangedAt = performance.now() - lastClickAt;
           return;
+        }
+        // 有些列表行点击只负责“选中”，详情入口是选中后出现的「完整档案 →」按钮/链接
+        // （如灾害列表）。先点这个随选中态出现的详情控件，再回退到尝试其它列表行。
+        if (!followTried) {
+          followTried = true;
+          const follow = Array.from(document.querySelectorAll('button, a')).find((el) => {
+            if (!el || el.offsetParent === null) return false;
+            const text = (el.innerText || '').trim();
+            return /^(完整档案|查看详情|详情)\\s*(→|>)?$/.test(text);
+          });
+          if (follow) {
+            marks.strategy = 'row-click+detail-control';
+            marks.followControl = (follow.innerText || '').trim();
+            lastClickAt = performance.now();
+            try { follow.click(); } catch (e) { marks.lastClickError = String(e); }
+            setTimeout(() => {
+              if (done) return;
+              if (location.pathname + location.search !== startPath) {
+                if (pathChangedAt == null) pathChangedAt = performance.now() - lastClickAt;
+                return;
+              }
+              tryClickNext();
+            }, 300);
+            return;
+          }
         }
         tryClickNext();
       }, 300);
@@ -1601,7 +1627,7 @@ async function run() {
           return {
             href: rowMarks.targetPath || rowMarks.path || '',
             marks: rowMarks,
-            strategy: 'row-click',
+            strategy: rowMarks.strategy || 'row-click',
             state: await pageState(cdp, sessionId),
           }
         })
@@ -1867,7 +1893,7 @@ function writeOutputs({ outMd, outJson, state, opts, backend }) {
       const strat = j.summary.detailLinkStrategy || {}
       L.push(
         `- 详情页入口策略：${Object.entries(strat).map(([k, v]) => `**${k}** ×${v}`).join(' / ') || '—'}` +
-          `（a-tag = 页面内 <a href> 详情链接；row-click = 无 <a> 时点击列表首行 <tr @click>；empty = 列表空态；skipped = 其他跳过原因）。`,
+          `（a-tag = 页面内 <a href> 详情链接；row-click = 点击列表首行 <tr @click>；row-click+detail-control = 行点击仅选中、再点随选中态出现的「完整档案/查看详情」控件；empty = 列表空态；skipped = 其他跳过原因）。`,
       )
       // 登录后实际落点（task-12 要求写进报告）
       L.push('')
