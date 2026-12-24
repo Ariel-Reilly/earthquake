@@ -306,11 +306,11 @@ const paramsDirty = computed(() => {
 // ============ 未来 7 天状态预测（数据 + 图片） ============
 const mode = ref('trend')
 
-const STATE_RISK_META = {
-  green: { color: '#4f8f6a', soft: 'rgba(79,143,106,.12)', border: 'rgba(79,143,106,.35)' },
-  yellow: { color: '#c29a2e', soft: 'rgba(194,154,46,.12)', border: 'rgba(194,154,46,.35)' },
-  orange: { color: '#d97706', soft: 'rgba(217,119,6,.12)', border: 'rgba(217,119,6,.35)' },
-  red: { color: '#dc4c4c', soft: 'rgba(220,76,76,.12)', border: 'rgba(220,76,76,.38)' },
+const STATE_RISK_COLORS = {
+  green: '#4f8f6a',
+  yellow: '#c29a2e',
+  orange: '#d97706',
+  red: '#dc4c4c',
 }
 const RISK_LABELS = { green: '低风险', yellow: '中低风险', orange: '较高风险', red: '高风险' }
 const CLASS_LABELS = { crack: '裂缝', landslide: '滑坡' }
@@ -452,7 +452,7 @@ const stateRisk = computed(() => {
   const key = stateResult.value?.risk_level || 'green'
   return {
     key,
-    ...(STATE_RISK_META[key] ?? STATE_RISK_META.green),
+    color: STATE_RISK_COLORS[key] ?? STATE_RISK_COLORS.green,
     label: stateResult.value?.risk_label || riskLabel(key),
   }
 })
@@ -921,19 +921,20 @@ onBeforeUnmount(() => {
           <template v-else>
             <div
               class="dfp-state-risk"
-              :style="{
-                '--risk-color': stateRisk.color,
-                '--risk-soft': stateRisk.soft,
-                '--risk-border': stateRisk.border,
-              }"
+              :style="{ '--risk-color': stateRisk.color }"
             >
               <div class="dfp-state-risk-head">
-                <span class="dfp-state-risk-tag">{{ stateRisk.label }}</span>
-                <span class="dfp-state-risk-prob">{{ Math.round((stateResult.probability ?? 0) * 100) }}%</span>
+                <div class="dfp-state-risk-title">
+                  <span class="dfp-kpi-label">综合风险</span>
+                  <strong class="dfp-state-risk-tag">{{ stateRisk.label }}</strong>
+                </div>
+                <div class="dfp-state-risk-prob-wrap">
+                  <span class="dfp-kpi-label">未来 7 日高风险概率</span>
+                  <strong class="dfp-state-risk-prob">{{ Math.round((stateResult.probability ?? 0) * 100) }}%</strong>
+                </div>
               </div>
               <div class="dfp-state-risk-meta">
-                <span>未来 7 日高风险事件概率</span>
-                <span>{{ stateResult.state_model }} · {{ stateResult.forecast_model }}</span>
+                {{ stateResult.state_model }} · {{ stateResult.forecast_model }}
               </div>
               <div class="dfp-state-kpis">
                 <div>
@@ -960,7 +961,7 @@ onBeforeUnmount(() => {
                 <div v-for="row in stateRows" :key="row.day" class="dfp-state-bar-row">
                   <span class="dfp-state-day">D+{{ row.day }}</span>
                   <span class="dfp-state-bar-track">
-                    <i :style="{ width: row.width, background: stateRisk.color }" />
+                    <i :style="{ width: row.width }" />
                   </span>
                   <span class="dfp-state-bar-val">{{ row.value.toFixed(3) }}</span>
                 </div>
@@ -1606,18 +1607,14 @@ onBeforeUnmount(() => {
   align-items: start;
 }
 
-.dfp-state-form,
-.dfp-state-output {
-  background: var(--c-surface);
-  border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-lg);
-  padding: 16px 18px;
-}
-
 .dfp-state-form {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-brand-soft);
+  border-radius: var(--r-lg);
+  padding: 16px 18px;
 }
 
 .dfp-state-grid2 {
@@ -1729,6 +1726,9 @@ onBeforeUnmount(() => {
 }
 
 .dfp-state-output {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-height: 300px;
 }
 
@@ -1737,41 +1737,67 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   min-height: 264px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-brand-soft);
+  border-radius: var(--r-lg);
   color: var(--c-text-2);
 }
 
 .dfp-state-risk {
+  position: relative;
+  overflow: hidden;
   border-radius: var(--r-lg);
-  border: 1px solid var(--risk-border);
-  background: var(--risk-soft);
-  padding: 14px 16px;
+  border: 1px solid var(--c-brand-soft);
+  background: var(--c-surface);
+  padding: 16px;
+}
+
+.dfp-state-risk::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--risk-color);
 }
 
 .dfp-state-risk-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
+}
+
+.dfp-state-risk-title,
+.dfp-state-risk-prob-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dfp-state-risk-prob-wrap {
+  align-items: flex-end;
+  text-align: right;
 }
 
 .dfp-state-risk-tag {
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
   color: var(--risk-color);
 }
 
 .dfp-state-risk-prob {
-  font-size: 26px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--risk-color);
   font-variant-numeric: tabular-nums;
 }
 
 .dfp-state-risk-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
   margin-top: 2px;
+  text-align: right;
   font-size: 11px;
   color: var(--c-text-2);
 }
@@ -1782,7 +1808,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--risk-border);
+  border-top: 1px solid var(--c-brand-soft);
 }
 
 .dfp-state-kpis div {
@@ -1806,17 +1832,17 @@ onBeforeUnmount(() => {
 }
 
 .dfp-state-card {
-  margin-top: 14px;
-  padding: 12px 14px;
+  padding: 16px;
+  background: var(--c-surface);
   border: 1px solid var(--c-brand-soft);
-  border-radius: var(--r-md, 10px);
+  border-radius: var(--r-lg);
 }
 
 .dfp-state-bars {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 2px;
 }
 
 .dfp-state-bar-row {
@@ -1833,8 +1859,8 @@ onBeforeUnmount(() => {
 }
 
 .dfp-state-bar-track {
-  height: 8px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--c-brand-mist);
   overflow: hidden;
 }
@@ -1842,7 +1868,8 @@ onBeforeUnmount(() => {
 .dfp-state-bar-track i {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
+  background: var(--c-brand);
   transition: width 0.25s ease;
 }
 
@@ -1857,7 +1884,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .dfp-state-det {
@@ -1870,26 +1897,31 @@ onBeforeUnmount(() => {
 }
 
 .dfp-state-evidence {
-  margin-top: 8px;
+  margin-top: 0;
   font-size: 12px;
   color: var(--c-text-2);
+}
+
+.dfp-state-detections + .dfp-state-evidence {
+  margin-top: 8px;
 }
 
 .dfp-state-note {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin: 10px 0 0;
+  margin: 0;
   font-size: 11px;
   line-height: 1.55;
   color: var(--c-text-2);
 }
 
 .dfp-state-note--warn {
-  padding: 8px 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--c-warn-soft, rgb(203 170 118 / 35%));
   border-radius: var(--r-sm);
-  background: var(--c-warning-bg, rgb(194 154 46 / 12%));
-  color: var(--c-warning-ink, #8a6a16);
+  background: var(--c-warn-bg, rgb(203 170 118 / 12%));
+  color: var(--c-warn-strong, var(--c-text-2));
 }
 
 @media (width <= 1180px) {
