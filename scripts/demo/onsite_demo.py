@@ -31,7 +31,7 @@ import warnings
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-ROOT = os.environ.get("DG_ROOT", r"E:\Projects\DisasterGuard")
+ROOT = os.environ.get("DG_ROOT", r"D:\disasterguard")
 BACKEND = os.environ.get("DG_BACKEND", "http://127.0.0.1:8080")
 AI = os.environ.get("DG_AI", "http://127.0.0.1:8001")
 ADMIN_USER = os.environ.get("DG_ADMIN_USER", "admin")

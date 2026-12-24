@@ -3,7 +3,7 @@ import fs from 'node:fs'
 
 const base = 'http://127.0.0.1:5173'
 const backend = 'http://127.0.0.1:8080'
-const out = 'E:/Projects/DisasterGuard/output/help-check'
+const out = 'D:/disasterguard/output/help-check'
 fs.mkdirSync(out, { recursive: true })
 
 const res = await fetch(backend + '/api/auth/login', {

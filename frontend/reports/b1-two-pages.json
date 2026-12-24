@@ -815,7 +815,7 @@
       "w": 1440,
       "h": 900,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1440.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1440.glass.png"
     },
     {
       "name": "analytics.1440.ios",
@@ -823,7 +823,7 @@
       "w": 1440,
       "h": 900,
       "glass": false,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1440.ios.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1440.ios.png"
     },
     {
       "name": "analytics.1366.glass",
@@ -831,7 +831,7 @@
       "w": 1366,
       "h": 768,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1366.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics.1366.glass.png"
     },
     {
       "name": "analytics-report.1440.glass",
@@ -840,7 +840,7 @@
       "h": 900,
       "glass": true,
       "clickTab": 1,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics-report.1440.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\analytics-report.1440.glass.png"
     },
     {
       "name": "workbench.1440.glass",
@@ -848,7 +848,7 @@
       "w": 1440,
       "h": 900,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1440.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1440.glass.png"
     },
     {
       "name": "workbench.1440.ios",
@@ -856,7 +856,7 @@
       "w": 1440,
       "h": 900,
       "glass": false,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1440.ios.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1440.ios.png"
     },
     {
       "name": "workbench.1366.glass",
@@ -864,7 +864,7 @@
       "w": 1366,
       "h": 768,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1366.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\workbench.1366.glass.png"
     },
     {
       "name": "ai-results.1440.glass",
@@ -872,7 +872,7 @@
       "w": 1440,
       "h": 900,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1440.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1440.glass.png"
     },
     {
       "name": "ai-results.1440.ios",
@@ -880,7 +880,7 @@
       "w": 1440,
       "h": 900,
       "glass": false,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1440.ios.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1440.ios.png"
     },
     {
       "name": "ai-results.1366.glass",
@@ -888,7 +888,7 @@
       "w": 1366,
       "h": 768,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1366.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\ai-results.1366.glass.png"
     },
     {
       "name": "map.1440.glass",
@@ -896,7 +896,7 @@
       "w": 1440,
       "h": 900,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.png"
     },
     {
       "name": "map.1440.ios",
@@ -904,7 +904,7 @@
       "w": 1440,
       "h": 900,
       "glass": false,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.ios.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.ios.png"
     },
     {
       "name": "map.1366.glass",
@@ -912,7 +912,7 @@
       "w": 1366,
       "h": 768,
       "glass": true,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1366.glass.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1366.glass.png"
     },
     {
       "name": "map.1440.glass.devices",
@@ -921,7 +921,7 @@
       "h": 900,
       "glass": true,
       "clickTab": 1,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.devices.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.devices.png"
     },
     {
       "name": "map.1440.glass.track",
@@ -930,7 +930,7 @@
       "h": 900,
       "glass": true,
       "clickTab": 2,
-      "file": "E:\\Projects\\DisasterGuard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.track.png"
+      "file": "D:\\disasterguard\\docs\\screenshots\\2026-12-12-b1-two-pages\\map.1440.glass.track.png"
     }
   ]
 }

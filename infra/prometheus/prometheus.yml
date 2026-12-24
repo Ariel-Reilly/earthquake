@@ -50,6 +50,6 @@ scrape_configs:
 #
 # 本地验证规则是否生效：
 #   MSYS_NO_PATHCONV=1 docker run -d --name dg-prom -p 19090:9090 \
-#     -v "E:/Projects/DisasterGuard/infra/prometheus:/etc/prometheus:ro" \
+#     -v "D:/disasterguard/infra/prometheus:/etc/prometheus:ro" \
 #     prom/prometheus:v2.53.0 --config.file=/etc/prometheus/prometheus.yml
 #   curl -s "http://127.0.0.1:19090/api/v1/rules" | jq '.data.groups[].rules[] | {name,state,health}'

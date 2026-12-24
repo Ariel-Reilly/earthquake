@@ -4,7 +4,7 @@ import fs from 'node:fs'
 
 const base = 'http://127.0.0.1:5173'
 const backend = 'http://127.0.0.1:8080'
-const out = 'E:/Projects/DisasterGuard/output/perf-check'
+const out = 'D:/disasterguard/output/perf-check'
 fs.mkdirSync(out, { recursive: true })
 
 const accounts = {

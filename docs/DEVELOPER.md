@@ -1656,7 +1656,7 @@ management:
 
 ```
 docker run -d --name dg-prom -p 19090:9090 \
-  -v "E:/Projects/DisasterGuard/.tmp-prom:/etc/prometheus:ro" \
+  -v "D:/disasterguard/.tmp-prom:/etc/prometheus:ro" \
   prom/prometheus:v2.53.0 --config.file=/etc/prometheus/prom.yml
 
 # 结果

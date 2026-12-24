@@ -110,7 +110,7 @@ AI 洞察页在 `AI_ENABLED=false` 下停在「正在分析 / 后端连接中」
 ```bash
 # 前置：compose.delivery-verify.yml 拉起隔离基础设施 + 恢复开发库数据；
 #       启动 28083 后端、28081 ai-service、nginx 25173、Edge headless CDP 9222
-cd E:/Projects/DisasterGuard
+cd D:/disasterguard
 node scripts/delivery/verify-mobile-responsive.mjs
 node scripts/delivery/verify-alarm-audio.mjs
 EXPECT_AI_DISABLED=1 node scripts/delivery/verify-demo-walkthrough.mjs

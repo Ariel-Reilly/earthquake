@@ -1,6 +1,6 @@
 # Phase 5 视觉层修正 + 三闭环收口报告（v5.4）
 
-> 日期：2026-12-11　工程正本：`E:\Projects\DisasterGuard`
+> 日期：2026-12-11　工程正本：`D:\disasterguard`
 > 基线 tag：`v5.3-phase0-3-baseline`（Phase 0-3 遗留改动已独立提交 `e126430`）
 > 口径：凡以 `data-tier` 为唯一依据的数字，均标注「自声明，未实测」。
 

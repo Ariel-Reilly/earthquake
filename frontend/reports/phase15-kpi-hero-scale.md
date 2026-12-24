@@ -1,7 +1,7 @@
 # Phase 15 — heat 判据改写 / Warnings 迁 HeroChart / 离线与 demo 解耦 / KPI 全量聚合
 
 > 承接 2026-12-12 02:00 指令（两个拍板项 + 三件收尾），B1 剩余 4 页未动。
-> 工程正本：`E:\Projects\DisasterGuard`。所有数字为本轮实测；没做到的写在「遗留」。
+> 工程正本：`D:\disasterguard`。所有数字为本轮实测；没做到的写在「遗留」。
 
 ## 结论先行
 

@@ -21,7 +21,7 @@ import path from 'node:path'
 const BASE = process.env.VP_BASE || 'http://127.0.0.1:5199'
 const BACKEND = process.env.DG_BACKEND || 'http://127.0.0.1:8080'
 const SET = process.env.SHOT_SET || 'demo'
-const OUT = process.env.SHOT_OUT || 'E:/Projects/DisasterGuard/docs/screenshots/2026-12-12-hero-adaptive'
+const OUT = process.env.SHOT_OUT || 'D:/disasterguard/docs/screenshots/2026-12-12-hero-adaptive'
 const CDP_PORT = Number(process.env.CDP_PORT || 9343)
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 /** 视口：默认 1440×900（历史证据口径），`SHOT_W/SHOT_H` 可切 1366×768 等。 */

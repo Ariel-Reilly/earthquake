@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 const base = 'http://127.0.0.1:5173'
 const backend = 'http://127.0.0.1:8080'
-const out = 'E:/Projects/DisasterGuard/output/profile-check'
+const out = 'D:/disasterguard/output/profile-check'
 
 const r = await fetch(backend + '/api/auth/login', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },

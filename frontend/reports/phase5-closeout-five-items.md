@@ -1,6 +1,6 @@
 # Phase 5 五个收口项交付报告（2026-12-11）
 
-> 工程正本：`E:\Projects\DisasterGuard`；基线：`e126430` + tag `v5.3-phase0-3-baseline`。
+> 工程正本：`D:\disasterguard`；基线：`e126430` + tag `v5.3-phase0-3-baseline`。
 > 凡以 `data-tier` 为唯一依据的数字均为**自声明，未实测**；本轮（五收口）未复测 computed。
 > **2026-12-11 续记**：6 页已完成 computed 实测，三列不一致，详见 `phase6-computed-hero.md`；本报告的历史数字仍按当时的诚实口径保留。
 

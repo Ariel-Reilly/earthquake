@@ -29,6 +29,6 @@
       "SB-GNSS-01": 1215
     }
   },
-  "model_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\lstm_displacement.pt",
+  "model_path": "D:\\disasterguard\\ai-service\\models\\lstm_displacement.pt",
   "note": "真实 device_metric 时序训练；val 集按时间顺序切分，val_mae 单位与原始指标一致"
 }

@@ -314,7 +314,7 @@ git tag -a v5.15-b1-ai-results-map -m "B1 四页收口：AiResults 真空态 + �
 ## 8. 审计可复现命令（审计副本，输出不污染既有证据）
 
 ```bash
-cd E:/Projects/DisasterGuard
+cd D:/disasterguard
 # 前置：dev :5199、backend :8080（dev profile + POSTGRES_PORT=55432）、PG :55432、Chrome 已装
 
 # A) 真机复跑（正式脚本已入库；输出固定写 frontend/reports/，跑完会刷新正式证据）

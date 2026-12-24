@@ -14,7 +14,7 @@
 > vitest run
 
 
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mE:/Projects/DisasterGuard/frontend[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mD:/disasterguard/frontend[39m
 
  [32m✓[39m tests/satelliteCompare.spec.js [2m([22m[2m12 tests[22m[2m)[22m[32m 56[2mms[22m[39m
  [32m✓[39m tests/warningTime.spec.js [2m([22m[2m17 tests[22m[2m)[22m[32m 39[2mms[22m[39m

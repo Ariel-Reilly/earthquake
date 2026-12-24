@@ -1,5 +1,5 @@
 {
-  "dataset_root": "E:/Projects/DisasterGuard/ai-service/datasets/disaster-v2",
+  "dataset_root": "D:/disasterguard/ai-service/datasets/disaster-v2",
   "class_names": [
     "crack",
     "landslide"

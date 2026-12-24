@@ -1,6 +1,6 @@
 # Phase 3 收口 · 三澄清四修 + data-tier 审计口径（v5.3）
 
-日期：2026-12-11　工作目录：`E:\Projects\DisasterGuard`
+日期：2026-12-11　工作目录：`D:\disasterguard`
 上游：DeepSeek 会话 `session-e95b2f0c`（第 16 轮交付、第 17 轮开头中断）
 
 ## 1. 需求回读

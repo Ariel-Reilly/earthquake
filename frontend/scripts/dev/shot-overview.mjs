@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const BASE = process.env.VP_BASE || 'http://127.0.0.1:5199'
-const OUT = process.env.SHOT_OUT || 'E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-overview-benchmark'
+const OUT = process.env.SHOT_OUT || 'D:/disasterguard/docs/screenshots/2026-12-11-overview-benchmark'
 const CDP_PORT = Number(process.env.CDP_PORT || 9337)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 

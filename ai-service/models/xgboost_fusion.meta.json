@@ -75,8 +75,8 @@
     "f1": 0.9854,
     "logloss": 0.0802
   },
-  "model_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\xgboost_fusion.json",
-  "archive_path": "E:\\Projects\\DisasterGuard\\ai-service\\models\\history\\xgboost_fusion-20261217-200600.json",
+  "model_path": "D:\\disasterguard\\ai-service\\models\\xgboost_fusion.json",
+  "archive_path": "D:\\disasterguard\\ai-service\\models\\history\\xgboost_fusion-20261217-200600.json",
   "training_seconds": 1.06,
   "dataset": {
     "real_samples": 0,

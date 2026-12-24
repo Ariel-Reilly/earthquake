@@ -1,7 +1,7 @@
 # computed 实测 + WarningsPage 主角假设验证（2026-12-11）
 
 > 本轮不做：不铺新页面、不改闸门、不接图片。只做两件事（拆分三块执行）：两处澄清、六页 computed 实测、WarningsPage 单页主角验证。
-> 工程正本：`E:\Projects\DisasterGuard`。
+> 工程正本：`D:\disasterguard`。
 
 ## 0. 一句话结论
 
@@ -33,7 +33,7 @@
 ### 2.1 命令
 
 ```bash
-cd E:/Projects/DisasterGuard/frontend
+cd D:/disasterguard/frontend
 node scripts/dev/warning-fixture-server.mjs                       # :8080
 VITE_USE_BACKEND=true npx vite --host 127.0.0.1 --port 5199
 node scripts/audit-computed-six-pages.mjs                         # 自拉 CDP :9333

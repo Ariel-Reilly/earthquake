@@ -12,7 +12,7 @@ const accounts = {
   'ai-engineer': 'aiengineer',
   maintenance: 'fieldops',
 }
-const out = 'E:/Projects/DisasterGuard/output/role-check'
+const out = 'D:/disasterguard/output/role-check'
 fs.mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })
 for (const [role, username] of Object.entries(accounts)) {

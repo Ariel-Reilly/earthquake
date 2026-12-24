@@ -9,7 +9,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 
 const CDP = process.env.SHOT_CDP || 'http://127.0.0.1:9336'
 const APP = process.env.SHOT_APP || 'http://127.0.0.1:5199'
-const OUT = process.env.SHOT_OUT || 'E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-phase5-visual'
+const OUT = process.env.SHOT_OUT || 'D:/disasterguard/docs/screenshots/2026-12-11-phase5-visual'
 mkdirSync(OUT, { recursive: true })
 
 const ALL = [

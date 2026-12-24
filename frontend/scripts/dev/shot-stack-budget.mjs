@@ -19,7 +19,7 @@ import path from 'node:path'
 const BASE = process.env.VP_BASE || 'http://127.0.0.1:5199'
 const PORT = Number(process.env.VP_CDP_PORT || 9338)
 const CHROME = process.env.VP_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-const OUT = process.env.SHOT_OUT || 'E:/Projects/DisasterGuard/docs/screenshots/2026-12-11-stack-budget'
+const OUT = process.env.SHOT_OUT || 'D:/disasterguard/docs/screenshots/2026-12-11-stack-budget'
 const VIEWPORTS = [
   { w: 1440, h: 900 },
   { w: 1366, h: 768 },

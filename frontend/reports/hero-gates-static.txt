@@ -4,7 +4,7 @@
 > eslint src/
 
 
-E:\Projects\DisasterGuard\frontend\src\services\dashboardApi.js
+D:\disasterguard\frontend\src\services\dashboardApi.js
   383:26  error  Expected { after 'if' condition  curly
 
 ✖ 1 problem (1 error, 0 warnings)

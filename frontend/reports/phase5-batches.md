@@ -1,6 +1,6 @@
 # Phase 5 起步 5 页 · 批次交付 + 四闭环收口
 
-日期：2026-12-11　工作目录：`E:\Projects\DisasterGuard`（正本）
+日期：2026-12-11　工作目录：`D:\disasterguard`（正本）
 前置：三拍板（地图底图 / 证据照片 / 清单收缩）、Phase 3 v5.3 收口
 
 ## 0. 一句话结论
@@ -38,7 +38,7 @@
 
 ## 2. 闭环 1 · 单一真相源
 
-- **后续所有改动落 `E:\Projects\DisasterGuard`**（正本，含 `.git`、前后端源码、脚本、规范、报告）。
+- **后续所有改动落 `D:\disasterguard`**（正本，含 `.git`、前后端源码、脚本、规范、报告）。
 - D 盘 `D:\Projects\DisasterGuard` **不是副本而是早期残留**：无 `.git`、无源码，仅 `output/` 下 4 个产物；与 E 盘同名文件内容不同、时间更早（`p4-before.json` D=10:06Z / E=10:28Z；3 张 PNG 的 MD5 均不同）。
 - 处理：不删除（保留历史痕迹），在 `D:\Projects\DisasterGuard\README-副本目录声明.md` 写明正本位置与实测差异；本目录不再写入。二进制 PNG 与带时间戳的 JSON 无法安全加文件头，目录级声明等同逐个标注。
 

@@ -1,12 +1,12 @@
 // 御灾智巡 · 现场五阶段 HUD 真机验收 + 截图
-// 用法：cd E:\Projects\DisasterGuard\frontend && node scripts/_check-onsite-hud.mjs
+// 用法：cd D:\disasterguard\frontend && node scripts/_check-onsite-hud.mjs
 import { chromium } from 'playwright-core'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 
 const base = 'http://127.0.0.1:5173'
 const backend = 'http://127.0.0.1:8080'
-const root = 'E:/Projects/DisasterGuard'
+const root = 'D:/disasterguard'
 const out = 'C:/Users/27118/Desktop/御灾智巡/平台截图'
 fs.mkdirSync(out, { recursive: true })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -64,7 +64,7 @@ await page.mouse.click(760, 430)
 await page.waitForTimeout(400)
 
 function stage(state) {
-  const r = spawnSync('E:/Projects/DisasterGuard/ai-service/.venv/Scripts/python.exe',
+  const r = spawnSync('D:/disasterguard/ai-service/.venv/Scripts/python.exe',
     ['-W', 'ignore', 'scripts/demo/onsite_demo.py', '--state', state],
     { cwd: root, encoding: 'utf8', timeout: 90000 })
   const line = (r.stdout || '').split('\n').find((x) => x.includes('命中')) || ''
@@ -160,7 +160,7 @@ try {
   ok = ok && redOk
 } finally {
   await browser.close()
-  spawnSync('E:/Projects/DisasterGuard/ai-service/.venv/Scripts/python.exe',
+  spawnSync('D:/disasterguard/ai-service/.venv/Scripts/python.exe',
     ['-W', 'ignore', 'scripts/demo/onsite_demo.py', '--stop'], { cwd: root, encoding: 'utf8', timeout: 60000 })
 }
 const record = { verifiedAt: new Date().toISOString(), consoleErrors: errors, allOk: ok && errors.length === 0, results }

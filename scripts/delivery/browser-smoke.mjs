@@ -17,7 +17,7 @@ import path from 'node:path'
 const APP = 'http://127.0.0.1:5173'
 const API = 'http://127.0.0.1:8080/api'
 const CDP = 'http://127.0.0.1:9222'
-const OUT = 'E:/Projects/DisasterGuard/output/browser-verify'
+const OUT = 'D:/disasterguard/output/browser-verify'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
