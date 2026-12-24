@@ -1,6 +1,7 @@
 package cn.disasterguard.auth.jwt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -125,7 +126,14 @@ class JwtServiceTest {
     void tamperedToken() {
       JwtService service = newService();
       String token = service.generateToken("alice", "admin");
-      String tampered = token.substring(0, token.length() - 2) + "XX";
+      // 固定篡改签名段中部的字符：HS256 签名末尾 base64 字符含 2 个填充位，
+      // 改末尾可能解码出完全相同的 32 字节签名，导致用例偶发“未抛异常”。
+      int sigStart = token.lastIndexOf('.') + 1;
+      int pos = sigStart + 4;
+      char original = token.charAt(pos);
+      char flipped = original == 'A' ? 'B' : 'A';
+      String tampered = token.substring(0, pos) + flipped + token.substring(pos + 1);
+      assertNotEquals(token, tampered, "篡改后的 token 应与原 token 不同");
 
       AppException ex = assertThrows(AppException.class, () -> service.parseToken(tampered));
       assertEquals(401, ex.getCode());

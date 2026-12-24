@@ -177,7 +177,7 @@ sequenceDiagram
 | 气象失败给 0mm | 不阻断预警 | 气象是增强信息，不是必要条件 |
 | 视觉灾种映射 | 检测模型是真实 2 类业务模型：`crack→崩塌`、`landslide→滑坡`；COCO 占位模型或启发式 mock 一律返回 `none` | 灾种判定与"是否为真实业务模型"强绑定，杜绝占位模型把任意框误判成灾种 |
 
-> **AI 视觉检测模型现状**：`ai-service/models/yolo_crack.onnx` 是用 `datasets/disaster-v2`（770 张影像 / 2632 个实例，crack + landslide 两类）训练的 **YOLOv8n 真实业务模型**，已导出 ONNX 并由 `onnxruntime` 加载（`is_business_model=True`）。同测试集（71 图 / 206 实例）实测 test mAP50≈0.327（crack 0.36 / landslide 0.30），对真实裂缝与滑坡图有稳定检出；模型缺失或加载失败时自动降级为 `mock:true` 的空结果，接口仍可用。ONNX 权重不入 Git（`.gitignore`），克隆后可在 `ai-service/` 下执行
+> **AI 视觉检测模型现状**：`ai-service/models/yolo_crack.onnx` 是用 `datasets/disaster-v2`（770 张影像 / 2632 个实例，crack + landslide 两类）训练的 **YOLOv8n 真实业务模型**，已导出 ONNX 并由 `onnxruntime` 加载（`is_business_model=True`）。同测试集（71 图 / 206 实例）实测 test mAP50≈0.327（crack 0.36 / landslide 0.30），对真实裂缝与滑坡图有稳定检出；模型缺失或加载失败时自动降级为 `mock:true` 的空结果，接口仍可用。**当前线上权重（YOLO / LSTM / 融合 XGBoost / 状态预测 XGBoost / IsolationForest）与最小标注集已随仓库提供，克隆后按 `requirements.txt` 安装依赖即可直接加载运行，无需另行下载**；如需重训，可在 `ai-service/` 下执行
 > `python scripts/training/train_crack_yolo.py --data datasets/disaster-v2 --export-onnx` 重训导出（本机 CPU 约 50 分钟）。训练数据、指标与归因详见 `ai-service/models/README.md` 与 `ai-service/datasets/disaster-v2/DATASET_CARD.md`。
 
 ---
@@ -368,7 +368,7 @@ DisasterGuard/
 │   │   ├── models/                 # YOLO 检测器等推理封装
 │   │   └── schemas/                # Pydantic 模型
 │   ├── datasets/                   # 检测数据集（disaster-v1 / disaster-v2 + DATASET_CARD）
-│   ├── models/                     # 模型资产（*.onnx 不入库；meta.json + README 记录来源与指标）
+│   ├── models/                     # 模型资产（当前线上权重已随仓库提供；meta.json 记录来源与指标）
 │   └── scripts/                    # dataset（构建）/ training（训练与评估）脚本
 ├── hardware-sandbox/               # 实景硬件沙盘（硬件在环演示台，详见其中的 README）
 │   ├── firmware/                   #   ESP32 / ESP32-S3 节点固件（ADC 采集 → 网关标准码上报）

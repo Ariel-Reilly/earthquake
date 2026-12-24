@@ -300,3 +300,18 @@ ai-service/datasets/disaster-v3/dataset.yaml
 !ai-service/datasets/disaster-v2/labels/
 !ai-service/datasets/external/disaster-external-v1/images/
 !ai-service/datasets/external/disaster-external-v1/labels/
+
+# ===== 本地演示 / 讲稿 / 录屏 / 截图辅助产物（不入源码库，2026-12-25）=====
+# 演示方案、现场演示补丁、录屏与截图采集脚本仅本地留存，不随源码仓库分发。
+/docs/01_DisasterGuard混合沙盘演示方案.md
+/scripts/demo/.runtime/
+/scripts/audit/warning-loop-demo.mjs
+/scripts/audit/warning-loop-restore.mjs
+/scripts/audit/reset-warning-loop-demo.cmd
+/scripts/audit/restore-warning-loop-normal.cmd
+/frontend/scripts/_pack-role-visible-pages.mjs
+/frontend/scripts/_probe-welcome.mjs
+/frontend/scripts/_record-welcome-tour.mjs
+/frontend/scripts/_shot-all-role-pages.mjs
+/frontend/scripts/_shot-role-interfaces.mjs
+/frontend/scripts/_shot-standby-01.mjs
