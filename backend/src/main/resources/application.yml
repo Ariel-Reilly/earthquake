@@ -167,7 +167,7 @@ disasterguard:
 
   warning:
     rule-engine-enabled: true
-    rule-engine-cron: "*/30 * * * * *"
+    rule-engine-cron: "${WARNING_RULE_ENGINE_CRON:*/30 * * * * *}"
     # 指标新鲜度窗口（分钟）：超过该时长未上报的指标不参与阈值研判，
     # 避免设备停机 / 换演示场景后仍用几小时前的读数误触发预警。<=0 关闭限制。
     metric-stale-minutes: ${WARNING_METRIC_STALE_MINUTES:60}
