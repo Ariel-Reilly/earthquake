@@ -44,6 +44,7 @@ from app.routers import (
     model_info,
     sentinel,
     social_media,
+    state_forecast,
 )
 # 注意：drift / multimodal 故意不在顶层 import，见下方条件注册处的说明。
 
@@ -195,6 +196,7 @@ app.include_router(model_info.router)
 app.include_router(social_media.router)
 app.include_router(sentinel.router)
 app.include_router(dashboard.router)
+app.include_router(state_forecast.router)
 
 # R3：drift / multimodal 此前从未注册，模块内端点全部不可达。
 # 两者前缀已同步改为 /api/ai/drift 与 /api/ai/multimodal（与后端约定一致，

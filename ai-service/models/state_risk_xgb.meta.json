@@ -1,0 +1,93 @@
+{
+  "model": "state-risk-xgb",
+  "version": "1.0.0",
+  "trained_at": "2026-12-24T09:22:22.358941+00:00",
+  "algorithm": "XGBClassifier",
+  "objective": "binary:logistic",
+  "feature_names": [
+    "disp_last",
+    "disp_prev1",
+    "disp_prev2",
+    "disp_sum_7",
+    "disp_sum_14",
+    "disp_sum_30",
+    "disp_mean_7",
+    "disp_std_7",
+    "disp_max_7",
+    "disp_mean_30",
+    "disp_std_30",
+    "rain_last",
+    "rain_sum_3",
+    "rain_sum_7",
+    "rain_sum_14",
+    "rain_sum_30",
+    "level_last",
+    "level_delta_7",
+    "level_delta_30",
+    "doy_sin",
+    "doy_cos"
+  ],
+  "feature_count": 21,
+  "positive_rule": "future 7-day cumulative displacement >= 5 mm",
+  "threshold": 0.5,
+  "risk_levels": {
+    "green": "<0.35",
+    "yellow": "0.35-0.6",
+    "orange": "0.6-0.8",
+    "red": ">=0.8"
+  },
+  "train_samples": 4188,
+  "train_positives": 463,
+  "test_samples": 586,
+  "test_positives": 45,
+  "cutoff": "2023-06-14",
+  "measured_on": "Baijiabao 2017-2024 daily (CC BY 4.0)",
+  "synthetic": false,
+  "rain_fill": 0.0,
+  "level_fill": 161.59,
+  "metrics": {
+    "pooled": {
+      "n": 586,
+      "positives": 45,
+      "threshold": 0.5,
+      "roc_auc": 0.9611,
+      "pr_auc": 0.7097,
+      "precision": 0.5714,
+      "recall": 0.6222,
+      "f1": 0.5957
+    },
+    "per_site": {
+      "ZD1": {
+        "n": 228,
+        "positives": 12,
+        "threshold": 0.5,
+        "roc_auc": 0.9931,
+        "pr_auc": 0.8769,
+        "precision": 0.6875,
+        "recall": 0.9167,
+        "f1": 0.7857
+      },
+      "ZD2": {
+        "n": 312,
+        "positives": 14,
+        "threshold": 0.5,
+        "roc_auc": 0.9492,
+        "pr_auc": 0.75,
+        "precision": 0.6471,
+        "recall": 0.7857,
+        "f1": 0.7097
+      },
+      "ZD3": {
+        "n": 46,
+        "positives": 19,
+        "threshold": 0.5,
+        "roc_auc": 0.6491,
+        "pr_auc": 0.5135,
+        "precision": 0.375,
+        "recall": 0.3158,
+        "f1": 0.3429
+      }
+    }
+  },
+  "note": "真实公开监测数据训练；平台接入时需提供最近 30 天 displacement_rate/rainfall/water_level 序列，缺失字段用训练中位数并标 degraded。"
+}

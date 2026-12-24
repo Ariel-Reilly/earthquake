@@ -31,9 +31,15 @@ public interface MonitoringDeviceRepository extends JpaRepository<MonitoringDevi
   @Query("SELECT COUNT(d) FROM MonitoringDevice d WHERE d.source = 'demo' AND d.onlineStatus = :onlineStatus")
   long countDemoByOnlineStatus(@org.springframework.data.repository.query.Param("onlineStatus") String onlineStatus);
 
-  /** 轻量查询：只投影 deviceCode 和 hazardCode 两列，避免全量实体加载。 */
-  @Query("SELECT d.deviceCode, d.hazardCode FROM MonitoringDevice d")
-  List<Object[]> findDeviceCodeHazardCodePairs();
+  /**
+   * 轻量查询：只投影在线设备的 deviceCode 和 hazardCode 两列，避免全量实体加载。
+   *
+   * <p>离线设备保留的历史指标不再参与新一轮规则求值：否则已关闭的旧预警会在
+   * metric-stale-minutes（60 分钟）窗口内被陈旧读数反复重建，设备正常断电或未通电时
+   * 平台无法保持绿色基线。
+   */
+  @Query("SELECT d.deviceCode, d.hazardCode FROM MonitoringDevice d WHERE d.onlineStatus = '在线'")
+  List<Object[]> findOnlineDeviceCodeHazardCodePairs();
 
   /** 统计指定在线状态的设备数（避免 findAll + stream count）。 */
   long countByOnlineStatus(String onlineStatus);

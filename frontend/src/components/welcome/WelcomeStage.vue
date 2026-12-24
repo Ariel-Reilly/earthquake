@@ -28,7 +28,7 @@ onBeforeUnmount(() => {
     <main id="stage">
       <div id="zoom">
         <div id="photo">
-          <img alt="山地—河谷—平原—河口的地貌影像" src="/welcome/geo-web.jpg" />
+          <img alt="山地—河谷—平原—河口的地貌影像" src="/welcome/geo-web.webp" fetchpriority="high" decoding="async" />
         </div>
       </div>
       <div id="near"

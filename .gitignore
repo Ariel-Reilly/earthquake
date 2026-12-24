@@ -275,3 +275,28 @@ ai-service/models/pretrained/
 
 # 本地提交说明临时文件
 /.git-commit-msg.txt
+
+# ===== 复现训练所需资产（2026-12-24）=====
+# 历史快照、候选模型和原始下载仓库不入库，只保留当前线上权重、训练基座与最小标注集。
+ai-service/models/history/
+ai-service/models/candidates/
+!ai-service/models/yolo_crack.onnx
+!ai-service/models/lstm_displacement.pt
+!ai-service/models/isolation_forest.joblib
+!ai-service/models/state_risk_xgb.json
+!ai-service/models/pretrained/
+!ai-service/models/pretrained/yolov8n.pt
+
+# 原始下载源与完整外部数据包体积大且含未使用内容；保留已规范化的 disaster-external-v1。
+ai-service/datasets/external/_src/
+ai-service/datasets/external/baijiabao/
+# disaster-v3 可由 disaster-v2 + disaster-external-v1 用 build_disaster_v3.py 重建，仅入库切分清单。
+ai-service/datasets/disaster-v3/images/
+ai-service/datasets/disaster-v3/labels/
+ai-service/datasets/disaster-v3/dataset.yaml
+
+# 训练必需的最小标注集（图像 + 标签）与模型权重实际入库，保证 clone 后可直接训练/运行。
+!ai-service/datasets/disaster-v2/images/
+!ai-service/datasets/disaster-v2/labels/
+!ai-service/datasets/external/disaster-external-v1/images/
+!ai-service/datasets/external/disaster-external-v1/labels/

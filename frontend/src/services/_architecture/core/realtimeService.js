@@ -169,17 +169,20 @@ function emit(payload) {
 }
 
 function normalizeWarning(item) {
+  // WS 增量推送的是后端 WarningEvent 实体（warningCode / warningLevel），
+  // REST 列表是 WarningDto（bizNo / level）；统一在这里收敛，避免实时弹窗读不到等级。
+  const level = item.level ?? item.warningLevel ?? item.riskLevel ?? '预警'
   return {
     id: item.id,
-    bizNo: item.bizNo ?? item.warningNo ?? `W-${String(item.id)}`,
+    bizNo: item.bizNo ?? item.warningNo ?? item.warningCode ?? `W-${String(item.id)}`,
     name: item.title ?? item.name,
     title: item.title ?? item.name,
     desc: item.desc ?? item.message ?? '',
-    level: item.level ?? item.riskLevel ?? '预警',
+    level,
     // R3 P1-12：后端 WarningDto 的字段名是 cssClass，不是 class。
     // 保留 ?? item.class 以兼容旧 mock 数据；两者都缺失时按等级文案归一，
     // 此前只判「橙」，红色预警被兜底成 blue（与后端 WarningService#cssClass 不一致）。
-    cssClass: item.cssClass ?? item.class ?? normalizeWarningLevel(item.level),
+    cssClass: item.cssClass ?? item.class ?? normalizeWarningLevel(level),
     point: item.point ?? item.owner ?? '',
     time: item.time ?? item.updatedAt ?? new Date().toISOString(),
     // A6-5：保留 ISO 绝对时刻，供展示层按浏览器本地时区格式化。
@@ -189,6 +192,9 @@ function normalizeWarning(item) {
     lon: item.lon,
     lat: item.lat,
     status: item.status ?? '待确认',
+    hazardCode: item.hazardCode ?? '',
+    ruleCode: item.ruleCode ?? '',
+    triggerValue: item.triggerValue ?? '',
     closeReason: item.closeReason ?? '',
     closedBy: item.closedBy ?? '',
     incidentRef: item.incidentRef ?? '',

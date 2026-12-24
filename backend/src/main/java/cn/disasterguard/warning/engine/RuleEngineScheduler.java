@@ -88,8 +88,9 @@ public class RuleEngineScheduler {
     if (rules.isEmpty()) {
       return;
     }
+    // 只评估在线设备：离线设备的陈旧读数不能重建刚关闭的预警（正常断电/未通电需保持绿色基线）
     // 使用轻量投影查询代替 findAll()，避免全量实体加载
-    List<Object[]> devicePairs = deviceRepository.findDeviceCodeHazardCodePairs();
+    List<Object[]> devicePairs = deviceRepository.findOnlineDeviceCodeHazardCodePairs();
     if (devicePairs.isEmpty()) {
       return;
     }

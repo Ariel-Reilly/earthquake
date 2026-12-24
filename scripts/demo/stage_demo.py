@@ -1,16 +1,20 @@
 # -*- coding: utf-8 -*-
 """沙盘四阶段演示驱动器（硬件在环）。
 
-作用：按“待机 → 注意 → 警示 → 危险 → 解除”的顺序，把阶段指令通过 MQTT 下发给
-      Node-A（水泵/水位）和 Node-C（灯带/蜂鸣器/单边舵机），让两块板子按同一节拍
-      做出反应；同时可以把裂缝宽度等“本板没有的传感器量”按真实趋势注入，
-      使平台侧的规则引擎和 AI 综合分析看到一条变化合理的曲线。
+默认走「平台驱动」链路：
+  1. 本脚本只给板 C 注入本板没有的裂缝模拟量、给板 A 下发水泵阶段（板 A 无报警执行器）；
+  2. 板 C 自己上报 SB-INCL-01 / SB-CRACK-01 / SB-SOIL-01 / SB-GNSS-01，板 A 上报雨量/水位/积水；
+  3. 平台规则引擎生成预警 → WebSocket 弹窗/警报音 → 后端 ActuatorCommandPublisher
+     发 MQTT 节点主题 → 板 C 灯带 + 蜂鸣器 + 舵机自动响应。
+  --direct 保留旧的「脚本直接指定板 C 等级」模式，仅用于离线硬件自检。
 
 用法：
-    python scripts/demo/stage_demo.py            # 全程约 3 分钟，自动推进
+    python scripts/demo/stage_demo.py            # 平台驱动，全程约 2 分钟
     python scripts/demo/stage_demo.py --step     # 每阶段停下，按回车继续（现场讲解用）
+    python scripts/demo/stage_demo.py --only 2   # 只跑某一阶段并保持
     python scripts/demo/stage_demo.py --keep     # 走完危险阶段后停住不解除
     python scripts/demo/stage_demo.py --reset    # 只把所有执行器复位到待机
+    python scripts/demo/stage_demo.py --direct   # 脚本直接控板（不经过平台预警）
 
 MQTT 目标：EMQX（默认取 .env 的 EMQX_*），命令主题
     disasterguard/sandbox/cmd/Node-A
@@ -52,43 +56,47 @@ STAGES = [
     {
         "name": "S0 待机（晴，坡体稳定）",
         "level": 0, "rain_mm": 0.0, "crack_mm": 0.0,
-        "hold": 12,
-        "say": "灯带暗绿常亮、蜂鸣静音、舵机 0°、水泵不洒水——平台显示一切正常。",
+        "hold": 10,
+        "say": "裂缝归零、水泵停；平台持续评估真实倾角/土壤，蓝色提示不驱动硬件，板 C 保持待机。",
     },
     {
-        "name": "S1 注意（开始降雨）",
+        "name": "S1 注意（裂缝初现 0.6mm，未达预警阈值）",
         "level": 1, "rain_mm": 12.0, "crack_mm": 0.6,
-        "hold": 20,
-        "say": "灯带转黄、蜂鸣单短声慢响、单边舵机抬到 15°，水泵仍不洒水。",
+        "hold": 15,
+        "say": "板 C 注入裂缝 0.6mm（演示模拟量），平台数据曲线开始变化，暂不生成预警，硬件保持待机。",
     },
     {
-        "name": "S2 警示（持续降雨，土壤含水量上升）",
+        "name": "S2 警示（裂缝张开 >1.5mm，触发 R007 橙色）",
         "level": 2, "rain_mm": 38.0, "crack_mm": 1.8,
-        "hold": 25,
-        "say": "灯带转橙、蜂鸣双短声“滴滴”、舵机抬到 35°，水泵开始间歇滴灌（2s 开 / 4s 停）。",
+        "hold": 35,
+        "say": "板 C 裂缝 1.8mm → 平台 R007 橙色预警 → 平台弹窗 + 硬件橙灯/双短声/舵机自动响应；板 A 同时开始间歇喷淋模拟降雨。",
     },
     {
-        "name": "S3 危险（暴雨 + 裂缝扩展）",
+        "name": "S3 危险（裂缝贯通 >3.0mm，触发 R008 红色）",
         "level": 3, "rain_mm": 76.0, "crack_mm": 4.5,
-        "hold": 30,
-        "say": "灯带全红、蜂鸣滴哒滴哒急促、舵机抬到 55°，水泵大流量洒水（20s 开 / 5s 歇）。",
+        "hold": 35,
+        "say": "板 C 裂缝 4.5mm → 平台 R008 红色预警 → 平台满屏警报音 + 硬件红灯/急促滴哒/舵机自动响应；板 A 大流量洒水模拟暴雨。",
     },
     {
-        "name": "S0' 解除（雨停，风险回落）",
+        "name": "S0' 解除（裂缝回零，人工/平台关闭后复位）",
         "level": 0, "rain_mm": 0.0, "crack_mm": 0.0,
-        "hold": 8,
-        "say": "全线回到待机：灯带暗绿、蜂鸣停、舵机回 0°、水泵停。",
+        "hold": 10,
+        "say": "裂缝与水泵复位；平台关闭本轮橙色/红色预警后，硬件聚合等级归零，回到待机绿灯静音。",
     },
 ]
 
 
 class Driver:
-    def __init__(self, cfg: dict, host: str | None = None, port: int | None = None):
+    def __init__(self, cfg: dict, host: str | None = None, port: int | None = None,
+                 platform_mode: bool = True, client_id: str | None = None):
         self.host = host or cfg.get("EMQX_HOST", "127.0.0.1")
         self.port = int(port or cfg.get("EMQX_PORT", 11883))
         self.user = cfg.get("EMQX_USERNAME", "")
         self.password = cfg.get("EMQX_PASSWORD", "")
-        self.cli = mqtt.Client(client_id="dg-stage-driver", protocol=mqtt.MQTTv311)
+        self.platform_mode = platform_mode
+        # 每次连接用独立 client_id，避免局域网脚本连续切换状态时互相踢下线
+        self.cli = mqtt.Client(client_id=client_id or f"dg-stage-driver-{int(time.time() * 1000) % 1000000}",
+                               protocol=mqtt.MQTTv311)
         if self.user:
             self.cli.username_pw_set(self.user, self.password)
         self.cli.connect(self.host, self.port, 30)
@@ -101,20 +109,34 @@ class Driver:
 
     def stage(self, st: dict) -> None:
         lv = st["level"]
-        # C 板：等级 → 灯带颜色 / 蜂鸣节奏 / 单边舵机角度（0/15/35/55）
+        if self.platform_mode:
+            # 板 C：只注入“本板没有的”裂缝模拟量；灯带/蜂鸣器/舵机等级由平台预警下发，
+            # 这样现场看到的是平台→硬件的真实闭环，而不是脚本直接控板。
+            self.cmd("Node-C", {"actuators": {
+                "crack_mm": st["crack_mm"],
+                "crack_rate": 0.8 if lv >= 2 else 0.0,
+            }})
+            # 板 A：没有蜂鸣器/灯带，仅用阶段等级驱动水泵做雨量/水位模拟（0/1 停，2 间歇，3 大流量）
+            # level=0 时附带 rain_reset：已烧录新版板 A 固件时清零上电累计雨量；
+            # 旧固件不认识该字段会安全忽略（请演示前手动重启一次板 A 清掉内存中累计值）。
+            node_a = {"level": lv}
+            if lv == 0:
+                node_a["rain_reset"] = 1
+            self.cmd("Node-A", {"actuators": node_a})
+            return
+        # 旧直控模式（离线自检）：两块板都直接按脚本等级动作
         self.cmd("Node-C", {"actuators": {"level": lv, "drain": 1 if lv >= 2 else 0,
                                           "crack_mm": st["crack_mm"],
                                           "crack_rate": 0.8 if lv >= 2 else 0.0}})
-        # A 板：等级 → 洒水策略（0/1 不洒，2 间歇，3 大流量）
-        self.cmd("Node-A", {"actuators": {"level": lv}})
+        node_a = {"level": lv}
+        if lv == 0:
+            node_a["rain_reset"] = 1
+        self.cmd("Node-A", {"actuators": node_a})
 
     def metrics(self, st: dict) -> None:
-        """只补本板没有的量（裂缝宽度），其余指标一律由板子自己上报。
-
-        同一设备码如果有两个发布方（脚本 + 板子），后写的一条会盖掉前一条，
-        规则引擎取的是"最新一条"，两边数值不一致时预警就会抖动。
-        所以这里不发雨量：SB-RAIN-01 由 A 板按真实喷淋时长累计。
-        """
+        """旧直控模式保留兼容；平台模式下裂缝由板 C 自己上报，不再重复写同一设备。"""
+        if self.platform_mode:
+            return
         self.cli.publish("disasterguard/SB-CRACK-01/data",
                          json.dumps({"metrics": {"crack_width": st["crack_mm"],
                                                  "crack_width_rate": 0.8 if st["level"] >= 2 else 0.0}}), qos=1)
@@ -169,15 +191,18 @@ def main() -> int:
     ap.add_argument("--no-fresh", action="store_true", help="不清理上一场遗留的待确认预警")
     ap.add_argument("--only", type=int, default=None,
                     help="只跑某一个阶段并保持：1=S1 注意 2=S2 警示 3=S3 危险 0=S0 待机")
+    ap.add_argument("--direct", action="store_true",
+                    help="旧直控模式：脚本直接下发板 C 等级，不经过平台预警（仅离线自检）")
     ap.add_argument("--host", default=None)
     ap.add_argument("--port", type=int, default=None)
     args = ap.parse_args()
 
     cfg = load_env()
-    d = Driver(cfg, args.host, args.port)
-    print(f"[MQTT] {d.host}:{d.port} 已连接，按阶段下发")
+    platform_mode = not args.direct
+    d = Driver(cfg, args.host, args.port, platform_mode=platform_mode)
+    print(f"[MQTT] {d.host}:{d.port} 已连接，模式={'平台驱动（双端报警）' if platform_mode else '脚本直控'}")
 
-    if not args.no_fresh and not args.reset:
+    if not args.no_fresh:
         n = reset_warnings()
         if n:
             print(f"[平台] 已关闭上一场遗留的待确认预警 {n} 条，本次会重新触发弹窗")
@@ -213,6 +238,10 @@ def main() -> int:
                 time.sleep(st["hold"] / steps)
             if args.step and st is not STAGES[-1]:
                 input("    —— 按回车进入下一阶段 ——")
+        if platform_mode and not args.keep and not args.no_fresh:
+            n = reset_warnings()
+            if n:
+                print(f"[平台] 本轮演示结束，已关闭待确认预警 {n} 条并同步硬件复位")
     finally:
         d.close()
     print("\n演示结束")

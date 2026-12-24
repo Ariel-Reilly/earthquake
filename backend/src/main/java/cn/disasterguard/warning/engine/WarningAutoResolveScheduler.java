@@ -2,6 +2,7 @@ package cn.disasterguard.warning.engine;
 
 import cn.disasterguard.device.entity.MonitoringDevice;
 import cn.disasterguard.device.repository.MonitoringDeviceRepository;
+import cn.disasterguard.hardware.ActuatorCommandPublisher;
 import cn.disasterguard.realtime.RealtimeBroadcastService;
 import cn.disasterguard.warning.entity.WarningEvent;
 import cn.disasterguard.warning.repository.WarningEventRepository;
@@ -47,6 +48,7 @@ public class WarningAutoResolveScheduler {
   private final WarningEventRepository warningRepository;
   private final RealtimeBroadcastService realtimeBroadcastService;
   private final MonitoringDeviceRepository monitoringDeviceRepository;
+  private final ActuatorCommandPublisher actuatorCommandPublisher;
 
   private final boolean enabled;
   private final int autoResolveAfterMinutes;
@@ -55,11 +57,13 @@ public class WarningAutoResolveScheduler {
       WarningEventRepository warningRepository,
       RealtimeBroadcastService realtimeBroadcastService,
       MonitoringDeviceRepository monitoringDeviceRepository,
+      ActuatorCommandPublisher actuatorCommandPublisher,
       @Value("${disasterguard.warning.auto-resolve-enabled:true}") boolean enabled,
       @Value("${disasterguard.warning.auto-resolve-after-minutes:30}") int autoResolveAfterMinutes) {
     this.warningRepository = warningRepository;
     this.realtimeBroadcastService = realtimeBroadcastService;
     this.monitoringDeviceRepository = monitoringDeviceRepository;
+    this.actuatorCommandPublisher = actuatorCommandPublisher;
     this.enabled = enabled;
     this.autoResolveAfterMinutes = autoResolveAfterMinutes;
   }
@@ -187,6 +191,13 @@ public class WarningAutoResolveScheduler {
       realtimeBroadcastService.broadcastWarning(warning);
     } catch (Exception ex) {
       log.debug("自动解除后推送失败 code={}: {}", warning.getWarningCode(), ex.getMessage());
+    }
+    // 自动解除也必须同步执行器：否则声光报警会停留在旧等级不回落。
+    // safeBroadcast 运行在 afterCommit 回调中，直接聚合发布，避免重复注册事务同步。
+    try {
+      actuatorCommandPublisher.publishStateImmediately(warning);
+    } catch (Exception ex) {
+      log.debug("自动解除后执行器复位失败 code={}: {}", warning.getWarningCode(), ex.getMessage());
     }
   }
 }

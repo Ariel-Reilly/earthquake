@@ -18,18 +18,21 @@
 
 import { ref } from 'vue'
 
-/** 低 / 高交替音高（Hz）。 */
-const LOW_FREQUENCY_HZ = 800
-const HIGH_FREQUENCY_HZ = 1000
+/**
+ * 分级警报音参数（Web Audio 现场合成，与硬件板 C 的蜂鸣节奏大致对应）：
+ *   critical（红）：800/1000Hz 连续急促交替，最紧迫；
+ *   warning（橙）：740/980Hz 中速交替；
+ *   caution（黄）：620/780Hz 慢速交替。
+ * 所有档位都保持「急促但不破音」的音量，档位差异只在节奏与音高。
+ */
+const SOUND_PROFILES = Object.freeze({
+  critical: { low: 800, high: 1000, step: 0.4, duration: 0.32, fade: 0.02, release: 0.06, gain: 0.22 },
+  warning: { low: 740, high: 980, step: 0.32, duration: 0.24, fade: 0.02, release: 0.05, gain: 0.24 },
+  caution: { low: 620, high: 780, step: 0.55, duration: 0.28, fade: 0.02, release: 0.06, gain: 0.2 },
+})
 
-/** 单声"哔"的节拍：0.4s 一拍，其中 0.32s 发声、0.08s 静音。 */
-const BEEP_STEP_SECONDS = 0.4
-const BEEP_DURATION_SECONDS = 0.32
-const BEEP_FADE_SECONDS = 0.02
-const BEEP_RELEASE_SECONDS = 0.06
-
-/** 音量：足够刺耳但不至于破音。 */
-const BEEP_GAIN = 0.22
+/** 默认级别（保持旧调用 start()/resume() 无参数时仍是原红色节奏）。 */
+const DEFAULT_SEVERITY = 'critical'
 
 /** 预排程窗口：提前 1.6s 把后续节拍写进 AudioParam，避免 JS 卡顿导致断续。 */
 const SCHEDULE_AHEAD_SECONDS = 1.6
@@ -39,6 +42,11 @@ const BATCH_BEEP_COUNT = 4
 
 /** resume() 等待上限：超过仍未 running 视为被 autoplay 策略拦截。 */
 const RESUME_TIMEOUT_MS = 300
+
+/** 取某级别对应的音色参数，未知级别回落到红色。 */
+function profileOf(severity) {
+  return SOUND_PROFILES[severity] || SOUND_PROFILES[DEFAULT_SEVERITY]
+}
 
 /**
  * 取浏览器 AudioContext 构造器。
@@ -96,8 +104,10 @@ export function useAlarmSound() {
   let schedulerTimer = null
   /** 下一批节拍的绝对开始时间（AudioContext 时间轴，秒） */
   let nextBatchStart = 0
-  /** 全局节拍序号，用于 800 / 1000Hz 交替 */
+  /** 全局节拍序号，用于低/高音交替 */
   let beatIndex = 0
+  /** 当前使用的级别音色（start 时按 severity 切换） */
+  let currentSeverity = DEFAULT_SEVERITY
   /** start() 是否正在等待 resume()，防止并发调用重复创建振荡器 */
   let starting = false
 
@@ -110,18 +120,19 @@ export function useAlarmSound() {
     if (!audioContext || !oscillatorNode || !gainNode) {
       return
     }
+    const profile = profileOf(currentSeverity)
     let cursor = startAt
     for (let i = 0; i < BATCH_BEEP_COUNT; i += 1) {
-      const frequency = beatIndex % 2 === 0 ? LOW_FREQUENCY_HZ : HIGH_FREQUENCY_HZ
+      const frequency = beatIndex % 2 === 0 ? profile.low : profile.high
       beatIndex += 1
-      const beepEnd = cursor + BEEP_DURATION_SECONDS
-      const releaseStart = beepEnd - BEEP_RELEASE_SECONDS
+      const beepEnd = cursor + profile.duration
+      const releaseStart = Math.max(cursor + profile.fade, beepEnd - profile.release)
       oscillatorNode.frequency.setValueAtTime(frequency, cursor)
       gainNode.gain.setValueAtTime(0.0001, cursor)
-      gainNode.gain.linearRampToValueAtTime(BEEP_GAIN, cursor + BEEP_FADE_SECONDS)
-      gainNode.gain.setValueAtTime(BEEP_GAIN, releaseStart)
+      gainNode.gain.linearRampToValueAtTime(profile.gain, cursor + profile.fade)
+      gainNode.gain.setValueAtTime(profile.gain, releaseStart)
       gainNode.gain.exponentialRampToValueAtTime(0.0001, beepEnd)
-      cursor += BEEP_STEP_SECONDS
+      cursor += profile.step
     }
     nextBatchStart = cursor
   }
@@ -141,16 +152,23 @@ export function useAlarmSound() {
   /**
    * 启动警报音。已在上一次 `stop()` 后调用时会在调用方的用户手势下恢复。
    *
+   * @param {'critical'|'warning'|'caution'} [severity='critical'] 警报级别，决定音高与节奏
    * @returns {Promise<boolean>} 是否成功出声
    */
-  async function start() {
+  async function start(severity = DEFAULT_SEVERITY) {
+    const target = Object.hasOwn(SOUND_PROFILES, severity) ? severity : DEFAULT_SEVERITY
     if (playing.value) {
-      return true
+      // 同级重复触发不叠振荡器；级别升级/切换时按新节奏重新起振
+      if (currentSeverity === target) {
+        return true
+      }
+      stop()
     }
     if (starting) {
       // 正在等待 resume()：直接复用进行中的启动，避免叠出第二组振荡器
       return false
     }
+    currentSeverity = target
     starting = true
     try {
       const Ctor = getAudioContextCtor()
@@ -242,11 +260,12 @@ export function useAlarmSound() {
   /**
    * 用户点击弹窗后恢复播放（autoplay 兜底链路）。
    *
+   * @param {'critical'|'warning'|'caution'} [severity='critical'] 警报级别
    * @returns {Promise<boolean>} 是否成功出声
    */
-  async function resume() {
+  async function resume(severity = DEFAULT_SEVERITY) {
     blocked.value = false
-    return start()
+    return start(severity)
   }
 
   /**

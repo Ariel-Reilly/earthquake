@@ -4,7 +4,7 @@
  * 职责：
  *   1. 订阅 realtimeService 写入 Pinia 的实时事件（WebSocket 推送 + 轮询兜底），
  *      从中筛出"首次出现 + 待确认 + 红/橙/黄/蓝"的预警并回调给弹窗组件
- *      （红=满屏警报；橙/黄/蓝=对应颜色弹窗 + 3 秒跳详情）；
+ *      （红/橙/黄=平台阻断声光弹窗；蓝=普通弹窗 + 3 秒跳详情）；
  *   2. 保证实时流在任意路由下都保持运行 —— realtimeService 是模块级单例，
  *      但现有页面（OverviewPage / RealTimeMapPage）会在卸载时 stopRealtimeSync()，
  *      这会导致用户切到设备页等页面后再也收不到预警推送。本 composable 在

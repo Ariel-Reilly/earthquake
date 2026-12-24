@@ -34,6 +34,7 @@ import { getAllWeatherProductsLatest } from "../../services/_architecture/domain
 import { createOpenLayersController } from "../../services/mapService.js";
 import { bindPageVisibility, bindElementVisibility } from "../../components/map/visibility.js";
 import { formatClockText, formatDateText, formatDateTimeText } from "../../utils/dateText";
+import "../../styles/dashboard-theme.css";
 
 // ─────────────────────────────────────────────
 // 1. 生命周期

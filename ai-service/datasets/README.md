@@ -112,3 +112,15 @@ cd ai-service
 航拍切片常出现"相邻瓦片高度重叠 → train/val 泄漏 → 指标虚高"。v2 对两个滑坡子集做了
 16×16 dHash 全量两两比对：最近邻汉明距离中位 103 / 101（随机基线 127），最小 57 / 49，
 **没有近似重复切片**。校验脚本的跨划分 MD5 去重同样为 0。详见数据卡 §5.1。
+
+## 外部验证集（2026-12-24 新增）
+
+| 目录 | 内容 | 用途 |
+|---|---|---|
+| `external/disaster-external-v1/` | DeepCrack 537 张裂缝图 + 滑坡照片 155 张 + 白家包 2017–2024 日尺度监测 CSV | **独立外部测试**，不混入 v2 的 test 口径 |
+| `disaster-v3/` | v2 train/val/test + 外部图像按来源分组 70/15/15 切分 | 候选 YOLO 微调训练（外部 test 102 张不参与训练） |
+| `external/_src/` | 公开源仓库/压缩包（DeepCrack、landslide-mrcnn、白家包数据包） | 可追溯来源，可删但不影响已归一化数据 |
+
+- 数据卡与许可限制见 `external/disaster-external-v1/DATASET_CARD.md`（DeepCrack / 滑坡照片仓库未声明统一许可证，**仅非商业学术竞赛使用**；白家包数据 **CC BY 4.0**）。
+- 外部评测脚本：`scripts/evaluation/evaluate_external.py`，报告输出到 `../output/external-eval/`。
+- 白家包高风险状态模型训练：`scripts/training/train_state_risk_xgb.py`，产物 `models/state_risk_xgb.json`。

@@ -222,6 +222,40 @@ describe('useAlarmSound', () => {
     expect(unsupported.value).toBe(true)
   })
 
+  it('橙色/黄色档位使用不同的音高与节奏（与硬件分级蜂鸣对应）', async () => {
+    const FakeAudioContext = createFakeAudioContextClass()
+    installFakeWindow(FakeAudioContext)
+    const { start, stop } = useAlarmSound()
+
+    await start('warning')
+    const warningContext = FakeAudioContext.instances[0]
+    const warningFreqs = warningContext.oscillators[0].frequency.frequencyCalls
+      .filter((call) => call.method === 'set')
+      .map((call) => call.value)
+    expect(warningFreqs.slice(0, 2)).toEqual([740, 980])
+    stop()
+
+    await start('caution')
+    const cautionContext = FakeAudioContext.instances[1]
+    const cautionFreqs = cautionContext.oscillators[0].frequency.frequencyCalls
+      .filter((call) => call.method === 'set')
+      .map((call) => call.value)
+    expect(cautionFreqs.slice(0, 2)).toEqual([620, 780])
+    stop()
+  })
+
+  it('从红色切换到橙色时会按新节奏重新起振，不叠出两个振荡器', async () => {
+    const FakeAudioContext = createFakeAudioContextClass()
+    installFakeWindow(FakeAudioContext)
+    const { start, stop } = useAlarmSound()
+
+    await start('critical')
+    await start('warning')
+    expect(FakeAudioContext.instances[0].closed).toBe(true)
+    expect(FakeAudioContext.instances[1].oscillators.length).toBe(1)
+    stop()
+  })
+
   it('重复 start 不会叠加振荡器', async () => {
     const FakeAudioContext = createFakeAudioContextClass()
     installFakeWindow(FakeAudioContext)

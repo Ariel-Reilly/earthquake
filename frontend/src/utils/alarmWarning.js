@@ -12,8 +12,10 @@
  *       35-60 MEDIUM  → 黄色预警
  *       <35   LOW     → 蓝色预警
  *     （backend AiWarningScheduler: CRITICAL→红色预警、HIGH→橙色预警、MEDIUM→黄色预警）
- *   - 红（critical）：满屏红色警报 + 声音 + 闪烁，需手动确认；
- *   - 橙/黄/蓝（warning/caution/info）：对应颜色的普通弹窗，3 秒后自动跳转详情。
+ *   - 红（critical）：满屏红色警报 + 持续警报音 + 背景红光闪烁，需手动确认；
+ *   - 橙（warning）/ 黄（caution）：同样弹出阻断式警报弹窗 + 对应节奏的警报音 +
+ *     背景红光闪烁，需手动确认（与硬件橙/黄声光对应）；
+ *   - 蓝（info）：对应颜色的普通弹窗，无警报音/无红光，3 秒后自动跳转详情。
  *
  * 说明：`warning.level` / `cssClass` 就是后端按上述 AI 分数区间折算后的等级，
  * 因此前端以等级文字为第一权威；若等级文字缺失，再用 AI 原始等级
@@ -61,6 +63,23 @@ const SEVERITY_LABELS = Object.freeze({
   caution: '黄色提示',
   info: '蓝色关注',
 })
+
+/** 需要平台端声/光/弹窗阻断确认的级别（与硬件黄/橙/红报警对应）。 */
+const BLOCKING_SEVERITIES = new Set([
+  ALARM_SEVERITY.CRITICAL,
+  ALARM_SEVERITY.WARNING,
+  ALARM_SEVERITY.CAUTION,
+])
+
+/**
+ * 该级别是否走阻断式平台报警（弹窗 + 警报声 + 背景红光闪烁，需手动确认）。
+ *
+ * @param {string} severity critical / warning / caution / info
+ * @returns {boolean}
+ */
+export function isBlockingAlarm(severity) {
+  return BLOCKING_SEVERITIES.has(severity)
+}
 
 /** AI 等级（CRITICAL/HIGH/MEDIUM/LOW）→ 警报级别兜底映射。 */
 const AI_LEVEL_SEVERITY = Object.freeze({
@@ -113,6 +132,29 @@ export function severityLabelOf(severity) {
 }
 
 /**
+ * 仅按等级文案映射警报档位（不看状态，供地图标记 / 列表着色复用）。
+ *
+ * @param {string} level 如「红色预警」「橙色预警」「黄色预警」「蓝色预警」
+ * @returns {'critical'|'warning'|'caution'|'info'|null}
+ */
+export function severityFromLevel(level) {
+  const text = String(level ?? '')
+  if (CRITICAL_LEVEL_PATTERN.test(text)) {
+    return ALARM_SEVERITY.CRITICAL
+  }
+  if (WARNING_LEVEL_PATTERN.test(text)) {
+    return ALARM_SEVERITY.WARNING
+  }
+  if (CAUTION_LEVEL_PATTERN.test(text)) {
+    return ALARM_SEVERITY.CAUTION
+  }
+  if (INFO_LEVEL_PATTERN.test(text)) {
+    return ALARM_SEVERITY.INFO
+  }
+  return null
+}
+
+/**
  * 判断一条预警的警报级别（仅待确认的预警才分级）。
  *
  * 判定顺序：
@@ -132,18 +174,14 @@ export function alarmSeverityOf(warning) {
   if (!PENDING_STATUSES.has(status)) {
     return null
   }
-  const level = String(warning.level ?? warning.riskLevel ?? '')
-  if (CRITICAL_LEVEL_PATTERN.test(level)) {
-    return ALARM_SEVERITY.CRITICAL
-  }
-  if (WARNING_LEVEL_PATTERN.test(level)) {
-    return ALARM_SEVERITY.WARNING
-  }
-  if (CAUTION_LEVEL_PATTERN.test(level)) {
-    return ALARM_SEVERITY.CAUTION
-  }
-  if (INFO_LEVEL_PATTERN.test(level)) {
-    return ALARM_SEVERITY.INFO
+  // 后端 WS 推送的是 WarningEvent 实体（warningLevel），REST Snapshot 是 WarningDto（level）；
+  // 两种口径都要兼容，否则实时弹窗会把真实预警判成"未知等级"而静默。
+  const level = String(
+    warning.level ?? warning.warningLevel ?? warning.warning_level ?? warning.riskLevel ?? ''
+  )
+  const levelSeverity = severityFromLevel(level)
+  if (levelSeverity) {
+    return levelSeverity
   }
 
   const aiLevel = String(warning.aiLevel ?? '')

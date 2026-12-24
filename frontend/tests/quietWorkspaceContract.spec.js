@@ -67,4 +67,27 @@ describe('工作台静默界面契约（UX / DX / AX）', () => {
     expect(info).toContain('联系方式')
     expect(info).not.toContain('field-hint')
   })
+
+  it('全局警报只保留真实数据和动作，不带装饰标语、解释段落与倒计时提示', () => {
+    const alarm = read('src/components/alarm/GlobalAlarmModal.vue')
+    for (const token of [
+      'DANGER',
+      'SYSTEM ALERT',
+      'SIGNAL LOCK',
+      'RESPONSE READY',
+      '收到一条待确认的高等级预警',
+      '3 秒后自动打开预警详情页',
+      'alarm-desc',
+      'warn-desc',
+      'warn-hint',
+      'hud-kicker',
+      'hud-micro',
+    ]) {
+      expect(alarm, `GlobalAlarmModal 不应残留 ${token}`).not.toContain(token)
+    }
+    expect(alarm).toContain('aria-modal="true"')
+    expect(alarm).toContain('role="alertdialog"')
+    expect(alarm).toContain('确认收到')
+    expect(alarm).toContain('查看详情')
+  })
 })

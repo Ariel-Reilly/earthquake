@@ -136,6 +136,13 @@ public class AiController {
     return ApiResponse.success(result);
   }
 
+  /** 未来状态预测：数据 + 可选图片检测结果 -> 7 日趋势与风险状态。 */
+  @PostMapping("/state-forecast")
+  @PreAuthorize("hasAuthority('ai:insight:view')")
+  public ApiResponse<Map<String, Object>> stateForecast(@RequestBody Map<String, Object> payload) {
+    return ApiResponse.success(client.stateForecast(payload));
+  }
+
   /** 异常检测。 */
   @PostMapping("/anomaly")
   @PreAuthorize("hasAuthority('ai:insight:view')")

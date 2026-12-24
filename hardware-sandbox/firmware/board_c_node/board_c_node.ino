@@ -25,15 +25,23 @@
  *    "crack1_adc":512,"crack2_adc":512,"drain":0,"level":0,"send_ms":2100}
  *
  *   字段与网关 build_payloads() 对应：
- *     soil1/2/3_adc → SB-SOIL-01 soil_moisture（网关用 dry/wet 换算）
+ *     soil1/2_adc   → SB-SOIL-01 soil_moisture（按 dry=2900 / wet=1180 线性换算）
  *     tilt1/2_deg   → SB-INCL-01 tilt_angle（取较大值）
- *     crack1/2_adc  → SB-CRACK-01（本板没装裂缝计，固定 512 = 零点）
+ *     tilt 变化     → SB-GNSS-01 displacement_*（MPU 倾角代理，演示级换算，非 GNSS 实测）
+ *     crack1/2_adc  → SB-CRACK-01（本板没装裂缝计，固定 512 = 零点；可由下行 crack_mm 模拟）
+ *
+ * ── 无线直连发布（与板 A 同一套口径）────────────────────────────────────────
+ *   disasterguard/SB-INCL-01/data   tilt_angle
+ *   disasterguard/SB-SOIL-01/data   soil_moisture
+ *   disasterguard/SB-GNSS-01/data   displacement_rate/total/slope/elevation_m（倾角代理）
+ *   disasterguard/SB-CRACK-01/data  crack_width/crack_width_rate/rainfall_24h（注入值）
+ *   串口 JSON 带 "fw_ver":2；脚本桥检测到该字段后不再代发土壤/位移，避免重复覆盖。
  *
  * ── 下行执行器（一行 JSON）───────────────────────────────────────────────────
  *   {"actuators":{"servo":90,"servo2":45,"drain":0,"level":0-3}}
  *     servo  = 舵机① 角度 0-180（危岩释放）
  *     servo2 = 舵机② 角度 0-180（滑坡推进）
- *     level  = 预警等级，控制灯带颜色 + 蜂鸣器（0=正常 1=黄 2=橙 3=红）
+ *     level  = 预警等级，控制灯带颜色/闪烁 + 蜂鸣器节奏（0=绿常亮 1=黄闪 2=橙闪 3=红快闪）
  *     drain  = 1 也等同"报警开"
  *
  * ── 本地调试（单字母 + 回车）─────────────────────────────────────────────────
@@ -69,6 +77,12 @@
 #define SERVO_MIN_US      500    // 0°   ：SG92R 典型下限。按 c 命令标定后改成实测值
 #define SERVO_MAX_US     2400    // 180° ：SG92R 典型上限。顶死/嗡嗡响就往回收（如 600/2300）
 #define SOIL_ATTEN  ADC_11db     // 3.x 报错就改 ADC_ATTEN_DB_11
+#define SOIL_DRY_ADC 2900.0f     // 与 gateway/config.yaml calibration.soil_dry_adc 一致
+#define SOIL_WET_ADC 1180.0f     // 与 gateway/config.yaml calibration.soil_wet_adc 一致
+#define DISP_ARM_MM 120.0f       // 倾角代理位移的等效摆臂长度（演示参数，非实测标定）
+#define DISP_EMA_ALPHA 0.08f     // 倾角平滑，降低 2s 采样噪声
+#define DISP_DEADBAND_MM 0.35f   // 小于该位移变化不出速率；覆盖 MPU 静止抖动（约 0.1~0.2mm），避免常态误报 R005
+#define DISP_RATE_MAX 200.0f     // 速率上限（mm/h）
 #define MPU_ADDR       0x68
 
 // ===================== 3. 库 =====================
@@ -112,6 +126,13 @@ static unsigned long g_buzzUntil = 0;        // 单次试听截止时刻（0=不
 static int      g_buzzStep     = 0;          // 0滴 1停 2哒 3停
 static float    g_crackMm      = 0.0f;       // 裂缝宽度（mm）：本板未装裂缝计，可由下行/脚本注入
 static float    g_crackRate    = 0.0f;       // 裂缝扩展速率（mm/h）
+// 倾角代理位移：基线上电时锁定；位移只增不减用于累计，速率按相邻采样变化换算
+static float    g_tiltEma      = -1.0f;
+static float    g_dispBase     = 0.0f;
+static float    g_dispPrevRaw  = 0.0f;
+static float    g_dispTotalMm  = 0.0f;
+static float    g_dispRateMmH  = 0.0f;
+static unsigned long g_dispPrevMs = 0;
 // 演示四阶段：等级 → 舵机①单边角度（只往一侧抬，不来回摆）
 //   0 待机 0° / 1 注意 15° / 2 警示 35° / 3 危险 55°
 static const int STAGE_SERVO_DEG[4] = { 0, 15, 35, 55 };
@@ -223,24 +244,23 @@ static void stripShow(uint8_t r, uint8_t g, uint8_t b) {
 
 static void applyActuators();   // 前置声明
 static void buzzStop();           // 前置声明
-// ============ 蜂鸣器：按预警等级区分鸣叫节奏 ============
-// 兼容有源 / 无源蜂鸣器：
-//   「滴」= GPIO 常低（有源蜂鸣器在这段最响）
-//   「哒」= 2.7kHz 方波（无源蜂鸣器只有这段才响）
-//   一级(黄/注意)：单短声，约 1.9s 一次，慢
-//   二级(橙/警示)：双短声“滴滴”，约 1.4s 一组
-//   三级(红/危险)：滴—哒—滴—哒，约 1.0s 一组，急促
-#define BUZZ_TONE_HZ   2700
-#define K_DIP          0     // 滴：直流常低
+// ============ 蜂鸣器：按预警等级区分鸣叫节奏与音高 ============
+// 全部发声段统一用 2~4kHz 方波（K_TONE）：
+//   · 无源蜂鸣器：方波驱动才响，按等级给不同频率与节奏；
+//   · 有源蜂鸣器：方波同样能驱动发声，节奏差异仍然可辨。
+//   一级(黄/注意)：2.0kHz 单短声，约 1.9s 一次，慢
+//   二级(橙/警示)：2.6kHz 双短声“滴滴”，约 1.4s 一组
+//   三级(红/危险)：3.2/3.9kHz 滴—哒—滴—哒，约 1.0s 一组，急促
+//   旧版 1/2 级用的“直流常低”只对有源蜂鸣器有效，无源蜂鸣器会完全静音，已弃用。
 #define K_TONE         1     // 哒：方波
 #define K_REST         2     // 静音
 
-struct BuzzStep { uint8_t kind; uint16_t ms; };
+struct BuzzStep { uint8_t kind; uint16_t ms; uint16_t hz; };
 
-static const BuzzStep PAT1[] = { {K_DIP,110}, {K_REST,1800} };
-static const BuzzStep PAT2[] = { {K_DIP,130}, {K_REST,150}, {K_DIP,130}, {K_REST,1100} };
-static const BuzzStep PAT3[] = { {K_DIP,120}, {K_REST, 90}, {K_TONE,170}, {K_REST, 90},
-                                 {K_DIP,120}, {K_REST, 90}, {K_TONE,170}, {K_REST,360} };
+static const BuzzStep PAT1[] = { {K_TONE,110,2000}, {K_REST,1800,0} };
+static const BuzzStep PAT2[] = { {K_TONE,130,2600}, {K_REST,150,0}, {K_TONE,130,2600}, {K_REST,1100,0} };
+static const BuzzStep PAT3[] = { {K_TONE,120,3200}, {K_REST, 90,0}, {K_TONE,170,3900}, {K_REST, 90,0},
+                                 {K_TONE,120,3200}, {K_REST, 90,0}, {K_TONE,170,3900}, {K_REST,360,0} };
 
 static const BuzzStep* g_pat    = PAT1;
 static uint8_t         g_patLen = 2;
@@ -255,13 +275,9 @@ static void buzzQuiet() {
 
 static void buzzPlayStep() {
   const BuzzStep &s = g_pat[g_patIdx];
-  if (s.kind == K_DIP) {                   // 滴：直流常低
-    ledcDetach(PIN_BUZZER);
-    pinMode(PIN_BUZZER, OUTPUT);
-    digitalWrite(PIN_BUZZER, LOW);
-  } else if (s.kind == K_TONE) {           // 哒：方波
-    ledcAttach(PIN_BUZZER, BUZZ_TONE_HZ, 10);
-    ledcWriteTone(PIN_BUZZER, BUZZ_TONE_HZ);
+  if (s.kind == K_TONE) {                  // 方波发声：按当前档位音高驱动（无源/有源均可响）
+    ledcAttach(PIN_BUZZER, s.hz, 10);
+    ledcWriteTone(PIN_BUZZER, s.hz);
   } else {                                 // 停
     buzzQuiet();
   }
@@ -278,9 +294,10 @@ static void buzzStart(int level) {
   if (!p) { buzzStop(); return; }
 
   bool samePat = (g_buzzOn && g_pat == p);
+  if (samePat) return;                     // 同一节奏在跑，不打断（避免喘气）
+  buzzQuiet();                              // 换档前先解绑旧频率，避免 LEDC 重复 attach
   g_pat    = p;
   g_patLen = n;
-  if (samePat) return;                     // 同一节奏在跑，不打断（避免喘气）
   g_patIdx = 0;
   g_buzzOn = true;
   buzzPlayStep();
@@ -306,15 +323,56 @@ static void buzzTick() {
   buzzPlayStep();
 }
 
-// 预警等级 → 灯带颜色 + 蜂鸣器节奏
-//   0 = 正常（暗绿、静音）
-//   1 = 注意（黄） 2 = 警示（橙） 3 = 危险（红）
+// 灯带闪烁状态：正常=暗绿常亮；预警 1/2/3 = 黄/橙/红对应色闪烁，越高级闪得越快
+static int           g_ledLevel = 0;      // 0=常亮；1/2/3=闪烁等级
+static uint8_t       g_ledR = 0, g_ledG = 10, g_ledB = 3;
+static bool          g_ledLit = true;
+static unsigned long g_ledAt = 0;
+
+static unsigned long ledHalfPeriodMs(int level) {
+  if (level >= 3) return 130;             // 红：快闪（全周期 260ms）
+  if (level == 2) return 260;             // 橙：中闪（全周期 520ms）
+  return 430;                             // 黄：慢闪（全周期 860ms）
+}
+
+// 主循环每帧调用：非阻塞推进灯带亮/灭节奏
+static void alarmLedTick() {
+  if (g_ledLevel <= 0) return;
+  if ((long)(millis() - g_ledAt) < (long)ledHalfPeriodMs(g_ledLevel)) return;
+  g_ledAt = millis();
+  g_ledLit = !g_ledLit;
+  if (g_ledLit) stripShow(g_ledR, g_ledG, g_ledB);
+  else          stripShow(0, 0, 0);
+}
+
+// 预警等级 → 灯带颜色/闪烁节奏 + 蜂鸣器节奏
+//   0 = 正常（暗绿常亮、静音）
+//   1 = 注意（黄闪 + 单短声） 2 = 警示（橙闪 + 双短声） 3 = 危险（红快闪 + 滴哒急促）
 static void applyAlarm(int level, bool on) {
-  if (!on) { stripShow(0, 10, 3); buzzStop(); return; }
-  if      (level >= 3) stripShow(85,  0,  0);   // 红
-  else if (level == 2) stripShow(85, 32,  0);   // 橙
-  else                 stripShow(70, 65,  0);   // 黄
-  buzzStart(level);
+  int wantLevel = 0;
+  if (!on) {
+    g_ledR = 0; g_ledG = 10; g_ledB = 3; wantLevel = 0;
+    buzzStop();
+  } else if (level >= 3) {
+    g_ledR = 85; g_ledG = 0; g_ledB = 0; wantLevel = 3;
+  } else if (level == 2) {
+    g_ledR = 85; g_ledG = 32; g_ledB = 0; wantLevel = 2;
+  } else {
+    g_ledR = 70; g_ledG = 65; g_ledB = 0; wantLevel = 1;
+  }
+
+  // 同一等级重复下发时不打断闪烁相位，只纠正灯态
+  if (wantLevel != g_ledLevel) {
+    g_ledLevel = wantLevel;
+    g_ledLit = true;
+    g_ledAt = millis();
+  }
+  if (!on) {
+    stripShow(g_ledR, g_ledG, g_ledB);      // 正常：暗绿常亮
+  } else {
+    if (g_ledLit) stripShow(g_ledR, g_ledG, g_ledB);  // 保持在当前闪烁相位
+    buzzStart(level);
+  }
 }
 
 /** 按阶段把舵机①抬到该级角度（单边 0→55°，平台显式下发 servo 时才覆盖）。 */
@@ -340,34 +398,78 @@ static void publish() {
   g_soil[1] = analogRead(PIN_SOIL2);
   int soilAvg = (g_soil[0] + g_soil[1]) / 2;
 
-  char ps[16], rs[16], buf[420];
+  // 土壤含水率换算（与网关 soil_moisture 口径一致）
+  float soilAdc = (g_soil[0] + g_soil[1]) / 2.0f;
+  float soilMoisture = (SOIL_DRY_ADC - soilAdc) / (SOIL_DRY_ADC - SOIL_WET_ADC) * 100.0f;
+  if (soilMoisture < 0) soilMoisture = 0;
+  if (soilMoisture > 100) soilMoisture = 100;
+
+  // 倾角代理位移：仅作为“现有 MPU6050 + 摆臂”的演示级替代，不冒充 GNSS 实测
+  float tiltAbs = NAN;
+  if (accOk) tiltAbs = fmaxf(fabsf(pitch), fabsf(roll));
+  if (!isnan(tiltAbs)) {
+    if (g_tiltEma < 0) {
+      g_tiltEma = tiltAbs;
+      g_dispBase = tiltAbs;
+      g_dispPrevRaw = 0;
+      g_dispPrevMs = millis();
+    }
+    g_tiltEma += DISP_EMA_ALPHA * (tiltAbs - g_tiltEma);
+    float rawTotal = fabsf(g_tiltEma - g_dispBase) * DISP_ARM_MM * PI / 180.0f;
+    if (rawTotal > g_dispTotalMm) g_dispTotalMm = rawTotal;
+    unsigned long nowMs = millis();
+    float dtH = (nowMs - g_dispPrevMs) / 3600000.0f;
+    float delta = rawTotal - g_dispPrevRaw;
+    if (fabsf(delta) < DISP_DEADBAND_MM) delta = 0;
+    if (dtH > 0 && delta > 0) {
+      float rate = delta / dtH;
+      if (rate > DISP_RATE_MAX) rate = DISP_RATE_MAX;
+      g_dispRateMmH = rate;
+    } else if (delta <= 0) {
+      g_dispRateMmH = 0;
+    }
+    g_dispPrevRaw = rawTotal;
+    g_dispPrevMs = nowMs;
+  }
+
+  char ps[16], rs[16], buf[460];
   jf(ps, sizeof(ps), fabsf(pitch), 2);
   jf(rs, sizeof(rs), fabsf(roll), 2);
   snprintf(buf, sizeof(buf),
-           "{\"node\":\"%s\",\"seq\":%lu,\"mpu_ok\":%d,\"tilt1_deg\":%s,\"tilt2_deg\":%s,"
+           "{\"node\":\"%s\",\"fw_ver\":2,\"seq\":%lu,\"mpu_ok\":%d,\"tilt1_deg\":%s,\"tilt2_deg\":%s,"
            "\"soil1_adc\":%d,\"soil2_adc\":%d,\"soil3_adc\":%d,"
            "\"crack1_adc\":512,\"crack2_adc\":512,"
+           "\"soil_moisture\":%.1f,\"disp_rate_mm_h\":%.2f,\"disp_total_mm\":%.2f,"
            "\"drain\":%d,\"level\":%d,\"send_ms\":%lu}",
            NODE_NAME, ++g_seq, accOk ? 1 : 0, ps, rs,
-           g_soil[0], g_soil[1], soilAvg, g_drain, g_level, millis());
+           g_soil[0], g_soil[1], soilAvg,
+           soilMoisture, g_dispRateMmH, g_dispTotalMm,
+           g_drain, g_level, millis());
   Serial.println(buf);
 
-  // ── 无线直连：按设备码拆两路发（与串口网关口径一致，后端只认 /data）──
-  float tiltAbs = 0.0f;
-  if (accOk) tiltAbs = fmaxf(fabsf(pitch), fabsf(roll));
-  char mq[192];
-  snprintf(mq, sizeof(mq), "{\"metrics\":{\"tilt_angle\":%.2f}}", tiltAbs);
+  // ── 无线直连：按设备码拆路发（与串口网关口径一致，后端只认 /data）──
+  char mq[224];
+  snprintf(mq, sizeof(mq), "{\"metrics\":{\"tilt_angle\":%.2f}}",
+           isnan(tiltAbs) ? 0.0f : tiltAbs);
   dgPublish("disasterguard/SB-INCL-01/data", mq);
+  snprintf(mq, sizeof(mq), "{\"metrics\":{\"soil_moisture\":%.1f}}", soilMoisture);
+  dgPublish("disasterguard/SB-SOIL-01/data", mq);
+  snprintf(mq, sizeof(mq),
+           "{\"metrics\":{\"displacement_rate\":%.2f,\"displacement_total\":%.2f,"
+           "\"slope\":32.0,\"elevation_m\":245.0}}",
+           g_dispRateMmH, g_dispTotalMm);
+  dgPublish("disasterguard/SB-GNSS-01/data", mq);
   snprintf(mq, sizeof(mq),
            "{\"metrics\":{\"crack_width\":%.2f,\"crack_width_rate\":%.2f,\"rainfall_24h\":0}}",
            g_crackMm, g_crackRate);
   dgPublish("disasterguard/SB-CRACK-01/data", mq);
 
-  // 执行器状态回传（平台/脚本可远程确认指令是否真的生效）
-  char st[128];
+  // 执行器状态回传（平台/脚本可远程确认指令是否真的生效；blink_half_ms=灯带闪烁半周期）
+  char st[160];
   snprintf(st, sizeof(st),
-           "{\"level\":%d,\"servo\":%d,\"servo2\":%d,\"drain\":%d,\"crack_mm\":%.2f,\"leds\":%d}",
-           g_level, g_servoDeg, g_servo2Deg, g_drain, g_crackMm, g_ledCount);
+           "{\"level\":%d,\"servo\":%d,\"servo2\":%d,\"drain\":%d,\"crack_mm\":%.2f,\"leds\":%d,\"blink_half_ms\":%lu}",
+           g_level, g_servoDeg, g_servo2Deg, g_drain, g_crackMm, g_ledCount,
+           g_ledLevel > 0 ? ledHalfPeriodMs(g_ledLevel) : 0UL);
   dgPublish("disasterguard/Node-C/state", st);
 }
 
@@ -437,8 +539,8 @@ static void handleSerialCmd() {
             g_level = (int)(k - '0');
             applyActuators();
             Serial.printf("[CMD] 本地等级切到 %c（%s）\n", k,
-                          k == '0' ? "暗绿/静音" : k == '1' ? "黄/单短声" :
-                          k == '2' ? "橙/双短声" : "红/滴哒急促");
+                          k == '0' ? "暗绿常亮/静音" : k == '1' ? "黄闪/单短声" :
+                          k == '2' ? "橙闪/双短声" : "红快闪/滴哒急促");
           }
           else if (k == 'b') {                      // 蜂鸣器滴哒试听 5 秒
             Serial.println(F("[CMD] 三级节奏（滴哒滴哒）试听 5 秒"));
@@ -525,6 +627,7 @@ void loop() {
   handleSerialCmd();
   dgLinkTick();                 // 无线发送/接收
   buzzTick();
+  alarmLedTick();               // 预警灯带按等级闪烁
   if (millis() - g_lastPub >= PUB_INTERVAL_MS) {
     g_lastPub = millis();
     publish();

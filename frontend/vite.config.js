@@ -268,6 +268,12 @@ export default defineConfig({
       },
     },
   },
+  // 生产构建预览：与 dev 同端口、同代理、同局域网监听，用于演示/验收场景的稳定流畅体验。
+  preview: {
+    host: process.env.VITE_DEV_HOST || '0.0.0.0',
+    port: 5173,
+    strictPort: true,
+  },
   build: {
     // 产物固定落 dist（2026-12：曾为绕过沙箱批量删除保护派生 dist-verify/dist-tmp，
     // 结果留下 16MB 垃圾并被误当成"可发布物"。沙箱场景改用 `npm run build:safe`，

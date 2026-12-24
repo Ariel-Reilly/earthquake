@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import cn.disasterguard.device.entity.MonitoringDevice;
 import cn.disasterguard.device.repository.MonitoringDeviceRepository;
+import cn.disasterguard.hardware.ActuatorCommandPublisher;
 import cn.disasterguard.realtime.RealtimeBroadcastService;
 import cn.disasterguard.warning.engine.WarningAutoResolveScheduler;
 import cn.disasterguard.warning.entity.WarningEvent;
@@ -75,7 +76,7 @@ class WarningAutoResolveSchedulerTest {
     MonitoringDeviceRepository deviceRepo = mock(MonitoringDeviceRepository.class);
     when(deviceRepo.findByHazardCode(any())).thenReturn(List.of());
     WarningAutoResolveScheduler scheduler =
-        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, true, 30);
+        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, mock(ActuatorCommandPublisher.class), true, 30);
 
     WarningEvent stale = warning("WG-TEST0001", "R001");
     when(repository.findStaleOpenWarnings(anyList(), any())).thenReturn(List.of(stale));
@@ -102,7 +103,7 @@ class WarningAutoResolveSchedulerTest {
     MonitoringDeviceRepository deviceRepo = mock(MonitoringDeviceRepository.class);
     when(deviceRepo.findByHazardCode("HZ-SBOX-01")).thenReturn(List.of(offlineDevice("HZ-SBOX-01")));
     WarningAutoResolveScheduler scheduler =
-        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, true, 30);
+        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, mock(ActuatorCommandPublisher.class), true, 30);
 
     WarningEvent stale = warning("WG-TEST0002", "R001");
     when(repository.findStaleOpenWarnings(anyList(), any())).thenReturn(List.of(stale));
@@ -124,7 +125,7 @@ class WarningAutoResolveSchedulerTest {
     MonitoringDeviceRepository deviceRepo = mock(MonitoringDeviceRepository.class);
     when(deviceRepo.findByHazardCode("HZ-SBOX-01")).thenReturn(List.of(onlineDevice("HZ-SBOX-01")));
     WarningAutoResolveScheduler scheduler =
-        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, true, 30);
+        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, mock(ActuatorCommandPublisher.class), true, 30);
 
     WarningEvent stale = warning("WG-TEST0003", "R001");
     when(repository.findStaleOpenWarnings(anyList(), any())).thenReturn(List.of(stale));
@@ -144,7 +145,7 @@ class WarningAutoResolveSchedulerTest {
     MonitoringDeviceRepository deviceRepo = mock(MonitoringDeviceRepository.class);
     when(deviceRepo.findByHazardCode(any())).thenReturn(List.of());
     WarningAutoResolveScheduler scheduler =
-        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, true, 30);
+        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, mock(ActuatorCommandPublisher.class), true, 30);
 
     when(repository.findStaleOpenWarnings(anyList(), any())).thenReturn(List.of());
 
@@ -160,7 +161,7 @@ class WarningAutoResolveSchedulerTest {
     RealtimeBroadcastService broadcast = mock(RealtimeBroadcastService.class);
     MonitoringDeviceRepository deviceRepo = mock(MonitoringDeviceRepository.class);
     WarningAutoResolveScheduler scheduler =
-        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, false, 30);
+        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, mock(ActuatorCommandPublisher.class), false, 30);
 
     scheduler.scheduledResolve();
 
@@ -174,7 +175,7 @@ class WarningAutoResolveSchedulerTest {
     RealtimeBroadcastService broadcast = mock(RealtimeBroadcastService.class);
     MonitoringDeviceRepository deviceRepo = mock(MonitoringDeviceRepository.class);
     WarningAutoResolveScheduler scheduler =
-        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, true, 0);
+        new WarningAutoResolveScheduler(repository, broadcast, deviceRepo, mock(ActuatorCommandPublisher.class), true, 0);
 
     scheduler.scheduledResolve();
 

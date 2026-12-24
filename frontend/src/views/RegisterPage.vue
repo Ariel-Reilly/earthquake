@@ -33,6 +33,7 @@ import {
   User,
 } from 'lucide-vue-next'
 import { dashboardApi } from '../services/dashboardApi'
+import '../styles/dashboard-theme.css'
 import { formatDateTimeText } from '../utils/dateText'
 
 const router = useRouter()

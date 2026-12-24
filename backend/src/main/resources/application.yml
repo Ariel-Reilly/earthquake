@@ -260,6 +260,8 @@ hardware:
   actuator:
     enabled: ${HARDWARE_ACTUATOR_ENABLED:true}
     topic: ${HARDWARE_ACTUATOR_TOPIC:disasterguard/sandbox/cmd}
+    # 无线直连板卡直接订阅的节点主题（当前板 C 声光报警/舵机）；板 A 无蜂鸣器/灯带，泵由演示脚本独立控制
+    node-topics: ${HARDWARE_ACTUATOR_NODE_TOPICS:disasterguard/sandbox/cmd/Node-A,disasterguard/sandbox/cmd/Node-C}
     hazard-prefix: ${HARDWARE_ACTUATOR_HAZARD_PREFIX:HZ-SBOX}
 
 tdengine:

@@ -84,9 +84,27 @@
           </div>
         </div>
 
-        <!-- 点位 -->
+        <!-- 点位（活跃预警使用红三角取景框，事件/资源/人员仍保留圆点） -->
         <template v-for="p in mapPoints" :key="p.key">
-          <div class="pt" :class="p.tone" :style="{ left: p.left, top: p.top }">
+          <template v-if="p.alert">
+            <span
+              v-if="p.anchorLeft"
+              class="map-alert-anchor"
+              :style="{ left: p.anchorLeft, top: p.anchorTop }"
+              aria-hidden="true"
+            ></span>
+            <div v-if="p.alert" class="map-alert-point" :style="{ left: p.left, top: p.top }" :title="p.alertTooltip">
+              <HazardAlertMarker
+                :severity="p.alert.severity"
+                :name="p.title"
+                :sub="p.sub"
+                :count="p.alert.count"
+                compact
+                @select="openMapAlert(p)"
+              />
+            </div>
+          </template>
+          <div v-else class="pt" :class="p.tone" :style="{ left: p.left, top: p.top }">
             <span class="d"></span>
             <div><b>{{ p.title }}</b><s>{{ p.sub }}</s></div>
           </div>
@@ -139,12 +157,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { dashboardApi } from '../../services/dashboardApi'
+import { useRealtimeStore } from '../../stores/realtime'
 import { v7Confirm, v7Ask } from '../../composables/useV7Ui'
 import V7Modal from '../../components/v7/V7Modal.vue'
+import HazardAlertMarker from '../../components/alarm/HazardAlertMarker.vue'
 import { fmtHm, fmtMd, fmtMdHms, regionName, hazardTypeName, riskTone, eventStateInfo } from '../../utils/v7Format'
+import { severityLabelOf } from '../../utils/alarmWarning'
+import { buildWarningAlerts, isActiveMapWarning, mergeWarningEvent, normalizeMapWarning, spreadAlertMarkers, warningAlertSub } from '../../utils/warningMap'
 
 const emit = defineEmits(['notify'])
 const router = useRouter()
+const realtimeStore = useRealtimeStore()
 
 const loading = ref(true)
 const error = ref('')
@@ -154,6 +177,7 @@ const resources = ref([])
 const personnel = ref([])
 const hazards = ref([])
 const warnings = ref([])
+const liveWarnings = ref([])
 const tasks = ref([])
 const reinforceOpen = ref(false)
 const assigning = ref(false)
@@ -229,8 +253,15 @@ function resTone(r) {
 }
 
 /* 地图点位：真实经纬度按全部灾害点范围映射到中间可视区 */
+function numCoord(value) {
+  if (value == null || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
 const bounds = computed(() => {
-  const pts = hazards.value.filter((h) => typeof h.lon === 'number' && typeof h.lat === 'number')
+  const pts = hazards.value
+    .map((h) => ({ lon: numCoord(h.lon), lat: numCoord(h.lat) }))
+    .filter((h) => h.lon != null && h.lat != null)
   if (!pts.length) return null
   const lons = pts.map((p) => p.lon)
   const lats = pts.map((p) => p.lat)
@@ -238,27 +269,71 @@ const bounds = computed(() => {
 })
 function project(lon, lat) {
   const b = bounds.value
-  if (!b || lon == null || lat == null) return null
-  const rx = (lon - b.minLon) / (b.maxLon - b.minLon || 1)
-  const ry = (lat - b.minLat) / (b.maxLat - b.minLat || 1)
+  const x = numCoord(lon)
+  const y = numCoord(lat)
+  if (!b || x == null || y == null) return null
+  const rx = (x - b.minLon) / (b.maxLon - b.minLon || 1)
+  const ry = (y - b.minLat) / (b.maxLat - b.minLat || 1)
   return { left: (26 + rx * 46).toFixed(1) + '%', top: (70 - ry * 46).toFixed(1) + '%' }
+}
+function openMapAlert(p) {
+  if (p?.alert?.warningId != null) {
+    go('/dashboard/warnings/' + p.alert.warningId)
+  } else if (selected.value) {
+    go('/dashboard/warnings')
+  }
+}
+function alertPoint(alert, hz, hp) {
+  const w = alert.warning
+  return {
+    key: 'warn-' + alert.key,
+    ...hp,
+    tone: 'r',
+    title: hz?.name || w.title || '预警灾害点',
+    sub: warningAlertSub(alert),
+    alert: {
+      severity: alert.severity,
+      count: alert.count,
+      warningId: w.id,
+      warningCode: w.warningCode,
+    },
+    alertTooltip: `${hz?.name || w.title} · ${severityLabelOf(alert.severity)}${alert.count > 1 ? `（${alert.count} 条预警）` : ''}`,
+  }
 }
 const mapPoints = computed(() => {
   const list = []
+  const alerts = buildWarningAlerts(liveWarnings.value)
   const e = selected.value
-  if (!e) return list
-  const hz = selHazard.value
-  const hp = hz?.lon != null ? project(hz.lon, hz.lat) : { left: '44%', top: '44%' }
-  if (hp) list.push({ key: 'ev', ...hp, tone: isClosed(e) ? '' : 'r', title: hz?.name || e.title, sub: `事件点 · ${e.status}` })
-  nearPersonnel.value.slice(0, 2).forEach((p, i) => {
-    const pp = project(p.lon, p.lat)
-    if (pp) list.push({ key: 'p' + i, ...pp, tone: '', title: `${p.name} · ${p.status}`, sub: p.taskName || p.role || '现场人员' })
-  })
-  nearResources.value.slice(0, 3).forEach((r, i) => {
-    const rp = project(r.longitude ?? r.lon, r.latitude ?? r.lat)
-    if (rp) list.push({ key: 'r' + i, ...rp, tone: resLabel(r) === '已派出' ? 'y' : 'c', title: `${r.name} · ${resLabel(r)}`, sub: r.capacity || r.contact || '' })
-  })
-  return list
+  const seenAlertKeys = new Set()
+  if (e) {
+    const hz = selHazard.value
+    const hp = hz?.lon != null && hz?.lat != null ? project(hz.lon, hz.lat) : { left: '44%', top: '44%' }
+    const evAlert = alerts.get(e.hazardCode) || null
+    if (evAlert) seenAlertKeys.add(evAlert.key)
+    if (evAlert && hp) {
+      list.push(alertPoint(evAlert, hz, hp))
+    } else if (hp) {
+      list.push({ key: 'ev', ...hp, tone: isClosed(e) ? '' : 'r', title: hz?.name || e.title, sub: `事件点 · ${e.status}` })
+    }
+    nearPersonnel.value.slice(0, 2).forEach((p, i) => {
+      const pp = project(p.lon, p.lat)
+      if (pp) list.push({ key: 'p' + i, ...pp, tone: '', title: `${p.name} · ${p.status}`, sub: p.taskName || p.role || '现场人员' })
+    })
+    nearResources.value.slice(0, 3).forEach((r, i) => {
+      const rp = project(r.longitude ?? r.lon, r.latitude ?? r.lat)
+      if (rp) list.push({ key: 'r' + i, ...rp, tone: resLabel(r) === '已派出' ? 'y' : 'c', title: `${r.name} · ${resLabel(r)}`, sub: r.capacity || r.contact || '' })
+    })
+  }
+  // 所有活跃预警都落到地图上；即使当前没有选中的应急事件也显示灾害点标记
+  for (const alert of alerts.values()) {
+    if (seenAlertKeys.has(alert.key)) continue
+    const hz = hazards.value.find((h) => h.hazardCode === alert.key)
+    const hp = hz ? project(hz.lon, hz.lat) : project(alert.warning.lon, alert.warning.lat)
+    if (!hp) continue
+    seenAlertKeys.add(alert.key)
+    list.push(alertPoint(alert, hz, hp))
+  }
+  return spreadAlertMarkers(list)
 })
 
 const timeline = computed(() => {
@@ -343,6 +418,7 @@ async function reload() {
     personnel.value = ps?.list ?? ps?.records ?? ps?.items ?? (Array.isArray(ps) ? ps : [])
     hazards.value = hz?.list ?? hz?.items ?? hz?.records ?? []
     warnings.value = wr?.list ?? wr?.items ?? wr?.records ?? []
+    liveWarnings.value = warnings.value.filter(isActiveMapWarning).map(normalizeMapWarning)
     tasks.value = tk?.list ?? tk?.items ?? tk?.records ?? []
     if (!selId.value || !emergencies.value.some((e) => e.id === selId.value)) {
       selId.value = emergencies.value[0]?.id ?? null
@@ -355,6 +431,17 @@ async function reload() {
 }
 
 watch(selId, () => {})
+
+watch(
+  () => realtimeStore.lastEvent,
+  (payload) => {
+    if (!payload) return
+    const next = mergeWarningEvent(liveWarnings.value, payload)
+    if (next !== liveWarnings.value) {
+      liveWarnings.value = next.filter(isActiveMapWarning).map(normalizeMapWarning)
+    }
+  },
+)
 
 onMounted(() => {
   reload()

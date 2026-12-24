@@ -400,10 +400,10 @@ export function createWelcomeStage(root, options = {}) {
 
   /* 四个近景场景：与远景同一片山河的不同地貌，点击时切过去而不是硬放大 */
   const NEAR = [
-    '/welcome/near1.jpg',
-    '/welcome/near2.jpg',
-    '/welcome/near3.jpg',
-    '/welcome/near4.jpg',
+    '/welcome/near1.webp',
+    '/welcome/near2.webp',
+    '/welcome/near3.webp',
+    '/welcome/near4.webp',
   ]
   const SCENE = ['高山源区', '河谷县城', '峡谷水库', '河口三角洲']
   /* 每段近景的推近片段（生成后填 url）；为空时退回同场景的高清静帧 */
@@ -530,16 +530,19 @@ export function createWelcomeStage(root, options = {}) {
     return id
   }
 
-  /* 四张近景影像延迟预解码：
-     原先初始化时立即并发拉 4 张（≈2.2MB），会与欢迎页主影像 geo-web 抢带宽；
-     改为浏览器空闲后逐张加载（首张立即、其余间隔 120ms），点击点位时若尚未就绪
-     仍由 openFocus 里的 load 兜底等待，展示效果不变。 */
+  /* 四张近景影像延后预解码：
+     此前浏览器一空闲就并发拉取（≈1.4MB），会与欢迎页主影像 geo-web 和首屏 JS/CSS 抢带宽。
+     改为入场动画推进到 3.0s 后再后台逐张加载（首张立即、其余间隔 120ms）；此时首屏关键
+     资源已加载完成，第一张能力卡在 3.9s 才入场，点击点位时若尚未就绪仍由 openFocus 的
+     load 兜底等待，展示效果不变。 */
   const nearReady = [false, false, false, false]
-  let nearPrefetchIdle = null
+  let nearPrefetchTimer = null
   let nearPrefetchAborted = false
   function preloadNear(k) {
     if (nearPrefetchAborted || k >= NEAR.length) return
     const im = new Image()
+    im.fetchPriority = 'low'
+    im.decoding = 'async'
     im.onload = () => {
       nearReady[k] = true
       if (im.decode) im.decode().catch(() => {})
@@ -548,12 +551,7 @@ export function createWelcomeStage(root, options = {}) {
     im.onerror = () => later(() => preloadNear(k + 1), 120)
     im.src = NEAR[k]
   }
-  const startNearPrefetch = () => preloadNear(0)
-  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-    nearPrefetchIdle = window.requestIdleCallback(startNearPrefetch, { timeout: 1800 })
-  } else {
-    later(startNearPrefetch, 600)
-  }
+  nearPrefetchTimer = later(() => preloadNear(0), 3000)
 
   let cutLoad = null
 
@@ -753,9 +751,7 @@ export function createWelcomeStage(root, options = {}) {
   /* 卸载：停 rAF / 定时器 / 监听，并把近景层状态复位 */
   return function destroy() {
     nearPrefetchAborted = true
-    if (nearPrefetchIdle !== null && typeof window.cancelIdleCallback === 'function') {
-      window.cancelIdleCallback(nearPrefetchIdle)
-    }
+    if (nearPrefetchTimer !== null) clearTimeout(nearPrefetchTimer)
     cancelAnimationFrame(loopId)
     flyIds.forEach((fn) => fn())
     clearInterval(lightTimer)

@@ -651,7 +651,7 @@ INSERT INTO warning_rule (rule_code, rule_name, disaster_type, metric_code, expr
 ('R001', '滑坡黄色预警（24h 雨量）',   'landslide', 'rainfall_24h',      'rainfall_24h > 50',                                  '黄色预警', TRUE, '主指标对齐 device_metric.rainfall_24h'),
 ('R002', '滑坡橙色预警（雨量+位移）', 'landslide', 'rainfall_24h',      'rainfall_24h > 80 AND displacement_rate > 5',       '橙色预警', TRUE, 'AND 复合条件由 WarningRuleEvaluator 求值'),
 ('R003', '洪水红色预警（水位）',      'flood',     'water_level',       'water_level > 175.0 AND rainfall_6h > 100',         '红色预警', TRUE, '警戒水位 175.0m 为规则参数（嘉陵江），改阈值请走规则管理页；不再依赖沙盘注入的 warning_level 指标'),
-('R004', '倾角异常蓝色预警',          'collapse',  'tilt_angle',        'tilt_angle > 5',                                     '蓝色预警', TRUE, '阈值 5°：现场倾角常态 3.2-3.8°，旧阈值 3 会让未变形坡体持续误报'),
+('R004', '倾角异常蓝色预警',          'collapse',  'tilt_angle',        'tilt_angle > 12',                                    '蓝色预警', TRUE, '阈值 12°：板 C 常态安装倾角约 8-9°，低于 12° 视为正常静止姿态，避免正常通电持续误报蓝色预警'),
 ('R005', '位移速率黄色预警',          'landslide', 'displacement_rate', 'displacement_rate > 5',                              '黄色预警', TRUE, '替代无设备数据源的地震震级规则'),
 ('R006', '崩塌黄色预警（裂缝扩展）', 'collapse',  'crack_width_rate',  'crack_width_rate > 2.0 AND rainfall_24h > 30',      '黄色预警', TRUE, 'AND 复合条件由 WarningRuleEvaluator 求值'),
 -- R11 P0-1：AI 综合评分联动预警的「来源字典」行。

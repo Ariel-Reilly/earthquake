@@ -10,11 +10,12 @@ import org.junit.jupiter.api.Test;
 /**
  * 预警 → 执行器指令的翻译口径（纯函数，不连 broker / 不碰串口）。
  *
- * <p>钉死三件事：
+ * <p>钉死四件事：
  * <ol>
- *   <li>等级映射：红 3 / 橙 2 / 黄 1 / 蓝与未知 0，舵机角度随之 90 / 60 / 30 / 0；</li>
+ *   <li>等级映射：红 3 / 橙 2 / 黄 1 / 蓝 0（平台提示，硬件待机）/ 未知 0，舵机角度 90 / 60 / 30 / 0；</li>
  *   <li>终态必须下发 level=0（报警灯与舵机复位），否则演示后红灯常亮；</li>
- *   <li>只有沙盘隐患点（HZ-SBOX*）才允许驱动硬件，真实业务预警一律跳过。</li>
+ *   <li>只有沙盘隐患点（HZ-SBOX*）才允许驱动硬件，真实业务预警一律跳过；</li>
+ *   <li>直连板卡必须收到节点主题（Node-C），不能只发网关主题。</li>
  * </ol>
  *
  * <p>网关侧 {@code sandbox_gateway.py --self-test} 覆盖另一半：字段白名单、限幅与串口行格式。
@@ -23,12 +24,13 @@ class ActuatorCommandPublisherTest {
 
   private static ActuatorCommandPublisher publisher(String prefix) {
     // enabled=true，broker 地址留空也不会连接：buildPayload / isSandboxHazard 是纯函数
-    return new ActuatorCommandPublisher(true, "disasterguard/sandbox/cmd", prefix,
+    return new ActuatorCommandPublisher(true, "disasterguard/sandbox/cmd",
+        "disasterguard/sandbox/cmd/Node-C", prefix,
         "tcp://127.0.0.1:11883", "test", 1, "", "", null);
   }
 
   @Test
-  @DisplayName("等级映射：红3/橙2/黄1/蓝0，舵机 90/60/30/0")
+  @DisplayName("等级映射：红3/橙2/黄1/蓝0（平台提示，不驱动硬件）/未知0，舵机 90/60/30/0")
   void levelMapping() {
     assertThat(ActuatorCommandPublisher.levelOf("红色预警")).isEqualTo(3);
     assertThat(ActuatorCommandPublisher.levelOf("橙色预警")).isEqualTo(2);
@@ -40,6 +42,33 @@ class ActuatorCommandPublisherTest {
     assertThat(ActuatorCommandPublisher.servoFor(2)).isEqualTo(60);
     assertThat(ActuatorCommandPublisher.servoFor(1)).isEqualTo(30);
     assertThat(ActuatorCommandPublisher.servoFor(0)).isEqualTo(0);
+  }
+
+  @Test
+  @DisplayName("蓝色预警：硬件待机 level=0，不移动舵机")
+  void bluePayloadStaysIdle() {
+    Map<String, Object> payload = ActuatorCommandPublisher.buildPayload(
+        "WG-BLUE01", "HZ-SBOX-02", "蓝色预警", WarningStatus.PENDING, false);
+
+    assertThat(payload).containsEntry("level", 0);
+    @SuppressWarnings("unchecked")
+    Map<String, Object> actuators = (Map<String, Object>) payload.get("actuators");
+    assertThat(actuators).containsEntry("level", 0)
+        .containsEntry("servo", 0)
+        .containsEntry("servo2", 0);
+  }
+
+  @Test
+  @DisplayName("发布主题包含网关与直连板卡节点主题，且不重复")
+  void publishTopicsIncludeDirectNode() {
+    ActuatorCommandPublisher p = new ActuatorCommandPublisher(true,
+        "disasterguard/sandbox/cmd",
+        "disasterguard/sandbox/cmd/Node-A, disasterguard/sandbox/cmd/Node-C, disasterguard/sandbox/cmd/Node-C",
+        "HZ-SBOX", "tcp://127.0.0.1:11883", "test", 1, "", "", null);
+    assertThat(p.publishTopics()).containsExactly(
+        "disasterguard/sandbox/cmd",
+        "disasterguard/sandbox/cmd/Node-A",
+        "disasterguard/sandbox/cmd/Node-C");
   }
 
   @Test

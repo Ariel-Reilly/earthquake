@@ -13,6 +13,7 @@ import {
   alarmSeverityOf,
   extractWarnings,
   isAlarmWorthy,
+  isBlockingAlarm,
   normalizeWarningId,
   partitionAlarmWarnings,
   pickNewAlarmWarnings,
@@ -103,6 +104,21 @@ describe('alarmSeverityOf', () => {
     )
   })
 
+  it('兼容后端 WS 实体字段 warningLevel（实时推送无 level 字段）', () => {
+    expect(alarmSeverityOf({ id: 31, warningLevel: '橙色预警', status: '待确认' })).toBe(
+      ALARM_SEVERITY.WARNING
+    )
+    expect(alarmSeverityOf({ id: 32, warningLevel: '红色预警', status: '待确认' })).toBe(
+      ALARM_SEVERITY.CRITICAL
+    )
+    expect(alarmSeverityOf({ id: 33, warningLevel: '黄色预警', status: '待确认' })).toBe(
+      ALARM_SEVERITY.CAUTION
+    )
+    expect(alarmSeverityOf({ id: 34, warningLevel: '蓝色预警', status: '待确认' })).toBe(
+      ALARM_SEVERITY.INFO
+    )
+  })
+
   it('等级文字优先：cssClass 数据不一致时也不混色', () => {
     // 橙色预警 + 错误的 red cssClass：仍必须走橙色弹窗，不能变成红色满屏
     expect(alarmSeverityOf(warning({ id: 11, level: '橙色预警', cssClass: 'red' }))).toBe(
@@ -151,6 +167,16 @@ describe('alarmSeverityOf', () => {
     expect(alarmSeverityOf(warning({ id: 41, status: '已确认' }))).toBeNull()
     expect(alarmSeverityOf(warning({ id: 42, level: '', cssClass: '' }))).toBeNull()
     expect(alarmSeverityOf(null)).toBeNull()
+  })
+})
+
+describe('isBlockingAlarm（平台声光报警档位）', () => {
+  it('红/橙/黄走阻断警报，蓝色仅普通提示', () => {
+    expect(isBlockingAlarm(ALARM_SEVERITY.CRITICAL)).toBe(true)
+    expect(isBlockingAlarm(ALARM_SEVERITY.WARNING)).toBe(true)
+    expect(isBlockingAlarm(ALARM_SEVERITY.CAUTION)).toBe(true)
+    expect(isBlockingAlarm(ALARM_SEVERITY.INFO)).toBe(false)
+    expect(isBlockingAlarm(undefined)).toBe(false)
   })
 })
 

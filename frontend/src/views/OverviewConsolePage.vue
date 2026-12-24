@@ -28,7 +28,7 @@
               </div>
               <div style="display:flex;align-items:baseline;gap:6px;margin-top:6px">
                 <span class="mono" style="font-size:30px;font-weight:600;line-height:1">{{ activeWarnings }}</span>
-                <span style="font-size:12.5px;color:var(--ink2)">起 · 待处置 {{ warningStats.pending ?? 0 }}</span>
+                <span style="font-size:12.5px;color:var(--ink2)">起 · 待处置 {{ pendingWarnings }}</span>
               </div>
             </div>
             <div style="padding:14px 0;border-bottom:1px solid #1F2427;cursor:pointer" @click="go('/dashboard/devices')">
@@ -130,39 +130,67 @@
           </template>
         </div>
 
-        <!-- 点位（真实灾害点，经纬度线性映射到地图区域） -->
-        <div
-          v-for="p in mapPoints"
-          :key="p.id"
-          class="pt"
-          :class="p.tone"
-          :style="{ left: p.left, top: p.top }"
-          :title="p.name"
-          @click="go('/dashboard/hazards/' + p.id)"
-        >
-          <span class="d"></span>
-          <div>
-            <b>{{ p.name }}</b>
-            <s>{{ p.sub }}</s>
+        <!-- 点位（真实灾害点；活跃预警用红三角取景框标记覆盖，随实时事件增删） -->
+        <template v-for="p in mapPoints" :key="p.key">
+          <template v-if="p.alert">
+            <span
+              v-if="p.anchorLeft"
+              class="map-alert-anchor"
+              :style="{ left: p.anchorLeft, top: p.anchorTop }"
+              aria-hidden="true"
+            ></span>
+            <div
+              class="map-alert-point"
+              :style="{ left: p.left, top: p.top }"
+              :title="p.alertTooltip"
+            >
+              <HazardAlertMarker
+                :severity="p.alert.severity"
+                :name="p.name"
+                :sub="p.sub"
+                :count="p.alert.count"
+                compact
+                @select="openMapPoint(p)"
+              />
+            </div>
+          </template>
+          <div
+            v-else
+            class="pt"
+            :class="p.tone"
+            :style="{ left: p.left, top: p.top }"
+            :title="p.name"
+            @click="go('/dashboard/hazards/' + p.id)"
+          >
+            <span class="d"></span>
+            <div>
+              <b>{{ p.name }}</b>
+              <s>{{ p.sub }}</s>
+            </div>
           </div>
-        </div>
+        </template>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { dashboardApi } from '../services/dashboardApi'
 import { useAuthStore, normalizeRole, hasPermission, canAccessPath } from '../stores/auth'
+import { useRealtimeStore } from '../stores/realtime'
 import { v7Confirm } from '../composables/useV7Ui'
 import { fmtMd, hazardTypeName, warnGrade } from '../utils/v7Format'
 import { rowsOf } from '../utils/roleConsole'
+import HazardAlertMarker from '../components/alarm/HazardAlertMarker.vue'
+import { severityLabelOf } from '../utils/alarmWarning'
+import { buildWarningAlerts, isActiveMapWarning, mergeWarningEvent, normalizeMapWarning, spreadAlertMarkers, warningAlertSub } from '../utils/warningMap'
 
 const emit = defineEmits(['notify'])
 const router = useRouter()
 const auth = useAuthStore()
+const realtimeStore = useRealtimeStore()
 const role = computed(() => normalizeRole(auth.role || auth.user?.role))
 const isCommander = computed(() => role.value === 'emergency-commander')
 const pageTitle = computed(() => (isCommander.value ? '应急指挥态势' : '综合态势'))
@@ -207,11 +235,22 @@ const regionCount = computed(() => regionCodes.value.length)
 const pointTotal = computed(() => hazards.value.length)
 const typeCount = computed(() => new Set(hazards.value.map((h) => h.type).filter(Boolean)).size)
 
-const activeWarnings = computed(() => Number(warningStats.value.pending ?? 0) + Number(warningStats.value.dispatched ?? 0))
+const activeWarnings = computed(() => {
+  const statsTotal = Number(warningStats.value.pending ?? 0) + Number(warningStats.value.dispatched ?? 0)
+  return Math.max(statsTotal, preview.value.filter(isActiveMapWarning).length)
+})
+const pendingWarnings = computed(() => {
+  const live = preview.value.filter(
+    (w) => isActiveMapWarning(w) && /待确认|待派单|待处理|PENDING/i.test(String(w.status || '待确认')),
+  ).length
+  return Math.max(Number(warningStats.value.pending ?? 0), live)
+})
 const highLevelCount = computed(() => {
+  const liveHigh = preview.value.filter((w) => isActiveMapWarning(w) && /红|橙/.test(String(w.level || ''))).length
+  if (preview.value.length) return liveHigh
   const by = warningStats.value.byStatus || {}
   const byLevel = warningStats.value.byLevel || {}
-  return (by['待确认'] ? Number(byLevel['红色预警'] ?? 0) + Number(byLevel['橙色预警'] ?? 0) : 0) || 0
+  return by['待确认'] ? Number(byLevel['红色预警'] ?? 0) + Number(byLevel['橙色预警'] ?? 0) : 0
 })
 const onlineRate = computed(() => {
   const total = Number(deviceStats.value.total ?? 0)
@@ -288,9 +327,46 @@ const todoItems = computed(() => {
   return list
 })
 
+function coord(value) {
+  if (value == null || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+function openMapPoint(p) {
+  if (p?.alert?.warningId != null) {
+    go('/dashboard/warnings/' + p.alert.warningId)
+    return
+  }
+  if (p?.id != null) {
+    go('/dashboard/hazards/' + p.id)
+  }
+}
+
 const mapPoints = computed(() => {
-  const pts = hazards.value.filter((h) => typeof h.lon === 'number' && typeof h.lat === 'number')
+  const alerts = buildWarningAlerts(preview.value)
+  const pts = hazards.value
+    .map((h) => ({ ...h, lon: coord(h.lon), lat: coord(h.lat) }))
+    .filter((h) => h.lon != null && h.lat != null)
+
+  // 预警指向的灾害点若不在本次危险点列表里，但警告自带经纬度，也补到图上
+  for (const alert of alerts.values()) {
+    const w = alert.warning
+    const known = pts.some((h) => h.hazardCode && h.hazardCode === alert.key)
+    if (!known && w.lon != null && w.lat != null) {
+      pts.push({
+        id: null,
+        hazardCode: alert.key,
+        name: w.hazardCode || w.title || '预警灾害点',
+        type: '',
+        lon: w.lon,
+        lat: w.lat,
+        synthetic: true,
+      })
+    }
+  }
   if (!pts.length) return []
+
   const lons = pts.map((p) => p.lon)
   const lats = pts.map((p) => p.lat)
   const minLon = Math.min(...lons), maxLon = Math.max(...lons)
@@ -298,24 +374,66 @@ const mapPoints = computed(() => {
   const spanLon = maxLon - minLon || 1
   const spanLat = maxLat - minLat || 1
   // 避开左右浮层：横向 27%–68%，纵向 16%–84%
-  return pts.map((h) => {
+  const raw = pts.map((h, i) => {
     const rx = (h.lon - minLon) / spanLon
     const ry = (h.lat - minLat) / spanLat
-    const high = h.eventState === 'EMERGENCY_ACTIVE' || h.eventState === 'WARNING_ISSUED'
-    const mid = h.aiLevel === 'MEDIUM' || h.eventState === 'CONFIRMING' || h.eventState === 'DETECTED'
+    const alert = alerts.get(h.hazardCode) || null
+    const high = alert
+      ? alert.severity === 'critical' || alert.severity === 'warning'
+      : h.eventState === 'EMERGENCY_ACTIVE' || h.eventState === 'WARNING_ISSUED'
+    const mid = !alert && (h.aiLevel === 'MEDIUM' || h.eventState === 'CONFIRMING' || h.eventState === 'DETECTED')
+    const info = alert && alert.severity === 'info'
     const score = h.aiScore != null ? ` · 风险分 ${Number(h.aiScore).toFixed(1)}` : ''
+    const normalSub = `${hazardTypeName(h.type)} · ${h.aiLevelLabel || h.level || '—'}${score}`
+    const alertTip = alert
+      ? `${h.name || alert.warning.title} · ${severityLabelOf(alert.severity)}${alert.count > 1 ? `（${alert.count} 条预警）` : ''}`
+      : ''
     return {
+      key: alert ? `alert-${h.hazardCode || h.id || i}` : `hz-${h.id ?? h.hazardCode ?? i}`,
       id: h.id,
-      name: h.name,
-      sub: `${hazardTypeName(h.type)} · ${h.aiLevelLabel || h.level || '—'}${score}`,
-      tone: high ? 'r' : mid ? 'y' : '',
+      name: h.name || alert?.warning?.title || '灾害隐患点',
+      sub: alert ? warningAlertSub(alert) : (h.synthetic ? '' : normalSub),
+      tone: high ? 'r' : info ? 'c' : mid ? 'y' : '',
+      alert: alert
+        ? {
+            severity: alert.severity,
+            count: alert.count,
+            warningId: alert.warning.id,
+            warningCode: alert.warning.warningCode,
+            title: alert.warning.title,
+          }
+        : null,
+      alertTooltip: alertTip,
       left: (27 + rx * 41).toFixed(1) + '%',
       top: (84 - ry * 68).toFixed(1) + '%',
     }
   })
+  // 预警期间：隐藏紧贴预警点的普通隐患文字，避免标签压住红色标记；预警关闭后自动恢复
+  const alertCenters = raw
+    .filter((p) => p.alert)
+    .map((p) => ({ x: Number.parseFloat(p.left), y: Number.parseFloat(p.top) }))
+  const decluttered = raw.filter((p) => {
+    if (p.alert || !alertCenters.length) return true
+    const x = Number.parseFloat(p.left)
+    const y = Number.parseFloat(p.top)
+    return !alertCenters.some((a) => Math.abs(x - a.x) <= 5.5 && Math.abs(y - a.y) <= 9)
+  })
+  return spreadAlertMarkers(decluttered)
 })
 
 const focusWarning = computed(() => preview.value[0] || null)
+
+// 实时推送：新预警出现立即长点，关闭/解除立即撤点；同页顶栏统计同步更新。
+watch(
+  () => realtimeStore.lastEvent,
+  (payload) => {
+    if (!payload) return
+    const next = mergeWarningEvent(preview.value, payload)
+    if (next !== preview.value) {
+      preview.value = next.filter(isActiveMapWarning).map(normalizeMapWarning)
+    }
+  },
+)
 
 async function reload() {
   loading.value = true
@@ -358,8 +476,8 @@ async function reload() {
     warningStats.value = ws || {}
     deviceStats.value = ds || {}
     taskStats.value = ts || {}
-    const previewRows = Array.isArray(pv) ? pv : (pv?.list ?? pv?.items ?? pv?.records ?? [])
-    preview.value = previewRows
+    const previewRows = (Array.isArray(pv) ? pv : (pv?.list ?? pv?.items ?? pv?.records ?? [])).map(normalizeMapWarning)
+    preview.value = previewRows.filter(isActiveMapWarning)
     if (isCommander.value && cqData) {
       // 指挥端没有 todo:* 权限；只拉取当前角色确实有权查看/处置的分类，
       // 不再把无确认权限的核验事件、无编辑权限的巡检任务挂进「待我处置」。

@@ -347,6 +347,29 @@ public class AiServiceClient {
   }
 
   /**
+   * 未来状态预测：POST /api/ai/state-forecast。
+   *
+   * <p>直接透传最近 30 天位移速率、可选降雨/库水位和图片检测结果，
+   * 返回未来 7 日位移趋势与高风险事件概率/状态（green/yellow/orange/red）。
+   */
+  @SuppressWarnings("unchecked")
+  public Map<String, Object> stateForecast(Map<String, Object> payload) {
+    requireEnabled();
+    try {
+      Map<String, Object> resp = restClient.post()
+          .uri("/state-forecast")
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(payload)
+          .retrieve()
+          .body(Map.class);
+      return resp;
+    } catch (Exception e) {
+      log.warn("AI /state-forecast 调用失败: {}", e.getMessage());
+      throw new AiUnavailableException("AI 未来状态预测不可用: " + e.getMessage());
+    }
+  }
+
+  /**
    * 社交媒体文本分析：情感极性 / 告警等级 / 灾害关键词 / 位置聚类 / 时间线。
    *
    * <p>调用 ai-service 的 {@code POST /api/ai/social-media/analyze}。入参为待分析文本列表，

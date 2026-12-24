@@ -281,6 +281,13 @@ static void handleJsonLine(const char *line) {
     pumpWrite(v > 0);
     Serial.printf("[CMD] 水泵 -> %s\n", g_pumpOn ? "开" : "关");
   }
+  // 演示复位：板 A 的模拟雨量是上电累计值，S0 待机时由平台脚本显式清零，
+  // 否则历史场次的累计雨量会长期触发 R001（黄色预警）让板 C 一直待机蜂鸣。
+  if (jsonNum(line, "rain_reset", &v) && v > 0) {
+    g_rainMm = 0.0f;
+    g_tips = 0;
+    Serial.println(F("[CMD] 模拟雨量累计清零"));
+  }
   if (strstr(line, "\"wifi\"")) {
     char s1[64] = "", s2[128] = "", s3[64] = "";
     jstr(line, "ssid", s1, sizeof(s1));

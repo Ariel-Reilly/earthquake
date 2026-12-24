@@ -32,6 +32,7 @@ import { createVisibilityAwareInterval } from '../utils/visibilityPolling'
 import { getAllowedMenuPaths, getAuthRole } from '../stores/auth'
 import { getRoleNavGroups, getRolePlatform } from '../data/rolePlatforms'
 import { dashboardApi } from '../services/dashboardApi'
+import '../styles/dashboard-theme.css'
 
 const route = useRoute()
 const router = useRouter()

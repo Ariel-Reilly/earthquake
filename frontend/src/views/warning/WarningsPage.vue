@@ -166,15 +166,18 @@
         <!-- 右：影响范围地图 + 关联事件 -->
         <div style="display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)">
           <div style="flex:1;min-height:0;position:relative;overflow:hidden">
-            <div style="position:absolute;inset:0;background:url('/v7-terrain.jpg') 46% 52%/cover no-repeat"></div>
+            <div style="position:absolute;inset:0;background:url('/v7-terrain.webp') 46% 52%/cover no-repeat"></div>
             <div style="position:absolute;left:0;right:0;top:0;padding:12px 14px;display:flex;align-items:center;gap:8px">
               <span class="bd k" style="background:rgba(10,13,15,.85)">影响范围 · 200m</span>
               <span class="mono" style="font-size:11px;color:rgba(255,255,255,.92);text-shadow:0 1px 3px #000">{{ selected && selected.lat != null ? Number(selected.lat).toFixed(4) + 'N ' + Number(selected.lon).toFixed(4) + 'E' : '—' }}</span>
             </div>
             <template v-if="selected">
-              <div class="pt" :class="warnGrade(selected.level).tone === 'r' ? 'r' : warnGrade(selected.level).tone === 'y' ? 'y' : 'c'" style="left:50%;top:54%">
-                <span class="d"></span>
-                <div><b>{{ selHazard?.name || selected.title }}</b><s>{{ selected.triggerValue || selected.level }} · {{ warnGrade(selected.level).grade }}预警</s></div>
+              <div class="map-alert-point map-mini-alert" style="left:32%;top:54%">
+                <HazardAlertMarker
+                  :severity="mapSeverity"
+                  :name="selHazard?.name || selected.title"
+                  :sub="`${selected.triggerValue || selected.level} · ${warnGrade(selected.level).grade}预警`"
+                />
               </div>
               <div v-if="selHazard?.threatObject" class="pt c" style="left:16%;top:30%;max-width:46%">
                 <span class="d"></span>
@@ -244,7 +247,9 @@ import { suppressWarningAlarm, suppressWarningAlarmMatch } from '../../composabl
 import { dashboardApi } from '../../services/dashboardApi'
 import { v7Confirm, v7Ask } from '../../composables/useV7Ui'
 import V7Modal from '../../components/v7/V7Modal.vue'
+import HazardAlertMarker from '../../components/alarm/HazardAlertMarker.vue'
 import { getAuthUser, hasPermission } from '../../stores/auth'
+import { severityFromLevel } from '../../utils/alarmWarning'
 import { fmtMd, fmtMdHms, fmtHms, regionName, deviceTypeName, warnGrade, eventStateInfo, hazardTypeName } from '../../utils/v7Format'
 
 const emit = defineEmits(['notify'])
@@ -283,6 +288,7 @@ const GRADE_COLOR = { 一级: '#F2725D', 二级: '#F2725D', 三级: '#E2AE58', �
 function gradeColor(level) {
   return GRADE_COLOR[warnGrade(level).grade] || '#7F8990'
 }
+const mapSeverity = computed(() => severityFromLevel(selected.value?.level) || 'info')
 
 const pendingCount = computed(() => warnings.value.filter((w) => !isClosed(w)).length)
 const todayCount = computed(() => {

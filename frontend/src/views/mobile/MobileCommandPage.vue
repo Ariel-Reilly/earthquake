@@ -46,6 +46,7 @@ import { dashboardApi } from "../../services/dashboardApi";
 import { formatWarningTime } from "../../utils/warningTime";
 import { normalizeWarningLevel, warningLevelLabel } from "../../utils/warningLevel";
 import { formatClockText } from "../../utils/dateText";
+import "../../styles/dashboard-theme.css";
 
 defineProps({ searchTerm: { type: String, default: "" }, userRole: { type: String, default: "admin" } });
 const emit = defineEmits(["notify"]);

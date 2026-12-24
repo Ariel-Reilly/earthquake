@@ -44,14 +44,15 @@ describe('流畅化第一轮契约（不改最终视觉）', () => {
     expect((reload.match(/\bawait\b/g) || []).length).toBe(1)
   })
 
-  it('欢迎页近景影像延迟到空闲时逐张预解码，避免抢首屏带宽', () => {
+  it('欢迎页近景影像延后到入场动画推进后再逐张预解码，避免抢首屏带宽', () => {
     const stage = read('src/components/welcome/stage.js')
-    expect(stage).toContain('requestIdleCallback(startNearPrefetch')
+    expect(stage).toMatch(/later\(\(\) => preloadNear\(0\), 3000\)/)
     expect(stage).toContain('preloadNear(k + 1)')
     expect(stage).toContain('nearPrefetchAborted = true')
-    expect(stage).toContain('cancelIdleCallback')
-    // 不再在初始化时一次性加载四张
+    expect(stage).toContain('clearTimeout(nearPrefetchTimer)')
+    // 不再在初始化时一次性加载四张，也不在浏览器刚空闲时抢跑
     expect(stage).not.toContain('NEAR.forEach((u, k) => {')
+    expect(stage).not.toContain('requestIdleCallback(startNearPrefetch')
   })
 
   it('路由级页面保持懒加载，首屏不引入地图大包', () => {

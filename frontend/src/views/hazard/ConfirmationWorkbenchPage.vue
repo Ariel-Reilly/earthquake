@@ -73,7 +73,7 @@
             <div style="flex:1;min-height:0;display:grid;grid-template-columns:1.08fr 1fr">
               <!-- 现场影像 -->
               <div style="position:relative;overflow:hidden;border-right:1px solid var(--line)">
-                <div style="position:absolute;inset:0;background:url('/v7-terrain.jpg') 42% 50%/cover no-repeat"></div>
+                <div style="position:absolute;inset:0;background:url('/v7-terrain.webp') 42% 50%/cover no-repeat"></div>
                 <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,12,.25),rgba(6,10,12,.55))"></div>
                 <div style="position:absolute;left:14px;top:14px;display:flex;gap:6px;flex-wrap:wrap">
                   <span class="bd g" style="background:rgba(9,18,16,.85)">现场照片 · {{ attachmentCount }} 张</span>

@@ -136,3 +136,28 @@ def test_anomaly_batch_rejects_non_5d_matrix():
         anomaly_router.BatchAnomalyRequest(items=[
             {"device_code": "SB-A", "data": [[1.0, 2.0]] * 3},
         ])
+
+
+def test_anomaly_scalar_flat_history_is_not_anomaly():
+    """恒定窗口是设备平稳运行，不应被 1D 补齐后的多维模型整段判成离群点。"""
+    from app.models.isolation_forest import AnomalyDetector
+
+    det = AnomalyDetector()
+    req = AnomalyRequest(device_code="SB-SOIL-01", data=[40.3] * 30)
+    result = det.detect(req.data)
+
+    assert result["is_anomaly"] is False
+    assert result["anomaly_indices"] == []
+    assert result["model"] == "heuristic-3sigma"
+    assert result["mock"] is True
+
+
+def test_anomaly_scalar_spike_is_detected():
+    from app.models.isolation_forest import AnomalyDetector
+
+    det = AnomalyDetector()
+    data = [10.0] * 29 + [500.0]
+    result = det.detect(data)
+
+    assert result["is_anomaly"] is True
+    assert 29 in result["anomaly_indices"]

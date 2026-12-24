@@ -7,11 +7,20 @@ const srcRoot = path.resolve(__dirname, '../src')
 const read = (rel) => fs.readFileSync(path.join(srcRoot, rel), 'utf8')
 
 describe('v8 扁平化视觉系统与深浅模式契约', () => {
-  it('main.js 在样式导入链末尾加载 dg-v8-flat.css', () => {
+  it('main.js 首屏只保留基础样式，控制台主题由 dashboard-theme.css 按路由加载且 dg-v8-flat.css 最后', () => {
     const source = read('main.js')
     const imports = [...source.matchAll(/import\s+['"]([^'"]+\.css)['"]/g)].map((m) => m[1])
-    expect(imports).toContain('./styles/dg-v8-flat.css')
-    expect(imports[imports.length - 1]).toBe('./styles/dg-v8-flat.css')
+    expect(imports).toContain('./styles.css')
+    expect(imports).toContain('../design-system/disasterguard/tokens.css')
+    expect(imports).not.toContain('./styles/dg-v8-flat.css')
+
+    const theme = read('styles/dashboard-theme.css')
+    const themeImports = [...theme.matchAll(/@import\s+['"]([^'"]+\.css)['"]/g)].map((m) => m[1])
+    expect(themeImports).toContain('./dg-v8-flat.css')
+    expect(themeImports[themeImports.length - 1]).toBe('./dg-v8-flat.css')
+
+    const layout = read('layouts/MainLayout.vue')
+    expect(layout).toContain("import '../styles/dashboard-theme.css'")
   })
 
   it('dg-v8-flat.css 定义深浅两套 v8 令牌并统一外壳尺寸', () => {

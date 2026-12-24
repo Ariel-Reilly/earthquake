@@ -52,6 +52,12 @@ public class AiAnalysisService {
     if (model == null || model.isBlank()) {
       return null;
     }
+    // 异常检测在一维标量窗口上使用 3-sigma 启发式回退；它仍是隔离森林能力的降级路径，
+    // 统一归到已登记的 isolation_forest，避免每条分析记录都重复告警“未登记模型”。
+    if ("heuristic-3sigma".equalsIgnoreCase(model) || "heuristic_3sigma".equalsIgnoreCase(model)) {
+      return aiModelRepository.findByModelCode("isolation_forest").isPresent()
+          ? "isolation_forest" : null;
+    }
     if (aiModelRepository.findByModelCode(model).isPresent()) {
       return model;
     }

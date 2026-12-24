@@ -14,6 +14,7 @@
     "clean:artifacts:dry": "node scripts/clean-artifacts.mjs --dry-run",
     "check:perf": "node ../scripts/perf/check-budget.mjs",
     "preview": "vite preview",
+    "preview:lan": "vite preview --host 0.0.0.0 --port 5173 --strictPort",
     "check:random": "node ../scripts/audit/check-math-random.mjs",
     "verify:skeleton": "node ../scripts/delivery/verify-skeleton-gate.mjs",
     "pretest": "npm run check:random",

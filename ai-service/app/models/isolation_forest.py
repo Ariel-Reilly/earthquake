@@ -76,13 +76,29 @@ class AnomalyDetector:
             return {"is_anomaly": False, "anomaly_indices": [], "score": 0.0, "model": "heuristic-empty", "mock": True}
 
         # 兼容旧格式 List[float]（每个元素是一个标量 → 重复填充为 5 维向量）
+        # 一维标量序列经路由补齐后的 5 列完全相同；它不满足训练时 5 维特征独立分布，
+        # 直接喂给 IsolationForest 会把整段恒定序列判成离群点（每台设备每个指标持续误报）。
+        # 这类输入改走无状态 3-sigma 单变量检测，结果仍由路由标 mock/heuristic。
+        scalar_input = False
         if data and isinstance(data[0], (int, float)):
+            scalar_input = True
             raw_vals = list(data)
             data = [[v, v, v, v, v] for v in raw_vals]
+        elif data and isinstance(data[0], (list, tuple)):
+            matrix = np.array(data, dtype=np.float64)
+            if (
+                matrix.ndim == 2
+                and matrix.shape[1] == 5
+                and np.allclose(matrix, matrix[:, :1], rtol=0.0, atol=1e-12)
+            ):
+                scalar_input = True
 
         arr = np.array(data, dtype=np.float64)
         if arr.ndim == 1:
             arr = arr.reshape(-1, 1)  # 兼容单特征情况
+
+        if scalar_input:
+            return self._run_3sigma(arr)
 
         if self.model_loaded and self.model is not None:
             try:
@@ -116,20 +132,23 @@ class AnomalyDetector:
 
         mean = float(np.mean(flat))
         std = float(np.std(flat)) if len(flat) > 1 else 1.0
-        std = std if std > 1e-9 else 1.0
+        if std <= 1e-9:
+            # 恒定窗口没有时间维度上的离群点；是否超阈值由平台规则引擎判定，不归异常检测。
+            return {
+                "is_anomaly": False,
+                "anomaly_indices": [],
+                "score": 0.0,
+                "model": "heuristic-3sigma",
+                "mock": True,
+            }
 
-        # 更新运行时统计（指数移动平均）
-        if self._running_mean is None:
-            self._running_mean = mean
-        else:
-            alpha = 0.2
-            self._running_mean = alpha * mean + (1 - alpha) * self._running_mean
-        self._n += len(flat)
-
-        anomaly_indices = [int(i) for i, v in enumerate(flat) if abs(v - self._running_mean) > 3 * std]
-        is_anomaly = len(anomaly_indices) > 0
         max_dev = float(np.max(np.abs(flat - mean) / std)) if len(flat) > 0 else 0.0
-        score = -max_dev if is_anomaly else (3.0 - max_dev)
+        # 低噪声传感器（如倾角波动 8.1↔8.3）会因 std 极小把量化抖动顶到 3σ 之外；
+        # 用相对噪声地板要求偏离至少达到均值的 5% 或 3σ 中更严格者，才判定离群。
+        threshold = max(3.0 * std, 0.05 * abs(mean), 1e-6) if abs(mean) > 1e-6 else 3.0 * std
+        anomaly_indices = [int(i) for i, v in enumerate(flat) if abs(v - mean) > threshold]
+        is_anomaly = len(anomaly_indices) > 0
+        score = -max_dev if is_anomaly else max(0.0, 3.0 - max_dev)
         return {
             "is_anomaly": is_anomaly,
             "anomaly_indices": anomaly_indices,

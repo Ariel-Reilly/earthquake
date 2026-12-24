@@ -12,6 +12,7 @@
 |------|----------|----------|----------|
 | `yolo_crack.onnx` | 图像目标检测（crack / landslide） | `scripts/training/train_crack_yolo.py` | `onnxruntime`、`opencv-python` |
 | `lstm_displacement.pt` | 时序预测（位移趋势） | `scripts/training/train_lstm_displacement.py` | `torch` |
+| `state_risk_xgb.json` | 未来 7 日高风险状态（≥5 mm 事件） | `scripts/training/train_state_risk_xgb.py` | `xgboost` |
 | `isolation_forest.joblib` | 异常检测 | `scripts/training/train_isolation_forest.py` | `scikit-learn`、`joblib` |
 | `xgboost_fusion.json` | 综合研判（风险评分） | `app/training/train_xgboost.py`（训练任务）/ `scripts/training/train_fusion_v3.py` | `xgboost` |
 | `pretrained/yolov8n.pt` | YOLO 预训练微调起点（COCO 权重，非业务模型） | `train_crack_yolo.py --model` | `ultralytics` |
@@ -144,3 +145,15 @@ curl http://localhost:8001/api/ai/fusion/status
 `model_loaded: true` 表示真实推理就绪，`false` 表示降级为启发式。
 对检测模型还要额外看 `num_classes` 与 `is_business_model`：
 `num_classes=80` 意味着仍是 COCO 占位，不能当作灾害识别能力。
+
+---
+
+## 2026-12-24 外部验证与 YOLO v3 更新
+
+- **YOLO**：线上 `yolo_crack.onnx` 已更新为 v3.0.0（`runs/detect/v3-ext-n30/weights/best.pt` 导出），训练数据 `datasets/disaster-v3` = `disaster-v2` + 外部 DeepCrack/滑坡照片 train 划分；外部 102 张 test 严格留出。
+  - 外部留出集：DeepCrack F1 0.7451→**0.8765**；滑坡照片 F1 0.0000→**0.8000**（conf 0.35, IoU 0.5）。
+  - `disaster-v2` test：mAP50 **0.327→0.3574**，mAP50-95 **0.144→0.1717**。
+  - 旧权重备份：`models/history/before-external-20261224/yolo_crack.onnx`。
+- **未来状态模型**：新增 `state_risk_xgb.json`（白家包 2017–2024 真实监测），严格时间外推 586 窗口/45 事件：ROC-AUC **0.9611**、PR-AUC **0.7097**、F1 **0.5957**（ZD1 0.7857 / ZD2 0.7097 / ZD3 0.3429）。接口 `POST /api/ai/state-forecast`。
+- **LSTM**：白家包迁移评测显示事件判定 F1 低（0~0.22），因此不替换原 `lstm_displacement.pt`，仍只用于 7 日连续曲线；候选重训权重保留在 `models/candidates/lstm_v2/` 未晋升。
+- **GPU**：`.venv` 的 torch 已换为 2.5.1+cu121，RTX 4070 Laptop 可用；详细报告 `../output/external-eval/EXTERNAL_EVAL_REPORT.md`。
