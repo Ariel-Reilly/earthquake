@@ -2,6 +2,8 @@
 
 本目录存放 **公开数据集的人工标注影像**及其 YOLO 转换产物。不存放合成数据、不存放模型预测框。
 
+> 入库策略（2026-12-24）：`disaster-v2` 与 `external/disaster-external-v1` 的最小标注集/时序已随仓库提交；`disaster-v3` 可由 `python scripts/dataset/build_disaster_v3.py` 重建，完整换机步骤见 [`../TRAINING_FROM_CLONE.md`](../TRAINING_FROM_CLONE.md)。原始下载源 `_raw/`、`external/_src/` 与完整外部包不入库。
+
 ```
 datasets/
 ├── _raw/                 # 原始下载包与解压内容（不入库，被 .gitignore 忽略）
